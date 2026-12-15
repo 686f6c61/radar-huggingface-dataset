@@ -2,84 +2,90 @@
 
 ## Resumen
 
-techdocs-ai-embedder es un modelo publicado en Hugging Face por el usuario Snehal1808 bajo licencia MIT. Por su identificador y por la ausencia de cualquier contenido técnico en su model card (que se limita a declarar la licencia), se trata presumiblemente de un modelo de embeddings orientado a documentación técnica, aunque esta finalidad no está confirmada por el autor en la información disponible.
+techdocs-ai-embedder es un modelo de embeddings de frases (sentence transformer) desarrollado por el usuario Snehal1808, obtenido mediante ajuste fino (fine-tuning) del conocido sentence-transformers/all-MiniLM-L6-v2. Su propósito es generar representaciones vectoriales densas de 384 dimensiones para textos, orientadas a tareas de similitud semántica, búsqueda semántica y recuperación de información en el dominio de documentación técnica.
 
-La ficha pública no incluye pipeline declarado, idiomas soportados, arquitectura, dimensión de los vectores, longitud máxima de entrada ni datos de entrenamiento. El repositorio registra cero descargas y cero likes en el momento de la consulta, y las fechas de creación y actualización son idénticas, lo que sugiere una publicación sin iteraciones posteriores.
+El modelo se basa en una arquitectura BERT (BertModel) con una capa de pooling por media y normalización posterior, lo que produce embeddings normalizados listos para comparación mediante similitud coseno. El ajuste se realizó con la función de pérdida TripletLoss sobre un conjunto de datos muy reducido (24 muestras), lo que sugiere un experimento de especialización ligera más que un entrenamiento a gran escala.
 
-Su relevancia actual es, por tanto, muy limitada: sin model card sustantiva ni benchmarks, no es posible evaluar su calidad frente a alternativas consolidadas de recuperación semántica. Se recomienda tratarlo como un artefacto experimental y verificar directamente los archivos del repositorio antes de cualquier uso en producción.
+Su relevancia radica en que ofrece una alternativa ligera y de licencia MIT para pipelines de RAG (generación aumentada por recuperación) y motores de búsqueda semántica sobre documentación técnica, con un tamaño de repositorio de aproximadamente 0,1 GB y 22,7 millones de parámetros, lo que facilita su despliegue en entornos con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | BERT (BertModel) con pooling por media y normalización (SentenceTransformer) |
+| Parametros totales | 22.713.216 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card disponible. El repositorio no declara pipeline de Hugging Face, lo que impide confirmar si se trata de un encoder tipo BERT, un modelo de embeddings derivado de un transformer decoder o cualquier otra variante.
+El modelo sigue la arquitectura estándar de Sentence Transformers: un codificador BERT (BertModel) que produce la última capa oculta (last_hidden_state), seguida de una capa de pooling por media (mean pooling, con include_prompt=True) que reduce la secuencia a un vector de 384 dimensiones, y una capa de normalización que deja los embeddings con norma unitaria. La similitud entre textos se calcula mediante similitud coseno.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens utilizados, la composición del dataset, la función de pérdida (por ejemplo, contrastiva o triplet loss) ni si se aplicaron técnicas de ajuste fino supervisado o preferencias. Cualquier afirmación sobre estos puntos sería especulativa.
+El entrenamiento consistió en un ajuste fino desde sentence-transformers/all-MiniLM-L6-v2 utilizando la función de pérdida TripletLoss sobre un conjunto de datos de 24 muestras (dataset_size:24), con columnas sentence_0 y sentence_1 (el resto de columnas no está disponible en la información proporcionada). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Los ejemplos del widget de la model card muestran pares de frases sobre conceptos de documentación técnica (precisión y recall, BM25, chunking, embeddings, mantenimiento predictivo), lo que indica que el ajuste se orientó a ese dominio.
 
 ## Capacidades
 
-- Generación de embeddings de texto: capacidad inferida del nombre del modelo, no confirmada por el autor.
-- Búsqueda semántica sobre documentación técnica: uso plausible según el identificador, sin validación publicada.
-- Generación de texto: no disponible.
-- Razonamiento multi-paso: no disponible.
-- Tool calling o function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades multimodales (visión, audio): no disponible.
+- Generación de embeddings de texto densos de 384 dimensiones para similitud semántica.
+- Búsqueda semántica y recuperación de pasajes relevantes (retrieval) sobre documentación técnica.
+- Clasificación de texto y clustering basados en representaciones vectoriales.
+- Minado de paráfrasis (paraphrase mining) y detección de duplicados semánticos.
+- Extracción de características (feature-extraction) a nivel de frase.
+- Compatible con Text Embeddings Inference (TEI) y endpoints de Hugging Face.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades distintas de texto (visión o audio no disponibles).
 
 ## Casos de uso
 
-- Búsqueda semántica en bases de conocimiento técnico: se podría indexar documentación de APIs o manuales y recuperar fragmentos relevantes por similitud vectorial, siempre que se verifique previamente la dimensión de los embeddings y la calidad de la recuperación con un conjunto de evaluación propio.
-- Asistente de soporte sobre documentación interna: combinado con un modelo generativo y un almacén vectorial, permitiría construir un pipeline RAG (retrieval-augmented generation) para responder preguntas sobre manuales; la idoneidad depende de métricas de recall que no están publicadas.
-- Deduplicación de documentación: agrupando fragmentos con alta similitud coseno se podrían detectar secciones repetidas en repositorios de documentación, un uso típico de modelos de embeddings que no requiere ajuste adicional.
-- Clasificación de tickets por similitud: asignar tickets de soporte a categorías comparando su embedding con centroides de categorías previamente etiquetadas.
-- Enrutamiento de consultas en un chatbot: decidir si una pregunta del usuario debe resolverse con búsqueda documental o derivarse a un humano, usando umbrales de similitud calibrados sobre datos propios.
-- Recomendación de artículos técnicos: sugerir lecturas relacionadas dentro de un portal de documentación calculando vecinos más cercanos en el espacio de embeddings.
-- Evaluación comparativa interna: incluirlo como línea base en un banco de pruebas de recuperación junto a modelos consolidados, dado que su licencia MIT facilita la experimentación sin restricciones.
+- Búsqueda semántica en documentación técnica: el modelo genera embeddings de 384 dimensiones para consultas y fragmentos de documentación, permitiendo recuperar los pasajes más relevantes mediante similitud coseno en una base vectorial.
+- Pipeline de RAG: se usa para indexar chunks de documentación técnica (el propio modelo fue ajustado con ejemplos sobre chunking y recuperación) y recuperar contexto relevante antes de pasarlo a un LLM generador.
+- Deduplicación de documentación: comparando embeddings de secciones o artículos se detectan duplicados o contenidos casi idénticos dentro de un corpus técnico.
+- Clasificación de tickets o consultas: los embeddings sirven como entrada a un clasificador ligero para enrutar preguntas de usuarios hacia categorías (por ejemplo, precisión/recall, BM25, mantenimiento predictivo).
+- Búsqueda híbrida BM25 + densa: el modelo aporta la parte semántica de un sistema híbrido, complementando la coincidencia exacta de términos que ofrece BM25, tal como reflejan los ejemplos del widget.
+- Agrupamiento de fragmentos de documentación: clustering de pasajes para organizar automáticamente bases de conocimiento o detectar temas recurrentes.
+- Similitud de preguntas frecuentes: emparejar consultas de usuarios con preguntas de un FAQ mediante similitud coseno entre embeddings.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el número de parámetros; si el repositorio contiene un encoder de tamaño pequeño (cientos de millones de parámetros), cabría en tarjetas como RTX 3060 o superiores, pero esto es una hipótesis no verificada.
-- Opciones de despliegue: no disponible; herramientas como sentence-transformers, vLLM, TGI o llama.cpp podrían ser aplicables según el formato de pesos, que no se ha publicado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (22,7 millones de parámetros, aproximadamente 90 MB en fp32); en fp16 o int8 el consumo es aún menor.
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo puede ejecutarse en CPU con latencia baja para cargas moderadas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer (incluso integradas) y en CPU.
+- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (TEI), endpoints de Hugging Face; también es posible exportarlo a ONNX para inferencia optimizada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el tamaño del modelo (0,1 GB de repositorio) sugiere tiempos de inferencia muy reducidos.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen los parámetros, la dimensión de los embeddings y el rendimiento del modelo. A modo de referencia categórica, los modelos de embeddings de documentación técnica suelen compararse con alternativas consolidadas como BAAI/bge, intfloat/e5 o sentence-transformers/all-MiniLM, pero no se dispone de datos de techdocs-ai-embedder para confrontarlos.
+| Modelo | Parametros | Contexto | Dimension del embedding | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Snehal1808/techdocs-ai-embedder | 22,7 M | 256 tokens | 384 | MIT | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 (modelo base) | 22,7 M | 256 tokens | 384 | Apache 2.0 | Hugging Face |
+| sentence-transformers/all-MiniLM-L12-v2 | no disponible en la información | no disponible | 384 | Apache 2.0 | Hugging Face |
+| BAAI/bge-small-en-v1.5 | no disponible en la información | no disponible | 384 | MIT | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Datos públicos |
-|---|---|---|---|---|
-| Snehal1808/techdocs-ai-embedder | no disponible | no disponible | MIT | model card sin contenido técnico |
-| Alternativas consolidadas (bge, e5, MiniLM) | no disponible en esta ficha | no disponible en esta ficha | variable | benchmarks públicos habituales |
+El modelo comparte arquitectura, tamaño y dimensión de embedding con su base all-MiniLM-L6-v2; la diferencia principal es el ajuste fino con TripletLoss sobre 24 muestras del dominio de documentación técnica. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay información sobre arquitectura, entrenamiento ni evaluación, lo que impide valorar su calidad.
-- Riesgo de sesgos desconocido: al no publicarse la composición del dataset, no se pueden identificar sesgos lingüísticos, de dominio o culturales.
-- Riesgo de alucinación: no aplica directamente a un modelo de embeddings, pero si se usa en un pipeline RAG, la calidad de la recuperación condiciona la fidelidad de las respuestas del generador.
-- Cobertura de idiomas no declarada: no se puede asumir un buen rendimiento en castellano ni en ningún otro idioma.
-- Licencia MIT: permite uso comercial y modificación con atribución, pero no exime de verificar que los pesos no incorporen material con restricciones adicionales.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación por terceros.
-- Fechas de creación y actualización idénticas: no hay historial de mantenimiento ni correcciones.
-- Para producción, se recomienda auditar los archivos del repositorio, calcular embeddings de prueba y comparar la recuperación con un modelo de referencia antes de adoptarlo.
+- El ajuste se realizó con solo 24 muestras de entrenamiento, por lo que el efecto de la especialización es limitado y puede no generalizar a otros dominios.
+- La longitud máxima de secuencia es de 256 tokens: los textos más largos se truncan, lo que puede perder información relevante en documentos extensos.
+- No se especifican los idiomas soportados; el modelo base está orientado principalmente al inglés y los ejemplos de la model card están en inglés, por lo que el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación no aplica directamente (es un modelo de embeddings, no generativo), pero sí existe riesgo de recuperar pasajes semánticamente cercanos pero incorrectos en tareas de búsqueda.
+- Sesgos conocidos: no disponibles en la información proporcionada; hereda los posibles sesgos del modelo base all-MiniLM-L6-v2.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base (Apache 2.0) y de los datasets utilizados.
+- El modelo tiene muy pocas descargas (28) y ningún like, lo que indica que no ha sido validado por la comunidad; se recomienda evaluarlo con datos propios antes de usarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snehal1808/techdocs-ai-embedder
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Documentación de Sentence Transformers: https://sbert.net
+- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
+- Modelos Sentence Transformers en Hugging Face: https://huggingface.co/models?library=sentence-transformers
+- Paper de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
+- Paper de Triplet Loss (arXiv:1703.07737): https://arxiv.org/abs/1703.07737

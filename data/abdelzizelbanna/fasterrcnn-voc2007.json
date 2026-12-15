@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AbdelazizElbanna/fasterrcnn-voc2007",
+  "renamed_at": "2026-12-15T02:28:43.056Z",
   "benchmarks": [],
   "sources": []
 }

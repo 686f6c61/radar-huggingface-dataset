@@ -2,80 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ungarbled-RU-EN-FP8 es un ajuste fino (fine-tune) del modelo Qwen/Qwen4-35B-A3B-FP8, publicado por el usuario voves en Hugging Face. Se trata de una variante orientada a los idiomas ruso e inglés, presumiblemente destinada a corregir o mejorar la calidad de generación en ruso (el sufijo "Ungarbled" sugiere una limpieza de texto corrupto o mal codificado). El modelo conserva la licencia Apache 2.0 del modelo base y se distribuye en formato safetensors con cuantización FP8.
+Qwen4-35B-A3B-Ungarbled-RU-EN-FP8 es una variante modificada del modelo Qwen4-35B-A3B-FP8 de Alibaba Cloud, publicada por el usuario voves en Hugging Face. No se trata de un reentrenamiento ni de un fine-tuning: es una edicion determinista de pesos que modifica unicamente la matriz de desembebido (`lm_head.weight`, 59.122 filas de 248.320) para eliminar la fuga de caracteres CJK (chino, japones) en respuestas generadas en ruso e ingles. El modelo base documenta un problema comunitario por el cual entre el 4 % y el 11 % de las respuestas en aleman, el 24-31/60 en ruso y el 20-32 % en griego contenian caracteres Han insertados de forma espuria.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35B parámetros totales y 3B activos por token, según la nomenclatura del ID. Sin embargo, el recuento real de parámetros en los archivos safetensors es de 56.823.261.843 (aproximadamente 56,8B), lo que indica que el nombre comercial "35B" no coincide con el número real de parámetros almacenados, posiblemente debido a la inclusión de capas de atención, embeddings o expertos adicionales. El repositorio ocupa 60,2 GB.
+La arquitectura es un transformer MoE (mezcla de expertos) con 56.823.261.843 parametros totales segun los metadatos del Hub, cuantizado en FP8, con soporte multimodal image-text-to-text y licencia Apache 2.0. El repositorio ocupa 60,2 GB y esta orientado a despliegues locales centrados en ruso e ingles donde la aparicion de caracteres chinos en las respuestas resulta inaceptable. La modificacion reduce las respuestas contaminadas con CJK de 230 a 3 (una reduccion del 99,95 % en caracteres) sin degradacion medible en los benchmarks evaluados.
 
-La relevancia de este modelo es limitada: se publicó el 11 de diciembre de 2026, no tiene descargas ni likes, y la model card es extremadamente escasa (solo metadatos de licencia e idiomas). No se dispone de información sobre el proceso de entrenamiento, los datos utilizados ni los benchmarks. Es un modelo de nicho para experimentación con texto ruso e inglés, no recomendado para producción sin una evaluación previa exhaustiva.
+Su relevancia actual reside en que ofrece una solucion practica y verificada a un defecto de generacion del modelo base que persiste con decodificacion greedy, temperaturas bajas, system prompts y cualquier configuracion de muestreo, y que no se corrige con ajustes de inferencia convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), basado en Qwen4-35B-A3B |
-| Parametros totales | 56.823.261.843 (según safetensors); el nombre indica 35B |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text |
+| Parametros totales | 56.823.261.843 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (el modelo se distribuye ya cuantizado en FP8) |
-| Idiomas soportados | Ruso (ru), inglés (en) |
+| Tipos de cuantizacion | FP8 (checkpoint base y derivado) |
+| Idiomas soportados | Ruso (ru), ingles (en); generacion en chino y japones deshabilitada por diseno; coreano (Hangul) sin modificar |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE), heredada del modelo base Qwen/Qwen4-35B-A3B-FP8. El nombre "A3B" indica que se activan aproximadamente 3 mil millones de parámetros por token, lo que reduce el coste computacional en inferencia frente a un modelo denso del mismo tamaño total. El modelo se distribuye en precisión FP8, lo que reduce el uso de memoria y acelera la inferencia en GPUs compatibles (por ejemplo, H100, L40S, RTX 4090 con soporte FP8).
+El modelo es un transformer MoE multimodal (pipeline `image-text-to-text`) con 56.823 millones de parametros totales y cuantizacion FP8. No se ha realizado ningun entrenamiento adicional: la modificacion consiste en una edicion determinista de pesos sobre la matriz de desembebido del modelo base Qwen/Qwen4-35B-A3B-FP8. Concretamente, se han modificado 59.122 filas de 248.320 de `lm_head.weight` mediante escalado de filas, lo que equivale en el espacio de pesos a la recomendacion en tiempo de ejecucion de restar 100 a los logits de los tokens chinos. Todos los demas pesos son identicos byte a byte al checkpoint FP8 original, segun verificacion del autor.
 
-No se dispone de información sobre los datos de entrenamiento del fine-tune: no se especifica el número de tokens, la composición del dataset, ni si se utilizaron técnicas de RLHF, DPO o ajuste supervisado. El sufijo "Ungarbled" sugiere que el fine-tune se centró en corregir texto corrupto o mal codificado en ruso, pero no hay documentación que lo confirme. Tampoco se detallan innovaciones técnicas adicionales más allá de las propias del modelo base (MoE y cuantización FP8).
+El unico archivo no de pesos que difiere del repositorio original es `generation_config.json`, que incluye un preset de muestreo mas frio (`temperature=0.7`, `top_p=0.8`, `top_k=20`) en lugar del preset original (`temperature=1.0`, `top_p=0.95`). La arquitectura, las configuraciones del modelo, el tokenizador y la cuantizacion no se han modificado.
 
 ## Capacidades
 
-- Generación de texto en ruso e inglés, con especial énfasis en la corrección de texto corrupto o mal codificado (según el nombre "Ungarbled").
-- Razonamiento y generación de código: heredadas del modelo base Qwen4, aunque no hay evaluación específica para este fine-tune.
-- Soporte de tool calling / function calling: presumiblemente heredado del modelo base, pero no documentado en la model card.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: limitadas a ruso e inglés según los metadatos.
-- No se mencionan capacidades de visión, audio ni modo "thinking" (etiquetas think) en la información disponible.
+- Generacion de texto y razonamiento en ruso e ingles.
+- Capacidades multimodales image-text-to-text (entrada de imagen y texto).
+- Generacion de codigo (evaluada con HumanEval) y matematicas (GSM8K, MATH-500, MGSM-RU).
+- Razonamiento de opcion multiple (MMLU-Pro, ruMMLU-pro).
+- Eliminacion de la fuga de caracteres CJK en respuestas en ruso e ingles: reduccion del 99,95 % en caracteres CJK y de 230 a 3 respuestas contaminadas en un conjunto de regresion de aproximadamente 25.000 pares.
+- Generacion en coreano (Hangul) intacta.
+- Generacion en chino y japones deshabilitada por diseno.
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues adicionales fuera de ru/en: no disponible.
 
 ## Casos de uso
 
-- Corrección de texto ruso corrupto: el modelo puede emplearse para limpiar y normalizar textos con codificación defectuosa (mojibake) o errores de transmisión, gracias a su especialización "Ungarbled". Adecuado para pipelines de preprocesamiento de datos.
-- Traducción ruso-inglés y inglés-ruso: aunque no se documenta explícitamente, el fine-tune sobre ambos idiomas sugiere utilidad en traducción automática, especialmente en dominios con texto ruidoso.
-- Generación de contenido en ruso para blogs o documentación técnica: el modelo puede redactar textos en ruso con mayor fluidez que el base, si el fine-tune ha mejorado la calidad lingüística.
-- Procesamiento de documentos históricos o digitalizados: útil para recuperar texto ruso mal codificado de archivos antiguos o escaneos OCR defectuosos.
-- Chatbots de atención al cliente en ruso: con la ventana de contexto del modelo base (no disponible), podría gestionar conversaciones multi-turno, aunque la falta de benchmarks lo hace arriesgado para producción.
-- Experimentación e investigación: modelo de nicho para estudiar el efecto de fine-tunes correctivos en modelos MoE cuantizados a FP8, especialmente en ruso.
+- Atencion al cliente automatizada en ruso: el modelo gestiona conversaciones multi-turno sin riesgo de insertar caracteres chinos en las respuestas, un defecto que en el modelo base afectaba al 24-31 % de las respuestas rusas y que resultaria inaceptable en comunicaciones con clientes.
+- Generacion de documentacion tecnica en ruso e ingles: la reduccion de 12.713 a 7 caracteres CJK en un conjunto de ~25.000 pares garantiza salidas limpias en manuales, articulos y documentacion de producto, donde una palabra china intercalada rompe la profesionalidad del texto.
+- Traduccion y localizacion RU/EN: el modelo base insertaba palabras chinas en traducciones; esta variante elimina ese defecto, lo que permite usarlo en pipelines de localizacion sin postprocesado de limpieza.
+- Evaluacion academica y benchmarking en ruso: en ruMMLU-pro, 222 respuestas del modelo original estaban contaminadas con CJK (12.683 caracteres), lo que penalizaba su precision; la variante corrige ese sesgo y mejora la puntuacion de 47,60 a 48,42.
+- Asistentes de codigo en entornos rusohablantes: con HumanEval en 83,54 y sin degradacion respecto al original (81,71), el modelo es adecuado para autocompletado y generacion de codigo en equipos que trabajan en ruso, evitando identificadores o comentarios con caracteres chinos.
+- Despliegue local en FP8 con vLLM, SGLang o transformers: al mantener arquitectura, configuracion y tokenizador identicos al original, basta con apuntar `model_id` a este repositorio para sustituir el modelo base en despliegues existentes.
+- Procesamiento de imagenes con texto en ruso e ingles: el pipeline image-text-to-text permite tareas de descripcion o extraccion de informacion de imagenes en entornos RU/EN sin contaminacion CJK.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos de la model card del autor (decodificacion greedy, pares emparejados, endpoints OpenAI-compatibles, intervalos de confianza Wilson al 95 % y McNemar exacto):
+
+| Benchmark | Idioma | n (de dataset) | Stock | Ungarbled | Delta (pp) | McNemar p | Veredicto |
+|---|---|---:|---:|---:|---:|---:|---|
+| HumanEval | EN | 164/164 | 81,71 | 83,54 | +1,83 | 0,55 | no significativo |
+| GSM8K | EN | 1319/1319 | 96,82 | 96,51 | -0,30 | 0,60 | no significativo |
+| MATH-500 | EN | 500/500 | 78,40 | 81,80 | +3,40 | 0,019 | favorece a Ungarbled (probable varianza de decodificacion) |
+| MMLU-Pro | EN | 9102/12032 | 48,01 | 48,34 | +0,33 | 0,41 | no significativo |
+| ruMMLU-pro | RU | 11512/11986 | 47,60 | 48,42 | +0,82 | 0,038 | favorece a Ungarbled (efecto real de la correccion) |
+| MGSM-RU | RU | 250/250 | 94,00 | 94,80 | +0,80 | 0,63 | no significativo |
+
+Contador de CJK en el conjunto de regresion (respuestas greedy, 6 benchmarks, ~25.000 pares):
+
+| Metrica | Stock | Ungarbled |
+|---|---:|---:|
+| Respuestas con al menos 1 caracter CJK | 230 | 3 |
+| Total de caracteres CJK en todas las respuestas | 12.713 | 7 |
+
+Reduccion de -99,95 % en caracteres. Sonda de dominio (30 prompts rusos de estilo oficinesco, mismos prompts en ambos modelos):
+
+| Muestreo | Stock | Ungarbled |
+|---|---:|---:|
+| Preset por defecto (T=1.0, top_p=0.95, pp=0) | 5/30 (16,7 %) | 0/30 (0,0 %) |
+| Preset frio (T=0.7, top_p=0.8, pp=0) | 4/30 (13,3 %) | 0/30 (0,0 %) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 60,2 GB en FP8, por lo que se necesitan al menos 64 GB de VRAM para cargar los pesos completos. Con cuantizaciones adicionales (por ejemplo, a 4 bits) podría reducirse a ~30 GB, pero no se proporcionan versiones GGUF ni GPTQ.
-- GPU recomendadas: NVIDIA H100 (80 GB), A100 (80 GB), L40S (48 GB no suficiente para FP8 completo), o múltiples RTX 4090 (24 GB cada una, necesitarías al menos 3 para FP8).
-- ¿Cabe en consumer GPU? No en una sola RTX 4090 (24 GB) con FP8. Sería necesario usar cuantización a 4 bits (no disponible en el repo) o repartir el modelo en varias GPUs.
-- Opciones de despliegue: vLLM (soporta FP8 y MoE), TensorRT-LLM, o llama.cpp (si se generan versiones GGUF, no incluidas). Ollama no soporta FP8 directamente.
-- Latencia y throughput estimados: no disponibles. Al ser MoE con 3B activos, la latencia por token debería ser relativamente baja en comparación con un modelo denso de 56B, pero no hay mediciones.
+- VRAM estimada para inferencia: el repositorio ocupa 60,2 GB en FP8; se necesita al menos esa cantidad de memoria en GPU para cargar el checkpoint completo, mas overhead de activaciones y contexto.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano en FP8 (60,2 GB) se requiere hardware con al menos 80 GB de VRAM (A100 80 GB, H100, H200) o configuraciones multi-GPU.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada; con 60,2 GB en FP8 no cabe en una RTX 4090 (24 GB) ni en GPUs consumer de 48 GB sin cuantizacion adicional.
+- Opciones de despliegue: vLLM, SGLang y transformers, siguiendo las recetas oficiales de Qwen/Qwen4-35B-A3B-FP8 y apuntando `model_id` a este repositorio. SGLang aplica la configuracion de muestreo incluida.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Ungarbled-RU-EN-FP8 | 56,8B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen4-35B-A3B-FP8 (base) | 35B (según nombre) / 3B activos | no disponible | Apache 2.0 | Hugging Face (modelo base oficial) |
-| Otros fine-tunes de Qwen4 en ruso | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Rendimiento clave | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Ungarbled-RU-EN-FP8 (este) | 56.823.261.843 | no disponible | Apache 2.0 | ruMMLU-pro 48,42; HumanEval 83,54; 3 respuestas con CJK de ~25.000 | Hugging Face, 82 descargas, 3 likes |
+| Qwen/Qwen4-35B-A3B-FP8 (modelo base) | no disponible | no disponible | Apache 2.0 | ruMMLU-pro 47,60; HumanEval 81,71; 230 respuestas con CJK de ~25.000 | Hugging Face, modelo oficial |
+| Qwen3.6-35B-A3B | no disponible | no disponible | no disponible | no disponible (la model card indica que no presenta la fuga CJK) | no disponible |
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría (fine-tunes correctivos en ruso sobre MoE). Se recomienda consultar el modelo base para evaluaciones de referencia.
+El modelo base Qwen4-35B-A3B-FP8 es la referencia directa: esta variante mantiene todos los pesos excepto 59.122 filas de `lm_head.weight` y mejora la limpieza linguistica sin degradar los benchmarks. Qwen3.6-35B-A3B se menciona en la model card como un modelo que no exhibe el comportamiento de fuga CJK, pero no se aportan datos comparativos adicionales.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al ser un fine-tune sobre Qwen4, podría heredar sesgos del modelo base, pero no hay evaluación.
-- Riesgo de alucinación: alto en ausencia de benchmarks y de documentación sobre el entrenamiento. No se recomienda su uso en producción sin validación.
-- Limitaciones de contexto o idioma: solo se declaran ruso e inglés; el contexto máximo no se especifica. El fine-tune podría degradar el rendimiento en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener términos adicionales (no verificados). Se recomienda revisar la licencia del modelo base.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad. La model card es prácticamente vacía. El nombre "Ungarbled" no está respaldado por documentación técnica. El recuento real de parámetros (56,8B) difiere del nombre comercial (35B), lo que puede afectar a la planificación de recursos. No se proporcionan versiones cuantizadas adicionales (GGUF, GPTQ) para facilitar el despliegue.
+- Micro-hueco de byte-fallback: 3 respuestas de 11.512 (0,026 % en ruMMLU-pro) conservan caracteres Han raros (杽, 蘧, 裊...) fuera del vocabulario comun que se descomponen en tokens byte-fallback y no coinciden con la expresion regular CJK; aparecen como citas de terminos raros de preguntas sobre cultura china. Todas las fugas comunes estan cubiertas.
+- Generacion en chino y japones deshabilitada por diseno; el coreano (Hangul) permanece intacto y generable.
+- La correccion CJK no elimina la fuga de palabras latinas en texto ruso (por ejemplo, "Какsleep"), un problema separado documentado de Qwen4; el preset frio (T=0.7, top_p=0.8, pp=0) la suprime casi por completo (0-2/30), mientras que el preset original no (26,7 %).
+- `presence_penalty=1.5` (preset de la model card de Qwen4) amplifica las fugas, confirmado de forma independiente por Cold-Serve Labs.
+- Este repositorio no es el modelo original: es una edicion de pesos posterior al entrenamiento sobre Qwen/Qwen4-35B-A3B-FP8; todos los derechos del modelo pertenecen a Qwen (Alibaba Cloud) y a los creadores del modelo original.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0, permite uso comercial; no se especifican restricciones adicionales en la informacion disponible.
+- Para produccion: la unica diferencia no de pesos respecto al original es `generation_config.json`, que incluye el preset frio; conviene revisar que el runtime respete esa configuracion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/voves/Qwen4-35B-A3B-Ungarbled-RU-EN-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Issue comunitario sobre la fuga CJK: https://github.com/QwenLM/Qwen4/issues/15

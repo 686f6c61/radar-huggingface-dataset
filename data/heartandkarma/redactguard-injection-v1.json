@@ -66,7 +66,7 @@
       "task": "Prompt-injection detection",
       "dataset": "RedactGuard Injection 3K (held-out eval)",
       "metric": null,
-      "value": 0.9858
+      "value": 0.9976
     },
     {
       "task": "Prompt-injection detection",
@@ -78,7 +78,7 @@
       "task": "Prompt-injection detection",
       "dataset": "RedactGuard Injection 3K (held-out eval)",
       "metric": null,
-      "value": 0.972
+      "value": 0.9952
     }
   ],
   "sources": []

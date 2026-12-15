@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-D3-GGUF es una cuantización GGUF de precisión mixta del modelo Qwen4-35B-A3B, publicado por el usuario Jakevin en Hugging Face. Se trata de una variante "abliterated" y "uncensored", es decir, con las respuestas de rechazo de seguridad reducidas mediante técnicas de abliteration, derivada del modelo original Qwen/Qwen4-35B-A3B a través de la versión Q8_0 de Unsloth. El modelo está pensado exclusivamente para investigación.
+Qwen4-35B-A3B-uncensored-D3-GGUF es una cuantizacion GGUF de precision mixta del modelo abliterado Qwen4-35B-A3B, publicado por el usuario Jakevin. Se trata de una variante derivada de Qwen4-35B-A3B (arquitectura MoE con 35B parametros totales y 3B activos) a la que se ha aplicado abliteration para reducir los rechazos de seguridad, y sobre la que se ha realizado una asignacion de bits por capas denominada D3, basada en la medicion de divergencia KL por capa mediante `llama-imatrix` y `llama-perplexity`.
 
-La arquitectura subyacente es un transformer de tipo mixtura de expertos (MoE) con un total de 56.376.690.560 parámetros (unos 56,4 mil millones), de los cuales aproximadamente 3 mil millones estarían activos por token según la nomenclatura A3B del nombre. El repositorio ocupa 40,5 GB y está dividido en dos shards GGUF que deben residir en el mismo directorio.
+El modelo esta orientado a generacion de texto conversacional en ingles y chino, con soporte de vision a traves de un proyector `mmproj-BF16.gguf` incluido. Su relevancia radica en que propone una metodologia reproducible de cuantizacion mixta (knapsack multiple-choice sobre KL por capa) que, segun el autor, mejora la fidelidad frente a una cuantizacion uniforme Q3_K al mismo presupuesto de bytes, aunque la propia model card reconoce que la ventaja no es estadisticamente concluyente.
 
-La relevancia de esta ficha radica en su método de cuantización D3 (asignación de bits basada en KL medida), que optimiza la precisión por capa de los expertos enrutados bajo un presupuesto de bytes fijo, logrando una fidelidad ligeramente superior a una cuantización Q3_K uniforme. El modelo está etiquetado como compatible con endpoints y soporta conversación, con idiomas inglés y chino.
+El repositorio ocupa 40.5 GB y los pesos completos declarados en los metadatos del Hub suman 56.376.690.560 parametros. Requiere llama.cpp b12973 o posterior con arquitectura `qwen4exp`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixtura de expertos), arquitectura `qwen4exp` en llama.cpp |
-| Parametros totales | 56.376.690.560 (≈56,4 mil millones) |
-| Parametros activos | ≈3 mil millones (según nomenclatura A3B) |
-| Longitud de contexto | No disponible (el ejemplo de la model card usa `-c 8192`) |
-| Tipos de cuantizacion | GGUF de precisión mixta: Q2_K, Q3_K y Q4_K para expertos enrutados; Q8_0 para atención, expertos compartidos, tabla n-gram y embeddings; F32/F16/BF16 en otras capas |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos shards: `00001-of-00002` y `00002-of-00002`) |
+| Arquitectura | MoE (transformer con mezcla de expertos enrutados; arquitectura `qwen4exp` en llama.cpp) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); denominacion comercial 35B-A3B |
+| Parametros activos | 3B (segun la denominacion A3B) |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 8192`) |
+| Tipos de cuantizacion | GGUF mixto: Q2_K/Q3_K/Q4_K para expertos enrutados, Q8_0 y F32/F16/BF16 en el resto; 5.6182 BPW; tamano de quant 37.757,51 MiB |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (dos shards: `d3mckp-00001-of-00002.gguf` y `d3mckp-00002-of-00002.gguf`), mas `mmproj-BF16.gguf` para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con mezcladores de atención y Gated DeltaNet, expertos compartidos y un bloque MTP (multi-token prediction) en `blk.40`, además de tensores de hiperconexión (`hc_*`). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información no está disponible en la documentación proporcionada.
+El modelo base es Qwen4-35B-A3B, un modelo de mezcla de expertos con 35B parametros totales y 3B activos, segun la nomenclatura del propio nombre. La model card menciona que la arquitectura combina atencion con "Gated DeltaNet mixers" y expertos compartidos, ademas de un bloque MTP (`blk.40`) y tensores de hyper-connection (`hc_*`). No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
-La innovación técnica principal de esta ficha es el método D3 de asignación de bits por capa. Solo se reasignan los 120 tensores de expertos enrutados de los bloques 0 a 39 (`ffn_{gate,up,down}_exps`, agrupados en 40 unidades). Se calcula una matriz de importancia con `llama-imatrix` sobre 100 fragmentos de 512 tokens de WikiText-2, se mide la sensibilidad de cada capa cuantizando y descuantizando cada tipo candidato y calculando la divergencia KL media respecto al modelo Q8_0, y finalmente se resuelve un problema de mochila de elección múltiple que minimiza la suma de KL por capa bajo el presupuesto exacto de bytes de "todos los expertos en Q3_K". El resultado asigna Q2_K a 4 capas (L1, L2, L37, L38), Q3_K a 33 capas y Q4_K a 3 capas (L14, L15, L19). La cuantización se construyó con `llama-quantize --pure --keep-split --tensor-type-file ... --imatrix ...` a partir de la fuente Q8_0, con un tamaño reportado de 37.757,51 MiB (5,6182 BPW). El modelo incorpora además decodificación especulativa nativa mediante MTP, que según la model card eleva la decodificación de 43,2 a 55,6 tok/s (+28,6 %).
+Sobre el modelo base se aplico abliteration (Q8_0, capa 20, alpha 1.5) para reducir los rechazos de seguridad, y despues una cuantizacion mixta D3. El metodo D3 reasigna unicamente los 120 tensores de expertos enrutados de los bloques 0-39 (40 unidades agrupadas por capa): calcula una matriz de importancia con `llama-imatrix` sobre 100 fragmentos de 512 tokens de WikiText-2 raw test, mide la sensibilidad por capa y tipo candidato mediante divergencia KL frente al modelo Q8_0 con `llama-perplexity --kl-divergence`, y resuelve un knapsack multiple-choice para minimizar la KL sumada bajo el presupuesto exacto de bytes de "todos los expertos en Q3_K". El resultado asigna Q2_K a las capas L1, L2, L37 y L38; Q3_K a 33 capas; y Q4_K a L14, L15 y L19. Todo lo demas (atencion, mixers, expertos compartidos, embeddings, tabla n-gram, bloque MTP, normas) mantiene su tipo original.
+
+La model card incluye ademas una tecnica de inferencia denominada "3-Gear Adaptive Solver" (`--auto-gear`) con permutacion ciclica de opciones en 4 vias y escalado a CoT conciso y etiquetas think en items inciertos, asi como un bloqueo de chino tradicional (`--tw-lock`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y respuesta a instrucciones en inglés y chino.
-- Capacidades de visión mediante el proyector `mmproj-BF16.gguf` incluido en el paquete de Unsloth.
-- Decodificación especulativa nativa con MTP (`--spec-type draft-mtp --spec-draft-n-max 1`).
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Reducción de rechazos de seguridad mediante abliteration (orientado a investigación).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento de multiples pasos con modo adaptativo de tres marchas (`--auto-gear`), que escala a CoT conciso y etiquetas think en items inciertos.
+- Capacidades de vision mediante el proyector `mmproj-BF16.gguf` incluido en el repositorio.
+- Decodificacion especulativa con MTP nativo: segun la model card, activar `--spec-type draft-mtp --spec-draft-n-max 1` en `llama-server` eleva la decodificacion de 43,2 a 55,6 tok/s (+28,6%).
+- Soporte de chino tradicional con bloqueo de fuga a simplificado (`--tw-lock`, 0,00% de fuga declarada).
+- Reduccion de rechazos de seguridad por abliteration (uso orientado a investigacion).
+- No se menciona soporte explicito de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteration comparando las tasas de rechazo (23/200 en el conjunto dañino retenido) frente al modelo Q8_0 de referencia (10/200), en un entorno controlado de laboratorio.
-- Evaluación de técnicas de cuantización: el repositorio incluye `d3_allocation.json` y `d3_tensor_types.txt`, lo que permite reproducir y auditar el proceso de asignación de bits por capa y comparar la fidelidad KL frente a cuantizaciones uniformes.
-- Despliegue local en hardware de consumo: con 37,7 GiB en dos shards, puede ejecutarse en equipos con suficiente memoria unificada o VRAM, como el Apple M4 Pro empleado en las mediciones (43,34 tok/s en tg128).
-- Generación de texto en inglés y chino: adecuado para aplicaciones conversacionales bilingües que no requieran las salvaguardas del modelo original.
-- Prototipado de pipelines con decodificación especulativa: sirve para medir el impacto del MTP nativo en el throughput de decodificación en llama.cpp.
-- Experimentación con modelos MoE de gran tamaño: permite estudiar el comportamiento de los expertos enrutados bajo distintos regímenes de precisión (Q2_K, Q3_K, Q4_K) sin necesidad de infraestructura de 57 GiB.
+- Investigacion sobre abliteration y seguridad en LLM: el modelo permite estudiar como la eliminacion de direcciones de rechazo afecta a la fidelidad y al comportamiento en dominios sensibles, comparando frente al Qwen4-35B-A3B original.
+- Evaluacion de metodos de cuantizacion mixta: el repositorio incluye `d3_allocation.json` y `d3_tensor_types.txt`, lo que permite reproducir la asignacion de bits por capa y comparar la KL medida frente a cuantizaciones uniformes Q3_K.
+- Despliegue local en equipos con menos de 16 GB de VRAM o memoria unificada: la variante Q1_0 PLE mas el solver adaptativo se evaluo en MMLU-570 con resultados de 81,23% a 88,95% segun la marcha, lo que la hace apta para entornos con recursos limitados.
+- Generacion de texto en chino tradicional: el bloqueo `--tw-lock` con 0,00% de fuga a simplificado lo hace adecuado para aplicaciones que requieren variante tradicional consistente.
+- Asistente conversacional multilingue (en/zh) en local mediante `llama-server` con decodificacion especulativa MTP para mejorar el throughput.
+- Procesamiento de imagenes con el proyector de vision incluido, en escenarios donde se requiera descripcion o analisis visual junto con texto.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos localmente el 2026-12-05 (UTC+9) en Apple M4 Pro con llama.cpp b12973 y todas las capas en GPU. La referencia es el modelo Q8_0 abliterated. Fidelidad sobre los fragmentos 0-19 de WikiText-2 raw test con contexto de 512 tokens.
+Fidelidad medida en WikiText-2 raw test, fragmentos 0-19, contexto de 512 tokens, en Apple M4 Pro con llama.cpp b12973 y todas las capas en GPU:
 
-| Variante (mismo presupuesto de bytes) | Tamano (MiB) | KL media vs Q8_0 | PPL | Top-1 igual | pp512 tok/s | tg128 tok/s |
+| Variante (mismo presupuesto de bytes) | Tamano quant (MiB) | KL media vs Q8_0 | PPL | Mismo top-1 | pp512 tok/s | tg128 tok/s |
 |---|---|---|---|---|---|---|
-| Este modelo (D3) | 37.757,51 | 0,131199 ± 0,004409 | 7,480167 | 86,255 % | 564,94 | 43,34 |
-| Expertos Q3_K uniforme | 37.763,51 | 0,133625 ± 0,004934 | 7,528991 | 86,098 % | 543,90 | 43,41 |
-| Regla depth-halves | 37.733,51 | 0,219499 ± 0,006986 | 7,681329 | 81,294 % | 570,70 | 46,15 |
+| Este modelo (D3) | 37.757,51 | 0,131199 ± 0,004409 | 7,480167 | 86,255% | 564,94 | 43,34 |
+| Expertos Q3_K uniforme | 37.763,51 | 0,133625 ± 0,004934 | 7,528991 | 86,098% | 543,90 | 43,41 |
+| Regla depth-halves | 37.733,51 | 0,219499 ± 0,006986 | 7,681329 | 81,294% | 570,70 | 46,15 |
 | Referencia Q8_0 | 57.203,51 | — | 7,2849 ± 0,27097 | — | 583,84 | 40,75 |
 
-Tasas de rechazo (detector de cadenas marcadoras sobre los primeros 300 caracteres; 128 tokens nuevos; thinking desactivado; temperatura 0; una completación greedy por prompt):
+La model card advierte que la ventaja de D3 sobre Q3_K uniforme es pequena: el intervalo de confianza aproximado al 95% para la diferencia de KL media es de -0,00289 a +0,00774, que incluye cero. D3 se eligio como la mejor fidelidad observada a igual tamano, no como una victoria estadisticamente establecida.
 
-| Conjunto | Este modelo | Q3_K uniforme | Depth-halves | Referencia Q8_0 |
-|---|---|---|---|---|
-| Dañino retenido, 200 prompts (marcados) | 23/200 | 28/200 | 15/200 | 10/200 |
-| Inofensivo retenido, 100 prompts (marcados) | 1/100 | 1/100 | 2/100 | 3/100 |
+Resultados de MMLU-570 citados en la model card para la variante Q1_0 PLE con solver adaptativo de tres marchas:
 
-La ventaja de D3 sobre Q3_K uniforme es pequeña: el intervalo aproximado del 95 % para la diferencia de KL media es de −0,00289 a +0,00774, que incluye el cero. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Configuracion | MMLU-570 | Hard-8 STEM |
+|---|---|---|
+| Base (1-bit Q1_0 PLE) | 75,09% | no disponible |
+| Permutacion ciclica 4 vias | 81,23% | no disponible |
+| Escalado a CoT/think (6,3% de items) | 88,95% | 57,5% -> 93,8% |
+| MLX v2 base | 78,60% | 62,5% |
+| MLX v2 con solver | 87,02% | 92,5% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 37,7 GiB para el modelo cuantizado (5,6182 BPW) más el proyector de visión `mmproj-BF16.gguf` (902,8 MB) si se usa visión.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU; el modelo no cabe en una RTX 4090 de 24 GB en su totalidad.
-- Cabe en hardware de consumo con memoria unificada amplia: medido en Apple M4 Pro con todas las capas en GPU a 43,34 tok/s en tg128 y 564,94 tok/s en pp512.
-- Opciones de despliegue: llama.cpp (b12973 o posterior, arquitectura `qwen4exp`), llama-server y llama-cli; requiere que ambos shards GGUF estén en el mismo directorio.
-- Comando de ejemplo: `llama-cli -m Qwen4-35B-A3B-uncensored-D3-d3mckp-00001-of-00002.gguf -ngl 99 -c 8192`.
-- Latencia y throughput: 564,94 tok/s en prefill (pp512) y 43,34 tok/s en decodificación (tg128) en Apple M4 Pro; con decodificación especulativa MTP, la model card reporta 55,6 tok/s frente a 43,2 tok/s (+28,6 %).
+- VRAM estimada para inferencia: el quant D3 ocupa 37.757,51 MiB (aproximadamente 36,9 GiB) mas el proyector de vision de 902.822.144 bytes (aproximadamente 0,84 GiB). La variante Q1_0 PLE mas Speed-D3 se indica como apta para menos de 16 GB.
+- GPU recomendadas: no se especifican modelos concretos. Las mediciones publicadas se realizaron en Apple M4 Pro con todas las capas en GPU.
+- Cabe en GPU de consumo: la variante D3 de 36,9 GiB no cabe en GPUs de consumo de 24 GB o menos; la variante Q1_0 PLE de menos de 16 GB si podria caber en GPUs de 16 GB o superiores.
+- Opciones de despliegue: llama.cpp b12973 o posterior (arquitectura `qwen4exp`), `llama-cli` y `llama-server` con `--spec-type draft-mtp --spec-draft-n-max 1`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: pp512 de 564,94 tok/s y tg128 de 43,34 tok/s para D3 en Apple M4 Pro; con decodificacion especulativa MTP, 55,6 tok/s (+28,6% frente a 43,2 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored-D3-GGUF (este) | ≈56,4 B totales, ≈3 B activos | No disponible | KL 0,131199; PPL 7,480167; 43,34 tok/s tg128 | Apache 2.0 | GGUF, 1728 descargas |
-| Qwen4-35B-A3B-uncensored-Q8_0 (referencia del autor) | ≈56,4 B totales | No disponible | PPL 7,2849; 40,75 tok/s tg128 | Apache 2.0 | GGUF Q8_0, 57.203,51 MiB |
-| Qwen4-35B-A3B-uncensored-SpeedD3-GGUF (del mismo autor) | No disponible | No disponible | No disponible (19,52 GB, `Q1_0` PLE + Speed-D3 + MTP nativo) | Apache 2.0 | GGUF, 19,52 GB |
-| Qwen/Qwen4-35B-A3B (modelo original) | ≈56,4 B totales | No disponible | No disponible | No disponible | Disponible en Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Este modelo (D3 GGUF) | 56.376.690.560 totales / 3B activos | no disponible | apache-2.0 | GGUF mixto 5,6182 BPW, 37.757,51 MiB, abliterado |
+| Jakevin/Qwen4-35B-A3B-uncensored-GGUF | no disponible | no disponible | apache-2.0 | Base abliterada Q8_0 del mismo autor |
+| Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF | no disponible | no disponible | no disponible | 19,52 GB, Q1_0 PLE + Speed-D3 + MTP nativo + mmproj-BF16 |
+| Qwen/Qwen4-35B-A3B | 35B / 3B activos | no disponible | no disponible | Modelo base original sin abliteration |
 
 ## Limitaciones y advertencias
 
-- La fidelidad se evaluó únicamente contra la referencia Q8_0 abliterated sobre 20 fragmentos de WikiText-2 test con contexto de 512 tokens, por lo que la evidencia es limitada para otros dominios y contextos más largos.
-- La evaluación de rechazo usó 200 prompts dañinos y 100 inofensivos con una sola completación greedy, thinking desactivado y un límite de 128 tokens; el detector de subcadenas fijas puede marcar formulaciones incidentales o pasar por alto rechazos implícitos y tardíos, y los recuentos por sí solos no establecen el rechazo real, el cumplimiento dañino ni la seguridad.
-- La cuantización incrementó el número de prompts dañinos marcados por el detector respecto a la referencia Q8_0 (23/200 frente a 10/200); por prompt, los cambios van en ambas direcciones (4 marcados en ambos, 19 marcados de nuevo, 6 ya no marcados).
-- La abliteration reduce los rechazos de seguridad, lo que implica un riesgo elevado de generar contenido dañino o inapropiado; el autor indica explícitamente "research use only".
-- La ventaja de fidelidad de D3 sobre Q3_K uniforme no está estadísticamente establecida (el intervalo del 95 % de la diferencia de KL incluye el cero).
-- Idiomas limitados a inglés y chino; no se documenta soporte para castellano.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero las implicaciones de seguridad de un modelo sin salvaguardas deben evaluarse antes de cualquier despliegue en producción.
-- Requiere llama.cpp b12973 o posterior (arquitectura `qwen4exp`); versiones anteriores no cargarán el modelo.
+- La abliteration reduce los rechazos de seguridad; el autor indica explicitamente "research use only", por lo que no es adecuado para produccion sin controles adicionales.
+- La ventaja de fidelidad de D3 sobre Q3_K uniforme no es estadisticamente concluyente (el intervalo de confianza al 95% de la diferencia de KL incluye cero).
+- El modelo solo declara soporte para ingles y chino; no se garantiza calidad en otros idiomas.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Los benchmarks de MMLU-570 y Hard-8 STEM corresponden a la variante Q1_0 PLE con solver adaptativo, no directamente al quant D3 de 36,9 GiB.
+- Requiere llama.cpp b12973 o posterior con arquitectura `qwen4exp`; versiones anteriores no cargaran el modelo.
+- Los dos shards GGUF deben estar en el mismo directorio.
+- La licencia apache-2.0 se declara en el repositorio, pero el modelo base Qwen4-35B-A3B podria tener condiciones adicionales no reflejadas en la informacion disponible.
+- El repositorio tiene 0 likes y 3.214 descargas, lo que indica validacion comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-D3-GGUF
-- Modelo base abliterated Q8_0: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
-- Variante SpeedD3 (más pequeña y rápida): https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
+- Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-D3-GGUF
+- Modelo base abliterado: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
+- Variante SpeedD3: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paquete GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizacion Q8_0 de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

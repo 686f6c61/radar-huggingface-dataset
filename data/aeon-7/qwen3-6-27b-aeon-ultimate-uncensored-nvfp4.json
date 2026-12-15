@@ -5,7 +5,7 @@
   "author": "AEON-7",
   "url": "https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-NVFP4",
   "created_at": "2026-04-24T04:49:22.000Z",
-  "updated_at": "2026-11-13T04:45:21.000Z",
+  "updated_at": "2026-12-14T20:36:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,6 +33,16 @@
     "multimodal",
     "aeon",
     "dgx-spark",
+    "qwen",
+    "quantized",
+    "4-bit",
+    "fp4",
+    "vllm",
+    "refusal-removed",
+    "reasoning",
+    "blackwell",
+    "gb10",
+    "tool-calling",
     "text-generation",
     "conversational",
     "en",
@@ -46,7 +56,7 @@
     "region:us"
   ],
   "likes": 89,
-  "downloads_30d": 162748,
+  "downloads_30d": 153766,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -70,22 +80,22 @@
     {
       "title": "Aeon | a world of ideas",
       "url": "https://aeon.co/",
-      "snippet": "Aeon is a magazine of ideas and culture. We publish in-depth essays from the world’s most incisive and ambitious thinkers, and a …"
+      "snippet": "Aeon is a magazine of ideas and culture. We publish in-depth essays from the world’s most incisive and ambitious thinkers, and a …Read more"
     },
     {
-      "title": "AEON – Un domaine de montagne unique au monde",
-      "url": "https://www.aeon-montagnes.com/",
-      "snippet": "Découvrez AEON Une vision partagée, un fil rouge, un label de qualité qui se traduit dans chacune des expériences. Porté par les …"
+      "title": "Aeon Athletics",
+      "url": "https://aeonathletics.com/",
+      "snippet": "ELEVATE PUSH UP SHORTS BRAS & TOPS ABOUT AEON Find out about our story and community."
     },
     {
       "title": "Essays — Latest | Aeon",
       "url": "https://aeon.co/essays",
-      "snippet": "The latest and most popular Essays from Aeon. Longform articles on philosophy, psychology, science, society, history and the arts, …"
+      "snippet": "The latest and most popular Essays from Aeon. Longform articles on philosophy, psychology, science, society, history and the arts, …Read more"
     },
     {
-      "title": "Aeon - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Aeon",
-      "snippet": "Although the term aeon may be used in reference to a period of a billion years (especially in geology, cosmology and astronomy), its …"
+      "title": "Aeon (webzine) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Aeon_(webzine)",
+      "snippet": "Aeon contient de longs essais, des courts métrages « Ideas » et de courts documentaires sous la bannière d'« Aeon Video ». Il …Read more"
     }
   ]
 }

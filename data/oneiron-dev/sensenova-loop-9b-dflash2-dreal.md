@@ -2,56 +2,55 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-DFlash2-DREAL es un paquete de pesos y runtime de inferencia publicado por oneiron-dev sobre el modelo base sensenova/SenseNova-Loop-9B-DFlash2. No se trata de un modelo entrenado desde cero, sino de un drafter de decodificación especulativa (DFlash2) afinado con el método D-REAL (on-policy expected acceptance con regularización TVP atenuada) y empaquetado junto a un motor de inferencia autocontenido escrito en PyTorch y Triton, con grafos CUDA precompilados para una única RTX 4090.
+SenseNova-Loop-9B-DFlash2-DREAL es un paquete de pesos de borrador (drafter) para decodificacion especulativa y un runtime de inferencia en Triton y CUDA Graphs, publicado por oneiron-dev sobre el modelo base sensenova/SenseNova-Loop-9B-DFlash2. Su proposito es acelerar la generacion en una unica GPU de consumo (RTX 4090) manteniendo la disposicion de servicio exacta del modelo DFlash2 original, con 81 claves en un unico `model.safetensors` de 2,0 GB.
 
-El objetivo es acelerar la generación del modelo SenseNova-Loop-9B en hardware de consumo. Según la model card, la versión v3 alcanza 318,32 tok/s en la variante Hybrid W4A16 All-Head, lo que supone un factor de 8,7326x frente a los 32,99 tok/s del modo nativo BF16, con un pico de VRAM de 8,08 GiB. La arquitectura del modelo base es de tipo transformer con capas looped (reutilización iterativa de bloques) y componentes de atención lineal Gated DeltaNet, según los tags y la descripción del runtime.
+El modelo base pertenece a la familia SenseNova-Loop, con arquitectura de transformers con bucles (looped transformers) y capas de atencion lineal Gated DeltaNet combinadas con 8 capas de atencion completa. El repo incorpora un drafter D-REAL entrenado con aceptacion esperada on-policy y regularizacion TVP con annealing, junto con kernels Triton propios (WY chunked Gated DeltaNet, W4A16-K32, FP8) y un grafo CUDA unico que fusiona drafting, verificacion, proyeccion de contexto y rollback perezoso.
 
-El repositorio tiene un tamaño de 2,0 GB y contiene un único archivo model.safetensors fusionado con 81 claves que replica el layout de serving del DFlash2 original. El número de parámetros reportado en safetensors es de 967.264.768, dato que conviene contrastar con la denominación "9B" del modelo base, ya que probablemente corresponde solo al drafter o a un subconjunto de los pesos empaquetados. La licencia es Apache-2.0.
+Su relevancia practica es el rendimiento medido: hasta 318,32 tok/s en una RTX 4090 con 8,08 GiB de VRAM en la variante Hybrid W4A16 All-Head, frente a 32,99 tok/s del modelo nativo en BF16 (8,73x). El repositorio tiene 75 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto de investigacion reciente y poco adoptado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas looped y atención lineal Gated DeltaNet (modelo base); drafter de decodificación especulativa DFlash2 |
-| Parametros totales | 967.264.768 (según safetensors del repo); el modelo base se denomina 9B, no disponible el desglose exacto |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con bucles (looped) y atencion lineal Gated DeltaNet; 8 capas de atencion completa fisicas; drafter de decodificacion especulativa DFlash2 |
+| Parametros totales | 967.264.768 segun metadatos del Hub (el nombre del modelo indica 9B, discrepancia no aclarada en la model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, FP8, W4A16 (INT4-G128), híbridos W4A16+FP8 y W4A16 All-Head |
+| Tipos de cuantizacion | BF16, FP8, Hybrid W4A16+FP8, Hybrid W4A16 All-Head (INT4-G128 W4A16-K32), INT4 W4A16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors fusionado, 81 claves) |
+| Formato de pesos | safetensors (un unico `model.safetensors` con 81 claves) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SenseNova-Loop-9B emplea una arquitectura transformer con capas looped, en la que ciertos bloques se reutilizan de forma iterativa, combinada con capas de atención lineal Gated DeltaNet (GDN) y un número limitado de capas de atención completa (8 capas físicas de atención completa según la model card). Sobre esta base, el paquete DFlash2 añade un drafter de decodificación especulativa que propone K tokens candidatos por paso, verificados posteriormente por el modelo objetivo. El drafter se post-entrena con D-REAL, un método de optimización de la aceptación esperada on-policy con regularización TVP atenuada, según describe el autor.
+El modelo base es un transformer con bucles que alterna capas de atencion lineal Gated DeltaNet con 8 capas de atencion completa fisicas. Sobre esa base se anade un drafter especulativo DFlash2 post-entrenado con D-REAL, un metodo de aceptacion esperada on-policy con regularizacion TVP (temperature-varying probability) con annealing. El drafter propone K tokens (K=11 o K=15 en las configuraciones publicadas) que el modelo objetivo verifica en paralelo.
 
-La innovación técnica principal de la versión v3 es el runtime: un grafo CUDA único (FusedSpecStepGraph) que fusiona drafting, verificación del objetivo, proyección de contexto del drafter, aceptación de prefijo en GPU con clamping de EOS y rollback perezoso de Gated DeltaNet y conv1d, con una sola lectura fijada por paso especulativo. Además, incorpora un kernel WY Chunked Parallel Gated DeltaNet (triton_gdn_wy_chunk) que sustituye la verificación secuencial por token por una inversa triangular de duplicación de bloques exacta, kernels W4A16-K32 con tabla de autotuning específica para RTX 4090, y un vocabulario dinámico opcional de 65536 entradas para el drafter (DynamicDraftHeadV4) sin pérdida, mientras la verificación del objetivo siempre puntúa el vocabulario completo. No requiere compilaciones externas de flash-linear-attention ni causal_conv1d.
+El runtime v3 introduce tres innovaciones tecnicas: el Zero-Bubble Mega-Graph (`FusedSpecStepGraph`), que fusiona drafting, verificacion, proyeccion de contexto del drafter, aceptacion de prefijo en GPU con clamping de EOS y rollback perezoso de Gated DeltaNet y conv1d en un unico CUDA Graph con una sola lectura fijada por paso especulativo; el WY Chunked Parallel Gated DeltaNet (`triton_gdn_wy_chunk`), que sustituye la verificacion secuencial token a token por una inversa triangular exacta de duplicacion de bloques que lee el estado recurrente una vez por chunk; y kernels W4A16-K32 con stride 32 y una tabla de autotuning especifica para RTX 4090 (`v55_autotune_table_rtx4090.json`). Todo el runtime es PyTorch y Triton puro, sin necesidad de compilar `flash-linear-attention` ni `causal_conv1d`.
 
 ## Capacidades
 
-- Generación de texto autoregresiva sobre el modelo base SenseNova-Loop-9B, con aceleración por decodificación especulativa.
-- Razonamiento y matemáticas: la model card reporta resultados en GSM8K (hasta 0,9688 de precisión en la variante Hybrid W4A16 All-Head) y ARC-Challenge.
-- Decodificación especulativa con drafter D-REAL, con valores de K configurables (K=7, K=11, K=15 según la variante).
-- Cuantización en FP8, W4A16 e híbrida, con verificación del objetivo siempre en precisión completa del vocabulario.
-- Ejecución en un único grafo CUDA con rollback perezoso de estado recurrente (Gated DeltaNet y conv1d).
-- Soporte de vocabulario dinámico de draft (65536 entradas) opcional y sin pérdida.
-- Tool calling, function calling, capacidades multimodales o de audio: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva con decodificacion especulativa acelerada (drafter D-REAL con K=11 o K=15).
+- Razonamiento matematico y de sentido comun evaluado en GSM8K y ARC-Challenge (hasta 0,9688 y 0,5000 de precision respectivamente en la variante Hybrid W4A16 All-Head).
+- Verificacion de vocabulario completo en el modelo objetivo, con opcion de vocabulario dinamico de borrador sin perdida (`DynamicDraftHeadV4`, 65536 slots).
+- Ejecucion en un unico grafo CUDA con rollback perezoso de estado recurrente (Gated DeltaNet y conv1d).
+- Compatibilidad con cuatro niveles de cuantizacion (BF16, FP8, Hybrid W4A16+FP8, Hybrid W4A16 All-Head) con precision y VRAM distintos.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de generación de texto de baja latencia en una sola GPU de consumo: el runtime permite servir el modelo SenseNova-Loop-9B en una RTX 4090 con hasta 318 tok/s, adecuado para chatbots interactivos donde la latencia por token es crítica.
-- Razonamiento matemático en producción: con 0,9688 de precisión en GSM8K en la variante Hybrid W4A16 All-Head, el modelo es apto para pipelines de resolución de problemas aritméticos y verificación de cálculos.
-- Evaluación e investigación en decodificación especulativa: el paquete incluye los pesos del drafter y el runtime, lo que permite reproducir los experimentos de aceptación (mean tau) y comparar variantes de K y cuantización.
-- Despliegue en entornos con VRAM limitada: la variante Hybrid W4A16 All-Head cabe en 8,08 GiB, lo que permite ejecutar el modelo junto a otros procesos en GPUs de 16-24 GB.
-- Prototipado de asistentes con contexto de razonamiento: la combinación de capas looped y atención lineal Gated DeltaNet está pensada para eficiencia en secuencias largas, útil en tareas de razonamiento multi-paso.
-- Benchmarking de kernels Triton: los kernels W4A16-K32 y la tabla de autotuning para RTX 4090 sirven como referencia para desarrolladores que optimizan inferencia de modelos cuantizados en hardware de consumo.
-- Fine-tuning posterior sobre el drafter: al estar los pesos en safetensors y con licencia Apache-2.0, se puede adaptar el drafter a dominios específicos manteniendo el motor de inferencia.
+- Servicio de generacion de texto de baja latencia en una unica RTX 4090: la variante Hybrid W4A16 All-Head alcanza 318,32 tok/s con 8,08 GiB de VRAM, lo que permite servir un modelo de 9B en una GPU de consumo con margen para el resto del sistema.
+- Evaluacion de tecnicas de decodificacion especulativa: el repo incluye comparativas controladas entre drafter nativo, DFlash2 K=7, D-REAL K=11 y D-REAL K=15 sobre el mismo conjunto held-out, util para investigar el compromiso entre tasa de aceptacion (tau) y precision.
+- Despliegue en entornos con VRAM limitada: la variante Hybrid W4A16+FP8 cabe en 8,99 GiB y la All-Head en 8,08 GiB, lo que permite ejecutar el modelo junto con otros procesos en GPUs de 16 o 24 GB.
+- Reproduccion de resultados de investigacion: el runtime es PyTorch y Triton puro, sin dependencias de `flash-linear-attention` ni `causal_conv1d`, lo que simplifica la reproduccion en entornos limpios.
+- Prototipado de asistentes conversacionales de un solo turno o multi-turno corto: la latencia de decodificacion de 200-300 tok/s hace viable la interaccion en tiempo real, aunque la longitud de contexto no esta documentada.
+- Integracion en pipelines de inferencia con CUDA Graphs: el grafo unico fusionado reduce el overhead de lanzamiento de kernels y la sincronizacion host-GPU, adecuado para servicios con batch size 1.
+- Benchmarking de cuantizacion hibrida: las cuatro variantes publicadas permiten medir el impacto de cuantizar el LM head objetivo, los MLP y las capas GDN en INT4-G128 frente a mantenerlos en FP8.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos de extremo a extremo (incluyendo prefill) sobre 48 prompts sellados (32 de test GSM8K + 16 de ARC-Challenge), hasta 256 tokens generados por prompt, batch size 1, decodificación greedy, una RTX 4090, run LP-085:
+Resultados medidos de extremo a extremo (incluyendo prefill) sobre 48 prompts sellados held-out (32 de test GSM8K y 16 de test ARC-Challenge), hasta 256 tokens generados por prompt, batch size 1, decodificacion greedy, una RTX 4090, ejecucion `LP-085-sensenova-dflash2-v3-turbo-release`.
 
-| Tier | Arm | Decode tok/s | vs nativo | Mean tau | Acc global | GSM8K | ARC | VRAM pico |
+| Tier | Arm | Decode tok/s | vs Native | Mean tau | Held-out Acc | GSM8K Acc | ARC Acc | Peak VRAM |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | BF16 Turbo | Native | 32,99 | 1,0000x | - | 0,7500 | 0,8750 | 0,5000 | 19,22 GiB |
 | BF16 Turbo | Stock DFlash2 K=7 | 110,46 | 3,3312x | 3,8561 | 0,7292 | 0,8750 | 0,4375 | 19,22 GiB |
@@ -67,43 +66,44 @@ Resultados medidos de extremo a extremo (incluyendo prefill) sobre 48 prompts se
 | Hybrid W4A16+FP8 Turbo | D-REAL K=11 | 291,50 | 3,1888x | 4,1917 | 0,7917 | 0,9688 | 0,4375 | 8,99 GiB |
 | Hybrid W4A16+FP8 Turbo | D-REAL K=15 | 291,99 | 3,1819x | 4,2117 | 0,7917 | 0,9688 | 0,4375 | 8,99 GiB |
 | Hybrid W4A16+FP8 Turbo | D-REAL K=11 (V_draft) | 295,26 | 3,2178x | 4,1683 | 0,7917 | 0,9688 | 0,4375 | 8,99 GiB |
-| Hybrid W4A16 All-Head | D-REAL K=11 | 318,32 | 8,7326x | no disponible | 0,8125 | 0,9688 | 0,5000 | 8,08 GiB |
 
-La model card también reporta la progresión entre versiones del mismo conjunto sellado: v1 (33,16 tok/s), v2 (103,10 tok/s en BF16 sin pérdida, 220,20 tok/s híbrido, 224,00 tok/s INT4) y v3 (hasta 318,32 tok/s). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval) en la información disponible.
+La model card menciona ademas un resultado de 318,32 tok/s (8,7326x frente a BF16 nativo 32,99 tok/s) y 0,8125 de precision global (0,9688 GSM8K, 0,5000 ARC-Challenge) con 8,08 GiB de VRAM para la variante Hybrid W4A16 All-Head, pero la tabla de resultados held-out esta truncada en la informacion proporcionada y no incluye esa fila completa. La progresion de versiones reportada es: v1 (33,16 tok/s, eager Triton), v2 (103,10 tok/s BF16 sin perdida, 220,20 tok/s Hybrid W4A16+FP8, 224,00 tok/s INT4 W4A16) y v3 (117,96 tok/s BF16, 204,92 tok/s FP8, 295,26 tok/s Hybrid W4A16+FP8, 318,32 tok/s Hybrid W4A16 All-Head).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,08 GiB (Hybrid W4A16 All-Head), 8,99 GiB (Hybrid W4A16+FP8), 11,87 GiB (FP8) y 19,22 GiB (BF16 sin pérdida).
-- GPU objetivo: el runtime y la tabla de autotuning están diseñados específicamente para una RTX 4090; no se garantiza funcionamiento en otras GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en todas las variantes; las variantes híbridas de 8-9 GiB podrían caber en GPU de 12-16 GB, aunque no se confirma compatibilidad.
-- Opciones de despliegue: runtime propio basado en PyTorch + Triton con grafos CUDA; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 318,32 tok/s (Hybrid W4A16 All-Head), 295,26 tok/s (Hybrid W4A16+FP8), 204,92 tok/s (FP8) y 117,96 tok/s (BF16), medidos en batch size 1 con decodificación greedy.
+- VRAM pico medida en una RTX 4090: 19,22 GiB en BF16, 11,87 GiB en FP8, 8,99 GiB en Hybrid W4A16+FP8 y 8,08 GiB en Hybrid W4A16 All-Head.
+- GPU recomendada: NVIDIA RTX 4090 (unica GPU validada en la model card; la tabla de autotuning `v55_autotune_table_rtx4090.json` es especifica para ese modelo).
+- Cabe en GPU de consumo: si, en RTX 4090 con las variantes FP8 y cuantizadas; la variante BF16 (19,22 GiB) no cabe en GPUs de 16 GB y requiere una GPU de 24 GB o superior.
+- Opciones de despliegue: runtime propio en PyTorch y Triton con CUDA Graphs; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Throughput medido: de 32,99 tok/s (BF16 nativo) a 318,32 tok/s (Hybrid W4A16 All-Head) en RTX 4090, batch size 1, decodificacion greedy.
+- Latencia: no se reportan tiempos de primer token ni latencias por prompt en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Throughput (RTX 4090) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en RTX 4090 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseNova-Loop-9B-DFlash2-DREAL (este) | 967.264.768 en safetensors; base 9B | no disponible | 318,32 tok/s (híbrido W4A16) | Apache-2.0 | Hugging Face |
-| SenseNova-Loop-9B-DFlash2 (stock, K=7) | base 9B | no disponible | 272,90 tok/s (híbrido) / 110,46 tok/s (BF16) | no disponible | Hugging Face |
-| SenseNova-Loop-9B nativo BF16 | base 9B | no disponible | 32,99 tok/s (BF16) / 91,38 tok/s (híbrido) | no disponible | Hugging Face |
+| SenseNova-Loop-9B-DFlash2-DREAL (Hybrid W4A16 All-Head) | 967.264.768 segun Hub | no disponible | 318,32 tok/s, 8,08 GiB | Apache-2.0 | Hugging Face (75 descargas) |
+| SenseNova-Loop-9B-DFlash2 (stock K=7, Hybrid W4A16+FP8) | no disponible | no disponible | 272,90 tok/s, 8,99 GiB | Apache-2.0 (segun base) | Hugging Face |
+| SenseNova-Loop-9B (nativo BF16) | no disponible | no disponible | 32,99 tok/s, 19,22 GiB | Apache-2.0 (segun base) | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El runtime está optimizado y autotuneado para una única RTX 4090; el rendimiento en otras GPU no está verificado y podría degradarse notablemente.
-- El número de parámetros reportado en safetensors (967.264.768) no coincide con la denominación "9B" del modelo base; conviene verificar qué subconjunto de pesos contiene el archivo fusionado antes de asumir capacidades del modelo completo.
-- La decodificación especulativa puede introducir degradación de precisión: en BF16, la precisión global baja de 0,7500 (nativo) a 0,7292 con D-REAL, y ARC-Challenge cae de 0,5000 a 0,4375.
-- Las variantes cuantizadas muestran distinta precisión en ARC-Challenge (0,3750 en FP8 frente a 0,5000 en BF16 nativo), lo que puede afectar a tareas de razonamiento.
-- No se especifican los idiomas soportados ni la longitud de contexto; no se puede garantizar comportamiento multilingüe ni en secuencias largas.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas.
-- Aunque la licencia es Apache-2.0, el modelo base y el drafter original pueden tener condiciones adicionales; conviene revisar las licencias de sensenova/SenseNova-Loop-9B y DFlash2 antes de uso comercial.
-- El repositorio tiene pocas descargas (64) y ningún like, lo que sugiere validación comunitaria limitada.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval) ni evaluaciones independientes.
+- Discrepancia de parametros: los metadatos del Hub indican 967.264.768 parametros mientras el nombre del modelo indica 9B; la model card no aclara si el conteo corresponde solo al drafter o a otro subconjunto.
+- Longitud de contexto no documentada: no se puede asumir una ventana concreta para cargas de trabajo de contexto largo.
+- Idiomas soportados no documentados: no hay garantia de cobertura multilingue.
+- El runtime esta optimizado y validado exclusivamente para RTX 4090; el rendimiento en otras GPU (A100, H100, RTX 3090) no esta medido.
+- La tabla de autotuning `v55_autotune_table_rtx4090.json` es especifica de RTX 4090; en otras GPU el rendimiento puede degradarse.
+- Riesgo de alucinacion no cuantificado en la model card; la precision en ARC-Challenge es de 0,3750-0,5000 segun variante, lo que indica margen de mejora en razonamiento de sentido comun.
+- La cuantizacion W4A16 All-Head reduce la precision global de 0,7500 (BF16 nativo) a 0,8125 en el mejor caso reportado, pero las variantes FP8 bajan a 0,7500 y 0,7292 en algunos brazos.
+- El repositorio tiene 75 descargas y 0 likes: proyecto reciente sin validacion comunitaria extensa.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el drafter deben verificarse por separado para confirmar compatibilidad de licencias en produccion.
+- El contenido de la model card esta parcialmente truncado en la informacion proporcionada (la tabla de resultados held-out se corta en la fila "Hybri"), por lo que faltan datos de la variante Hybrid W4A16 All-Head en la tabla completa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oneiron-dev/SenseNova-Loop-9B-DFlash2-DREAL
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B-DFlash2
 - Modelo SenseNova-Loop-9B: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

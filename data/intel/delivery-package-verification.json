@@ -5,7 +5,7 @@
   "author": "Intel",
   "url": "https://huggingface.co/Intel/delivery-package-verification",
   "created_at": "2026-08-05T22:03:35.000Z",
-  "updated_at": "2026-11-19T16:06:58.000Z",
+  "updated_at": "2026-12-14T21:18:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 120,
+  "downloads_30d": 129,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

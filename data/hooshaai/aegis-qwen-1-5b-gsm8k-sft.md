@@ -2,68 +2,88 @@
 
 ## Resumen
 
-Este modelo es un adaptador LoRA publicado en Hugging Face por el usuario Hooshaai, diseñado como un ajuste fino (SFT) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. El identificador del repositorio, aegis-qwen-1.5b-gsm8k-sft, sugiere que ha sido entrenado específicamente para el conjunto de datos GSM8K (Grade School Math 8K), que contiene problemas de matemáticas de nivel escolar. Sin embargo, la model card del autor no proporciona ninguna descripción, detalles de entrenamiento ni resultados de evaluación, por lo que la información disponible es extremadamente limitada.
+Hooshaai/aegis-qwen-1.5b-gsm8k-sft es un adaptador LoRA de tipo PEFT entrenado mediante QLoRA/SFT sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Lo desarrolla el usuario Hooshaai con el objetivo de mejorar el razonamiento matematico estructurado en varios pasos, y se evalua junto al conjunto de datos Hooshaai/aegis-gsm8k-bench dentro del espacio Hooshaai/RL_AEGIS. El adaptador se publica bajo licencia MIT y esta orientado a generacion de texto conversacional en ingles.
 
-El modelo se publica como un adaptador PEFT (Parameter-Efficient Fine-Tuning) con pesos en formato safetensors, y está pensado para tareas de generación de texto conversacional. No se han registrado descargas ni "likes" en el momento de la consulta, y no hay licencia ni idiomas declarados. A pesar de su naturaleza aparentemente sencilla, este modelo carece de documentación sustancial, lo que impide validar su calidad o sus capacidades reales.
+El modelo hereda la arquitectura y la ventana de contexto del modelo base Qwen2.5-1.5B-Instruct, es decir, un transformer denso de aproximadamente 1.500 millones de parametros. El adaptador LoRA emplea lora_alpha 16 y lora_dropout 0.05, y se distribuye en formato safetensors compatible con la libreria peft. El repositorio ocupa aproximadamente 0,0 GB, lo que confirma que solo contiene los pesos del adaptador y no una copia completa del modelo base.
+
+La relevancia de esta ficha radica en que el propio autor declara el estado del modelo como experimental y sin evaluacion formal publicada. Es un ejemplo de adaptador de alineacion de bajo coste para tareas de razonamiento matematico, pero no debe tratarse como un modelo listo para produccion sin una validacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen/Qwen2.5-1.5B-Instruct (transformer decoder-only) |
-| Parametros totales | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (heredada de Qwen2.5-1.5B-Instruct); adaptador LoRA sobre el modelo base |
+| Parametros totales | Aproximadamente 1.500 millones en el modelo base; numero exacto de parametros del adaptador no disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el ejemplo de uso emplea bfloat16 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | MIT |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un adaptador LoRA (Low-Rank Adaptation) utilizando la librería PEFT 0.20.0, aplicado sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Esto significa que no se trata de un modelo completo, sino de un conjunto de pesos de bajo rango que se combinan con el modelo base para ajustar su comportamiento. La arquitectura subyacente es la de un transformer causal decoder-only, propia de la familia Qwen2.5.
+El adaptador se construye sobre Qwen/Qwen2.5-1.5B-Instruct, un transformer denso de la familia Qwen2.5. El entrenamiento se realizo mediante QLoRA/PEFT con ajuste supervisado (SFT) sobre el conjunto de datos Hooshaai/aegis-gsm8k-bench, orientado a razonamiento matematico estructurado en varios pasos. La configuracion del adaptador incluye lora_alpha 16, lora_dropout 0.05 e inference_mode activado, segun adapter_config.json.
 
-No se han publicado detalles sobre el procedimiento de entrenamiento: no se especifica el dataset exacto, el número de tokens de entrenamiento, la composición de los datos ni si se utilizaron técnicas como RLHF o DPO. El identificador del repositorio sugiere que se realizó un ajuste fino supervisado (SFT) en el dataset GSM8K, pero esta es una inferencia basada en el nombre y no está confirmada en la documentación.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. La model card menciona el espacio Hooshaai/RL_AEGIS como espacio de arquitectura y evaluacion, pero no detalla el procedimiento de alineacion. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-Las capacidades del modelo no están documentadas en la información disponible. Basándose en el modelo base y en el nombre del repositorio, se puede suponer que está orientado a la generación de texto conversacional y posiblemente al razonamiento matemático básico, pero no hay evidencia que lo confirme.
-
-- Generación de texto: El pipeline declarado es text-generation, lo que indica que el modelo puede generar texto en formato conversacional.
-- Razonamiento matemático: El nombre "gsm8k-sft" apunta a un entrenamiento en problemas de matemáticas de nivel escolar, aunque no hay resultados que lo respalden.
-- Soporte de tool calling / function calling: No disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: No disponible en la información proporcionada.
-- Capacidades multilingües: No disponible. Aunque el modelo base Qwen2.5 soporta varios idiomas, el adaptador no declara idiomas específicos.
-- Capacidades especiales (vision, audio, etc.): No disponible.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento matematico estructurado en varios pasos, objetivo principal del ajuste SFT sobre GSM8K.
+- Capacidad de seguir instrucciones y mantener conversaciones multi-turno, segun la etiqueta conversational del modelo base.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para este adaptador.
+- Soporte de agentes y razonamiento multi-paso general: no documentado especificamente para este adaptador.
+- Capacidades multilingues: la model card declara unicamente ingles.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-No se han documentado casos de uso específicos en la información proporcionada. La model card del autor no contiene descripción de usos previstos, aplicaciones ni escenarios de despliegue. Por tanto, no es posible enumerar casos de uso concretos y realistas para este modelo sin especular.
+- Prototipado de razonamiento matematico: el adaptador puede emplearse para experimentar con la resolucion de problemas aritmeticos de varios pasos sobre GSM8K, ya que el ajuste SFT se ha orientado especificamente a ese tipo de tareas.
+- Investigacion en alineacion de bajo coste: sirve como referencia para estudiar el efecto de un adaptador LoRA sobre un modelo base pequeno en tareas de razonamiento, dado que el autor publica el dataset y el espacio de evaluacion asociados.
+- Comparacion de tecnicas de SFT: al ser un adaptador PEFT con configuracion documentada (lora_alpha 16, lora_dropout 0.05), puede usarse como linea base en experimentos que comparen distintas configuraciones de LoRA.
+- Educacion y tutoria matematica asistida: en un entorno controlado y con validacion humana, el modelo puede generar explicaciones paso a paso de problemas aritmeticos en ingles.
+- Integracion en pipelines de investigacion con Transformers y PEFT: el ejemplo de uso de la model card permite cargar el adaptador sobre el modelo base en bfloat16 con device_map automatico, lo que facilita su incorporacion en cuadernos y scripts de evaluacion.
+- Evaluacion de robustez y alucinacion: al tratarse de un modelo experimental sin benchmark publicado, puede utilizarse para disenar pruebas de estres que midan la fiabilidad del razonamiento matematico antes de considerar usos mas serios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el estado del benchmark es "Experimental / Unbenchmarked" y que la puntuacion formal de evaluacion sobre un conjunto de validacion reproducible esta pendiente de publicacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: No disponible. Al ser un adaptador LoRA, se requiere el modelo base Qwen/Qwen2.5-1.5B-Instruct, pero no se han publicado cifras de consumo de memoria.
-- GPU recomendadas: No disponible.
-- Compatibilidad con GPU de consumo: No disponible. Dado el tamaño reducido del modelo base, es probable que pueda ejecutarse en GPUs de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: No disponible. No se especifica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros frameworks.
-- Latencia y throughput estimados: No disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Al tratarse de un adaptador sobre un modelo base de aproximadamente 1.500 millones de parametros, la inferencia en bfloat16 requiere cargar el modelo base completo; el adaptador anade una huella minima.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El ejemplo de la model card usa torch_dtype bfloat16 y device_map automatico, lo que permite ejecucion en GPU con memoria suficiente para el modelo base.
+- Cabe en GPU de consumo: no confirmado en la informacion proporcionada; depende de la cuantizacion aplicada al modelo base, que no se documenta.
+- Opciones de despliegue: la model card documenta el uso con Transformers y PEFT (PeftModel.from_pretrained). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la información disponible. El modelo es un adaptador LoRA para Qwen2.5-1.5B-Instruct, pero no hay datos de rendimiento ni especificaciones que permitan una comparación directa con otras alternativas.
+| Modelo | Parametros | Contexto | Licencia | Estado de evaluacion |
+|---|---|---|---|---|
+| Hooshaai/aegis-qwen-1.5b-gsm8k-sft | Aproximadamente 1.500 millones (base) + adaptador LoRA | No disponible | MIT | Experimental / sin benchmark publicado |
+| Qwen/Qwen2.5-1.5B-Instruct | Aproximadamente 1.500 millones | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Modelo base publicado por Qwen |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con otros adaptadores o modelos de razonamiento matematico de tamano similar.
 
 ## Limitaciones y advertencias
 
-- La model card del autor no incluye ninguna información sobre sesgos, riesgos o limitaciones, lo que impide evaluar la idoneidad del modelo para uso en producción.
-- Al ser un adaptador LoRA, el modelo no es autónomo y requiere el modelo base Qwen/Qwen2.5-1.5B-Instruct.
-- No se ha verificado el procedimiento de entrenamiento ni los datos utilizados, a pesar de que el nombre sugiere un ajuste en GSM8K.
-- No hay licencia declarada, lo que genera incertidumbre sobre su uso comercial.
-- El repositorio no tiene descargas ni "likes", lo que sugiere que no ha sido validado por la comunidad.
-- La ausencia de benchmarks y resultados de evaluación impide conocer su calidad real.
+- Estado experimental: la propia model card califica el adaptador como "Experimental / Unbenchmarked", sin puntuacion formal de evaluacion publicada.
+- Riesgo de alucinacion: al ser un ajuste SFT sobre un modelo de 1.500 millones de parametros, el riesgo de respuestas incorrectas en razonamiento matematico complejo es relevante y no ha sido cuantificado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de idioma: la model card declara unicamente ingles, por lo que el rendimiento en castellano no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no se documenta para el adaptador; depende del modelo base.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia que debe verificarse por separado.
+- Caveat de produccion: no se recomienda su despliegue en produccion sin una evaluacion independiente y reproducible sobre conjuntos de validacion propios.
+- Dependencia del modelo base: el adaptador no es autonomo; requiere cargar Qwen/Qwen2.5-1.5B-Instruct junto con los pesos LoRA.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Hooshaai/aegis-qwen-1.5b-gsm8k-sft
+- Modelo en Hugging Face: https://huggingface.co/Hooshaai/aegis-qwen-1.5b-gsm8k-sft
+- Dataset asociado: https://huggingface.co/datasets/Hooshaai/aegis-gsm8k-bench
+- Espacio de arquitectura y evaluacion: https://huggingface.co/spaces/Hooshaai/RL_AEGIS
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Politica de uso de IA citada en la model card: https://tahamajlesi.me/ai-policy/

@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Kumru-2B Turkish Autocomplete (GGUF) es un ajuste fino del modelo base `vngrs/Kumru-2B-Base`, un transformer de 2.375 millones de parametros con tokenizador BPE turco personalizado de 50.000 tokens. Lo desarrolla el usuario `ulanvamos` y esta orientado a una tarea muy concreta: autocompletado de siguiente palabra y multi-palabra en turco con baja latencia, pensado para integrarse a nivel de sistema en entradas de chat, correo formal y texto tecnico con mezcla turco-ingles.
+Kumru-2B Turkish Autocomplete (GGUF) es una colección de builds cuantizados en formato GGUF derivados del modelo base vngrs/Kumru-2B-Base, publicados por el usuario ulanvamos. El objetivo declarado es la autocompletación de siguiente palabra y multi-palabra en turco con baja latencia, cubriendo chat, correo formal, turco general y cambio de código técnico TR+EN. Los pesos se obtienen mediante Weight-Space Programming (WSP) y ajuste LoRA, con variantes adicionales podadas y destiladas.
 
-El modelo se distribuye unicamente en formato GGUF para `llama.cpp`, con dos cuantizaciones (Q8_0 y Q5_K_M), y esta publicado bajo licencia Apache-2.0. Su interes practico esta en que resuelve un nicho poco cubierto: prediccion de texto en turco lista para produccion en hardware de consumo, con un peso de tan solo 1,6-2,4 GB.
+El modelo está pensado para integrarse en aplicaciones de escritorio con inferencia local, en concreto la app Windows tr-autocomplete escrita en Rust, que combina un Tier-1 de morfología/N-gram turco, Kumru-2B WSP y un sistema Auto-RAG basado en Bilge-embedding-1B. La relevancia actual radica en que demuestra un flujo de compresión agresivo (pruning, destilación, imatrix calibrada en turco) que permite ejecutar un modelo de 2B parámetros en GPUs de consumo con 6 GB de VRAM.
 
-No se trata de un modelo conversacional generalista, sino de un especialista de autocompletado. La model card reporta una reduccion de perplejidad de validacion de 46486,30 a 23,18 tras dos epocas de entrenamiento LoRA, lo que indica que el ajuste transforma por completo el comportamiento del modelo base hacia la tarea objetivo.
+El repositorio ocupa 12,3 GB e incluye siete variantes GGUF con cuantizaciones Q4_K_M, IQ4_XS, Q5_K_M y Q8_0, con tamaños de archivo entre 1,05 GB y 2,35 GB. La licencia es Apache-2.0 y los idiomas soportados son turco e inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Kumru-2B), tokenizador BPE turco de 50K |
-| Parametros totales | 2.375.138.304 (2,37B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `-c 1024` |
-| Tipos de cuantizacion | Q8_0 (~2,4 GB) y Q5_K_M (~1,6 GB) |
-| Idiomas soportados | Turco (tr) e ingles (en), con mezcla de codigo TR+EN |
+| Arquitectura | Transformer decoder-only (base vngrs/Kumru-2B-Base, 18 capas; variante Mini-15L con 15 capas) |
+| Parámetros totales | 2,38B (18L) / 2,03B (Mini-15L podado) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa -c 512) |
+| Tipos de cuantización | Q4_K_M, IQ4_XS, Q5_K_M, Q8_0 (con imatrix calibrada en turco en las variantes WSP) |
+| Idiomas soportados | turco (tr), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (convertido con `llama-bpe`) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `vngrs/Kumru-2B-Base`, un transformer decoder-only de 2,37B parametros con tokenizador BPE turco propio de 50.000 tokens. Sobre esa base se aplico un ajuste fino con LoRA en BF16 de rango 32 y alpha 64 sobre todas las proyecciones lineales, con 33,9 millones de parametros entrenables. Los adaptadores se fusionaron de vuelta a BF16 y el resultado se convirtio a GGUF con el pre-tokenizador `llama-bpe`.
+El modelo parte de vngrs/Kumru-2B-Base, un transformer decoder-only de 18 capas y 2,38B parámetros. Sobre esa base se aplican dos técnicas: Weight-Space Programming (WSP), descrita como un ajuste en el espacio de pesos sin retropropagación (zero-backprop), y un ajuste LoRA sobre 116K muestras en turco. Las variantes WSP v3 emplean una imatrix calibrada específicamente en turco para mejorar la cuantización de las capas sensibles.
 
-El dataset de entrenamiento consta de 116.228 frases de entrenamiento y 2.372 de validacion, compuestas por Tatoeba turco (CC-BY 2.0), Leipzig Turkish News 2024 y Wikipedia 2021 (CC-BY 4.0), mas ejemplos curados de chat turco, correo formal y mezcla tecnica TR+EN. El entrenamiento se ejecuto durante dos epocas en una NVIDIA L4, y la perplejidad de validacion paso de 46486,30 (loss 10,7469) a 23,18 (loss 3,1434). No se menciona uso de RLHF ni DPO.
+La variante Mini-15L añade poda de 3 capas (de 18 a 15, quedando en 2,03B parámetros) y destilación, de modo que el modelo resultante, pese a ser más pequeño, supera al base 18L original en los benchmarks declarados. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Prediccion de siguiente palabra y multi-palabra en turco, optimizada para autocompletado de baja latencia.
-- Autocompletado en contextos de chat informal, correo formal y texto general en turco.
-- Manejo de mezcla de codigo turco-ingles en entradas tecnicas y de programacion.
-- Compatible con endpoints de `llama.cpp` (`llama-server`), lo que permite integrarlo como servicio HTTP local.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidad conversacional limitada: el ajuste esta orientado a continuacion de texto, no a dialogo multi-turno generalista.
+- Autocompletación de siguiente palabra y multi-palabra en turco, con modo de finalización orientado a texto corto.
+- Cobertura de registros: chat, correo formal, turco general y cambio de código técnico TR+EN.
+- Generación de texto general en turco e inglés (el tag conversational está presente en el repo).
+- Integración con llama.cpp y llama-server para inferencia local.
+- Uso como componente de un pipeline híbrido con morfología/N-gram y Auto-RAG en la app tr-autocomplete.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Autocompletado a nivel de sistema en escritorio: integrar el modelo detras de un servicio local `llama-server` y consultarlo en cada pulsacion de tecla para sugerir la siguiente palabra en cualquier aplicacion de texto en turco, aprovechando su tamano reducido y baja latencia.
-- Redaccion de correo formal en turco: sugerir continuaciones de frase en clientes de correo, ya que el dataset incluye ejemplos curados de correo formal turco.
-- Asistente de chat en turco: ofrecer sugerencias de respuesta o continuacion en aplicaciones de mensajeria, con la ventaja de que el modelo cabe en GPU de consumo.
-- Soporte a programadores turcos: autocompletar comentarios y texto tecnico con mezcla TR+EN, gracias a los ejemplos de code-switching del dataset.
-- Prototipado de teclados predictivos moviles o de accesibilidad: el modelo Q5_K_M de 1,6 GB puede ejecutarse en entornos con recursos limitados mediante `llama.cpp`.
-- Filtrado y normalizacion de texto turco en pipelines de datos: usar el modelo como predictor de continuidad para detectar frases truncadas o mal formadas en corpus turcos.
-- Experimentacion academica en modelado de lenguaje turco: base ligera y de licencia permisiva para estudiar tecnicas de ajuste fino y cuantizacion en un idioma de recursos medios.
+- Autocompletado de escritorio en Windows: el modelo se carga en llama.cpp dentro de la app tr-autocomplete y predice la siguiente palabra o frase en cualquier campo de texto del sistema, aprovechando su baja latencia (P50 de 49,88 ms en Q8_0 sobre RTX 4050 Laptop) para no interrumpir la escritura.
+- Redacción de correo formal en turco: la variante Q4_K_M con imatrix turca ofrece el mejor Top-1 (50,0%) en el holdout de 25 correos, por lo que es adecuada para sugerencias en clientes de correo con registro formal.
+- Asistencia en documentación técnica TR+EN: el modelo está entrenado para cambio de código entre turco e inglés, lo que permite autocompletar comentarios y cadenas en repositorios con documentación mixta.
+- Integración en IDE o editor de código para texto en turco: mediante llama-server expuesto en localhost:8080, un plugin puede consultar sugerencias sin salir del equipo del desarrollador.
+- Sistemas con VRAM limitada: la variante Mini-15L IQ4_XS (1,05 GB de archivo, 1.189 MiB de VRAM en RTX 4050 Laptop) permite desplegar autocompletado en portátiles con 6 GB de VRAM o menos.
+- Búsqueda y recuperación aumentada en local: combinado con Bilge-embedding-1B en el pipeline Auto-RAG de tr-autocomplete, el modelo puede generar sugerencias contextualizadas a partir de documentos personales del usuario sin enviar datos a la nube.
+- Evaluación de técnicas de compresión: el repo sirve como referencia reproducible de WSP, pruning y destilación sobre un modelo 2B, útil para investigadores que quieran comparar cuantizaciones con imatrix específica de idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es la perplejidad de validacion:
+Evaluación sobre 100 frases turcas no vistas (25 chat, 25 correo, 25 técnico TR+EN, 25 general):
 
-| Metrica | Antes del ajuste | Despues del ajuste (2 epocas) |
-|---|---|---|
-| Perplejidad de validacion | 46486,30 | 23,18 |
-| Loss de validacion | 10,7469 | 3,1434 |
+| Modelo | Parámetros / capas | Top-1 | Top-3 | Top-5 | MRR | Guard PPL |
+|---|---:|---:|---:|---:|---:|---:|
+| Kumru-2B-Base (baseline) | 2,38B / 18L | 44,0% | 62,0% | 67,0% | 0,524 | 24,00 |
+| Kumru-2B WSP (zero-backprop, 18L) | 2,38B / 18L | 50,0% | 69,0% | 75,0% | 0,597 | 25,29 |
+| Kumru-Mini-15L WSP (podado + destilado) | 2,03B / 15L | 47,0% | 64,0% | 73,0% | 0,570 | 26,32 |
+
+Huella en runtime (RTX 4050 Laptop, 6 GB VRAM):
+
+| Build | Tamaño de archivo | VRAM |
+|---|---:|---:|
+| 18L WSP Q4_K_M | 1,36 GB | 1.501 MiB |
+| Mini-15L WSP IQ4_XS | 1,05 GB | 1.189 MiB |
+| 18L Q8_0 | 2,35 GB | 2.465 MiB (P50 49,88 ms / P95 59,21 ms) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,4 GB para Q8_0 y 1,6 GB para Q5_K_M, mas overhead de contexto (el ejemplo usa `-c 1024`).
-- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM o mas; el entrenamiento se realizo en una NVIDIA L4, lo que sugiere que la inferencia es holgada en ese perfil.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas (por ejemplo, RTX 3060, RTX 4060, RTX 2060) para Q8_0; Q5_K_M cabe en perfiles de 4 GB.
-- Opciones de despliegue: `llama.cpp` mediante `llama-server` (documentado en la model card); compatible con otros frontends de `llama.cpp` como Ollama o `llama-cpp-python`, aunque no se documentan explicitamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la model card solo indica que esta optimizado para baja latencia.
+- VRAM estimada: entre 1.189 MiB (Mini-15L IQ4_XS) y 2.465 MiB (18L Q8_0) según la variante, medido en RTX 4050 Laptop con 6 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente para las variantes Q4_K_M e IQ4_XS; para Q8_0 se recomienda al menos 3 GB libres. No se han publicado mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: sí, en RTX 4050 Laptop (6 GB) y previsiblemente en cualquier GPU con 4 GB o más; no se especifican requisitos para GPUs integradas.
+- Opciones de despliegue: llama.cpp (llama-server con -ngl 99 -c 512), la app de escritorio tr-autocomplete (daemon.exe) y cualquier runtime compatible con GGUF.
+- Latencia y throughput: P50 de 49,88 ms y P95 de 59,21 ms para 18L Q8_0 en RTX 4050 Laptop; no se publican cifras para las demás variantes ni throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada para establecer una comparativa rigurosa. Como referencia estructural, el modelo se apoya en `vngrs/Kumru-2B-Base` (misma familia, 2,37B parametros, Apache-2.0), pero no se han publicado metricas comparativas frente a otras alternativas de autocompletado turco.
+| Modelo | Parámetros | Contexto | Top-1 (holdout turco) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Kumru-2B WSP 18L (este repo) | 2,38B | no disponible | 50,0% | Apache-2.0 | GGUF en HF |
+| Kumru-Mini-15L WSP | 2,03B | no disponible | 47,0% | Apache-2.0 | GGUF en HF |
+| vngrs/Kumru-2B-Base | 2,38B | no disponible | 44,0% | no disponible en la información | HF (base) |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Kumru-2B TR Autocomplete | 2,37B | no disponible | Apache-2.0 | GGUF |
-| Kumru-2B-Base | 2,37B | no disponible | Apache-2.0 | safetensors (base) |
-| Alternativas de autocompletado turco | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks frente a modelos de autocompletado de otros fabricantes en la información proporcionada, por lo que la comparativa se limita a las variantes del propio linaje Kumru.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en autocompletado: no esta disenado para dialogo general, razonamiento complejo ni generacion larga; su uso fuera de la tarea puede degradar la calidad.
-- Riesgo de alucinacion y continuaciones incoherentes en contextos alejados de los datos de entrenamiento (chat, correo, noticias, Wikipedia).
-- Cobertura limitada a turco e ingles; no se documenta soporte para otras lenguas.
-- Longitud de contexto no especificada en la model card; el ejemplo de despliegue limita a 1024 tokens, lo que restringe el contexto disponible en produccion.
-- Dataset de entrenamiento relativamente pequeno (116.228 frases), lo que puede limitar la generalizacion a dominios muy especificos.
-- Solo se distribuyen dos cuantizaciones GGUF; no hay pesos en safetensors del modelo ajustado en el repositorio.
-- Aunque la licencia es Apache-2.0, conviene verificar las licencias de los datasets de origen (Tatoeba CC-BY 2.0, Leipzig CC-BY 4.0) si se redistribuye el modelo en productos comerciales.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en produccion ni validacion externa.
+- El modelo está especializado en autocompletado en turco; su uso como modelo conversacional general no está validado en los benchmarks publicados.
+- Solo cubre turco e inglés; no hay soporte declarado para otras lenguas.
+- La longitud de contexto no está especificada y el ejemplo de uso limita la ventana a 512 tokens, lo que restringe tareas de contexto largo.
+- Los benchmarks se basan en un holdout de 100 frases, una muestra pequeña que puede no reflejar el rendimiento en dominios muy distintos.
+- La Guard PPL empeora ligeramente respecto al baseline (25,29 y 26,32 frente a 24,00), lo que sugiere una posible pérdida de fluidez en la distribución de referencia.
+- No hay información sobre sesgos, tasas de alucinación ni comportamiento en producción más allá de las métricas reportadas.
+- El recuento de parámetros está marcado como no verificado en los metadatos de Hugging Face.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base vngrs/Kumru-2B-Base, no disponible en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ulanvamos/kumru-2b-tr-autocomplete-gguf
+- Repositorio Hugging Face: https://huggingface.co/ulanvamos/kumru-2b-tr-autocomplete-gguf
 - Modelo base: https://huggingface.co/vngrs/Kumru-2B-Base
-- Tatoeba (dataset, CC-BY 2.0): https://tatoeba.org
-- Leipzig Corpora Collection (dataset, CC-BY 4.0): https://wortschatz.uni-leipzig.de/en/download
-- `llama.cpp` (runtime): https://github.com/ggml-org/llama.cpp
+- Aplicación de escritorio tr-autocomplete: https://github.com/ulanvamos/tr-autocomplete

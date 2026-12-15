@@ -2,50 +2,53 @@
 
 ## Resumen
 
-VoxNexus-MT-0.6B es un modelo de traducción automática neuronal de tipo encoder-decoder desarrollado por voxnexusai, afinado a partir del modelo base google/t5gemma-2-1b-1b. Con 630,9 millones de parámetros totales, está diseñado específicamente para traducción multilingüe entre 33 idiomas, incluyendo pares de bajos recursos como khmer, birmano, tamil, telugu, urdu o tagalo. Su tamaño compacto lo hace apto para despliegue en infraestructura modesta sin renunciar a una cobertura lingüística amplia.
+VoxNexus-MT-0.6B es un modelo de traduccion automatica neuronal de tipo encoder-decoder desarrollado por voxnexusai, afinado a partir del modelo base google/t5gemma-2-1b-1b. Con 630.869.760 parametros totales (aproximadamente 0,6B) y pesos en bf16, esta disenado especificamente para text2text-generation orientada a traduccion multilingue entre 30 idiomas, incluyendo espanol, ingles, aleman, frances, chino, arabe, hindi y vietnamita, entre otros.
 
-El modelo emplea la arquitectura T5Gemma 2, una variante encoder-decoder derivada de la familia Gemma 2 de Google, adaptada para tareas de generación texto-a-texto. Al tratarse de un fine-tune especializado en traducción, no está pensado como modelo de propósito general sino como motor de traducción dedicado, lo que permite obtener latencias bajas y un coste computacional contenido en pipelines de localización o atención al cliente multilingüe.
+El modelo resuelve el problema de la traduccion multilingue de alta calidad en un tamano compacto, lo que permite su despliegue en entornos con recursos limitados de GPU, algo relevante para equipos que necesitan traduccion en produccion sin depender de APIs externas ni de modelos de decenas de miles de millones de parametros. Su relevancia actual radica en la combinacion de una arquitectura T5Gemma2 moderna con un conjunto amplio de idiomas cubiertos y una licencia comunitaria propia (voxnexus-mt-community-1.0) que regula el uso.
 
-Su relevancia actual radica en la combinación de tres factores: licencia comunitaria propia (voxnexus-mt-community-1.0) que permite uso comercial bajo condiciones, acceso restringido con aceptación de términos, y un abanico de 33 idiomas que cubre tanto lenguas europeas mayoritarias como un número significativo de lenguas asiáticas y de Oriente Medio. El modelo fue publicado en noviembre de 2026 y actualizado en diciembre del mismo año, con 236 descargas registradas.
+El acceso al modelo esta restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones de uso antes de descargarlo. El repositorio ocupa 1,3 GB y se distribuye en formato safetensors compatible con la libreria transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5Gemma 2 (encoder-decoder, transformer) |
-| Parametros totales | 630.869.760 (≈0,6B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | T5Gemma2 (encoder-decoder, transformer) |
+| Parametros totales | 630.869.760 (~0,6B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bf16; se asume compatibilidad con cuantizacion estandar de transformers, pero no se documenta) |
-| Idiomas soportados | ar, bn, cs, de, en, es, fa, fr, gu, he, hi, id, it, ja, km, ko, mr, ms, my, nl, pl, pt, ru, ta, te, th, tl, tr, uk, ur, vi, zh (33 idiomas) |
-| Licencia | voxnexus-mt-community-1.0 |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | 30: ar, bn, cs, de, en, es, fa, fr, gu, he, hi, id, it, ja, km, ko, mr, ms, my, nl, pl, pt, ru, ta, te, th, tl, tr, uk, ur, vi, zh |
+| Licencia | voxnexus-mt-community-1.0 (licencia comunitaria propia; acceso restringido) |
 | Formato de pesos | safetensors (bf16) |
+| Modelo base | google/t5gemma-2-1b-1b |
+| Libreria | transformers |
+| Pipeline | translation |
+| Tamano del repositorio | 1,3 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en T5Gemma 2, una arquitectura encoder-decoder que combina el diseño T5 (encoder para codificar la secuencia fuente, decoder para generar la traducción) con los componentes y tokenizador de la familia Gemma 2. Esta configuración es especialmente adecuada para traducción automática, ya que separa explícitamente la comprensión del texto origen de la generación del texto destino, a diferencia de los modelos decoder-only que realizan ambas tareas en un único paso autorregresivo.
+VoxNexus-MT-0.6B emplea una arquitectura encoder-decoder de tipo T5Gemma2, heredada del modelo base google/t5gemma-2-1b-1b. La arquitectura T5Gemma2 combina el diseno encoder-decoder clasico de T5 con los bloques y tecnicas de atencion de la familia Gemma, lo que resulta adecuado para tareas de secuencia a secuencia como la traduccion automatica, donde el encoder codifica la frase fuente y el decoder genera la traduccion objetivo.
 
-El fine-tune parte de google/t5gemma-2-1b-1b, un modelo base de aproximadamente 1B de parámetros en su configuración original; el resultado final tiene 630,9M de parámetros, lo que sugiere una posible poda o una configuración reducida respecto al checkpoint base. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado convencional. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+El modelo ha sido afinado (finetune) sobre el checkpoint base google/t5gemma-2-1b-1b para especializarlo en traduccion multilingue entre los 30 idiomas listados. Los detalles concretos del proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO, tecnicas de alineacion) no estan disponibles en la informacion proporcionada. Tampoco se dispone de informacion sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal en este modelo concreto.
 
 ## Capacidades
 
-- Traducción automática texto-a-texto entre 33 idiomas, incluyendo pares directos e inversos.
-- Cobertura de lenguas de bajos recursos: khmer (km), birmano (my), tamil (ta), telugu (te), guyaratí (gu), maratí (mr), urdu (ur), tagalo (tl).
-- Soporte de lenguas europeas mayoritarias: español, francés, alemán, italiano, portugués, neerlandés, polaco, checo, ruso, ucraniano.
-- Soporte de lenguas de Oriente Medio y Asia meridional: árabe, persa, hebreo, hindi, bengalí, indonesio, malayo, tailandés, vietnamita, japonés, coreano, chino.
-- Generación texto-a-texto mediante pipeline `translation` de transformers.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe nativa limitada a traducción; no se especifican otras tareas generativas.
+- Traduccion automatica multilingue entre 30 idiomas, con espanol e ingles incluidos como idiomas principales.
+- Generacion de texto secuencia a secuencia (text2text-generation) orientada a tareas de traduccion.
+- Cobertura de idiomas de diversas familias: europeas (de, fr, it, nl, pl, pt, ru, uk, cs), asiaticas (zh, ja, ko, th, vi, id, ms, tl, my, km), de Oriente Medio y Asia del Sur (ar, fa, he, hi, bn, gu, mr, ta, te, ur).
+- Capacidad de traduccion bidireccional entre pares de idiomas soportados (segun el pipeline de translation declarado).
+- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Localización de productos digitales: traducción de cadenas de interfaz, documentación y textos de marketing entre los 33 idiomas soportados, con un modelo de 0,6B que puede ejecutarse en CPU o GPU modesta para volúmenes moderados.
-- Atención al cliente multilingüe: traducción en tiempo real de mensajes de usuarios en centros de soporte, aprovechando la cobertura de lenguas asiáticas y de Oriente Medio que a menudo quedan fuera de los modelos comerciales genéricos.
-- Traducción de contenido editorial y periodístico: procesamiento por lotes de artículos entre pares europeos (es, fr, de, it, pt, nl) y hacia lenguas de destino menos cubiertas, con la ventaja de un modelo dedicado que evita derivas generativas.
-- Subtitulado y transcripción multilingüe: integración en pipelines de vídeo para traducir subtítulos generados por ASR, especialmente útil en combinaciones como inglés→hindi, inglés→indonesio o inglés→vietnamita.
-- Investigación en traducción automática de bajos recursos: el modelo sirve como baseline afinado para experimentos con lenguas como khmer, birmano o telugu, donde los recursos abiertos son escasos.
-- Procesamiento de documentación legal o administrativa: traducción de contratos, formularios o comunicaciones oficiales entre pares de lenguas europeas, con la ventaja de un modelo pequeño que puede desplegarse on-premise para cumplir requisitos de soberanía de datos.
-- Enrutamiento y preprocesamiento en pipelines RAG multilingües: traducción de consultas de usuario a un idioma pivote (por ejemplo, inglés) antes de la recuperación, reduciendo la necesidad de índices vectoriales multilingües.
+- Traduccion de documentacion tecnica: el modelo puede traducir manuales, guias y documentacion de producto entre los 30 idiomas soportados, integrándose en pipelines de localizacion automatizados que procesan ficheros Markdown o HTML por lotes.
+- Atencion al cliente multilingue: puede traducir en tiempo real las consultas de usuarios en idiomas como arabe, hindi o vietnamita hacia espanol o ingles para que los agentes humanos las comprendan, y traducir las respuestas de vuelta.
+- Localizacion de interfaces de software: con 0,6B de parametros y pesos bf16, el modelo es lo bastante ligero para desplegarse en servidores modestos y traducir cadenas de interfaz de forma masiva sin coste por token de API.
+- Traduccion de contenido editorial y noticias: adecuado para traducir articulos y notas de prensa entre idiomas europeos y asiaticos, aprovechando la cobertura de 30 idiomas en un unico checkpoint.
+- Subtitulado y transcripcion traducida: puede emplearse como etapa de traduccion en pipelines de video, traduciendo transcripciones de un idioma a otro antes de la generacion de subtitulos.
+- Traduccion de correos y comunicaciones internas: en entornos corporativos multinacionales, el modelo puede traducir correos y mensajes de chat entre los idiomas del equipo, desplegado on-premise para evitar enviar datos sensibles a servicios externos.
+- Investigacion en traduccion automatica de bajos recursos: al cubrir idiomas como gujarati, marathi, tamil, telugu, jemer o birmano, sirve como punto de partida para experimentos de fine-tuning en pares de idiomas menos representados.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1,3 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, entre 2 y 3 GB para secuencias cortas.
-- En cuantización de 8 bits: alrededor de 0,7-1 GB de VRAM; en 4 bits: aproximadamente 0,4-0,6 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16 (RTX 3050, RTX 4060, T4). Para mayor throughput, A10G, L4 o A100.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4070, RTX 4090, así como en Apple Silicon mediante MPS.
-- Opciones de despliegue: transformers (librería nativa), vLLM (soporte de encoder-decoder limitado, verificar compatibilidad con T5Gemma 2), TGI, y potencialmente llama.cpp/Ollama si se generan conversiones GGUF (no documentadas por el autor).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU moderna, pero no hay cifras oficiales.
+- VRAM estimada para inferencia en bf16: aproximadamente 1,3-1,5 GB solo para los pesos (630,87M de parametros a 2 bytes por parametro), mas el overhead de activaciones y cache, lo que situa el consumo tipico en torno a 2-3 GB en funcion de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; modelos como NVIDIA RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo sin problemas, aunque las GPU de gama alta estaran infrautilizadas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3050 en adelante) e incluso en CPU con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada en el Hub); no se ha confirmado disponibilidad de pesos GGUF para llama.cpp u Ollama, ni soporte verificado en vLLM o TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoxNexus-MT-0.6B | 630,9M | no disponible | 33 | voxnexus-mt-community-1.0 (acceso restringido) | Hugging Face (gated) |
-| google/t5gemma-2-1b-1b (base) | ≈1B | no disponible | multilingüe (Gemma 2) | Gemma Terms of Use | Hugging Face (abierto) |
-| NLLB-200-distilled-600M (Meta) | 600M | 512 tokens | 200 | CC-BY-NC 4.0 (no comercial) | Hugging Face (abierto) |
-| M2M-100-418M (Meta) | 418M | 1024 tokens | 100 | MIT | Hugging Face (abierto) |
+| VoxNexus-MT-0.6B | 630,87M | no disponible | 30 | voxnexus-mt-community-1.0 (acceso restringido) | Hugging Face (gated) |
+| google/t5gemma-2-1b-1b (modelo base) | ~1B | no disponible | no disponible | segun licencia de Google (no disponible en detalle) | Hugging Face |
+| NLLB-200 (Meta) | 600M a 54B segun variante | no disponible | hasta 200 | CC-BY-NC 4.0 (no comercial) | Hugging Face |
+| M2M-100 (Meta) | 418M y 1,2B | no disponible | 100 | MIT | Hugging Face |
 
-La comparación con NLLB-200-distilled-600M es la más directa por tamaño y propósito: VoxNexus cubre menos idiomas (33 frente a 200) pero ofrece una licencia comunitaria que podría permitir uso comercial, mientras que NLLB está restringido a uso no comercial. Frente a M2M-100-418M, VoxNexus es algo mayor pero con cobertura lingüística mucho menor. No se dispone de datos de rendimiento comparativo (BLEU, chrF) para establecer una comparación cuantitativa.
+La comparativa se limita a modelos de traduccion multilingue de tamano similar; los datos de contexto y rendimiento de los modelos alternativos no se han verificado en la informacion proporcionada, por lo que deben confirmarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo requiere aceptar las condiciones de uso en Hugging Face antes de descargarlo; no es de acceso libre inmediato.
-- Licencia no estándar: voxnexus-mt-community-1.0 no es una licencia de código abierto reconocida (no es Apache, MIT ni CC); es imprescindible revisar los términos antes de uso comercial, redistribución o despliegue en producción.
-- Idiomas no documentados en detalle: aunque se listan 33 idiomas, no se especifica la calidad por par de traducción ni el volumen de datos de entrenamiento para cada uno; los pares de bajos recursos pueden tener un rendimiento notablemente inferior.
-- Sin benchmarks publicados: no hay métricas objetivas (BLEU, chrF, COMET) que permitan evaluar la calidad de traducción antes de desplegar; se recomienda una evaluación propia con corpus representativos.
-- Riesgo de alucinación y deriva: como todo modelo generativo, puede producir traducciones plausibles pero incorrectas, especialmente en frases largas, terminología especializada o idiomas con pocos datos.
-- Contexto no documentado: se desconoce la longitud máxima de secuencia soportada, lo que limita la planificación para documentos largos.
-- Sesgos: no se documentan sesgos conocidos, pero al derivar de Gemma 2 puede heredar sesgos culturales y de género presentes en los datos del modelo base.
-- Modelo especializado: no es apto para tareas de generación general, razonamiento, código o agentes; su uso debe limitarse a traducción.
-- Fecha de creación futura (2026): la información de la model card debe verificarse directamente en Hugging Face por si hubiera actualizaciones posteriores.
+- Acceso restringido: el modelo es gated en Hugging Face y requiere aceptar condiciones antes de su descarga; esto puede bloquear automatizaciones de CI/CD que no gestionen tokens de acceso.
+- Licencia comunitaria propia (voxnexus-mt-community-1.0): las condiciones exactas de uso comercial no estan detalladas en la informacion disponible y deben revisarse antes de desplegar en produccion.
+- Riesgo de alucinacion en traduccion: como todo modelo generativo secuencia a secuencia, puede producir traducciones fluidas pero incorrectas en terminos de contenido, especialmente en idiomas de bajos recursos o textos tecnicos muy especializados.
+- Cobertura desigual entre idiomas: aunque se declaran 30 idiomas, la calidad puede variar significativamente entre pares de idiomas mayoritarios (en, es, de, fr, zh) y minoritarios (km, my, gu, te); no se han publicado evaluaciones por par de idiomas.
+- Longitud de contexto no documentada: se desconoce la ventana maxima soportada, lo que limita el diseno de pipelines que traduzcan documentos largos sin segmentacion previa.
+- No se documentan capacidades de tool calling ni agentes, por lo que no es adecuado para flujos que requieran razonamiento multi-paso o integracion con herramientas.
+- Sesgos: no se ha publicado informacion sobre sesgos de genero, culturales o dialectales en los datos de entrenamiento.
+- Ausencia de benchmarks publicados: no hay datos objetivos de calidad (BLEU, COMET, etc.) que permitan validar el rendimiento frente a alternativas como NLLB o M2M-100.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B
+- Hugging Face: https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B
 - Modelo base: https://huggingface.co/google/t5gemma-2-1b-1b
-- Paper de referencia citado en tags: arxiv:2612.13263 (no verificable en la información proporcionada)
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- Documentación de T5Gemma: no disponible en la información proporcionada
+- Referencia arXiv declarada en los tags: arxiv:2612.13263 (no verificada en la informacion proporcionada)

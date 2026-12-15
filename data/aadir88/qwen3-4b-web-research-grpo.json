@@ -5,7 +5,7 @@
   "author": "Aadir88",
   "url": "https://huggingface.co/Aadir88/qwen3-4b-web-research-grpo",
   "created_at": "2026-12-13T09:46:05.000Z",
-  "updated_at": "2026-12-13T22:06:59.000Z",
+  "updated_at": "2026-12-14T06:18:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

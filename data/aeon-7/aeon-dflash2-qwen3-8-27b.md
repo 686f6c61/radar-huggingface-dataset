@@ -2,103 +2,99 @@
 
 ## Resumen
 
-AEON DFlash2-Qwen3.8-27B es un modelo borrador (draft model) para decodificación especulativa, desarrollado por AEON-7 y afinado a partir de `z-lab/Qwen3.8-27B-DFlash2` (espejo de `incoai/Qwen3.8-27B-DFlash2`, Apache-2.0), que a su vez se construye sobre la técnica DFlash 2 de Inco AI y z-lab. No es un modelo de chat autónomo: su función es proponer hasta nueve tokens en una sola pasada paralela para que el modelo objetivo de 27B los verifique, acepte los que coinciden y descarte el resto mediante muestreo por rechazo. El resultado es una aceleración de la inferencia sin alterar la distribución de salida del modelo objetivo.
+AEON DFlash 2 para Qwen3.8-27B es un *drafter* de decodificacion especulativa (speculative decoding) desarrollado por AEON-7, afinado a partir de `z-lab/Qwen3.8-27B-DFlash2` (espejo de `incoai/Qwen3.8-27B-DFlash2`, Apache-2.0) para acelerar la inferencia del modelo objetivo `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED`. No es un modelo de chat autonomo: se ejecuta junto al modelo objetivo, propone hasta nueve tokens en una sola pasada paralela y el modelo de 27B los verifica, aceptando los que coinciden.
 
-El modelo está especializado en el serving real del target `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED`, por lo que su utilidad está ligada a ese par drafter-target concreto. Se distribuye en dos precisiones: un paquete NVFP4 W4A16 (pesos MLP de 4 bits, activaciones de 16 bits, 1,93 GB) para NVIDIA Blackwell con vLLM, y pesos BF16 (3,85 GB) en la carpeta `bf16/` para el resto de arquitecturas y motores. El repositorio ocupa 11,6 GB y el checkpoint en safetensors declara 1.255.937.280 parámetros, coherente con un drafter ligero y no con el modelo de 27B del nombre.
-
-La relevancia actual reside en que la decodificación especulativa se ha convertido en la palanca principal para reducir latencia en despliegues de LLM de gran tamaño, y este modelo aporta métricas concretas sobre hardware de borde para centros de datos (DGX Spark, GB10, Blackwell): +21,1 % de tokens por segundo frente al drafter estándar a temperatura 0,6 y 3,24× frente a decodificación plana con un usuario, según mediciones del autor con la etapa de entrenamiento anterior (lk3). El acceso está restringido (gated) y la versión publicada se etiqueta como early access.
+La relevancia actual reside en que reduce la latencia de generacion sin sacrificar la distribucion de salida del modelo objetivo (la verificacion por *rejection sampling* mantiene la correccion por construccion). El repositorio distribuye dos precisiones: un empaquetado NVFP4 W4A16 (1,93 GB) para NVIDIA Blackwell con vLLM, y pesos BF16 (3,85 GB) en la carpeta `bf16/` para el resto de arquitecturas y motores. El acceso es *gated* manual y la licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador (draft model) para decodificación especulativa, basado en DFlash 2 con drafting paralelo por bloques (block-diffusion); fine-tune de `z-lab/Qwen3.8-27B-DFlash2` |
-| Parametros totales | 1.255.937.280 (según safetensors del repo) |
-| Parametros activos | no disponible (no es un MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A16 (4 bits en pesos MLP, 16 bits en activaciones) para Blackwell; BF16 en la carpeta `bf16/`; tag `8-bit` y `modelopt_mixed` en metadatos |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (con obligación de conservar LICENSE y NOTICE y acreditar a AEON-7 y z-lab / Inco AI) |
-| Formato de pesos | safetensors (NVFP4 W4A16 en la raíz del repo; BF16 en `bf16/`) |
+| Arquitectura | Transformer drafter de decodificacion especulativa (DFlash 2, block-diffusion), hasta 9 tokens por pasada paralela |
+| Parametros totales | No disponible (el recuento del Hub no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 W4A16 (4 bits en MLP, activaciones de 16 bits) y BF16 |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (NVFP4 W4A16 en la raiz; BF16 en `bf16/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificación especulativa construido sobre DFlash 2, la técnica de Inco AI y z-lab que genera propuestas de tokens en paralelo mediante un esquema de difusión por bloques: en lugar de proponer un token por paso autorregresivo, el borrador emite hasta nueve tokens en una sola pasada y el modelo objetivo de 27B los verifica todos a la vez, aceptando el prefijo correcto y aplicando muestreo por rechazo para el resto. Esta verificación hace que el proceso sea sin pérdida por construcción, ya que cada token aceptado ha sido validado por el target. El checkpoint es un fine-tune de `z-lab/Qwen3.8-27B-DFlash2` orientado a cómo se sirve realmente el target `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED`, no un entrenamiento desde cero.
+El modelo es un drafter de decodificacion especulativa basado en DFlash 2 (Inco AI y z-lab), con un esquema de *block-diffusion* que genera hasta nueve tokens candidatos en una unica pasada paralela. El modelo objetivo de 27B verifica esos candidatos simultaneamente mediante *rejection sampling*, de modo que la correccion de la salida respecto al objetivo se mantiene por construccion. El drafter fue afinado sobre `z-lab/Qwen3.8-27B-DFlash2` con el objetivo de adaptarlo a como se sirve realmente el modelo `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED`.
 
-Los detalles de composición del dataset de entrenamiento, número de tokens y uso de RLHF o DPO no están disponibles en la información proporcionada. El autor sí documenta el proceso de selección de checkpoint: la versión v1.0 se actualizó en las primeras horas desde el paso 690 al paso 753 (etapa lk4) siguiendo la regla de desempate de la release, con una aceptación offline idéntica (+0,70 % frente a lk3 y +4,87 % frente al z-lab estándar). La innovación destacable es el empaquetado NVFP4 W4A16 específico para Blackwell, que reduce el borrador a 1,93 GB y lo hace desplegable junto al target en una única DGX Spark.
+No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. La version v1.0 (lk4) se publico el 2026-10-05 y los pesos se actualizaron en las primeras horas del lanzamiento del paso 690 al paso 753. El autor reporta que lk4 acepta un +0,7 % mas de tokens redactados que lk3 en modo offline (IC 95 %: [+0,47, +1,00]) y un +4,87 % frente al drafter stock de z-lab en BF16.
 
 ## Capacidades
 
-- Generación de tokens candidatos para decodificación especulativa: propone hasta nueve tokens por pasada paralela para verificación por el modelo objetivo.
-- Aceleración de inferencia sin pérdida: el muestreo por rechazo garantiza que la distribución de salida final es la del target.
-- Compatibilidad con vLLM en NVIDIA Blackwell (GB10, DGX Spark) mediante el paquete NVFP4 W4A16.
-- Compatibilidad con otras arquitecturas y motores mediante los pesos BF16 de la carpeta `bf16/`.
-- Integración con `transformers` (librería declarada) y con Text Generation Inference según los tags del repo.
-- No soporta tool calling, agentes, visión, audio ni modo thinking de forma nativa: es un componente de infraestructura de inferencia, no un modelo conversacional.
-- Capacidades multilingües: no disponibles como dato explícito; heredadas del target Qwen3.8-27B en la medida en que el drafter acierte sus propuestas.
+- Generacion de borradores de tokens para decodificacion especulativa: propone hasta nueve tokens por pasada paralela que el modelo objetivo verifica.
+- Verificacion sin perdida por construccion: el objetivo decide cada token final mediante *rejection sampling*.
+- Integracion con vLLM para el empaquetado NVFP4 W4A16 en NVIDIA Blackwell (DGX Spark, GB10).
+- Compatibilidad con motores y arquitecturas distintas de Blackwell mediante los pesos BF16 de `bf16/`.
+- Soporte de `transformers` y `text-generation-inference` (tags del repositorio).
+- No es un modelo de chat autonomo: no genera respuestas por si solo ni soporta tool calling, agentes ni razonamiento multi-paso de forma independiente.
+- Capacidad multilingue limitada al ingles (`en`).
 
 ## Casos de uso
 
-- Serving de baja latencia del target de 27B en una DGX Spark: el drafter se despliega junto a `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` en vLLM y reduce el tiempo por token en cargas de un solo usuario, con 32,7 tok/s frente a 10,1 tok/s de decodificación plana a temperatura 0,6 según el autor.
-- Atención al cliente automatizada sobre el modelo objetivo: al acelerar la generación multi-turno, disminuye el tiempo hasta el primer token completo y el coste por conversación en despliegues con muchos usuarios concurrentes (217 tok/s agregados a 16 usuarios en una sola DGX Spark).
-- Generación de código asistida en IDE o CI: el target produce el código y el drafter acelera la emisión de secuencias largas, donde la decodificación especulativa rinde mejor por el mayor número de tokens aceptados por pasada.
-- Despliegue en infraestructura de borde con Blackwell: el paquete NVFP4 de 1,93 GB permite mantener drafter y target en memoria de una GB10 sin renunciar a throughput, algo inviable con un borrador en BF16 de mayor huella.
-- Evaluación comparativa de pipelines de decodificación especulativa: sirve como referencia para medir aceptación offline y tok/s frente al drafter estándar de z-lab en distintas temperaturas de muestreo.
-- Investigación sobre block-diffusion aplicada a drafting: el checkpoint permite reproducir los experimentos de DFlash 2 y estudiar el efecto de la temperatura (T=0,6 frente a T=1,0) en la tasa de aceptación.
-- Sustitución del drafter estándar en un stack vLLM ya existente: al ser un fine-tune del mismo modelo base, la integración requiere cambiar únicamente la ruta del borrador en la configuración de decodificación especulativa.
+- Aceleracion de inferencia en produccion con vLLM sobre NVIDIA Blackwell: desplegar el drafter NVFP4 junto al objetivo de 27B para reducir la latencia por token en servicios de generacion de texto, aprovechando que el empaquetado W4A16 ocupa 1,93 GB.
+- Servicio de chat interactivo de un solo usuario: el autor reporta 32,7 tok/s frente a 10,1 tok/s de decodificacion plana a T=0,6 (medicion no emparejada), lo que mejora la percepcion de fluidez en respuestas largas.
+- Atencion a clientes con multiples usuarios concurrentes: el autor reporta 217 tok/s de salida total con 16 usuarios concurrentes en una DGX Spark, frente a 181 del drafter stock y 112 sin especulacion.
+- Generacion de codigo asistida de baja latencia: al acelerar la decodificacion sin alterar la distribucion del objetivo, es adecuado para autocompletado y generacion de codigo donde importa el tiempo hasta el primer token y el throughput.
+- Evaluacion y benchmarking de tecnicas de decodificacion especulativa: sirve como referencia reproducible para comparar aceptacion offline y ganancias de velocidad frente a DFlash 2 stock.
+- Despliegue en entornos no Blackwell: usar los pesos BF16 de `bf16/` (3,85 GB) en motores compatibles con `transformers` o TGI cuando no se dispone de GPU Blackwell con soporte NVFP4.
+- Investigacion sobre *block-diffusion* aplicada a drafting: el modelo permite estudiar tasas de aceptacion por categoria y temperatura (T=0,6 y T=1,0) con datos publicados por el autor.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos con la etapa lk3 (anterior a la release lk4) en una NVIDIA DGX Spark con el target NVFP4 mixto, salvo donde se indique:
+Datos reportados por el autor (medidos con lk3, la etapa de entrenamiento anterior; lk4 acepta +0,7 % mas tokens redactados en offline):
 
-| Metrica | AEON DFlash2 | z-lab DFlash2 (stock) | Decodificacion plana |
+| Metrica | AEON DFlash 2 | DFlash 2 stock (z-lab) | Decodificacion plana |
 |---|---|---|---|
-| tok/s a T=0,6, 1 usuario | 32,7 | ~27,0 (+21,1 % para AEON) | 10,1 |
-| tok/s a T=1,0, 1 usuario | no disponible en valor absoluto (+34,6 % frente a stock) | referencia | no disponible |
-| tok/s agregados a 16 usuarios | 217 | 181 | 112 |
-| Aceptacion offline (lk4 vs referencia) | +4,87 % frente a stock BF16 [+4,38, +5,51] | referencia | no aplica |
-| Categorias de benchmark con mejora | 18 / 18 | no aplica | no aplica |
+| Tok/s a T=0,6, 1 usuario | +21,1 % sobre stock [+19,6, +22,5] | referencia | 10,1 tok/s |
+| Tok/s a T=1,0, 1 usuario | +34,6 % sobre stock [+31,5, +37,7] | referencia | no disponible |
+| Tok/s a T=0,6, 1 usuario (absoluto) | 32,7 tok/s | no disponible | 10,1 tok/s (3,24x mas lento) |
+| Tok/s totales, 16 usuarios concurrentes | 217 tok/s | 181 tok/s | 112 tok/s |
+| Aceptacion offline (lk4 vs stock BF16) | +4,87 % | referencia | no aplica |
 
-No se han publicado resultados en benchmarks de calidad tipo MMLU, HumanEval o GSM8K, lo que es coherente con la naturaleza del modelo: al ser un drafter verificado por el target, no produce respuestas propias que evaluar. El autor advierte que las comparaciones frente a decodificación plana no están emparejadas (537 prompts para AEON a T=0,6 frente a 72 para la línea base sin especulación) y que la comprobación de precisión estuvo limitada por topes de 512 tokens en la línea base.
+Notas: las cifras absolutas se midieron en una unica NVIDIA DGX Spark con el objetivo `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED`. Los multiplos frente a decodificacion plana son no emparejados (537 prompts con especulacion a T=0,6 frente a 72 sin especulacion). No hay resultados de MMLU, HumanEval ni GSM8K porque el modelo no es un generador autonomo.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 1,93 GB en NVFP4 W4A16; 3,85 GB en BF16.
-- VRAM total del sistema: debe sumarse la del target de 27B, que en el build NVFP4 mixto de AEON-7 está pensado para caber junto al drafter en una DGX Spark (GB10, memoria unificada).
-- GPU recomendadas: NVIDIA Blackwell (GB10, DGX Spark) para el paquete NVFP4 con vLLM; cualquier GPU con soporte BF16 para los pesos de `bf16/`.
-- GPU de consumo: no hay datos publicados sobre RTX 4090 u otras consumer; el drafter BF16 de 3,85 GB cabría en VRAM de consumo, pero el target de 27B condiciona el requisito real.
-- Opciones de despliegue: vLLM (ruta principal en Blackwell), `transformers` y Text Generation Inference según los tags del repo; no se mencionan llama.cpp ni Ollama.
-- Latencia y throughput: 32,7 tok/s con un usuario a T=0,6 y 217 tok/s agregados con 16 usuarios en una DGX Spark, medidos con lk3; se espera igual o ligeramente superior con lk4 (+0,7 % de tokens aceptados offline).
+- VRAM del drafter: 1,93 GB en NVFP4 W4A16 (Blackwell) y 3,85 GB en BF16.
+- VRAM total: debe sumarse la del modelo objetivo de 27B, no incluida en estas cifras.
+- GPU recomendadas: NVIDIA Blackwell (DGX Spark, GB10) para el empaquetado NVFP4 con vLLM; cualquier arquitectura con soporte BF16 para la carpeta `bf16/`.
+- GPU de consumo: no hay datos especificos; el drafter BF16 de 3,85 GB podria caber en GPUs de consumo, pero el objetivo de 27B condiciona el requisito real.
+- Motores de despliegue: vLLM (NVFP4 en Blackwell), `transformers` y text-generation-inference (BF16).
+- Latencia y throughput: 32,7 tok/s a T=0,6 con 1 usuario y 217 tok/s totales con 16 usuarios concurrentes en una DGX Spark (mediciones lk3).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+| Modelo | Tipo | Precision / tamano | Rendimiento | Licencia | Acceso |
 |---|---|---|---|---|---|
-| AEON-7/AEON-DFlash2-Qwen3.8-27B | 1.255.937.280 | no disponible | +21,1 % tok/s a T=0,6 y +34,6 % a T=1,0 frente a stock (lk3) | Apache-2.0 | Gated, early access |
-| z-lab/Qwen3.8-27B-DFlash2 | no disponible | no disponible | referencia base | Apache-2.0 | Público |
-| incoai/Qwen3.8-27B-DFlash2 | no disponible | no disponible | espejo del anterior | Apache-2.0 | Público |
-| Decodificación plana (sin drafter) | no aplica | no aplica | 10,1 tok/s a T=0,6, 1 usuario | no aplica | no aplica |
+| AEON-7/AEON-DFlash2-Qwen3.8-27B | Drafter especulativo | NVFP4 1,93 GB / BF16 3,85 GB | +21,1 % a T=0,6 y +34,6 % a T=1,0 sobre stock (lk3) | Apache-2.0 | Gated manual |
+| z-lab/Qwen3.8-27B-DFlash2 (incoai) | Drafter especulativo | BF16 | Referencia stock | Apache-2.0 | Abierto |
+| Decodificacion plana sin drafter | Sin especulacion | Depende del objetivo | 10,1 tok/s a T=0,6, 1 usuario; 112 tok/s a 16 usuarios | No aplica | No aplica |
 
-No se dispone de datos sobre otros drafters de la competencia (por ejemplo, variantes EAGLE o Medusa) en la información proporcionada.
+No se dispone de datos de otros drafters comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el target `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` para producir salidas; usarlo solo no genera respuestas válidas.
-- Las cifras de velocidad publicadas corresponden a la etapa lk3, no a los pesos lk4 de la release; el autor aún no ha publicado el benchmark completo por categoría y concurrencia de lk4.
-- Las comparaciones frente a decodificación plana no están emparejadas y la comprobación de precisión está limitada por topes de 512 tokens en la línea base, según reconoce el propio autor.
-- Acceso restringido (gated): la descarga requiere solicitud aprobada; los suscriptores de LotusMake obtienen aprobación automática con la palabra de acceso, el resto pasa revisión manual.
-- Estado early access, proporcionado tal cual y sin garantía; los pesos se actualizaron a las pocas horas del lanzamiento (paso 690 a 753), por lo que conviene verificar el sha256.
-- Licencia Apache-2.0 con obligación adicional de conservar LICENSE y NOTICE y acreditar a AEON-7 y z-lab / Inco AI al redistribuir el modelo o trabajos derivados.
-- El paquete NVFP4 está atado a NVIDIA Blackwell; en otras arquitecturas hay que usar BF16, con el doble de huella de memoria.
-- Idiomas soportados y longitud de contexto no documentados; la cobertura lingüística efectiva depende del target.
-- Riesgo de alucinación y sesgos: no aplica directamente al drafter, pero se hereda del modelo objetivo en la salida final.
+- No es un modelo autonomo: requiere el modelo objetivo `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` (o compatible) para funcionar; no genera respuestas por si solo.
+- Acceso restringido: descarga *gated* con revision manual; los suscriptores de LotusMake obtienen aprobacion automatica con la palabra de acceso comunitaria.
+- Version temprana: v1.0 es un lanzamiento *early access* proporcionado tal cual, sin garantia; los pesos se actualizaron el mismo dia del lanzamiento (paso 690 a 753).
+- Mediciones incompletas: las cifras de velocidad servida corresponden a lk3, no a lk4; el benchmark completo por categoria y concurrencia esta pendiente.
+- Comparaciones no emparejadas: los multiplos frente a decodificacion plana usan tamanos de muestra distintos (537 frente a 72 prompts) y el autor advierte que su comprobacion de precision esta dominada por limites de 512 tokens en la linea base.
+- Idioma: solo ingles (`en`).
+- Licencia: Apache-2.0, pero el autor exige conservar los archivos LICENSE y NOTICE y dar credito a AEON-7 y a z-lab / Inco AI al compartir el modelo o derivados.
+- Sin datos publicados de sesgos, alucinacion o contexto maximo; al ser un drafter, el riesgo de alucinacion depende del modelo objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AEON-7/AEON-DFlash2-Qwen3.8-27B
+- Hugging Face: https://huggingface.co/AEON-7/AEON-DFlash2-Qwen3.8-27B
 - Modelo base: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Espejo del base en Inco AI: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Target para el que fue entrenado: https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED
+- Espejo del base: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Objetivo asociado: https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED
 - Blog de DFlash 2 (Inco AI): https://inco.ai/blog/dflash2/
-- Comunidad AEON FORGE en LotusMake: https://lotusmake.com/c/aeon-forge
-- Soporte y suscripción: https://lotusmake.com/support
+- LotusMake (soporte y acceso): https://lotusmake.com/c/aeon-forge
+- Suscripcion LotusMake: https://lotusmake.com/support

@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Spotify installer - error code: 24 - The Spotify Community",
+      "url": "https://community.spotify.com/t5/Desktop-Windows/Spotify-installer-error-code-24/td-p/4618069",
+      "snippet": "Nov 27, 2018 · Now, as mentioned, every time Spotify is running, it will download the update again, so this Update folder needs to be …"
+    }
+  ]
 }

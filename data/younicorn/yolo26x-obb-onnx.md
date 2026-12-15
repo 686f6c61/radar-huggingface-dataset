@@ -2,92 +2,93 @@
 
 ## Resumen
 
-yolo26x-obb-ONNX es un paquete de grafos ONNX derivados del modelo Ultralytics yolo26x-obb, un detector de objetos orientados (oriented bounding boxes, OBB) pensado para imagenes aereas y de satelite. El repositorio lo publica el usuario Younicorn e incluye tres variantes de precision (fp16, yd-q8mf16 y yd-q8xf16) en formato ONNX con pesos externos, cargables directamente desde cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js). El modelo base pesa 116 MB en fp16 y las versiones cuantizadas bajan hasta 61 MB, con una fidelidad respecto al grafo float32 de referencia de entre el 99,44 % y el 100 %.
+Younicorn/yolo26x-obb-ONNX es un repositorio de grafos ONNX derivados del modelo YOLO26x-OBB (deteccion de objetos con cajas delimitadoras orientadas, "oriented bounding boxes") publicado por Ultralytics. El autor, Younicorn, no entrena un modelo nuevo: exporta el checkpoint oficial `yolo26x-obb.pt` a formato ONNX en dos precisiones (fp16 y fp32) para que cualquier runtime de ONNX Runtime pueda cargarlo directamente desde Python, C++, C#, transformers.js, WebGPU o WASM.
 
-La relevancia de esta publicacion es practica: no introduce un modelo nuevo, sino que empaqueta en un unico repositorio todas las precisiones de un detector OBB de la familia YOLO26 para su despliegue en produccion sobre ONNX Runtime, con mediciones de velocidad y VRAM sobre una RTX 4070 Ti. El interes esta en la portabilidad (GPU, CPU, WebAssembly, WebGPU) y en el esquema de cuantizacion propietario "Youni Dynamic", que reduce el peso entre un 44 % y un 47 % manteniendo una similitud coseno casi identica a la del modelo en float32.
+El interes practico del repositorio es la portabilidad: ofrece pesos cuantizados/optimizados con fidelidad verificada frente al grafo float32 de referencia, junto con mediciones de velocidad y memoria en hardware concreto (NVIDIA RTX 4070 Ti de 12 GB e Intel i7-8700K con ONNX Runtime 1.29). El repositorio ocupa 0,5 GB e incluye los pesos externos (`*.onnx_data`) junto a cada grafo.
 
-Se trata, por tanto, de un artefacto de despliegue mas que de un modelo entrenado desde cero: no hay informacion publica sobre el dataset de entrenamiento, el numero de parametros ni la longitud de contexto, y la licencia AGPL-3.0 hereda las restricciones del modelo Ultralytics original.
+Al tratarse de una exportacion de un modelo de vision por computador, no es un modelo de lenguaje: no tiene parametros de transformer generativo, ni ventana de contexto, ni capacidades multilingues. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es escasa y se limita a lo declarado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (detector de objetos orientados, familia YOLO26 de Ultralytics) |
+| Arquitectura | YOLO26x-OBB (detector de objetos con cajas orientadas); grafo exportado a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp16, yd-q8mf16 (8,4 bits de media), yd-q8xf16 (9,0 bits de media) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Tipos de cuantizacion | fp16 (float16) y fp32 (float32) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base yolo26x-obb ni sobre su proceso de entrenamiento: la model card no detalla el numero de capas, el backbone, el dataset ni el numero de tokens o imagenes utilizadas. Lo unico documentado es la tarea: deteccion de objetos con cajas orientadas (aerial-obb), lo que implica prediccion de cajas rotadas en lugar de rectangulos alineados a los ejes, habitual en imagenes aereas donde los objetos aparecen en cualquier orientacion.
+El repositorio contiene grafos ONNX exportados del checkpoint oficial `yolo26x-obb.pt` de Ultralytics, un detector de objetos de la familia YOLO con soporte para cajas delimitadoras orientadas (OBB), adecuado para objetos rotados en imagen aerea o satelital. La model card no detalla la arquitectura interna (backbone, neck, cabeza), el numero de parametros ni la composicion del dataset de entrenamiento; solo indica que los grafos son exportaciones del `.pt` oficial y que se publican en dos precisiones: `fp16` (pesos y computo en float16) y `fp32` (pesos y computo en float32, referencia).
 
-La innovacion tecnica de esta publicacion es el esquema de cuantizacion "Youni Dynamic", que produce grafos de 8,4 y 9,0 bits de media con computo en float16. Segun las mediciones del autor sobre una RTX 4070 Ti con ONNX Runtime 1.29, la variante yd-q8mf16 alcanza una fidelidad del 99,44 % respecto al grafo float32 y la yd-q8xf16 el 100,00 %, con velocidades de 35,9 y 36,1 items/s frente a los 36,0 items/s del fp16. El autor indica que las variantes que perdian calidad fueron descartadas y que los grafos float32 de referencia no se publican.
+No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de ajuste por preferencias, algo esperable en un modelo de vision. Tampoco se describen innovaciones tecnicas propias del exportador mas alla de la conversion a ONNX y la verificacion de fidelidad mediante similitud coseno de las salidas frente al grafo float32 sobre entradas reales.
 
 ## Capacidades
 
-- Deteccion de objetos con cajas orientadas (OBB) en imagenes, orientada a escenarios aereos y de satelite.
-- Inferencia en GPU, CPU y WebAssembly mediante ONNX Runtime; soporte de WebGPU en las variantes cuantizadas cuando ningun MatMul opera a 8 bits.
-- Carga directa desde Python, C++, C# y transformers.js.
-- Tres niveles de precision intercambiables segun el compromiso entre tamano, VRAM y fidelidad.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues.
+- Deteccion de objetos con cajas delimitadoras orientadas (OBB) sobre imagenes.
+- Inferencia en GPU (CUDA), CPU, WebGPU y WASM a traves de ONNX Runtime.
+- Carga directa desde multiples lenguajes y entornos: Python, C++, C#, transformers.js.
+- Dos precisiones seleccionables: fp16 (menor huella y mayor velocidad) y fp32 (referencia de fidelidad).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues, al no ser un modelo de lenguaje.
+- No se declaran capacidades de vision-lenguaje (VLM), audio ni modo "thinking".
 
 ## Casos de uso
 
-- Deteccion de vehiculos y embarcaciones en imagenes de satelite: el modelo predice cajas orientadas, adecuadas para objetos alargados en cualquier angulo, y las variantes cuantizadas permiten desplegarlo en servidores con poca VRAM.
-- Inspeccion de infraestructuras con drones: procesamiento de fotogramas aereos en tiempo casi real (36 items/s en una RTX 4070 Ti) para localizar grietas, paneles solares o torres de telecomunicaciones.
-- Analisis de imagenes de teledeteccion en el navegador: la variante yd-q8mf16 (61 MB) puede ejecutarse via WebAssembly o WebGPU en aplicaciones web sin backend dedicado.
-- Monitorizacion agricola: conteo y localizacion de cultivos o maquinaria en ortomosaicos aereos, con la variante fp16 como referencia de maxima fidelidad.
-- Despliegue en dispositivos de borde con CPU: las variantes cuantizadas reducen el peso a 61-65 MB y permiten inferencia en CPU dentro de ONNX Runtime, util para estaciones remotas sin GPU.
-- Integracion en pipelines de C# o C++: el formato ONNX con pesos externos se carga directamente en aplicaciones de escritorio o servicios industriales sin dependencias de Python.
-- Prototipado rapido en transformers.js: la variante cuantizada permite validar un detector OBB en una demo web antes de pasar a produccion.
+- Deteccion de objetos rotados en imagenes aereas o satelitales: el modelo esta especializado en OBB, por lo que encaja en tareas de teledeteccion donde los objetos (barcos, aviones, vehiculos) aparecen con orientaciones arbitrarias y las cajas axis-aligned son insuficientes.
+- Despliegue en navegador mediante WebGPU o WASM: al publicarse como ONNX, puede ejecutarse en el cliente sin backend Python, util para demos o herramientas de inspeccion visual en web.
+- Integracion en pipelines C++ o C#: la disponibilidad de grafos ONNX con pesos externos permite incrustar la inferencia en aplicaciones de escritorio o sistemas embebidos con ONNX Runtime.
+- Procesado por lotes en servidor con CUDA: la variante fp16 alcanza 34,8 imagenes/s en una RTX 4070 Ti segun la model card, adecuada para flujos de analisis de imagenes a escala moderada.
+- Prototipado rapido de aplicaciones de vision: el par fp16/fp32 permite comparar fidelidad y rendimiento antes de fijar una precision en produccion.
+- Validacion de fidelidad en entornos sin PyTorch: al incluirse el grafo fp32 de referencia, se puede verificar que una implementacion ONNX reproduce las salidas esperadas.
+- Inferencia en CPU para entornos sin GPU: la model card indica que fp16 y fp32 pueden ejecutarse en CPU, aunque las metricas de velocidad publicadas corresponden a GPU.
 
 ## Benchmarks y rendimiento
 
-Las unicas metricas publicadas son las del autor sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29:
+La model card proporciona mediciones de fidelidad, velocidad y memoria en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). No se publican resultados de benchmarks estandar (COCO mAP, etc.) en la informacion disponible.
 
-| Precision | Tamano | Calidad (fidelidad a float32) | Velocidad | VRAM |
-|---|---|---|---|---|
-| fp16 | 116 MB | 100,00 % | 36,0 items/s | 531 MB |
-| yd-q8mf16 | 61 MB | 99,44 % | 35,9 items/s | 461 MB |
-| yd-q8xf16 | 65 MB | 100,00 % | 36,1 items/s | 465 MB |
+| Precision | Tamano | Ejecucion | Calidad (fidelidad) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 116 MB | GPU, CPU, WebGPU, WASM | 100,00 % frente a float32 (vision aerial-obb) | 34,8 imagenes/s (GPU) | 529 MB |
+| fp32 | 231 MB | GPU, CPU, WebGPU, WASM | referencia (float32) | 34,6 imagenes/s (GPU) | 827 MB |
 
-No se han publicado resultados de benchmarks estandar (mAP, precisión/recall por clase) en la informacion disponible.
+Notas de la model card: la memoria corresponde a lo que ocupa el proceso con carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime consumen mas. El tamano indicado es el que carga un programa (un decodificador fusionado o su par dividido, no ambos). Las celdas vacias de velocidad o memoria no se midieron en las condiciones propias de esa precision. Las variantes que perdian calidad o no aportaban nada fueron eliminadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 531 MB en fp16, 461 MB en yd-q8mf16 y 465 MB en yd-q8xf16, segun mediciones del autor.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; el autor valido sobre una RTX 4070 Ti. Por tamano, cabe en GTX 1650, RTX 3050, RTX 4060 y superiores.
-- Cabe holgadamente en GPU de consumo: el grafo completo ocupa menos de 0,6 GB de VRAM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebAssembly), transformers.js y WebGPU en las variantes cuantizadas.
-- Latencia y throughput: aproximadamente 36 items/s en una RTX 4070 Ti con ONNX Runtime 1.29 y CUDA, practicamente identico entre las tres precisiones.
-- En CPU el rendimiento no esta documentado; las variantes cuantizadas estan marcadas como compatibles con CPU y wasm.
+- VRAM estimada: 529 MB en fp16 y 827 MB en fp32 segun las mediciones de la model card (carga ligera en RTX 4070 Ti).
+- GPU recomendadas: la model card solo reporta pruebas en NVIDIA RTX 4070 Ti (12 GB); no se indican recomendaciones para A100, H100 u otras GPU.
+- Caben en GPU de consumo: si, con amplio margen; el consumo medido (529-827 MB) esta muy por debajo de los 12 GB de la RTX 4070 Ti.
+- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU y WASM (CUDA para GPU, CPU para las precisiones destinadas a CPU).
+- Latencia y throughput: 34,8 imagenes/s (fp16, GPU) y 34,6 imagenes/s (fp32, GPU) en RTX 4070 Ti con ONNX Runtime 1.29; no se publican cifras de latencia por imagen ni throughput en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yolo26x-obb-ONNX | no disponible | no aplica | 36 items/s en RTX 4070 Ti; fidelidad 99,44-100 % a float32 | AGPL-3.0 | Hugging Face (ONNX) |
-| yolo26x-obb.pt (Ultralytics) | no disponible | no aplica | no disponible | AGPL-3.0 | GitHub Ultralytics assets |
-| Otras variantes YOLO-OBB de Ultralytics | no disponible | no aplica | no disponible | AGPL-3.0 | GitHub Ultralytics assets |
+No se dispone en la informacion proporcionada de datos sobre modelos comparables (otros exportadores ONNX de YOLO26x-OBB, versiones de Ultralytics en otros formatos o detectores OBB alternativos). Por tanto, la comparativa se limita a las dos precisiones del propio repositorio:
 
-No se dispone de datos publicados de otros detectores OBB comparables en la informacion proporcionada.
+| Variante | Tamano | Velocidad (GPU) | Memoria | Fidelidad |
+|---|---|---|---|---|
+| fp16 | 116 MB | 34,8 img/s | 529 MB | 100,00 % frente a float32 |
+| fp32 | 231 MB | 34,6 img/s | 827 MB | referencia |
+
+Comparativa con modelos de terceros: no disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 es copyleft fuerte: el uso comercial en un servicio en red obliga a liberar el codigo fuente del servicio; conviene revisarlo antes de integrarlo en produccion.
-- Es un artefacto de despliegue, no un modelo entrenado: no hay garantias ni documentacion sobre el dataset, los sesgos o el dominio de aplicacion mas alla de "aerial-obb".
-- La fidelidad declarada se mide como similitud coseno frente al grafo float32, no como mAP; una fidelidad del 99,44 % no equivale a una caida de precision del 0,56 % en deteccion.
-- Las metricas de velocidad y VRAM provienen de una unica GPU (RTX 4070 Ti) y una unica version de ONNX Runtime (1.29); el rendimiento en otros hardware puede diferir.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la comparacion de fidelidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- Riesgo de alucinacion no aplica (modelo de vision); el riesgo principal es la deteccion de falsos positivos en dominios distintos al aereo.
-- No se documentan limitaciones de idioma porque el modelo no procesa texto.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso en productos propietarios o servicios en red requiere evaluacion legal, ya que la AGPL exige liberar el codigo fuente en determinados escenarios de uso en red.
+- Es una exportacion de un modelo de Ultralytics; los derechos y obligaciones derivan del checkpoint original `yolo26x-obb.pt`, tambien bajo AGPL-3.0 segun la model card.
+- No es un modelo de lenguaje: no admite prompts de texto, razonamiento, tool calling ni conversacion; cualquier expectativa en ese sentido es erronea.
+- No se publican datos de sesgos, dominios de entrenamiento ni rendimiento en benchmarks estandar (mAP, etc.); la unica metrica de calidad es la fidelidad frente al grafo float32, que no mide precision de deteccion.
+- Las mediciones de velocidad y memoria corresponden a un hardware y una version concretos de ONNX Runtime (1.29); en otros entornos pueden variar.
+- El repositorio ocupa 0,5 GB e incluye pesos externos (`*.onnx_data`) que deben acompanar al grafo; cargar solo el `.onnx` sin los datos fallara.
+- No se indica compatibilidad con versiones antiguas de ONNX Runtime ni con aceleradores distintos de CUDA/CPU/WebGPU/WASM.
+- Riesgo de alucinacion: no aplica en el sentido de modelos generativos, pero si existe riesgo de falsos positivos y falsos negativos propios de cualquier detector de objetos, no cuantificado en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Younicorn/yolo26x-obb-ONNX
-- Pesos originales Ultralytics: https://github.com/ultralytics/assets/releases/latest/download/yolo26x-obb.pt
+- Checkpoint original (Ultralytics): https://github.com/ultralytics/assets/releases/latest/download/yolo26x-obb.pt
+- Repositorio de assets de Ultralytics: https://github.com/ultralytics/assets

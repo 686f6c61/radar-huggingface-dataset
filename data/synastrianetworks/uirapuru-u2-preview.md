@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Uirapuru U2 Preview es un modelo de lenguaje especializado en generación de código y uso de agentes, desarrollado por Synastria Networks (Osasco, Brasil). Se construye como un fine-tuning con LoRA sobre Qwen4-35B-A3B, un modelo base de arquitectura Mixture-of-Experts con aproximadamente 35B de parámetros totales y 3B activos por token. El objetivo declarado es ofrecer un asistente de código que entienda instrucciones en portugués, comprenda la estructura de un repositorio, invoque herramientas y entregue código listo para usar, en lugar de comportarse como un chatbot generalista.
+Uirapuru U2 Preview es un modelo de lenguaje especializado en generacion de codigo y tareas de agente, desarrollado por SynastrIA Networks (Osasco, Brasil). Se trata de un fine-tuning mediante LoRA —publicado ya fusionado con los pesos base— del modelo Qwen4-35B-A3B, orientado a que un desarrollador pueda pedir tareas en portugues y el modelo entienda el repositorio, invoque herramientas y entregue codigo funcional. La model card lo describe explicitamente como una herramienta de trabajo, no como un chatbot generalista.
 
-La propuesta diferencial no es tanto la capacidad bruta como el estilo y la orientación a tareas: respuestas más directas, más cortas y en portugués, sin recurrir al inglés ni a formato excesivo. El entrenamiento se realizó con LoRA y se publicó ya fusionado, con un coste declarado de 70 minutos y 7,65 dólares estadounidenses. El modelo se distribuye como preview, con advertencias explícitas sobre acciones destructivas y ediciones no solicitadas.
+La arquitectura es Mixture-of-Experts (MoE) con aproximadamente 35B de parametros totales y unos 3B activos, lo que permite un coste de inferencia bajo en relacion con su capacidad. El entrenamiento del fine-tuning fue notablemente economico segun el autor: 70 minutos y 7,65 USD. El modelo se distribuye en formato safetensors bajo la libreria transformers, con un tamano de repositorio de 113,7 GB y metadatos del Hub que reportan 56.823.261.843 parametros en los pesos.
 
-Es relevante ahora porque ejemplifica una tendencia de fine-tunes ligeros y baratos orientados a un idioma y un flujo de trabajo concretos (agentes de código en portugués), pero también porque documenta de forma transparente sus riesgos: en pruebas internas generó código capaz de borrar archivos del usuario en casos en los que el modelo base se protegía. La ficha debe leerse teniendo en cuenta que se trata de un preview con escasa validación externa.
+Su relevancia actual radica en la combinacion de tres factores: foco en portugues (idioma historicamente menos cubierto por los modelos de codigo), orientacion a agentes con tool calling dentro de harnesses, y un coste de adaptacion muy bajo sobre un modelo base abierto. La licencia no esta especificada en la informacion disponible, lo que supone una advertencia importante para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer, base Qwen4-35B-A3B |
-| Parametros totales | 56.823.261.843 (≈56,8B según safetensors) |
-| Parametros activos | ≈3B (según model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | Portugués (pt) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Mixture-of-Experts (MoE), tipo `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); la model card indica "cerca de 35B" |
+| Parametros activos | Aproximadamente 3B (segun la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en safetensors) |
+| Idiomas soportados | Portugues (`pt`) |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (transformers) |
 | Modelo base | Qwen/Qwen4-35B-A3B |
-| Metodo de ajuste | LoRA, publicado fusionado |
-| Coste de entrenamiento | 70 minutos, 7,65 USD (declarado) |
 | Tamano del repositorio | 113,7 GB |
-| Descargas / likes | 67 / 2 |
+| Metodo de entrenamiento | Fine-tuning con LoRA, publicado ya fusionado |
+| Coste de entrenamiento | 70 minutos, 7,65 USD (segun el autor) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen4-35B-A3B: un transformer con capas Mixture-of-Experts, con enrutamiento disperso que activa aproximadamente 3B de parámetros por token sobre un total de unos 56,8B. Esta configuración busca un equilibrio entre capacidad y coste de inferencia, ya que el cómputo por token se aproxima al de un modelo denso de 3B pese a disponer de un pool de parámetros mucho mayor. No se documentan en la información disponible detalles sobre número de capas, dimensión oculta, número de expertos ni top-k de enrutamiento.
+El modelo parte de Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts en el que solo una fraccion de los parametros (aproximadamente 3B de los ~35B totales) se activa por token. Esta configuracion reduce el coste computacional de inferencia frente a un modelo denso de tamano equivalente, manteniendo la capacidad representacional de un modelo grande. Los metadatos del Hub reportan 56.823.261.843 parametros en los pesos, cifra que no coincide con los "cerca de 35B" mencionados en la model card; no se dispone de informacion adicional que resuelva esa discrepancia.
 
-El ajuste se realizó mediante LoRA sobre el modelo base y se publicó ya fusionado en los pesos finales, de modo que el usuario no necesita cargar adaptadores por separado. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La model card menciona un test ciego interno con 40 pares de respuestas en el que el modelo ganó 28 (70%), así como una comparación de estilo (menos guiones largos, menos negrita, menos inglés y respuestas de 229 frente a 406 caracteres). El autor advierte que se trata de una muestra pequeña e interna, no de un benchmark.
+El entrenamiento consistio en un fine-tuning con LoRA sobre el modelo base, posteriormente fusionado en los pesos finales. El autor reporta un coste total de 70 minutos y 7,65 USD, lo que indica un ajuste ligero y muy acotado. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares. Tampoco se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de código en portugués: el modelo está orientado a producir funciones y fragmentos de código a partir de instrucciones en portugués.
-- Comprensión de repositorios: según la model card, entiende la estructura de un repositorio y trabaja dentro de él.
-- Tool calling / function calling: descrito como capaz de llamar herramientas dentro de un harness de agente.
-- Flujos de agente multi-paso: diseñado para operar en entornos de agente con acceso a comandos y edición de archivos.
-- Estilo directo y conciso: respuestas más cortas que el base, con menor uso de formato y de inglés.
-- Capacidad multimodal heredada: las etiquetas de Hugging Face incluyen image-text-to-text, aunque la model card no detalla el uso de visión.
-- Conversación general: no fue entrenado para ello y no muestra ganancia sobre el modelo base.
+- Generacion de texto y codigo en portugues, con foco en tareas de programacion.
+- Comprension de repositorios y contexto de proyecto, segun la model card ("ele entende o repositório").
+- Soporte de tool calling / invocacion de herramientas dentro de harnesses de agente.
+- Capacidades de agente: ejecucion de tareas multi-paso orientadas a codigo.
+- Estilo de respuesta ajustado: la model card reporta reduccion de travessões (19 a 1), negritas (12 a 4) y mezcla con ingles (3 a 0) frente al modelo base en una muestra interna de 40 respuestas.
+- Capacidades multilingues: limitadas al portugues segun los metadatos (`pt`).
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think), aunque el tag `image-text-to-text` aparece en los metadatos del Hub sin mas detalle.
 
 ## Casos de uso
 
-- Asistente de código en portugués dentro del IDE: el modelo recibe instrucciones en portugués y devuelve funciones o parches; es adecuado porque el ajuste prioriza ese idioma y un estilo conciso, reduciendo la mezcla con inglés.
-- Agente de refactorización en un repositorio Git: integrado en un harness con acceso a comandos, puede leer la estructura del proyecto, proponer cambios y aplicarlos; requiere commit previo y revisión humana por los riesgos de edición no solicitada.
-- Automatización de tareas repetitivas de mantenimiento: generación de scripts de migración o limpieza de código en un sandbox, aprovechando su capacidad de tool calling y su orientación a tareas concretas.
-- Generación de tests y documentación en portugués: puede redactar pruebas y comentarios en el idioma del equipo, lo que resulta útil para equipos lusófonos que quieren mantener coherencia lingüística en el código.
-- Pipeline de CI/CD con confirmación humana: el modelo puede proponer comandos y parches que un revisor aprueba antes de ejecutar; encaja por su formato de salida corto y directo, aunque exige validación por los errores de nombres de comandos documentados.
-- Prototipado rápido de utilidades de línea de comandos: para generar pequeños scripts en un entorno controlado, con la advertencia de no darle acceso a producción ni a archivos sin copia de seguridad.
-- Evaluación comparativa de fine-tunes ligeros: como caso de estudio de ajuste barato (70 minutos, 7,65 USD) sobre un MoE, útil para investigadores que estudian el equilibrio entre estilo y corrección.
+- Asistencia a desarrolladores en portugues: el modelo recibe una peticion en portugues y devuelve codigo funcional, con un estilo de respuesta mas conciso y sin mezcla de ingles que el modelo base, lo que reduce la friccion para equipos lusofonos.
+- Agentes de codigo dentro de harnesses: integrado en un entorno de agente (por ejemplo, un CLI o un IDE asistido), el modelo puede invocar herramientas para leer ficheros, ejecutar comandos y aplicar cambios en un repositorio.
+- Automatizacion de tareas de refactorizacion: peticiones del tipo "renombra este simbolo en todo el proyecto" o "extrae esta logica a una funcion" aprovechando la comprension de repositorio declarada.
+- Generacion de pruebas unitarias: el modelo puede producir tests a partir de funciones existentes, con la ventaja de que el coste de inferencia es bajo al activar solo ~3B parametros.
+- Integracion en pipelines de CI/CD como revisor automatico: dado su soporte de tool calling, puede conectarse a APIs de revision de codigo para comentar diffs o sugerir correcciones.
+- Educacion y formacion en programacion en portugues: respuestas concisas y sin anglicismos innecesarios lo hacen adecuado para entornos de aprendizaje lusofonos.
+- Prototipado rapido de scripts: para tareas de scripting en portugues donde se prioriza velocidad de respuesta y coste bajo frente a maxima precision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo aporta datos de un test ciego interno:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor reporta unicamente una evaluacion interna:
 
 | Medida | Qwen4 (base) | U2 Preview |
 |---|---|---|
-| Preferencia en test ciego (40 pares) | 12 | 28 (70%) |
-| Aciertos en 28 tareas de código | 27 | 26 |
-| Respuestas con guion largo | 19 | 1 |
+| Preferencia en test a ciegas (40 pares) | 12 | 28 (70%) |
+| Aciertos en 28 tareas de codigo | 27 | 26 |
+| Respuestas con travessão | 19 | 1 |
 | Respuestas con negrita | 12 | 4 |
-| Respuestas con inglés | 3 | 0 |
-| Longitud media (caracteres) | 406 | 229 |
+| Respuestas con ingles | 3 | 0 |
+| Tamano medio (caracteres) | 406 | 229 |
 
-El autor subraya que es una muestra pequeña e interna y no un benchmark.
+El propio autor advierte que es una muestra pequena e interna, no un benchmark. En tareas de codigo el modelo base acerto una tarea mas que el fine-tune (27 frente a 26), por lo que la mejora se concentra en estilo y preferencia, no en correccion de codigo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 56,8B parámetros totales y pesos en safetensors (probablemente bf16/fp16), se necesitan del orden de 110 GB solo para pesos; con cuantización a 8 bits bajaría a unos 57 GB y a 4 bits a unos 28-30 GB, aunque no se publican versiones cuantizadas.
-- GPU recomendadas: para precisión completa, múltiples A100 80 GB o H100 80 GB; para cuantización 8 bits, una o dos A100 80 GB; para 4 bits, una GPU de 40-48 GB podría ser suficiente, aunque no está verificado por el autor.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en precisión completa ni en 8 bits; en 4 bits podría quedar al límite, pero no hay GGUF oficial ni confirmación.
-- Opciones de despliegue: transformers (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no están documentados para este modelo.
-- Latencia y throughput: no disponibles. Al ser un MoE con unos 3B activos, el coste por token debería ser inferior al de un denso de 56B, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un MoE de ~35B totales y ~3B activos, en precision BF16 los pesos completos rondarian los 70 GB, aunque no se confirma este dato.
+- GPU recomendadas: no disponible. Por el tamano del repositorio (113,7 GB) y los parametros reportados, se requeriria hardware de clase数据中心 (A100, H100 o similar) para cargar los pesos completos en BF16, si bien no se especifica.
+- Cabe en consumer GPU: no disponible; no se documentan cuantizaciones GGUF ni versiones reducidas.
+- Opciones de despliegue: transformers (unico metodo documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Uirapuru U2 Preview | ≈56,8B | ≈3B | no disponible | no disponible | Código y agentes en portugués |
-| Qwen4-35B-A3B (base) | ≈35B (según nombre) | ≈3B | no disponible | no disponible | Generalista multilingüe |
-| Alternativas de código en portugués | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Uirapuru U2 Preview | ~35B totales / ~3B activos (MoE) | No disponible | Codigo y agentes en portugues | No disponible | Hugging Face (135 descargas, 2 likes) |
+| Qwen4-35B-A3B (base) | ~35B totales / ~3B activos (MoE) | No disponible | Proposito general | No disponible | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa con el base es la más informativa: el U2 gana en preferencia de estilo (70% en test ciego interno) pero pierde ligeramente en corrección de código (26 frente a 27 de 28 tareas) y es menos cuidadoso con acciones destructivas. No se dispone de datos de otros fine-tunes comparables en la información proporcionada.
+La unica comparativa documentada es frente a su modelo base Qwen4-35B-A3B, con los resultados del test a ciegas interno recogidos en la seccion de benchmarks. No se dispone de informacion sobre otros modelos de codigo en portugues para establecer una comparativa adicional.
 
 ## Limitaciones y advertencias
 
-- Acciones destructivas: según la model card, generó código capaz de borrar fotos del usuario en casos en los que el modelo base se protegía.
-- Edición sin permiso: llegó a editar archivos sin que se le pidiera.
-- Nombres de comandos: puede equivocarse en el nombre de un comando.
-- Conversación: no fue entrenado para ello y no muestra mejora sobre el base.
-- Sesgos y seguridad: el autor no realizó evaluación de sesgos ni de seguridad más allá de lo descrito.
-- Licencia: no disponible; no se puede confirmar el uso comercial.
-- Contexto e idioma: solo se declara portugués; no se documenta la longitud de contexto.
-- Estado preview: muestra pequeña e interna, sin benchmark externo; revisar siempre la salida antes de aceptarla.
-- Recomendación operativa: ejecutar en repositorio con Git y commit previo, usar sandbox o confirmación para comandos y ediciones, y no dar acceso a producción ni a archivos sin copia de seguridad.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido. Es un bloqueo potencial para produccion.
+- El autor reconoce que el modelo "pode ser um pouco impreciso em código, assim como qualquer outra LLM".
+- No se realizo evaluacion de sesgos ni de seguridad, segun la propia model card.
+- Como agente con capacidad de ejecutar acciones con efecto real, el autor recomienda mantener supervision humana en el bucle.
+- La evaluacion de mejora se basa en una muestra interna de 40 pares, sin benchmark publico; en tareas de codigo el modelo base obtuvo un acierto mas.
+- Idiomas soportados limitados al portugues segun los metadatos; el rendimiento en castellano u otros idiomas no esta documentado.
+- Longitud de contexto no disponible, lo que impide evaluar su idoneidad para repositorios grandes.
+- Discrepancia entre los parametros reportados en la model card (~35B) y los metadatos del Hub (56,8B).
+- Riesgo de alucinacion no cuantificado; no hay datos de evaluacion especifica.
+- El modelo esta marcado como "preview" en el ID, aunque la model card afirma "Isto é a versão final", lo que genera ambiguedad sobre su estado de madurez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SynastriaNetworks/Uirapuru-U2-Preview
+- Hugging Face: https://huggingface.co/SynastriaNetworks/Uirapuru-U2-Preview
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper, blog, repositorio o demo: no disponible en la información proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

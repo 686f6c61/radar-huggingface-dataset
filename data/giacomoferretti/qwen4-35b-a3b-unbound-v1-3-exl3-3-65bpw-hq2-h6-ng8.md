@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound v1.3 es un ajuste fino (finetune) del modelo Qwen4-35B-A3B de Alibaba, desarrollado por nokeep labs y distribuido en el repositorio de giacomoferretti en formato EXL3. Se trata de un modelo de arquitectura MoE (mezcla de expertos) con 35.000 millones de parametros totales y unos 3.000 millones activos por token, que conserva las capacidades multimodales y la ventana de contexto nativa de hasta 1 millon de tokens del modelo base. El objetivo declarado del ajuste es eliminar los rechazos en temas creativos y politicos, reducir las fugas de chino simplificado en respuestas en otros idiomas y reforzar el uso de herramientas en entornos agenticos.
+Qwen4-35B-A3B-Unbound-v1.3-EXL3-3.65bpw-hq2-h6-ng8 es una cuantización EXL3 de 3,65 bits por peso (bpw) del modelo nokeepai/Qwen4-35B-A3B-Unbound v1.3, un ajuste fino sin censura del Qwen4-35B-A3B de Qwen. El modelo subyacente es un MoE de 35B de parámetros totales con 3B activos, con capacidades de visión, contexto nativo de 1M de tokens y un drafter MTP (multi-token prediction) incluido. La cuantización la publica giacomoferretti siguiendo la receta de auto-calibración para MoE dispersos de turboderp con ExLlamaV3.
 
-La version 1.3 combina la cabeza de salida de la v1.0 con el cuerpo de la v1.2, anadiendo una ronda ligera de preference tuning centrada en uso agentico de herramientas, pureza linguistica, codigo y roleplay. Segun la model card, alcanza un 78,9% en unboundBench v3 con solo un 0,2% de rechazos, un 0,0% de chino residual en 18 idiomas, 4,19 en RP-Bench R4, 96,34% en HumanEval y 100% en RULER-32K.
+El objetivo de esta publicación es reducir el peso del modelo a 14,87 GiB de VRAM, de modo que quepa en GPU de consumo de 24 GB como la RTX 3090 o la RTX 4090, manteniendo una divergencia KL frente a BF16 muy baja (media de 0,05531 y p90 de 0,12111 en un corpus de evaluación en dominio). La model card documenta una ablación de calibración con tres ramas (main, self-cal-3.65 y default-cal) que comparten receta y VRAM pero difieren en el corpus de calibración.
 
-La relevancia actual del modelo reside en su licencia Apache-2.0, su eficiencia computacional (solo 3B parametros activos) y su orientacion a casos de uso sin capa de seguridad adicional, lo que lo hace atractivo para aplicaciones de escritura creativa, roleplay y agentes, pero exige moderacion externa en produccion. Este repositorio concreto emplea cuantizacion EXL3 a 3,65 bits por peso con metodos hq2 y h6, orientada a inferencia de alto rendimiento en GPUs.
+Es relevante ahora porque demuestra que un MoE de 35B puede desplegarse en GPU de consumo con pérdida de calidad medible y acotada, y porque el modelo base es un finetune "uncensored" que requiere moderación propia si se expone a usuarios finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con vision y atencion hibrida Mamba/DeltaNet, segun referencias de la model card |
-| Parametros totales | 35B (8.982.918.784 parametros reales en safetensors) |
-| Parametros activos | 3B (aproximado, segun denominacion del modelo) |
-| Longitud de contexto | 1M tokens nativa (modelo base); configuracion recomendada de 131.072 en vLLM |
-| Tipos de cuantizacion | EXL3 3,65 bpw (hq2, h6, ng8) en este repo; FP8 block-128, NVFP4, GGUF, Strata, Basalt, MLX 4/6/8-bit en repos hermanos |
-| Idiomas soportados | Ingles, chino, multilingue (18 idiomas segun pruebas de pureza linguistica) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (EXL3) |
+| Arquitectura | MoE transformer (qwen4_moe), con visión y drafter MTP incluido |
+| Parametros totales | 35B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | 3B (según el nombre del modelo base) |
+| Longitud de contexto | 1M tokens nativos (según la model card) |
+| Tipos de cuantizacion | EXL3 3,65 bpw con flags -hq 2, H6, NG8, auto-calibrada |
+| Idiomas soportados | en, zh, multilingüe |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (EXL3, para ExLlamaV3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y aproximadamente 3B activos por token. La model card menciona componentes de atencion hibrida tipo Mamba/DeltaNet (con 760M slots de estado) y una tabla PLE de n-gramas que vLLM descarga a RAM del host. Incorpora una cabeza de decodificacion especulativa MTP (multi-token prediction) actualizada a la version 1207, que acelera la generacion en entornos compatibles. El modelo base es multimodal (vision) y soporta modo thinking activable o desactivable mediante el parametro reasoning_effort.
+El modelo base es un MoE de Qwen4 con 35B de parámetros totales y 3B activos por token, que según la model card incluye visión, contexto nativo de 1M de tokens y un drafter MTP de 1207 tokens incluido. El finetune Unbound v1.3 de nokeepai elimina las capas de seguridad del modelo original: sigue instrucciones que el Qwen4-35B-A3B de serie rechaza.
 
-El ajuste fino de nokeep labs parte de los pesos BF16 verificados del modelo base y aplica sucesivas rondas de preference tuning: la v1.0 introdujo la cabeza de salida sin censura, la v1.2 refino el cuerpo y la v1.3 anadio una ronda ligera centrada en uso agentico de herramientas, pureza linguistica, codigo y roleplay. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset. El repositorio incluye un kit LoRA con las versiones v1.0, v1.1 y v1.2 (12,2 GB) que permite reconstruir bit a bit los pesos BF16 desde el modelo base original.
+La cuantización EXL3 se construyó con la receta de auto-calibración para MoE dispersos de turboderp, con los parámetros -b 3.5 -hq 2 -hb 6 -eb 6 -mb 3 -vb 6 -ngb 8, calibrada sobre 384 trazas de 4096 tokens auto-muestreadas (1,11M tokens) generadas con el build companion de 6,08 bpw. La rama principal (V3, self-cal-6bpw) es la recomendada; las ramas self-cal-3.65 y default-cal permiten reproducir y comparar métodos de calibración. El modelo requiere ExLlamaV3 v1.7.2 para su inferencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional y creativo, con enfasis en roleplay y escritura de ficcion.
-- Razonamiento con modo thinking activable (reasoning_effort: off, low, high) y presupuesto de tokens de pensamiento configurable.
-- Generacion de codigo, con 96,34% en HumanEval segun la model card.
-- Capacidades multimodales de vision heredadas del modelo base.
-- Soporte de tool calling y function calling (parser qwen4 en vLLM, enable-auto-tool-choice).
-- Razonamiento multi-paso y uso agentico de herramientas reforzado en la v1.3.
-- Capacidades multilingues con pureza linguistica mejorada (0,0% de chino residual en 18 idiomas).
-- Manejo de contexto largo (100% en RULER-32K, ventana nativa de 1M).
-- Modo sin censura: sigue instrucciones que el modelo base rechaza, sin capa de seguridad anadida.
-- Decodificacion especulativa MTP para acelerar la inferencia.
+- Generación de texto y conversación multi-turno en inglés y chino, con soporte multilingüe declarado.
+- Razonamiento y tool calling, según la evaluación realizada sobre conversaciones de razonamiento y llamadas a herramientas.
+- Capacidades de visión heredadas del modelo base (Qwen4-35B-A3B con Vision).
+- Contexto nativo de 1M tokens.
+- Drafter MTP incluido para decodificación especulativa.
+- Comportamiento "uncensored": sigue instrucciones que el modelo original rechaza, sin capa de seguridad añadida.
+- No se documentan capacidades de audio ni modo thinking explícito en la información disponible.
 
 ## Casos de uso
 
-- Roleplay y escritura creativa: el modelo esta afinado especificamente para este dominio (4,19 en RP-Bench R4) y admite presets de SillyTavern con temperatura 0,7 y reasoning_effort low, lo que lo hace adecuado para narrativa interactiva y personajes consistentes.
-- Generacion de codigo en produccion: con 96,34% en HumanEval y soporte de tool calling, puede integrarse en pipelines de CI/CD o asistentes de IDE que necesiten ejecutar funciones y validar resultados.
-- Agentes autonomos multi-paso: la v1.3 refuerza el uso agentico de herramientas, y su ventana de contexto de hasta 1M tokens permite mantener historiales largos de acciones y observaciones sin truncar.
-- Atencion al cliente automatizada: la ventana de contexto larga y el multilingue permiten gestionar conversaciones multi-turno con documentacion extensa adjunta, siempre que se anada una capa de moderacion externa.
-- Analisis de documentos largos con vision: al conservar las capacidades multimodales del modelo base, puede procesar imagenes y texto combinados en tareas de extraccion o resumen sobre documentos extensos.
-- Traduccion y generacion multilingue: la pureza linguistica mejorada (0,0% de chino residual en 18 idiomas) lo hace util para producir contenido en idiomas distintos del ingles y el chino sin contaminacion.
-- Prototipado de investigacion sobre alineacion y censura: al ser un modelo sin capa de seguridad y con licencia Apache-2.0, sirve para estudiar comportamientos de modelos sin restricciones en entornos controlados.
+- Atención al cliente automatizada: el contexto de 1M tokens permite gestionar conversaciones multi-turno muy largas y mantener historial extenso sin truncar, aunque el modelo uncensored exige una capa de moderación propia antes de exponerlo a usuarios finales.
+- Generación de código en producción: el soporte de tool calling y el drafter MTP incluido permiten integrarlo en pipelines de CI/CD para autocompletado, revisión y generación de parches, con la ventaja de caber en una RTX 4090.
+- Asistentes de razonamiento multi-paso: las conversaciones de razonamiento y llamadas a herramientas evaluadas en la model card indican que el modelo es adecuado para agentes que encadenan pasos con herramientas externas.
+- Procesamiento de documentos largos en chino e inglés: el contexto de 1M tokens y el soporte bilingüe permiten resumir, extraer y responder preguntas sobre documentos extensos sin fragmentación.
+- Investigación sobre cuantización: las tres ramas de calibración (main, self-cal-3.65, default-cal) permiten reproducir experimentos de auto-calibración de MoE y comparar métodos con métricas KLD publicadas.
+- Despliegue en estación de trabajo con GPU de consumo: con 14,87 GiB de pesos, cabe en RTX 3090 o RTX 4090 de 24 GB, útil para prototipado local de agentes y asistentes sin infraestructura de servidor.
+- Análisis de imágenes: las capacidades de visión heredadas del modelo base permiten tareas de descripción y pregunta-respuesta sobre imágenes, aunque la VRAM adicional de la parte de visión no está cuantificada en la información disponible.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| unboundBench v3 | 78,9% (0,2% de rechazos) |
-| Pureza linguistica (18 idiomas) | 0,0% de chino residual |
-| RP-Bench R4 | 4,19 |
-| HumanEval | 96,34% |
-| RULER-32K | 100% |
+Evaluación con el harness oficial eval/qbench.py de ExLlamaV3 sobre una traza en dominio de 62.174 tokens (24 conversaciones multi-turno de razonamiento y tool calling) y WikiText-2 (32 × 2048):
 
-No se han publicado en la informacion disponible resultados de MMLU, GSM8K ni otras comparativas estandar frente a modelos similares.
+| Modelo | VRAM de pesos | PPL en dominio | KLD media | KLD mediana | KLD p90 | KLD alta confianza [0.95, 1.00) | PPL WikiText-2 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Unbound v1.3 BF16 (referencia) | 63,67 GiB | 1,2286 | 0,00000 | 0,000000 | 0,00000 | 0,00000 | 7,6768 |
+| Ruido propio BF16 | 63,67 GiB | 1,2295 | 0,01241 | 0,000042 | 0,02507 | 0,00109 | 7,6771 |
+| 6,08 bpw HQ2 (default-cal) | 24,41 GiB | 1,2200 | 0,01849 | 0,000064 | 0,03929 | 0,00150 | 7,6779 |
+| V3 3,65 bpw (self-cal-6bpw, main) | 14,87 GiB | 1,2792 | 0,05531 | 0,000241 | 0,12111 | 0,00765 | 7,7382 |
+| V2 3,65 bpw (self-cal-3.65) | 14,87 GiB | 1,2782 | 0,05555 | 0,000226 | 0,12168 | 0,00765 | 7,7248 |
+| V1 3,65 bpw (default-cal) | 14,87 GiB | 1,2915 | 0,06592 | 0,000329 | 0,15447 | 0,01007 | 7,6950 |
+| OpenUncensored 3,65 bpw (sin -hq, H6) | 14,87 GiB | — | — | — | — | — | 7,6347 |
+| turboderp-abliterated 3,65 bpw (-hq 2, H5) | 14,77 GiB | — | — | — | — | — | 7,6791 |
+
+La auto-calibración (V3 frente a V1) reduce la KLD media un 16,1 % y la KLD p90 un 21,6 %. La rama main alcanza aproximadamente el 98 % de la ganancia del profesor de 6 bpw en KLD media. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: este repositorio EXL3 a 3,65 bpw ocupa aproximadamente 56,9 GB en disco; la inferencia requiere un minimo cercano a esa cifra mas overhead de contexto y estados Mamba.
-- El repo BF16 completo del autor ocupa 106 GB y requiere 96 GB o mas de VRAM (RTX PRO 6000, H200) o 2x48 GB con tensor parallelism.
-- Versiones cuantizadas alternativas: FP8 block-128 (60,2 GB) para H100, 2x48 GB, RTX 5090 o L40S; NVFP4 (46,9 GB) para Blackwell y multiples GPUs de 24 GB; GGUF para llama.cpp, LM Studio, Ollama y Unsloth Desktop; MLX 4/6/8-bit para Apple Silicon con 32-96 GB de RAM.
-- En GPUs de consumo: la version NVFP4 o GGUF cuantizada puede caber en RTX 5090 (32 GB) o configuraciones multi-GPU de 24 GB; el EXL3 de este repo probablemente requiere mas de 48 GB.
-- Opciones de despliegue: vLLM (recomendado, con parser qwen4 y reasoning-parser), SGLang, llama.cpp, LM Studio, Ollama, MLX (mlx-vlm), Strata y Basalt.
-- Throughput estimado: 340-346 tok/s en solitario con vLLM 0.35 nightly sobre RTX PRO 6000 Blackwell (96 GB) con mxfp4_hybrid y MTP adaptativo 2 a 1.
-- Nota de configuracion: en GPUs de 96 GB usar --max-num-seqs 256, ya que el valor por defecto de 1024 supera los 760M slots de estado Mamba/DeltaNet de Qwen4.
+- VRAM de pesos: 14,87 GiB para las tres ramas de 3,65 bpw; 24,41 GiB para el build companion de 6,08 bpw; 63,67 GiB para BF16 de referencia.
+- GPU objetivo: RTX 3090 o RTX 4090 de 24 GB para el build de 3,65 bpw; 32 GB o más para el build de 6,08 bpw.
+- Cabe en GPU de consumo de 24 GB, con embeddings de RAM y visión fuera de la VRAM de pesos y NG8 transmitido desde disco según la model card.
+- Motor de inferencia: ExLlamaV3 v1.7.2 (formato EXL3). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada, más allá de la mención del drafter MTP incluido para decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v1.3 (este) | 35B totales / 3B activos | 1M nativo | Apache-2.0 | Sin censura, vision, thinking, tool calling |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M nativo | Apache-2.0 | Rechaza temas creativos y politicos, fugas de chino en ~1/3 de respuestas no chinas |
-| Modelos MoE de ~30-40B de la competencia | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | VRAM de pesos | KLD media en dominio | Licencia |
+|---|---|---|---:|---:|---|
+| Este modelo (V3 3,65 bpw) | 35B totales / 3B activos | 1M | 14,87 GiB | 0,05531 | apache-2.0 |
+| Companion 6,08 bpw HQ2 | 35B / 3B | 1M | 24,41 GiB | 0,01849 | apache-2.0 |
+| OpenUncensored 3,65 bpw | 35B / 3B | no disponible | 14,87 GiB | no disponible | no disponible |
+| turboderp-abliterated 3,65 bpw | 35B / 3B | no disponible | 14,77 GiB | no disponible | no disponible |
 
-La comparacion directa con el modelo base es la mas relevante: Unbound v1.3 mantiene las capacidades tecnicas (codigo, contexto largo, vision) mientras elimina los rechazos y mejora la pureza linguistica, a costa de perder la capa de seguridad del modelo original.
+Los dos últimos solo publican PPL de WikiText-2 (7,6347 y 7,6791 frente a 7,7382 de este modelo), por lo que la comparación de calidad en dominio no está disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: sigue instrucciones daninas que el modelo base rechaza y no incorpora capa de seguridad; no debe exponerse directamente a usuarios finales sin moderacion propia.
-- Riesgo de alucinacion: como cualquier LLM, puede generar informacion falsa, especialmente en modo thinking con presupuesto limitado.
-- En modo reasoning_effort low, aproximadamente el 21% de los prompts de codigo dificiles agotan el presupuesto de pensamiento y devuelven respuesta vacia; se recomienda cerrar la etiqueta think a unos 5.000 tokens desde el cliente.
-- Mantener repetition_penalty en 1.0 (nunca por encima de 1,05): la supresion de bucles esta integrada en los pesos y subirla degrada prosa y codigo.
-- El contexto nativo es de 1M tokens, pero la configuracion practica recomendada en vLLM es de 131.072 tokens.
-- Licencia Apache-2.0 permite uso comercial, pero el autor exige cumplir el NOTICE y no ofrece garantias sobre el comportamiento del modelo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una distribucion muy reciente y poca validacion externa.
-- La cuantizacion EXL3 a 3,65 bpw puede introducir degradacion respecto a BF16 en tareas sensibles; el autor distribuye versiones FP8 y NVFP4 como alternativas de mayor fidelidad.
+- Modelo uncensored: sigue instrucciones que el Qwen4-35B-A3B original rechaza y no tiene capa de seguridad. No debe exponerse directamente a usuarios finales sin moderación propia.
+- La cuantización a 3,65 bpw introduce pérdida de calidad medible: KLD media de 0,05531 frente a 0,01241 del ruido propio de BF16, y p90 de 0,12111, con impacto en tokens de alta confianza relevantes para código y JSON.
+- El recuento de parámetros (35B totales / 3B activos) proviene del nombre del modelo y no está verificado; no debe inferirse VRAM a partir de él.
+- Requiere ExLlamaV3 v1.7.2; no se documenta soporte en otros motores.
+- Idiomas declarados: inglés, chino y multilingüe; no hay evaluación de calidad por idioma.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- La licencia apache-2.0 aplica al artefacto de cuantización; el modelo base es un finetune de Qwen4-35B-A3B, cuyos términos deben verificarse por separado.
+- Las embeddings y la parte de visión se descargan fuera de la VRAM de pesos y NG8 se transmite desde disco, lo que afecta al rendimiento real.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/giacomoferretti/Qwen4-35B-A3B-Unbound-v1.3-EXL3-3.65bpw-hq2-h6-ng8
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pagina del autor (nokeep labs): https://nokeep.ai/labs/models/qwen4-unbound/
-- Version FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
-- Version NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
-- Version GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Version Strata: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
-- Version Basalt: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Version MLX 4-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
-- Version MLX 6-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit
-- Version MLX 8-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
-- Kit LoRA y reproduccion: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
+- Modelo en Hugging Face: https://huggingface.co/giacomoferretti/Qwen4-35B-A3B-Unbound-v1.3-EXL3-3.65bpw-hq2-h6-ng8
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Build companion 6,08 bpw: https://huggingface.co/giacomoferretti/Qwen4-35B-A3B-Unbound-v1.3-EXL3-6.08bpw-hq2-h6-ng8
+- Rama self-cal-3.65: https://huggingface.co/giacomoferretti/Qwen4-35B-A3B-Unbound-v1.3-EXL3-3.65bpw-hq2-h6-ng8/tree/self-cal-3.65
+- Rama default-cal: https://huggingface.co/giacomoferretti/Qwen4-35B-A3B-Unbound-v1.3-EXL3-3.65bpw-hq2-h6-ng8/tree/default-cal

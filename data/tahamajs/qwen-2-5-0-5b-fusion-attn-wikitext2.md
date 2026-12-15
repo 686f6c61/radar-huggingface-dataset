@@ -1,101 +1,86 @@
 # tahamajs/qwen-2.5-0.5b-fusion-attn-wikitext2
 
 ## Resumen
+`tahamajs/qwen-2.5-0.5b-fusion-attn-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido 18 de las 24 capas de atención del transformer original por el operador `fusion_attn` (`FUSIONATTN`) de la librería NeuralOps. El modelo pertenece a la "Attention Surgery Zoo" del autor y su objetivo es explorar arquitecturas híbridas de atención subcuadrática en modelos causales compactos, manteniendo 6 capas con la atención GQA softmax original como anclas de recuperación contextual.
 
-`qwen-2.5-0.5b-fusion-attn-wikitext2` es un checkpoint experimental publicado por el usuario `tahamajs` dentro del proyecto NeuralOps "Attention Surgery Zoo". Se trata de una cirugía arquitectónica sobre `Qwen/Qwen2.5-0.5B` en la que 18 de las 24 capas de atención del decoder (75%) se han sustituido por el operador `fusion_attn`, una atención híbrida con gating por bloques y dos rutas de ejecución (densa para secuencias cortas, dispersa por bloques para secuencias largas). Las 6 capas restantes conservan la atención GQA nativa de Qwen2 como anclas de enrutamiento contextual global.
+Tras la cirugía, el modelo se sometió a una destilación de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), partiendo de una perplejidad de 176.122,80 inmediatamente después del transplante y alcanzando 6.215,12 tras la destilación. La perplejidad del profesor (Qwen2.5-0.5B original) es 15,38, por lo que la brecha respecto al modelo base sigue siendo muy grande: se trata de un artefacto de investigación, no de un modelo listo para producción. Es relevante ahora como referencia reproducible para estudiar el impacto de operadores de atención híbridos en modelos pequeños y para validar pipelines de destilación con ahorro de VRAM (0 MB de VRAM del profesor durante el entrenamiento).
 
-El modelo no pretende ser un asistente de propósito general, sino un artefacto de investigación para medir la viabilidad de sustituir atención softmax por operadores subcuadráticos en modelos causales pequeños, seguido de un proceso de destilación de representaciones ocultas en dos etapas sobre WikiText-2. Tras la cirugía, la perplejidad se dispara a 176.122,80; después de la destilación baja a 6.215,12, todavía muy lejos de la referencia del profesor (15,38).
-
-Su relevancia es metodológica: documenta con telemetría detallada el coste de una sustitución masiva de atención y el grado de recuperación alcanzable con destilación offline en una única RTX 3090. No es un modelo para producción en su estado actual.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only híbrido: 18/24 capas con `fusion_attn` (FUSIONATTN, gating por bloques) + 6/24 capas con GQA softmax nativa de Qwen2 |
-| Parámetros totales | 535.963.552 (según safetensors); la model card cita 494M para el modelo base |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-0.5B; RoPE con theta = 1.000.000 gestionado por adaptador) |
-| Tipos de cuantización | no disponible (pesos publicados en FP16 completo, 1022,33 MB, más adaptador) |
-| Idiomas soportados | inglés (etiqueta `en` en la model card); resto no disponible |
+| Arquitectura | Transformer causal híbrido: 18/24 capas con `fusion_attn` (atención dispersa con block gating) y 6/24 capas con GQA softmax nativa de Qwen2 |
+| Parametros totales | 535.963.552 (según metadatos del Hub); el modelo base declara 494M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens; la evaluación se hizo a longitud 512) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | Inglés (`en` en la model card; el campo de idiomas del Hub figura como no disponible) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16 completo + adaptador) |
+| Formato de pesos | Safetensors (FP16, ~1.022,33 MB) más adaptador |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen2.5-0.5B (24 capas, dimensión 896, 14 cabezas de consulta, 2 cabezas KV, dimensión de cabeza 64, RoPE con theta 1.000.000). La cirugía aplica una proporción `hybrid_3_1`: las capas con índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `fusion_attn` envuelto en `QwenAttentionAdapter`, mientras que [3, 7, 11, 15, 19, 23] conservan la atención GQA original. `fusion_attn` es una atención híbrida con dos rutas de ejecución: atención densa cuando la secuencia es menor o igual a 128 o en atención cruzada, y atención dispersa con block gating para secuencias largas. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única proyección de salida sin duplicar. El operador tiene despacho de kernel en tres niveles (CUDA, Triton, PyTorch) y soporta causalidad autorregresiva y GQA.
 
-El modelo parte de Qwen2.5-0.5B: 24 capas, dimensión oculta D=896, 14 cabezas de consulta y 2 cabezas KV (GQA), dimensión por cabeza d_h=64. La cirugía aplica un patrón `hybrid_3_1`: las capas en índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `fusion_attn` envuelto en `QwenAttentionAdapter`, mientras que [3, 7, 11, 15, 19, 23] mantienen la atención softmax GQA original. Cada capa transplantada hereda los tensores preentrenados `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única proyección de salida sin duplicación. El operador `fusion_attn` despacha entre kernels CUDA, Triton y PyTorch.
-
-El entrenamiento consiste en destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), a longitud de secuencia 512, batch 8 y acumulación de gradiente 4, ejecutada en una RTX 3090 de 24 GB con caché offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). Etapa 1 (30% del presupuesto, 136 pasos): solo se entrenan módulos de atención y layer norms, con embeddings, MLPs y `lm_head` congelados; AdamW con lr=2.0e-4, weight decay 0.01, clipping 1.0, pesos maestros FP32 y AMP FP16, minimizando MSE por capa más 0.25·(1 − coseno). Etapa 2 (70%, 323 pasos): destilación extremo a extremo sobre las 24 capas residuales con lr=6.0e-5 y peso de coseno 0.50.
+El entrenamiento consistió en una destilación de representaciones ocultas en dos etapas sobre WikiText-2, ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con caché offline de representaciones del profesor (0 MB de VRAM del profesor). La etapa 1 (30% del presupuesto, 136 pasos) congeló embeddings, MLPs y `lm_head`, entrenando solo módulos de atención y layer norms con AdamW (lr 2.0e-4, weight decay 0.01, clipping 1.0) y una pérdida de MSE más 0,25 por (1 - coseno) entre estados ocultos. La etapa 2 (70% del presupuesto, 323 pasos) realizó destilación extremo a extremo con una pérdida de MSE más 0,50 por (1 - coseno) y lr 6.0e-5.
 
 ## Capacidades
-
-- Generación de texto causal autorregresiva en inglés, heredada del modelo base.
-- Soporte de atención GQA y RoPE a través del adaptador.
-- Dos rutas de atención: densa para N ≤ 128 o cross-attention, y dispersa con gating por bloques para secuencias largas.
-- Tool calling / function calling: no disponible (no documentado).
-- Capacidades de agente o razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés según la model card; no se documentan otras lenguas.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto autorregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
+- Atención híbrida con ruta densa para secuencias cortas (N <= 128) y ruta dispersa con block gating para secuencias largas.
+- Soporte de GQA y RoPE mediante adaptador.
+- Capacidad conversacional declarada en los tags del Hub (`conversational`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
-
-- Investigación en atención subcuadrática: banco de pruebas para medir el impacto de sustituir atención softmax por operadores híbridos con gating por bloques en un decoder causal pequeño, comparando la telemetría de perplejidad pre y post-destilación.
-- Estudio de destilación de representaciones ocultas: reproduce el protocolo de dos etapas (alineamiento de subespacio con backbone congelado y destilación extremo a extremo) sobre WikiText-2 con una sola GPU de 24 GB.
-- Evaluación de recuperación tras cirugía arquitectónica: cuantifica cuánta capacidad se recupera (96,47% de reducción relativa de perplejidad) frente al colapso inicial, útil para calibrar expectativas en modelos mayores.
-- Desarrollo y depuración de kernels: al despachar entre CUDA, Triton y PyTorch, sirve para validar implementaciones del operador `fusion_attn` en entornos controlados.
-- Docencia y divulgación: ejemplo reproducible de modificación estructural de un transformer con herencia de pesos y destilación posterior.
-- Baseline negativo en evaluación: referencia de un modelo deliberadamente degradado para comparar con alternativas intactas del mismo tamaño en tareas de generación de texto.
+- Investigación sobre atención subcuadrática: el checkpoint sirve como punto de comparación reproducible para medir cómo afecta sustituir el 75% de las capas de atención por un operador híbrido disperso en un modelo causal de 0,5B, usando la perplejidad en WikiText-2 como métrica.
+- Validación de pipelines de destilación con caché offline: el protocolo descrito (0 MB de VRAM del profesor en una RTX 3090) es replicable para destilar modelos pequeños en hardware de consumo.
+- Estudio de proporciones híbridas: la topología `hybrid_3_1` con 6 capas ancla permite analizar el papel de las capas GQA nativas como mecanismo de recuperación contextual frente a las capas dispersas.
+- Experimentos de "attention surgery": el repositorio documenta la herencia de pesos `q_proj`/`k_proj`/`v_proj`/`o_proj` y la expansión de cabezas KV, útil como referencia para transplantar operadores entre arquitecturas.
+- Benchmarking de kernels: el despacho CUDA/Triton/PyTorch de `fusion_attn` permite comparar rendimiento de implementaciones en GPU de gama consumer.
+- Docencia y divulgación: como ejemplo didáctico de destilación de representaciones en dos etapas con pérdidas MSE y coseno sobre un modelo pequeño.
 
 ## Benchmarks y rendimiento
+Datos declarados por el autor en el model-index (no verificados):
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
-
-| Métrica | Valor | Notas |
+| Metrica | Valor | Notas |
 |---|---:|---|
-| Perplejidad del profesor (Qwen2.5-0.5B) | 15,38 | GQA softmax causal de referencia |
-| Perplejidad del estudiante pre-destilación | 176.122,80 | Tras el transplante de 18/24 capas |
-| Perplejidad del estudiante post-destilación | 6.215,12 | Tras destilación en dos etapas |
-| Delta absoluto de perplejidad | −169.907,68 | Mejora por destilación |
+| Perplejidad del profesor (Qwen2.5-0.5B) | 15,38 | Referencia GQA softmax causal |
+| Perplejidad del estudiante tras la cirugía (zero-shot) | 176.122,80 | Inmediatamente después del transplante de 18/24 capas |
+| Perplejidad del estudiante tras destilación | 6.215,12 | Tras destilación de representaciones en 2 etapas |
+| Delta absoluto de perplejidad | -169.907,68 | Cambio logrado con la destilación |
 | Reducción relativa de perplejidad | 96,47% | Recuperación desde el pico post-cirugía |
 
-Evaluado sobre WikiText-2 (`wikitext-2-raw-v1`), split de validación, longitud de secuencia 512, batch 8 y acumulación 4, en RTX 3090 de 24 GB. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+Evaluación en el split de validación de WikiText-2 (`wikitext-2-raw-v1`) a longitud de secuencia 512, batch 8, acumulación de gradiente 4, en una RTX 3090 de 24 GB. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en FP16: aproximadamente 1,1 GB de pesos más overhead de activaciones y caché KV; el repo ocupa 1,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16; RTX 3090, RTX 4090, A100 o H100 sobradas para este tamaño.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo (RTX 3060 en adelante), e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: la librería declarada es `neuralops`, no estándar; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI. Requiere el paquete NeuralOps y su registro de atención (`ATTENTION_REGISTRY`) para cargar el operador `fusion_attn`.
+- VRAM estimada para inferencia en FP16: aproximadamente 1,1 GB de pesos más overhead de activaciones; cómodo en GPUs con 4 GB o más.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 3090, RTX 4090) o profesional (A100, H100) para entrenamiento o evaluación a mayor escala.
+- Cabe en GPU consumer: sí, en cualquier tarjeta con al menos 4 GB de VRAM en FP16; el modelo base de 0,5B es apto para portátiles con GPU dedicada.
+- Opciones de despliegue: la librería declarada es `neuralops`, que no es un runtime de inferencia estándar; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF publicados, el despliegue con llama.cpp requeriría conversión previa (no garantizada por el operador `fusion_attn`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| `tahamajs/qwen-2.5-0.5b-fusion-attn-wikitext2` | 535.963.552 | No disponible | 6.215,12 (post-KD) | MIT | Hugging Face (89 descargas) |
+| `Qwen/Qwen2.5-0.5B` (modelo base) | 494M | 32.768 tokens | 15,38 | Apache 2.0 (según el modelo base) | Hugging Face |
+| Otros modelos de 0,5B con atención híbrida | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `tahamajs/qwen-2.5-0.5b-fusion-attn-wikitext2` | 535,96M | no disponible | 6.215,12 (post-KD) | MIT | Hugging Face |
-| `Qwen/Qwen2.5-0.5B` (profesor) | ~494M | 32.768 tokens (según Qwen) | 15,38 (referencia del autor) | Apache 2.0 | Hugging Face |
-| `Qwen/Qwen2.5-1.5B` | ~1.500M | 32.768 tokens (según Qwen) | no disponible | Apache 2.0 | Hugging Face |
-| `meta-llama/Llama-3.2-1B` | ~1.240M | 128.000 tokens (según Meta) | no disponible | Llama 3.2 Community License | Hugging Face |
-
-La comparación directa es desfavorable en calidad: el checkpoint quirúrgico multiplica por más de 400 la perplejidad del profesor. Su interés es exclusivamente metodológico, no de rendimiento.
+La comparación directa con el modelo base muestra una brecha de perplejidad de más de dos órdenes de magnitud (6.215,12 frente a 15,38), lo que confirma que el checkpoint es un artefacto de investigación y no un sustituto funcional de Qwen2.5-0.5B.
 
 ## Limitaciones y advertencias
-
-- Calidad de lenguaje muy degradada: perplejidad de 6.215,12 frente a 15,38 del modelo base; las generaciones serán incoherentes o erráticas en la práctica.
-- El proceso de destilación se limita a WikiText-2, un corpus de dominio estrecho; no hay garantía de generalización a otros dominios ni a instrucciones.
-- Idiomas: solo se declara inglés; el comportamiento en castellano u otras lenguas no está documentado y probablemente sea deficiente.
-- Riesgo elevado de alucinación y de texto degenerado por el desajuste entre capas transplantadas y anclas nativas.
-- No se documentan ajustes de alineación (RLHF/DPO) ni evaluación de sesgos; se heredan los sesgos del corpus WikiText-2 y del modelo base.
-- Licencia MIT permite uso comercial, pero el estado del modelo desaconseja cualquier despliegue en producción.
-- Dependencia de la librería `neuralops` y del operador `fusion_attn`: no es cargable con `transformers` estándar sin el registro de atención correspondiente.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- Las fechas de creación y actualización del repositorio (noviembre de 2026) resultan anómalas y conviene tratarlas con cautela.
+- La perplejidad post-destilación (6.215,12) sigue siendo muy superior a la del modelo base (15,38); la calidad de generación es previsiblemente muy degradada y no apta para producción.
+- El modelo solo declara soporte de inglés; no hay evidencia de capacidades multilingües.
+- No se documentan benchmarks de tareas downstream (razonamiento, código, matemáticas), por lo que no se puede evaluar su comportamiento fuera de WikiText-2.
+- La longitud de contexto efectiva no está documentada; la evaluación se realizó a 512 tokens y el operador `fusion_attn` cambia de ruta a partir de 128 tokens.
+- La librería `neuralops` no es un runtime estándar; la integración con ecosistemas como transformers, vLLM o llama.cpp no está garantizada.
+- La licencia MIT del checkpoint no exime de revisar la licencia del modelo base Qwen2.5-0.5B (Apache 2.0) para uso comercial.
+- Riesgo de alucinación elevado por la degradación de la perplejidad y por el dominio de entrenamiento limitado a WikiText-2.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el model-index.
+- No se documentan sesgos específicos, pero al derivar de Qwen2.5-0.5B hereda los sesgos del corpus de entrenamiento original.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-fusion-attn-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/hybrid/fusion_attn.py
 - Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementación de `fusion_attn`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/hybrid/fusion_attn.py
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

@@ -87,9 +87,9 @@
     "region:us",
     "conversational"
   ],
-  "likes": 215,
+  "likes": 217,
   "downloads_30d": 263364,
-  "trending_score": 50,
+  "trending_score": 46,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
   "storage_bytes": 346024395394,
@@ -108,5 +108,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "DavidAU (David Belton) - Hugging Face",
+      "url": "https://huggingface.co/DavidAU",
+      "snippet": "DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF ... DavidAU/Qwen3.8-Flash-Next …"
+    },
+    {
+      "title": "David Au — AI Workflow Consultant | Greater Toronto Area",
+      "url": "https://davidau.com/",
+      "snippet": "David Au is an AI workflow consultant and business analyst helping teams cut through complexity and start shipping. 15 years in …"
+    },
+    {
+      "title": "davidau (David Au) · GitHub",
+      "url": "https://github.com/davidau",
+      "snippet": "davidau has 21 repositories available. Follow their code on GitHub."
+    },
+    {
+      "title": "DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF",
+      "url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF",
+      "snippet": "[DavidAU] FOLLOW | ALL MODELS | COLLECTIONS | TRENDING | FAQs | SUPPORT | Buy Me A Coffee (😁) ULTIMATE SOTA, IQ+ …"
+    },
+    {
+      "title": "DavidAU AI Model Benchmarks | BenchmarkList",
+      "url": "https://benchmarklist.com/providers/davidau/",
+      "snippet": "DavidAU AI model benchmark profile: 30 models, 4 covered benchmarks on BenchmarkList."
+    }
+  ]
 }

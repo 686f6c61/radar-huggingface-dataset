@@ -5,7 +5,7 @@
   "author": "Aitherium",
   "url": "https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0",
   "created_at": "2026-12-06T19:41:31.000Z",
-  "updated_at": "2026-12-13T19:40:51.000Z",
+  "updated_at": "2026-12-15T00:51:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

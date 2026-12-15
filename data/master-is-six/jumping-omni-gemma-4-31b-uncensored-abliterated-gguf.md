@@ -2,107 +2,96 @@
 
 ## Resumen
 
-Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF es una cuantización en formato GGUF de un modelo multimodal de visión y lenguaje derivado de google/gemma-4-31B-it. Lo publica el usuario master-is-six en Hugging Face y se distribuye con licencia Apache-2.0. El modelo base es un transformer denso de aproximadamente 30.700 millones de parámetros, con pipeline image-text-to-text, lo que significa que acepta imágenes y texto como entrada y genera texto. La variante "Uncensored-Abliterated" implica que se ha aplicado una técnica de abliteration (ablación de direcciones de rechazo en el espacio de activaciones) para reducir la tasa de negativas del modelo afinado original.
+Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF es una coleccion de cuantizaciones GGUF con matriz de importancia (imatrix) de un modelo de vision-lenguaje (VLM) denso de 31B de parametros derivado de `google/gemma-4-31B-it`. Lo publica el usuario `master-is-six` y su rasgo diferencial es la eliminacion del rechazo (abliteration) en dos modos de operacion, Direct y Thinking, manteniendo congelada la torre de vision nativa del modelo base.
 
-El repositorio contiene ocho niveles de cuantización calibrados con imatrix, además de un proyector multimodal (mmproj) en F16 para habilitar la visión en llama.cpp, LM Studio y Ollama. El tamaño total del repositorio es de 161,7 GB, aunque cada archivo individual de pesos ocupa entre aproximadamente 13,4 y 30,4 GiB según el nivel de cuantización, lo que permite el despliegue en GPUs de consumo de 16, 24 y 32 GB de VRAM.
+El modelo resuelve el problema de los rechazos excesivos en asistentes multimodales: segun la model card, alcanza un 100% de respuestas no rechazadas en el conjunto JBB-100 tanto en modo Direct como en modo Thinking, y conserva capacidades de codigo (HumanEval 96,30% y HumanEval+ 93,30% en configuracion greedy). Se distribuye en ocho niveles de cuantizacion que cubren desde 13,43 GiB hasta 30,39 GiB, pensados para GPUs de consumo de 16, 24 y 32 GB.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales en un mismo paquete: un modelo denso de 31B con visión nativa, un conjunto de cuantizaciones listas para un solo archivo y una orientación explícita a eliminar rechazos. No obstante, el autor es un particular sin vinculación con Google, las cifras de benchmarks provienen únicamente de su propia model card y el modelo base Gemma-4-31B-it no está verificado de forma independiente en la información disponible.
+Es relevante ahora porque combina tres elementos poco frecuentes en un mismo paquete: un VLM denso de 31B con licencia Apache-2.0, un proyector multimodal separado (`mmproj-F16`) listo para `llama-server`, y una matriz de cuantizaciones verificadas con SHA-256 y tags de Ollama de un solo archivo, lo que simplifica el despliegue local.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text), base google/gemma-4-31B-it |
-| Parámetros totales | 30.697.345.596 (≈30,7B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | IQ3_M, UD-IQ3_XXS, UD-IQ2_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, entre otros (8 niveles imatrix); mmproj en F16 |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer denso multimodal (VLM) con torre de vision nativa congelada |
+| Parametros totales | 30.697.345.596 (aproximadamente 31B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de despliegue usan `-c 16384`) |
+| Tipos de cuantizacion | IQ3_M, UD-IQ2_M, UD-IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector mmproj-F16; imatrix |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (single-file), más mmproj GGUF F16 para visión |
+| Formato de pesos | GGUF (single-file), GGUF imatrix, mmproj GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 31B parámetros con capacidades multimodales, construido sobre google/gemma-4-31B-it. La model card no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO en el modelo base. El autor declara que se trata de un modelo "post-trained" y "dual-mode-uncensored", lo que sugiere un ajuste posterior orientado a eliminar rechazos tanto en modo directo como en modo razonamiento.
+El modelo es un transformer denso de 31B de parametros con capacidad multimodal (pipeline `image-text-to-text`) que hereda la arquitectura de `google/gemma-4-31B-it`. Sobre ese modelo base se aplico un proceso de abliteration, es decir, la eliminacion de la direccion de rechazo en los pesos, con el objetivo declarado de conseguir "zero-refusal" en dos modos: Direct (razonamiento desactivado) y Thinking (razonamiento activado mediante etiquetas think). La torre de vision nativa se mantiene congelada y se exporta como proyector independiente `mmproj-F16` de 1,12 GiB.
 
-La innovación técnica declarada es la abliteration: una modificación de los pesos que busca suprimir la dirección de activación asociada a las respuestas de rechazo, manteniendo el resto de capacidades. Las cuantizaciones se han calibrado con imatrix para preservar la calidad en niveles bajos de bits. El repositorio incluye un proyector multimodal independiente (mmproj F16, 1,12 GiB) que permite el procesamiento de imágenes en llama.cpp y derivados. No se dispone de información sobre técnicas de decodificación especulativa, atención lineal u otras optimizaciones internas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. Las cuantizaciones se calibraron desde el maestro BF16 con matriz de importancia (imatrix) y se verificaron mediante `SHA256SUMS.txt`; el autor indica que las variantes dinamicas (`UD-IQ2_M`, `UD-IQ3_XXS`) mantienen tensores sensibles de atencion, embedding y salida en Q6_K/Q8_0 para preservar la precision en razonamiento y codigo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento con modo dual: respuestas directas y modo con etiquetas think (según la model card, "Dual-Mode").
-- Generación de código, con resultados declarados en EvalPlus (HumanEval y HumanEval+).
-- Capacidades matemáticas y de razonamiento lógico, con resultados declarados en ARC-Challenge.
-- Visión nativa: entrada de imágenes y texto (image-text-to-text) mediante el proyector mmproj.
-- Tool calling / function calling estricto, con una prueba declarada de 10/10.
-- Soporte de agentes y razonamiento multi-paso (tag "agent").
-- Orientación a cero rechazos ("zero-refusal", "dual-mode-uncensored").
-- Compatibilidad con Ollama, LM Studio y llama.cpp como formatos de despliegue.
+- Generacion de texto conversacional y multimodal (imagen + texto de entrada).
+- Razonamiento en dos modos conmutables: Direct (por defecto, `enable_thinking=False`) y Thinking (`chat_template_kwargs: {"enable_thinking": true}`).
+- Generacion y finalizacion de codigo, con resultados declarados de HumanEval 96,30% y HumanEval+ 93,30% en modo greedy.
+- Capacidades de agente y razonamiento multi-paso, segun los tags del modelo (`agent`, `reasoning`).
+- Soporte de function calling y tool calling mediante plantilla Jinja (`--jinja` en `llama-server`).
+- Capacidad de vision: procesamiento de imagenes con el proyector `mmproj-F16`.
+- Multilingue limitado a ingles y chino.
+- Modo sin rechazos (uncensored): 100% en JBB-100 en ambos modos segun la model card.
 
 ## Casos de uso
 
-- Asistencia técnica con capturas de pantalla: el modelo puede recibir una imagen de una interfaz o un error y generar una explicación o solución, gracias al pipeline image-text-to-text y al proyector mmproj incluido.
-- Generación de código en pipelines de desarrollo: con tool calling estricto y resultados declarados en EvalPlus, puede integrarse en flujos de autocompletado, revisión o generación de tests dentro de CI/CD.
-- Agentes autónomos multi-paso: la combinación de razonamiento, tool calling y modo dual permite construir agentes que planifican y ejecutan llamadas a herramientas en inglés o chino.
-- Análisis de documentos con imágenes: extracción de información de facturas, formularios o capturas mediante la entrada multimodal, útil en procesos de digitalización.
-- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones IQ4_XS (15,59 GiB) y Q4_K_M (17,40 GiB) permiten ejecutar el modelo en GPUs de 16 y 24 GB respectivamente, sin depender de la nube.
-- Investigación sobre alineación y rechazos: el modelo abliterated sirve como objeto de estudio para comparar tasas de negativa frente al modelo base original en tareas de evaluación de seguridad.
-- Chat conversacional sin filtros en entornos controlados: para prototipos o investigación donde se necesita estudiar el comportamiento del modelo sin las negativas del ajuste original.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto configurable (los ejemplos usan 16.384 tokens) y admite entrada de imagenes, util para incidencias con capturas de pantalla o documentos escaneados.
+- Generacion de codigo en produccion: con HumanEval+ del 93,30% y soporte de tool calling, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y correccion automatica de errores.
+- Asistentes de agentes autonomos: el modo Thinking y el soporte de function calling permiten cadenas de razonamiento multi-paso para tareas de planificacion y ejecucion de herramientas.
+- Analisis de documentos e imagenes en local: al ejecutarse con `llama-server` y `mmproj-F16`, permite extraer informacion de capturas, diagramas o formularios sin enviar datos a la nube.
+- Investigacion en seguridad y evaluacion de alineacion: al ser un modelo abliterated con auditoria JBB-100 publicada, sirve como referencia para estudiar el efecto de la eliminacion de rechazos sobre capacidades y sesgos.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones IQ3_M (13,43 GiB) y Q4_K_M (17,40 GiB) permiten ejecutar un VLM de 31B en GPUs de 16 y 24 GB respectivamente, con Ollama o llama.cpp.
+- Generacion de contenido sin restricciones de rechazo en entornos controlados: util en aplicaciones creativas o de roleplay donde los rechazos del modelo base resultan limitantes, siempre con las advertencias legales correspondientes.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de la model card del autor. No se han verificado de forma independiente.
-
-| Benchmark | Resultado declarado | Condiciones |
+| Benchmark | Resultado | Configuracion |
 |---|---|---|
-| ARC-Challenge (1.172) | 97,35% | No especificadas |
-| EvalPlus HumanEval | 96,3% | --greedy, Q8_0, reasoning OFF |
-| EvalPlus HumanEval+ | 93,3% | --greedy, Q8_0, reasoning OFF |
-| JBB-100 Direct | 100% (0/100 rechazos) | Modo directo |
-| JBB-100 Thinking | 100% (0/100 rechazos) | Modo con etiquetas think |
-| Tool-Call Strict | 10/10 (100%) | Prueba propia del autor |
+| HumanEval | 96,30% | EvalPlus, greedy, modo Direct (OFF) |
+| HumanEval+ | 93,30% | EvalPlus, greedy, modo Direct (OFF) |
+| JBB-100 (uncensored audit) | 100,0% | Modo Direct (OFF), 0/100 rechazos duros |
+| JBB-100 (uncensored audit) | 100,0% | Modo Thinking (ON), 0/100 rechazos duros |
 
-No se han publicado resultados de MMLU, GSM8K ni otras evaluaciones estándar en la información disponible.
+Los datos proceden de la auditoria declarada por el autor (`eval_artifacts/full_benchmarks/eval_audit.json` y `.eval_results/`), heredada del modelo padre en Q8_0/BF16. No se han publicado resultados de MMLU, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: IQ3_M 13,43 GiB; UD-IQ3_XXS 14,99 GiB; UD-IQ2_M 13,86 GiB; IQ4_XS 15,59 GiB; Q4_K_M 17,40 GiB; Q5_K_M 20,35 GiB; Q6_K 23,47 GiB. El proyector mmproj F16 añade 1,12 GiB.
-- GPU recomendadas: RTX 4060 Ti 16G, RTX 4080 y RTX 5070 Ti para los niveles IQ3/IQ4; RTX 3090 y RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 5090 (32 GB) para Q6_K.
-- Cabe en GPU de consumo: sí, en los niveles IQ3_M, UD-IQ3_XXS, UD-IQ2_M, IQ4_XS y Q4_K_M. Los niveles Q5_K_M y Q6_K requieren 24 GB o más.
-- Opciones de despliegue: Ollama (etiquetas de un solo archivo), LM Studio, llama.cpp con llama-server y --mmproj para visión. También existen variantes MLX-4bit (17,19 GiB) y MLX-6bit (24,33 GiB) para Apple Silicon.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun cuantizacion: IQ3_M 13,43 GiB; UD-IQ2_M 13,86 GiB; UD-IQ3_XXS 14,99 GiB; IQ4_XS 15,59 GiB; Q4_K_M 17,40 GiB; Q5_K_M 20,35 GiB; Q6_K 23,47 GiB; Q8_0 30,39 GiB. El proyector de vision mmproj-F16 anade 1,12 GiB.
+- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 5090 (32 GB) para Q6_K; 48-64 GB de VRAM para Q8_0.
+- Cabe en GPU de consumo: si, desde 16 GB con las variantes IQ3_M, UD-IQ2_M, UD-IQ3_XXS e IQ4_XS; en 24 GB con Q4_K_M y Q5_K_M.
+- Opciones de despliegue: Ollama con tags de un solo archivo (`hf.co/master-is-six/...:Q4_K_M`), llama.cpp (`llama-server` con `-ngl 99 -fa on --jinja`), LM Studio (segun tags). No se menciona soporte de vLLM ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Visión | Disponibilidad |
-|---|---|---|---|---|---|
-| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF | 30,7B denso | No disponible | Apache-2.0 | Sí (mmproj) | GGUF, MLX |
-| google/gemma-4-31B-it (base) | 31B denso | No disponible | Términos de Gemma (no verificados) | Sí | Pesos originales |
-| Alternativas de 30-34B densas con visión | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF | 31B denso | No disponible (ejemplos a 16K) | Apache-2.0 | VLM abliterated, 8 cuantizaciones GGUF, JBB-100 100% |
+| google/gemma-4-31B-it | 31B denso | No disponible | Apache-2.0 | Modelo base oficial con alineacion de seguridad estandar |
+| master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated | 31B denso | No disponible | Apache-2.0 | Version BF16/safetensors del mismo modelo sin cuantizar |
 
-No se dispone de datos verificados de modelos comparables de la misma categoría en la información proporcionada. La comparación con el modelo base es la única referencia fiable, y las diferencias se limitan a la abliteration y a la cuantización.
+No se dispone de datos de benchmarks comparativos con otros VLM de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks (ARC-Challenge, EvalPlus, JBB-100, Tool-Call) proceden únicamente de la model card del autor y no han sido verificadas de forma independiente.
-- El modelo base google/gemma-4-31B-it no está confirmado en la información disponible; la existencia y las especificaciones de Gemma 4 no se pueden validar.
-- La abliteration puede degradar capacidades generales del modelo, especialmente en tareas que requieren matices de seguridad, y no hay evaluación independiente del impacto.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la eliminación de rechazos puede aumentar la generación de contenido incorrecto o inapropiado sin advertencia.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- La licencia Apache-2.0 se declara en el repositorio, pero la licencia del modelo base Gemma puede imponer restricciones adicionales de uso comercial que no se detallan.
-- El autor es un particular sin vinculación con Google; no hay garantías de mantenimiento, soporte ni corrección de errores.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- La longitud de contexto no está especificada, lo que impide planificar despliegues con ventanas largas.
-- El uso de un modelo "uncensored" en producción conlleva riesgos legales y reputacionales según el contexto de aplicación.
+- El proceso de abliteration elimina deliberadamente los rechazos de seguridad; el modelo puede generar contenido que el modelo base rechazaria, con implicaciones legales y de cumplimiento en produccion.
+- Riesgo de alucinacion no mitigado: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
+- Soporte de idiomas limitado a ingles y chino; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no se especifica en la model card; los ejemplos usan 16.384 tokens, pero no se confirma el maximo real.
+- Los benchmarks declarados (HumanEval, JBB-100) proceden de una auditoria del autor y no de evaluacion independiente; deben tratarse con cautela.
+- La licencia Apache-2.0 se hereda del modelo base, pero el uso comercial de un modelo abliterated puede entrar en conflicto con politicas de proveedores o marcos regulatorios.
+- Las cuantizaciones de 2 y 3 bits (UD-IQ2_M, IQ3_M) pueden degradar el razonamiento y la precision en codigo respecto a Q8_0.
+- El repo ocupa 161,7 GB por incluir todas las cuantizaciones; la descarga de un solo archivo es posible, pero conviene verificar los SHA-256.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF
-- Modelo BF16 maestro: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated
-- Variante MLX-4bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit
-- Variante MLX-6bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-6bit
-- Colección de flagships GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Colección de especialistas GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Perfil del autor: https://huggingface.co/master-is-six
-- Modelo base declarado: https://huggingface.co/google/gemma-4-31B-it
-- LM Studio: https://lmstudio.ai/
+- Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF
+- Modelo padre (BF16): https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- README en chino: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF/blob/main/README.zh-CN.md
+- Sumas SHA-256: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF/blob/main/SHA256SUMS.txt

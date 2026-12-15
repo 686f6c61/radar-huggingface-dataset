@@ -2,109 +2,111 @@
 
 ## Resumen
 
-TypePatch 1.7B es un ajuste fino especializado del modelo LiquidAI/LFM3-1.7B desarrollado por Elfonie para la recuperación de tipos en binarios sin información de depuración (stripped binaries). Dado el código descompilado de una función y sus accesos a memoria, el modelo predice un parche estructurado para Ghidra que describe campos de estructuras, punteros, tablas virtuales y firmas de funciones. Resuelve un problema clásico de ingeniería inversa: la inferencia manual de tipos a partir de código descompilado es lenta y propensa a errores.
+TypePatch 1.7B es un modelo especializado desarrollado por Elfonie para la recuperación de tipos en ingeniería inversa de binarios. Parte del modelo base LiquidAI/LFM3-1.7B y se ha afinado específicamente para predecir estructuras C, punteros y firmas de funciones a partir de la salida descompilada de Ghidra. El modelo se distribuye en formato GGUF cuantizado (Q4_K_M de 1,16 GiB y Q8_0 de 1,98 GiB) y está pensado para ejecutarse localmente con llama.cpp, eliminando la necesidad de llamadas a API en la nube durante la recuperación de tipos.
 
-El modelo parte de la arquitectura LFM3 de 1.7B parámetros (1.990.945.600 pesos reales) y se distribuye exclusivamente en formato GGUF para su uso con llama.cpp. Se ha entrenado con ajuste supervisado de todos los parámetros seguido de aprendizaje por refuerzo con GRPO, partiendo de funciones descompiladas emparejadas con información de tipos recuperada de símbolos de depuración.
+El modelo resuelve un problema concreto del análisis de malware y la ingeniería inversa: la reconstrucción manual de tipos en código descompilado es lenta y propensa a errores. TypePatch automatiza esta tarea generando esquemas JSON estructurados que se pueden aplicar directamente en Ghidra o consultar a través de un servidor MCP desde agentes de programación. Con 1.990.945.600 parámetros de pesos completos y un tamaño de descarga de 1,16 GiB en su cuantización por defecto, es lo bastante pequeño para ejecutarse en GPU de consumo.
 
-Su relevancia actual radica en que combina un modelo pequeño (apto para ejecución local en hardware modesto) con salidas estructuradas restringidas por esquema JSON y una integración directa como plugin de Ghidra y servidor MCP, lo que lo convierte en una herramienta práctica para analistas de seguridad y equipos de reversing.
+Su relevancia actual radica en la combinación de un modelo compacto con un flujo de trabajo completo (plugin de Ghidra, servidor MCP, esquemas JSON restringidos) que permite a agentes de IA locales realizar análisis de seguridad sin enviar código propietario o muestras de malware a servicios externos. El autor ha publicado una versión v2.0 que amplía el soporte a arquitecturas MIPS32, PowerPC32, RISC-V y ARM Thumb-2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de LiquidAI/LFM3-1.7B) |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM3-1.7B) |
 | Parametros totales | 1.990.945.600 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (1.16 GiB), Q8_0 (1.98 GiB) |
+| Tipos de cuantizacion | Q4_K_M (1,16 GiB), Q8_0 (1,98 GiB); calibracion imatrix |
 | Idiomas soportados | no disponible |
-| Licencia | LiquidAI LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | GGUF |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en LiquidAI/LFM3-1.7B, un transformer de 1.7B parámetros. El ajuste fino partió de funciones descompiladas emparejadas con información de tipos recuperada de símbolos de depuración. El proceso de entrenamiento consistió en un ajuste supervisado de todos los parámetros (full-parameter SFT) seguido de aprendizaje por refuerzo con GRPO; el checkpoint publicado corresponde al paso 160 de GRPO. Los scripts de preparación de datos, entrenamiento y las funciones de recompensa están publicados en el repositorio del proyecto.
+El modelo parte de LiquidAI/LFM3-1.7B, un modelo de 1.7B parámetros. El autor no detalla la arquitectura interna del modelo base en la información disponible, pero el pipeline de entrenamiento sí está documentado: se partió de pares de funciones descompiladas con información de tipos recuperada de símbolos de depuración, se realizó un ajuste supervisado de parámetros completos (full-parameter SFT) y posteriormente un entrenamiento con refuerzo mediante GRPO. El checkpoint publicado corresponde al paso 160 de GRPO.
 
-La innovación principal no reside en la arquitectura sino en el pipeline de inferencia: el cliente envía la arquitectura, la convención de llamada, el código descompilado, los accesos a memoria observados y las llamadas cercanas, y construye un esquema JSON por función que restringe la salida del modelo. Además, el sistema incorpora procesamiento entre funciones (stitching) para consolidar parches y una calibración específica publicada junto al modelo.
+La innovación técnica principal no está en la arquitectura del modelo sino en el flujo de inferencia restringida: el cliente construye un esquema JSON por función que constriñe la salida del modelo, y el modelo recibe como entrada la arquitectura, la convención de llamada, el código descompilado, los accesos a memoria observados y las llamadas cercanas. La salida es un parche estructurado con campos como offset, tamaño, tipo y puntero. El modelo se acompaña de un archivo de calibración (typepatch_v1_calibration.json) y hashes SHA-256 para verificación de integridad.
 
 ## Capacidades
 
-- Predicción de parches de tipos estructurados para Ghidra: campos de estructura (offset, tamaño, tipo, puntero a, dimensión de array), punteros, tablas virtuales y firmas de funciones.
-- Salida restringida por esquema JSON por función, lo que garantiza el formato del parche.
-- Integración como plugin de Ghidra (requiere Ghidra 12.2 y JDK 25) y como servidor MCP.
-- Procesamiento entre funciones para consolidar estructuras compartidas (con limitaciones, ver más abajo).
-- Modo de chat general cuando se omite el contexto de descompilación.
-- Soporte de decodificación con restricciones (constrained decoding) incluido en el servidor.
-- No se documentan capacidades multilingües, de visión ni de audio.
+- Predicción de estructuras C, punteros y firmas de funciones a partir de código descompilado de Ghidra.
+- Generación de salida estructurada en JSON restringida por esquema (structured output).
+- Integración con agentes de programación mediante servidor MCP (Model Context Protocol).
+- Flujo de trabajo con plugin de Ghidra 12.2 y JDK 25 para aplicar los parches de tipos directamente en el descompilador.
+- Capacidad conversacional (etiqueta `conversational` en los metadatos del Hub).
+- Ejecución local sin llamadas a API en la nube para la recuperación de tipos.
+- Soporte de cuantización con imatrix para reducir el tamaño manteniendo la calidad.
+- La versión v2.0 añade soporte para MIPS32, PowerPC32, RISC-V y ARM Thumb-2 (según la model card).
 
 ## Casos de uso
 
-- Recuperación de tipos en binarios C/C++ sin símbolos: el modelo recibe el código descompilado y los accesos a memoria y devuelve un parche con campos tipados que Ghidra aplica para mostrar `param_1->field_0x34` en lugar de aritmética de punteros.
-- Análisis de malware: un analista puede procesar por lotes funciones descompiladas de muestras y obtener estructuras de datos parciales que aceleren la comprensión del binario, con revisión manual posterior.
-- Auditoría de seguridad de software propietario: reconstruir estructuras internas de bibliotecas sin depuración para evaluar superficies de ataque y flujos de datos.
-- Integración en pipelines de CI/CD de reversing: el servidor headless permite barridos automáticos sobre conjuntos de funciones, como el barrido de 200 funciones completado en 4m 45s en una A100.
-- Asistencia a ingenieros de reversing en sesiones interactivas de Ghidra: el plugin sugiere parches sobre la función activa mientras el analista revisa y acepta los cambios.
-- Investigación sobre descompilación y tipado: el modelo y sus scripts de entrenamiento sirven como base para experimentos de recuperación de tipos con RL y salidas estructuradas.
-- Uso en entornos aislados: con `typepatch serve --no-download` y los archivos en caché, el modelo funciona completamente offline, adecuado para laboratorios sin conexión.
+- Análisis de malware en entorno aislado: el modelo permite recuperar tipos de funciones en binarios sospechosos sin enviar muestras a servicios en la nube, lo que es crítico cuando el binario no puede salir del entorno de análisis. La ejecución local con llama.cpp y el servidor MCP facilitan la integración en estaciones de análisis air-gapped.
+- Ingeniería inversa de software propietario: un analista puede aplicar los parches de tipos generados por el modelo en Ghidra para acelerar la comprensión de estructuras de datos en binarios sin símbolos de depuración, reduciendo el tiempo dedicado a renombrar campos manualmente.
+- Automatización de pipelines de análisis de seguridad: el servidor MCP expone el modelo a agentes de programación que pueden consultar los tipos recuperados sin necesidad de abrir Ghidra, integrándose en flujos de triaje automatizado de binarios.
+- Auditoría de vulnerabilidades en código compilado: al recuperar firmas de funciones y estructuras, el modelo ayuda a identificar accesos a memoria con offsets concretos que pueden señalar errores de límites o corrupción de memoria.
+- Formación y documentación de reversing: el modelo puede explicar la relación entre accesos a memoria y campos de estructura (por ejemplo, dos funciones que actualizan el mismo float y sugieren campos `health` y `max_health`), lo que resulta útil como apoyo didáctico.
+- Comparación de cuantizaciones en producción: el autor documenta que Q4_K_M y Q8_0 obtienen resultados casi idénticos (90,1 % de F1 en offset de bytes, 58,2 % vs 57,0 % en F1 de punteros), lo que permite elegir la descarga de 1,16 GiB para uso diario y reservar Q8_0 para validación.
+- Análisis de firmware embebido (con la versión v2.0): el soporte añadido para MIPS32, PowerPC32, RISC-V y ARM Thumb-2 permite aplicar el flujo a binarios de routers, dispositivos IoT y sistemas embebidos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 200 funciones C++ optimizadas de Box2D y TinyXML2, ejecutadas en una A100 con cuatro workers, incluyendo las restricciones de decodificación y el procesamiento entre funciones de TypePatch:
+| Metrica | Q4_K_M | Q8_0 |
+|---|---|---|
+| F1 en offset de bytes (433 funciones) | 90,1 % | 90,1 % |
+| F1 de punteros | 58,2 % | 57,0 % |
 
-| Metrica | TypePatch Q4 | LFM3 Q4 | Qwen4 35B (sin razonamiento) |
-|---|---:|---:|---:|
-| Precision de tipos de campo | 50.1% | 34.1% | 42.4% |
-| Precision de punteros | 90.5% | 50.2% | 86.4% |
-| Exhaustividad de punteros | 49.7% | 72.4% | 66.6% |
-| F1 de punteros | 64.2% | 59.3% | 75.2% |
-| VRAM pico | 2.37 GiB | 2.36 GiB | 26.41 GiB |
+| Prueba | TypePatch local (Intel Arc B580) | Mistral Large 4 (red) |
+|---|---|---|
+| 15 funciones TinyXML2 (inferencia + stitching) | 13,09 s | 138,06 s |
 
-Además, sobre 433 funciones, tanto Q4 como Q8 obtuvieron un F1 de offset de byte del 90.1%; el F1 de punteros fue del 58.2% para Q4 y del 57.0% para Q8. El barrido de 200 funciones tardó 4m 45s con TypePatch, frente a 8m 32s de LFM3 y 18m 35s de Qwen4 sin razonamiento.
+Los tiempos excluyen Ghidra y el chat del agente. Según la model card, Mistral Large 4 dejó menos accesos a punteros sin procesar. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 2.37 GiB en pico con Q4_K_M, según la evaluación del autor; Q8_0 ocupa 1.98 GiB en disco.
-- GPU recomendadas: cualquier GPU con al menos 3 GB de VRAM; el autor validó en una A100, pero el tamaño permite GPUs de consumo.
-- Cabe en GPU de consumo: sí, en modelos con 4 GB o más de VRAM (por ejemplo, RTX 3050 en adelante); también puede ejecutarse en CPU mediante llama.cpp.
-- Despliegue: llama.cpp con `llama-server`, el servidor `typepatch serve` (que descarga y verifica Q4 y el archivo de calibración), y el plugin de Ghidra.
-- Requisitos de software: Python 3.12+, build reciente de llama.cpp, Ghidra 12.2 y JDK 25 para el plugin.
-- Throughput: 200 funciones en 4m 45s con cuatro workers en una A100, lo que equivale a aproximadamente 1.4 segundos por función en ese entorno.
+- VRAM estimada: aproximadamente 1,2 GiB para Q4_K_M y 2 GiB para Q8_0, más el overhead de contexto de llama.cpp.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GiB de VRAM; el autor reporta pruebas en Intel Arc B580.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GiB o más (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: llama.cpp (llama-server), servidor MCP incluido en el paquete `typepatch`, plugin de Ghidra 12.2 con JDK 25, Python 3.12+.
+- Latencia y throughput: 13,09 s para 15 funciones en Intel Arc B580 (inferencia local + stitching), frente a 138,06 s con Mistral Large 4 por red.
+- Almacenamiento: 3,4 GB de tamaño de repositorio; la descarga por defecto es de 1,16 GiB (Q4_K_M).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 punteros (benchmark del autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TypePatch 1.7B (Q4) | 1.7B | no disponible | 64.2% | LFM Open License v1.0 | GGUF en Hugging Face |
-| LiquidAI/LFM3-1.7B (Q4) | 1.7B | no disponible | 59.3% | LFM Open License v1.0 | Hugging Face |
-| Qwen4 35B (sin razonamiento) | 35B | no disponible | 75.2% | no disponible | no disponible |
+| TypePatch 1.7B (Elfonie) | 1.990.945.600 | no disponible | Recuperacion de tipos en Ghidra, salida JSON restringida | lfm1.0 | GGUF en Hugging Face |
+| LiquidAI/LFM3-1.7B | 1.7B | no disponible | Modelo base generalista | lfm1.0 | Hugging Face |
+| Mistral Large 4 | no disponible | no disponible | Modelo generalista en la nube | no disponible | API hospedada |
 
-TypePatch mejora la precisión de tipos de campo y la precisión de punteros respecto a su modelo base, con un coste de VRAM unas once veces menor que el del modelo de 35B, aunque con menor exhaustividad de punteros y menor F1 global que este último.
+La comparativa con Mistral Large 4 es la única documentada por el autor en términos de tiempo de ejecución (13,09 s local frente a 138,06 s en red para 15 funciones). No se dispone de comparativas con otros modelos especializados en ingeniería inversa en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los tipos inferidos deben revisarse antes de confiar en ellos: un parche puede superar la validación de esquema y de sintaxis C y aun así ser incorrecto o fallar al aplicarse en Ghidra.
-- Las estructuras compartidas entre funciones se detectan mal: en la prueba local de 200 funciones C++, el stitcher recuperó solo el 9.2% de las fusiones esperadas.
-- Las estimaciones de confianza no son fiables en Rust y son menos precisas en x86 de 32 bits; el barrido headless usa comentarios por defecto en binarios Rust detectados y omite binarios Go detectados.
-- La exhaustividad de punteros es baja (49.7%), por lo que se pierden aproximadamente la mitad de los punteros reales.
-- No se dispone de información sobre sesgos, idiomas soportados ni longitud de contexto.
-- La licencia es la LiquidAI LFM Open License v1.0, no una licencia de código abierto estándar; deben revisarse sus condiciones antes de un uso comercial.
-- El modelo está especializado en una tarea concreta; su uso como chat general no está evaluado.
+- La licencia lfm1.0 es una licencia "other" con términos específicos; es necesario revisar el enlace de licencia antes de usar el modelo en producción comercial.
+- El modelo está especializado en recuperación de tipos a partir de salida de Ghidra; su rendimiento fuera de ese dominio (chat general, código, matemáticas) no está documentado y probablemente sea limitado.
+- La F1 de punteros es moderada (57-58 %), lo que indica que la identificación de punteros sigue siendo un punto débil.
+- El modelo predice nombres de campos basados en su ubicación (por ejemplo, `field_0x34`); el propósito semántico del campo debe inferirse del código.
+- Los tiempos reportados excluyen Ghidra y el chat del agente, por lo que la latencia real en un flujo completo será mayor.
+- Si se usa un agente hospedado, el proveedor puede recibir las respuestas de las herramientas, lo que compromete el aislamiento local.
+- No hay información sobre sesgos, idiomas soportados ni longitud de contexto en la documentación disponible.
+- La versión v1 no soporta MIPS32, PowerPC32, RISC-V ni ARM Thumb-2; para esos casos hay que usar la v2.0.
+- El modelo requiere un esquema JSON construido por el cliente para funcionar correctamente; un prompt de chat genérico omite ese contexto y degrada la calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1
-- Repositorio del proyecto: https://github.com/Elfonie/TypePatchLLM
-- Instalación del plugin: https://github.com/Elfonie/TypePatchLLM#install
-- Informe completo de evaluación: https://github.com/Elfonie/TypePatchLLM/blob/main/benchmarks/RESULTS.md
-- Demo: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/resolve/main/assets/typepatch_demo.mp4
-- Preparación de datos: https://github.com/Elfonie/TypePatchLLM/tree/main/data_factory
-- Scripts de entrenamiento: https://github.com/Elfonie/TypePatchLLM/tree/main/train
-- Funciones de recompensa GRPO: https://github.com/Elfonie/TypePatchLLM/blob/main/train/grpo_rewards.py
-- Esquema de prompt y salida: https://github.com/Elfonie/TypePatchLLM/blob/main/serving/schema.py
-- Ejemplo de función de entrada: https://github.com/Elfonie/TypePatchLLM/blob/main/examples/extracted_game_entity.json
-- Instrucciones del plugin, wheel y agente: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/blob/main/tools/README.md
-- Calibración: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/resolve/main/typepatch_v1_calibration.json
-- Hashes SHA-256: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/resolve/main/sha256.json
+- Versión v2.0: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v2
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia LFM: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Repositorio del proyecto: https://github.com/Elfonie/TypePatchLLM
+- Guía para agentes: https://github.com/Elfonie/TypePatchLLM/blob/main/AGENT_GUIDE.md
+- Resultados de benchmarks: https://github.com/Elfonie/TypePatchLLM/blob/main/benchmarks/RESULTS.md
+- Referencia de herramientas: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/blob/main/tools/SKILL.md
+- Vídeo de demostración: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/resolve/main/assets/typepatch_demo.mp4
+- Archivo de calibración: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/resolve/main/typepatch_v1_calibration.json
+- Hashes SHA-256: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/resolve/main/sha256.json
+- Plugin, wheel e instrucciones: https://huggingface.co/Elfonie/typepatch-lfm3-1.7b-v1/blob/main/tools/README.md
+- Ejemplo de función de entrada: https://github.com/Elfonie/TypePatchLLM/blob/main/examples/extracted_game_entity.json
+- Esquema de prompt y salida: https://github.com/Elfonie/TypePatchLLM/blob/main/serving/schema.py
+- Preparación de datos: https://github.com/Elfonie/TypePatchLLM/tree/main/data_factory
+- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
 - llama.cpp: https://github.com/ggml-org/llama.cpp/releases

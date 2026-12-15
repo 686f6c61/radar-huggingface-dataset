@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "tunedtensor/laya-email-triage-v1",
+  "slug": "tunedtensor-laya-email-triage-v1",
+  "author": "tunedtensor",
+  "url": "https://huggingface.co/tunedtensor/laya-email-triage-v1",
+  "created_at": "2026-12-14T22:14:51.000Z",
+  "updated_at": "2026-12-14T22:20:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "laya",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "laya",
+    "safetensors",
+    "email-triage",
+    "modernbert",
+    "tuned-tensor",
+    "research-preview",
+    "text-classification",
+    "en",
+    "dataset:tunedtensor/email-triage-v1",
+    "base_model:convaiinnovations/laya",
+    "base_model:finetune:convaiinnovations/laya",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 421293830,
+  "parameters_human": "421.3M",
+  "storage_bytes": 1685197248,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "convaiinnovations/laya",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

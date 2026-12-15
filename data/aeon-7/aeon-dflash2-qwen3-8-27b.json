@@ -5,7 +5,7 @@
   "author": "AEON-7",
   "url": "https://huggingface.co/AEON-7/AEON-DFlash2-Qwen3.8-27B",
   "created_at": "2026-10-05T22:32:46.000Z",
-  "updated_at": "2026-11-13T04:45:10.000Z",
+  "updated_at": "2026-12-14T20:36:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,11 @@
     "block-diffusion",
     "w4a16",
     "bf16",
+    "qwen",
+    "modelopt",
+    "mixed-precision",
     "text-generation",
+    "en",
     "base_model:z-lab/Qwen3.8-27B-DFlash2",
     "base_model:finetune:z-lab/Qwen3.8-27B-DFlash2",
     "license:apache-2.0",
@@ -44,7 +48,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 592,
+  "downloads_30d": 518,
   "trending_score": 0,
   "parameters": 1255937280,
   "parameters_human": "1.26B",
@@ -71,9 +75,9 @@
       "snippet": "Aeon is a magazine of ideas and culture. We publish in-depth essays from the world’s most incisive and ambitious thinkers, and a …"
     },
     {
-      "title": "AEON – Un domaine de montagne unique au monde",
-      "url": "https://www.aeon-montagnes.com/",
-      "snippet": "Découvrez AEON Une vision partagée, un fil rouge, un label de qualité qui se traduit dans chacune des expériences. Porté par les …"
+      "title": "Aeon Athletics",
+      "url": "https://aeonathletics.com/",
+      "snippet": "ELEVATE PUSH UP SHORTS BRAS & TOPS ABOUT AEON Find out about our story and community."
     },
     {
       "title": "Essays — Latest | Aeon",
@@ -81,14 +85,9 @@
       "snippet": "The latest and most popular Essays from Aeon. Longform articles on philosophy, psychology, science, society, history and the arts, …"
     },
     {
-      "title": "AEON Pass : programme ski à la journée sur 3 domaines",
-      "url": "https://www.flexipass-aeon.com/",
-      "snippet": "AEON Pass est le forfait qui vous permet de skier plus librement à Alpe d’Huez, aux 2 Alpes et à La Grave. Une fois membre, vous …"
-    },
-    {
-      "title": "AEON | Home",
-      "url": "https://www.aeon.info/sp/en/",
-      "snippet": "Apr 11, 2018 · AEON is a retail corporate group constituted AEON Co., Ltd. in inside and outside the country company by the core."
+      "title": "Aeon (webzine) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Aeon_(webzine)",
+      "snippet": "Aeon contient de longs essais, des courts métrages « Ideas » et de courts documentaires sous la bannière d'« Aeon Video ». Il …"
     }
   ]
 }

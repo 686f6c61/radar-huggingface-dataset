@@ -2,91 +2,91 @@
 
 ## Resumen
 
-cloudmini-3.0-base-i1-GGUF es una cuantizacion en formato GGUF del modelo cloudmini-3.0-base, publicada por el usuario mradermacher. El modelo original, alojado en el repositorio waddie/cloudmini-3.0-base, es un transformer de aproximadamente 7.460 millones de parametros (7,46 B) que, segun los metadatos disponibles, incorpora capacidades de vision. Esta version concreta emplea cuantizacion con imatrix (etiqueta i1) para reducir el peso de los pesos manteniendo la calidad relativa, y se distribuye en multiples niveles de compresion (de Q2_K a Q4_K_M en este repositorio, con cuantizaciones estaticas adicionales en un repositorio hermano).
+`mradermacher/cloudmini-3.0-base-i1-GGUF` es una recopilación de cuantizaciones en formato GGUF, generadas con método imatrix (i1), del modelo base `waddie/cloudmini-3.0-base`. El autor de las cuantizaciones es mradermacher, un conocido publicador de versiones GGUF de modelos open source para su uso con llama.cpp y derivados. El modelo subyacente tiene 7.463.013.674 parámetros (aproximadamente 7,5 mil millones) y está etiquetado como modelo de visión, con soporte conversacional y licencia Apache 2.0.
 
-La relevancia de esta publicacion radica en su caracter practico: permite ejecutar un modelo de tamano medio en hardware de consumo mediante llama.cpp y derivados, con ficheros que van desde 4,1 GB (IQ3_XXS) hasta 5,4 GB (Q4_K_M). Ademas, el modelo se presenta con etiquetas de "heretic", "uncensored", "decensored" y "abliterated", lo que indica que ha sido modificado para eliminar los mecanismos de rechazo de contenido, un aspecto que condiciona fuertemente su uso responsable y su idoneidad en produccion.
+La relevancia de esta publicación radica en que ofrece más de veinte variantes de cuantización (desde IQ1_S de 3,4 GB hasta Q6_K de 6,3 GB), lo que permite ejecutar el modelo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta estaciones de trabajo. Además, el modelo base ha sido sometido a un proceso de "abliteration" o decensurado (etiquetas `heretic`, `uncensored`, `decensored`, `abliterated`), lo que elimina total o parcialmente los mecanismos de rechazo del modelo original. Los datasets citados en la model card (`mlabonne/harmful_behaviors` y `mlabonne/harmless_alpaca`) son típicos de este tipo de ajustes.
 
-La licencia declarada es Apache 2.0, aunque la model card enlaza a la licencia de Gemma 4 de Google, lo que introduce una ambiguedad relevante sobre las condiciones reales de uso comercial. El idioma declarado es unicamente el ingles. El repositorio tiene 33,5 GB de tamano total y, en el momento de la consulta, no registra descargas ni interacciones.
+El modelo está orientado a un único idioma (inglés) y su uso principal es la inferencia local de un modelo conversacional de tamaño medio con capacidades de visión, sin las restricciones de seguridad habituales de los modelos alineados.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles); el modelo base incorpora vision segun la model card |
-| Parametros totales | 7.463.013.674 (7,46 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo transformer de 7,46B parámetros según metadatos del Hub; no se detalla en la model card) |
+| Parámetros totales | 7.463.013.674 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ3_XXS, i1-Q2_K, i1-IQ3_M, i1-Q3_K_M, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M (con imatrix); cuantizaciones estaticas adicionales en repositorio hermano |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google en la model card) |
-| Formato de pesos | GGUF (transformers como libreria declarada) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (método imatrix i1) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 (con enlace adicional a la licencia de Gemma 4 en la model card) |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base original está en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base cloudmini-3.0-base en la informacion proporcionada. Los metadatos indican que se trata de un transformer de 7,46 B de parametros con capacidad de vision (la model card menciona explicitamente que es un "vision model" y que los ficheros mmproj, si existen, residen en el repositorio estatico). No se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones.
+La model card no proporciona detalles sobre la arquitectura interna del modelo base `waddie/cloudmini-3.0-base`: no se especifica si es un transformer denso estándar, híbrido o con atención lineal, ni el número de capas, cabezas de atención o dimensión oculta. Los metadatos del Hub indican 7.463.013.674 parámetros totales, lo que sitúa al modelo en la categoría de 7B-8B. La model card menciona explícitamente que se trata de un modelo de visión ("This is a vision model"), por lo que probablemente incorpora un codificador visual, aunque no se detalla su naturaleza ni su tamaño.
 
-Respecto al entrenamiento, la model card lista los datasets mlabonne/harmful_behaviors y mlabonne/harmless_alpaca, que son tipicos en procesos de abliteracion o "decensoring": el primero aporta ejemplos de comportamientos considerados daninos y el segundo de respuestas inofensivas, empleados habitualmente para identificar y neutralizar direcciones de rechazo en el espacio de activaciones. Las etiquetas "heretic", "uncensored", "decensored" y "abliterated" confirman que el modelo ha sido sometido a este tipo de intervencion. No se indica el numero de tokens de entrenamiento, la composicion completa del dataset ni si hubo RLHF o DPO. La cuantizacion i1 emplea un fichero imatrix generado a partir de datos de calibracion, lo que mejora la calidad de las cuantizaciones de baja precision frente a las estaticas.
+En cuanto al entrenamiento, la model card únicamente lista dos datasets: `mlabonne/harmful_behaviors` y `mlabonne/harmless_alpaca`. Estos datasets son característicos de los procesos de "abliteration" o decensurado, en los que se ajusta el modelo para eliminar comportamientos de rechazo. No se indica el número de tokens de entrenamiento, la composición completa del dataset ni si hubo fases de RLHF o DPO. Las etiquetas `heretic`, `uncensored`, `decensored`, `abliterated` y `reproducible` confirman que el modelo ha sido modificado para reducir sus mecanismos de seguridad. La cuantización se realizó con el método imatrix (i1), que utiliza una matriz de importancia para preservar mejor la calidad en cuantizaciones agresivas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta "conversational".
-- Capacidades de vision heredadas del modelo base (procesamiento de imagenes mediante ficheros mmproj, disponibles en el repositorio estatico).
-- Comportamiento sin filtros de rechazo (uncensored/abliterated), lo que implica que responde a peticiones que un modelo alineado rechazaria.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que facilita su despliegue en infraestructuras de inferencia estandar.
-- No se documenta soporte explicito de tool calling, function calling, agentes multi-paso ni modo de razonamiento extendido (thinking).
-- Capacidades multilingues limitadas al ingles declarado.
+- Generación de texto conversacional en inglés, con soporte multi-turno (etiqueta `conversational`).
+- Capacidades de visión: la model card indica explícitamente que es un modelo de visión; los archivos mmproj (proyector multimodal) estarían en el repositorio estático `mradermacher/cloudmini-3.0-base-GGUF`.
+- Modelo decensurado/abliterated: no aplica los mecanismos de rechazo típicos de los modelos alineados, lo que permite generar contenido que otros modelos rechazarían.
+- No se documentan capacidades específicas de tool calling, function calling, agentes o razonamiento multi-paso en la información disponible.
+- No se documentan capacidades de matemáticas avanzadas, generación de código ni modo de razonamiento (thinking mode) en la información disponible.
+- Soporte multilingüe limitado al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion comparando sus respuestas con las del modelo base original, util para analizar que direcciones de activacion codifican el rechazo.
-- Despliegue local en hardware de consumo: con cuantizaciones de 4-5 GB, puede ejecutarse en GPUs de gama media (8-12 GB de VRAM) mediante llama.cpp u Ollama, lo que facilita prototipado sin infraestructura cloud.
-- Generacion de texto creativo sin restricciones: para proyectos de ficcion o guiones donde se requiere explorar tematicas sensibles sin los filtros habituales, siempre con supervision humana.
-- Procesamiento de imagenes en local: al heredar vision del modelo base, puede emplearse para tareas de descripcion o analisis de imagenes en entornos con requisitos de privacidad, usando los ficheros mmproj del repositorio estatico.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece multiples niveles de compresion con imatrix, lo que permite medir el impacto de la cuantizacion en la perplejidad y la calidad de salida en un modelo de 7,46 B.
-- Fine-tuning posterior sobre dominio especifico: al ser un modelo de tamano contenido y licencia Apache 2.0 (con la salvedad de Gemma), puede servir como base para ajuste en tareas concretas en ingles.
-- Docencia y demostraciones de tecnicas de cuantizacion: util para explicar el flujo imatrix y la seleccion de cuantizaciones IQ frente a K-quants.
+- Inferencia local en equipos de consumo: las cuantizaciones IQ4_XS (5,1 GB) o Q4_K_M (5,4 GB) permiten ejecutar el modelo en GPUs con 6-8 GB de VRAM, como una RTX 3060 o RTX 4060, usando llama.cpp u Ollama, lo que facilita el despliegue sin infraestructura cloud.
+- Experimentación con modelos sin censura: investigadores que estudian el comportamiento de modelos abliterated pueden usar estas cuantizaciones para comparar respuestas frente a versiones alineadas, gracias a la reproducibilidad declarada en las etiquetas.
+- Procesamiento de imágenes en local: al ser un modelo de visión, puede emplearse para tareas de descripción de imágenes o respuesta a preguntas visuales (VQA) en entornos con requisitos de privacidad, siempre que se descarguen los archivos mmproj del repositorio estático.
+- Evaluación de cuantizaciones: el archivo imatrix (0,1 GB) y las múltiples variantes permiten a desarrolladores medir el impacto de la cuantización en la perplejidad y la calidad de salida, comparando IQ frente a Q_K.
+- Integración en pipelines con endpoints compatibles: la etiqueta `endpoints_compatible` sugiere que el modelo puede servirse mediante APIs compatibles con OpenAI, útil para prototipos de asistentes conversacionales en inglés.
+- Despliegue en entornos con VRAM limitada: las variantes IQ2_XXS (3,6 GB) o IQ3_XXS (4,1 GB) permiten ejecutar el modelo en GPUs de 4 GB, aunque con pérdida de calidad, para tareas de generación de texto de baja exigencia.
+- Base para fine-tuning posterior: al estar bajo licencia Apache 2.0, el modelo puede servir como punto de partida para ajustes específicos en inglés, aunque la calidad de las cuantizaciones GGUF no es ideal para reentrenamiento (sería preferible el modelo base en safetensors).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,5-6 GB para las cuantizaciones Q2_K a Q4_K_M (ficheros de 4,1 a 5,4 GB), mas overhead de contexto y, en su caso, del proyector de vision.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, y en el ambito profesional A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPUs de consumo: si, en tarjetas con 6-8 GB o mas de VRAM para las cuantizaciones mas pequenas; las de 12 GB o mas permiten contexto amplio y vision.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con endpoints (la etiqueta endpoints_compatible sugiere integracion con APIs tipo OpenAI). vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan el modelo en safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según cuantización): desde ~3,4 GB (IQ1_S) hasta ~6,3 GB (Q6_K), más overhead de contexto y del proyector visual si se usa visión.
+- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, una RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; para cuantizaciones IQ2/IQ3, GPUs de 4-6 GB como GTX 1660 o RTX 3050.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 6 GB o más de VRAM usando cuantizaciones Q4; en GPUs de 4 GB con cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con APIs tipo OpenAI. No se menciona vLLM ni TGI (estos suelen requerir safetensors, no GGUF).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| cloudmini-3.0-base-i1-GGUF | 7,46 B | no disponible | apache-2.0 (ambiguo con Gemma 4) | GGUF | Vision, abliterated, solo ingles |
-| Mistral 7B Instruct (GGUF) | 7,24 B | 32 K | Apache 2.0 | GGUF, safetensors | Referencia de 7 B ampliamente cuantizada |
-| Llama 3.1 8B Instruct (GGUF) | 8,03 B | 128 K | Llama 3.1 Community | GGUF, safetensors | Mayor contexto, multilingue |
-| Qwen2.5 7B Instruct (GGUF) | 7,62 B | 128 K | Apache 2.0 | GGUF, safetensors | Multilingue, buen rendimiento en codigo |
+| cloudmini-3.0-base-i1-GGUF (este) | 7,46B | no disponible | Apache 2.0 | GGUF | Decensurado, visión, inglés |
+| waddie/cloudmini-3.0-base | 7,46B | no disponible | Apache 2.0 | safetensors | Modelo base original |
+| mradermacher/cloudmini-3.0-base-GGUF | 7,46B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estáticas (no imatrix) |
 
-No se dispone de datos de rendimiento comparativo para el modelo evaluado, por lo que la comparativa se limita a parametros, contexto y licencia.
+No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada; los únicos modelos relacionados son el base original y la variante de cuantizaciones estáticas del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: no incorpora mecanismos de rechazo, por lo que puede generar contenido danino, ofensivo o ilegal. No es apto para aplicaciones orientadas al publico sin capas de moderacion adicionales.
-- Riesgo elevado de alucinacion: al haberse modificado los mecanismos de alineacion, la calibracion de la confianza y la veracidad puede verse afectada; no hay benchmarks que lo cuantifiquen.
-- Solo ingles: no se declaran capacidades multilingues, por lo que su uso en castellano u otros idiomas producira resultados de calidad inferior.
-- Ambiguedad de licencia: aunque se declara apache-2.0, la model card enlaza a la licencia de Gemma 4 de Google, que impone restricciones adicionales de uso comercial. Conviene verificar la licencia del modelo base antes de un uso en produccion.
-- Longitud de contexto no documentada: no es posible planificar aplicaciones que requieran ventanas largas sin verificacion empirica.
-- Sin descargas ni validacion comunitaria: el repositorio no registra interacciones, lo que reduce la confianza en la calidad de las cuantizaciones y en la reproducibilidad.
-- Los ficheros mmproj para vision residen en el repositorio estatico, no en este; es necesario descargarlos por separado para usar las capacidades multimodales.
-- Fecha de creacion futura (2026-12-11) en los metadatos, lo que sugiere posible inconsistencia en la informacion del repositorio.
+- Sesgos conocidos: no se documentan, pero al ser un modelo entrenado principalmente en inglés y sometido a abliteration, puede presentar sesgos lingüísticos y de contenido no evaluados.
+- Riesgo de alucinación: no se han publicado evaluaciones; los modelos de 7B suelen tener una tasa de alucinación notable en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto no está documentada, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card enlaza adicionalmente a la licencia de Gemma 4 (`https://ai.google.dev/gemma/docs/gemma_4_license`), lo que introduce ambigüedad sobre los términos reales de uso; conviene revisar ambos documentos antes de un despliegue comercial.
+- El modelo está decensurado/abliterated: no es adecuado para aplicaciones orientadas al público general sin filtros adicionales, ya que puede generar contenido sensible.
+- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K) degradan notablemente la calidad; la propia model card advierte "for the desperate" o "very low quality" en varias de ellas.
+- Los archivos mmproj para visión no están en este repositorio, sino en el repositorio estático; hay que descargarlos por separado para usar las capacidades visuales.
+- El tamaño del repositorio (111 GB) implica que descargar todas las variantes es inviable en la mayoría de entornos; conviene seleccionar una única cuantización.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/cloudmini-3.0-base-i1-GGUF
 - Modelo base: https://huggingface.co/waddie/cloudmini-3.0-base
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/cloudmini-3.0-base-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#cloudmini-3.0-base-i1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Licencia Gemma 4 (referenciada): https://ai.google.dev/gemma/docs/gemma_4_license
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/cloudmini-3.0-base-GGUF
+- Página de resumen de cuantizaciones: https://hf.tst.eu/model#cloudmini-3.0-base-i1-GGUF
+- Licencia Gemma 4 (enlazada en la model card): https://ai.google.dev/gemma/docs/gemma_4_license
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

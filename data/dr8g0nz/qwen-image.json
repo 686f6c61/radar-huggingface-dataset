@@ -5,7 +5,7 @@
   "author": "Dr8g0nZ",
   "url": "https://huggingface.co/Dr8g0nZ/Qwen-Image",
   "created_at": "2026-12-14T19:20:08.000Z",
-  "updated_at": "2026-12-14T19:20:09.000Z",
+  "updated_at": "2026-12-14T22:20:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -17,10 +17,10 @@
   "tags": [
     "diffusers",
     "safetensors",
+    "mirror",
     "text-to-image",
     "en",
     "zh",
-    "arxiv:2508.02324",
     "license:apache-2.0",
     "diffusers:QwenImagePipeline",
     "region:us"

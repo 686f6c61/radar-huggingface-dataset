@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Claude Sonnet 5, publicado por el usuario oroboros-labs en Hugging Face, es un repositorio que empaqueta un archivo de pesos en formato GGUF (5,0 GB) junto con un `Modelfile` de Ollama diseñado para habilitar tool calling y comportamiento agéntico "out of the box". Según la model card, los pesos corresponden a la base de Claude Sonnet 5 "sin modificar", y el valor añadido del repositorio reside en la plantilla de chat con soporte de funciones y en un `SYSTEM` prompt que incorpora un núcleo de identidad, lógica de enrutamiento y un contrato de herramientas con servidores MCP locales.
+Sonnet One (publicado en el repositorio `oroboros-labs/claude-sonnet-5`) es un modelo de generacion de texto de 9.197.093.888 parametros desarrollado por Oroboros Labs. Segun la model card, se trata de un "one-design body" construido sobre una base limpia denominada Ornith 1.5 9B en cuantizacion Q8_0, con arquitectura descrita como "qwen35" y 33 bloques. El modelo se distribuye en formato GGUF y esta orientado a conversacion, uso de herramientas (tools) y modo de razonamiento (thinking).
 
-El dato objetivo disponible en los metadatos es de 8.190.735.360 parámetros (aproximadamente 8,2 mil millones), lo que contradice la denominación comercial "Sonnet 5" y sugiere que se trata de un modelo de escala muy inferior a la de los modelos frontera que evoca el nombre. No hay información verificable sobre arquitectura, datos de entrenamiento, tokenizador ni benchmarks. La licencia declarada es Apache 2.0.
+El modelo se presenta bajo una nomenclatura propia del autor ("ornith", "one-design", "257-strata", "10quin10quin5", "tetra-v1", "quad-sealed") que no corresponde a estandares tecnicos reconocibles, y emplea el nombre "claude-sonnet-5" como identificador de repositorio heredado de una linea anterior. La model card indica que el repositorio se llamo previamente `claude-sonnet-5` y que el cuerpo "one" es el reemplazo, manteniendo las etiquetas antiguas por estadisticas. No hay vinculacion verificable con Anthropic mas alla de la etiqueta `anthropic` y el nombre del repositorio.
 
-La relevancia de este repositorio es fundamentalmente práctica para quien quiera experimentar con un flujo agéntico local vía Ollama, pero debe abordarse con cautela: la atribución a Anthropic no está respaldada por los metadatos, el nombre del modelo puede inducir a confusión y no se dispone de evaluación independiente alguna.
+Su relevancia practica es limitada y debe evaluarse con cautela: la informacion tecnica disponible es escasa, contiene terminologia no estandar y no se aportan datos de entrenamiento, benchmarks ni detalles verificables de arquitectura. Se distribuye con licencia Apache 2.0 y un total de 1159 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 8.190.735.360 (~8,2 B) |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantización concreta no especificada en la información disponible) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Descrita como "qwen35" con 33 bloques; no se detalla el tipo (transformer, MoE, etc.) |
+| Parametros totales | 9.197.093.888 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32k (segun el Modelfile citado en la model card); 8192 tokens de salida |
+| Tipos de cuantizacion | Q8_0 (base); formato GGUF |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card); no disponibles otros |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`model.gguf`) y `Modelfile` para Ollama |
+| Formato de pesos | GGUF (`model.gguf`, 9.786.060.128 bytes / 9.11 GiB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo: la model card no detalla si es un transformer denso, un modelo con atención lineal, una mezcla de expertos o una arquitectura híbrida. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o similares.
+La model card describe la base como "ornith-clean-base:9b · Q8_0 · qwen35 · 33 blocks", con un contenedor base `ornith-clean-base.q8_0.ptc` y un hash SHA-256 concreto (`223034fb...4fc64a15`). No se especifica si la arquitectura es transformer denso, MoE o hibrida, ni se detalla el mecanismo de atencion. El termino "qwen35" sugiere una inspiracion en la familia Qwen, pero no se aporta documentacion que lo confirme.
 
-El único componente técnico documentado es el `Modelfile`, que define tres elementos: una directiva `FROM` que apunta al archivo de pesos del propio repositorio, una `TEMPLATE` de chat con soporte de function calling (entrada y salida de llamadas a herramientas) y un bloque `SYSTEM` que concatena un núcleo de identidad "sonnet-5", un bloque `[DEEPLOGIC CORE]` de enrutamiento y disciplina de razonamiento, y un `[THE AGENT + TOOL CONTRACT]` con el conjunto de herramientas de CLI y servidores MCP. La model card afirma que los pesos no han sido modificados respecto a la base, pero no aporta trazabilidad sobre el origen de esa base.
+No hay informacion sobre datos de entrenamiento: no se indica numero de tokens, composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineamiento. La model card menciona elementos propietarios como "257 strata", "10quin10quin5 (10 mind + 5 link)", "tetra_v1" y un "quad seal" de cuatro capas ChaCha20-Poly1305 con una capa final sobre todo el diseno; estos terminos no corresponden a componentes tecnicos estandar y no se explican. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational` del repositorio.
-- Tool calling / function calling mediante la plantilla de chat incluida en el `Modelfile`.
-- Comportamiento agéntico: la model card declara un contrato de herramientas con conjunto de herramientas de CLI y servidores MCP accesibles en local (127.0.0.1).
-- Integración con Ollama mediante `ollama create` y `ollama run`.
-- Integración con una CLI propietaria ("Oroboros-Anthropic Claude CLI") según la documentación del autor.
-- Capacidades multilingües: no disponible.
-- Razonamiento explícito, matemáticas, código, visión o audio: no disponible (no se documentan).
+- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Soporte de uso de herramientas / function calling (etiquetas `tools`).
+- Modo de razonamiento (etiqueta `thinking`; la model card menciona etiquetas think).
+- Plantilla de chat de Qwen (segun el Modelfile).
+- Capacidad multilingue: solo se declara ingles (`en`); no hay evidencia de otros idiomas.
+- No se documentan capacidades de vision, audio, codigo especializado ni matematicas mas alla de lo implicito en un modelo de texto general.
 
 ## Casos de uso
 
-- Prototipado de agentes locales con Ollama: el `Modelfile` ya incorpora plantilla de tool calling y un contrato de herramientas, lo que permite arrancar un bucle agente sin escribir el prompt de sistema desde cero.
-- Automatización de tareas de línea de comandos: el contrato de herramientas descrito sugiere uso con utilidades de CLI, adecuado para scripts de operación sobre el sistema local.
-- Integración con servidores MCP: el repositorio declara soporte de MCP, lo que facilita conectar el modelo a fuentes de datos y herramientas externas en un entorno controlado.
-- Experimentación con prompts de sistema complejos: el bloque `[DEEPLOGIC CORE]` sirve como caso de estudio de ingeniería de prompts para enrutamiento y disciplina de razonamiento.
-- Evaluación comparativa de plantillas de function calling: útil para medir cómo afecta la plantilla y el prompt de sistema a la tasa de llamadas correctas en un modelo de ~8 B.
-- Despliegue en hardware de consumo: con 8,2 B de parámetros en GGUF y un repositorio de 5,0 GB, es viable en GPU de gama media para pruebas de concepto, no para producción crítica.
-- Docencia y formación: permite ilustrar el ciclo completo de un agente local (plantilla, herramientas, ejecución) sin depender de APIs externas.
+- Asistente conversacional local: el modelo puede ejecutarse con Ollama mediante `ollama create sonnet-one:latest -f Modelfile` y `ollama run sonnet-one:latest`, con una ventana de 32k tokens y hasta 8192 tokens de salida, adecuado para chat multi-turno en maquina local.
+- Integracion con herramientas en flujos agenticos: la etiqueta `tools` y el soporte de function calling permiten conectar el modelo a APIs o funciones externas en pipelines de automatizacion, siempre que se valide su fiabilidad dado que no hay benchmarks publicados.
+- Razonamiento paso a paso en tareas de analisis: el modo thinking puede emplearse para descomponer problemas en varios pasos antes de responder, aunque la ausencia de evaluaciones impide garantizar su calidad.
+- Prototipado rapido de aplicaciones de texto en ingles: al ser un GGUF de ~9 GiB, puede servir para pruebas de concepto en entornos con recursos moderados.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificacion, lo que facilita su adopcion en productos propietarios.
+- Experimentacion con cuantizacion y formatos GGUF: el modelo puede cargarse en llama.cpp u Ollama para estudiar el rendimiento de la cuantizacion Q8_0 en hardware consumer.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +51,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 5,0 GB, lo que sugiere una cuantización de aproximadamente 4-5 bits para 8,2 B de parámetros; la inferencia requerirá en torno a 5-6 GB de VRAM para el archivo de pesos más el espacio de contexto (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible. Por tamaño, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB deberían acomodar el modelo con contexto moderado.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 8 GB o más de VRAM para cuantizaciones de 4 bits.
-- Opciones de despliegue: Ollama es la vía documentada (`ollama create` + `ollama run`). llama.cpp es compatible por el formato GGUF. vLLM y TGI no están documentados para este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el archivo `model.gguf` ocupa 9.11 GiB en Q8_0; se requiere al menos ese espacio mas overhead de contexto (aproximadamente 10-12 GiB en funcion de la ventana usada).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, encaja en GPUs con 12-16 GB o mas (por ejemplo, RTX 4080/4090, A10, L4) y en A100/H100 con holgura.
+- Cabe en GPU consumer: si, en tarjetas con 12 GB o mas de VRAM en Q8_0; con cuantizaciones menores (no documentadas) cabria en GPUs de 8 GB.
+- Opciones de despliegue: Ollama (documentado en la model card con `Modelfile`); al ser GGUF, es compatible con llama.cpp y potencialmente con otros runners GGUF, aunque no se confirman en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| oroboros-labs/claude-sonnet-5 | ~8,2 B | no disponible | Apache 2.0 | GGUF | Repositorio con Modelfile agéntico; sin benchmarks |
-| Llama 3.1 8B Instruct | 8 B | 128 K | Llama 3.1 Community | safetensors, GGUF | Referencia abierta de escala similar con evaluación publicada |
-| Qwen2.5 7B Instruct | 7,6 B | 128 K | Apache 2.0 | safetensors, GGUF | Alternativa Apache 2.0 con soporte de tool calling documentado |
-| Mistral 7B Instruct | 7,2 B | 32 K | Apache 2.0 | safetensors, GGUF | Base habitual para despliegues ligeros en Ollama |
-
-La comparación con estos modelos es por escala de parámetros y licencia, no por rendimiento medido, ya que no hay benchmarks publicados para el modelo del repositorio. Los datos de contexto de las alternativas provienen de sus respectivas documentaciones públicas.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa fiable con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El nombre "Claude Sonnet 5" y la referencia a Anthropic en la model card no están respaldados por los metadatos de Hugging Face ni por documentación oficial de Anthropic; trátese como un repositorio de terceros sin afiliación verificada.
-- El número de parámetros (8,2 B) es incompatible con la escala esperable de un modelo denominado "Sonnet 5"; la denominación puede inducir a error sobre sus capacidades reales.
-- No hay información sobre el origen de los pesos, los datos de entrenamiento ni el proceso de alineación, lo que impide evaluar sesgos, toxicidad o calidad.
-- Riesgo de alucinación: no cuantificado; sin benchmarks ni evaluaciones publicadas.
-- Longitud de contexto e idiomas soportados no documentados; no se debe asumir soporte multilingüe ni ventanas largas.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar de forma independiente la procedencia legítima de los pesos antes de usarlos en producción.
-- La ejecución con `--dangerously-skip-permissions` que sugiere la model card otorga al agente permisos sin confirmación; es un riesgo de seguridad relevante en entornos locales.
-- El repositorio tiene 977 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- Nomenclatura y terminologia no estandar ("ornith", "257 strata", "10quin10quin5", "tetra_v1", "quad seal") sin explicacion tecnica verificable, lo que dificulta evaluar su arquitectura real.
+- El nombre del repositorio (`claude-sonnet-5`) y la etiqueta `anthropic` no implican vinculacion con Anthropic; la model card indica que es un identificador heredado.
+- Ausencia total de datos de entrenamiento, benchmarks y evaluaciones independientes; el riesgo de alucinacion no puede cuantificarse.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La model card menciona capas de cifrado ChaCha20-Poly1305 y claves que "no estan en este repositorio"; el impacto de este "quad seal" en el uso y la reproducibilidad no se explica.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion tecnica y de evaluaciones supone un riesgo importante para produccion.
+- El contexto de 32k y los 8192 tokens de salida provienen del `Modelfile` citado, no de especificaciones oficiales verificadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/oroboros-labs/claude-sonnet-5
-- Ollama (runtime documentado): https://ollama.com
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

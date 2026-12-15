@@ -2,101 +2,87 @@
 
 ## Resumen
 
-Bilge-gemma3-27b-translate-RQFP4_K_XL-GGUF es una cuantizacion comunitaria en formato GGUF del modelo BILGEM-AI/Bilge-gemma3-27b-translate, un derivado de Gemma 3 27B desarrollado por TÜBİTAK BİLGEM (el centro de investigacion en informatica e informatica de defensa de Turquia) y especializado en traduccion bidireccional ingles-turco. Esta version concreta la publica el usuario kdqemre y aplica un formato de cuantizacion propietario denominado RQFP4_K_XL, definido en un fork de llama.cpp, que comprime los pesos hasta 5,6792 bits por peso y reduce el archivo a 19,189 GB.
+Bilge-gemma3-27b-translate-RQFP4_K_XL-GGUF es una cuantizacion comunitaria en formato GGUF del modelo BILGEM-AI/Bilge-gemma3-27b-translate, un derivado de Gemma 3 27B de Google afinado para traduccion bidireccional ingles-turco. Lo publica el usuario kdqemre en Hugging Face y no constituye una release oficial de TUBITAK BILGEM. El modelo base parte de google/gemma-3-27b-pt y ha sido especializado en traduccion, con un pipeline declarado de translation y soporte para los idiomas turco (tr) e ingles (en).
 
-El interes principal de esta ficha es practico: ofrece un modelo de traduccion de 27B de parametros que cabe en una unica GPU de 24 GB (RTX 4090) manteniendo hasta 16K de contexto con cache KV en q8_0, algo que las cuantizaciones estandar de llama.cpp no consiguen con la misma calidad declarada por el autor. La contrapartida es una dependencia fuerte del fork: el llama.cpp upstream no puede cargar el archivo porque el tipo de tensor RQFP4 (general.file_type = 150) no existe en la rama oficial.
+La particularidad de esta ficha es que emplea un formato de cuantizacion propietario denominado RQFP4_K_XL (general.file_type = 150), con 5,6792 bits por peso y un peso de fichero de 19.189 GB (17.871 GiB). Este formato NO es compatible con llama.cpp upstream: requiere un fork especifico del autor (github.com/kdqemre/llama.cpp-rq) que incluye los tipos de tensor RQ y kernels CUDA/CPU asociados. Con esa build, el modelo cabe en una unica GPU de 24 GB (probado en RTX 4090) con hasta 16K de contexto usando cache KV en q8_0.
 
-El modelo base parte de google/gemma-3-27b-pt y ha sido afinado especificamente para traduccion, no como modelo conversacional general. La cuantizacion elimina el codificador de vision (808 tensores de texto, salida atada a token_embd), por lo que el resultado es estrictamente texto. La licencia combina los Terminos de Uso de Gemma con terminos adicionales del modelo Bilge, lo que condiciona el uso comercial.
+Es relevante ahora porque permite ejecutar localmente un modelo de traduccion de 27B parametros en hardware de consumo de gama alta, algo que con cuantizaciones estandar de llama.cpp exigiria mas VRAM o reducir drasticamente el contexto. La contrapartida es la dependencia de un fork no oficial y de un formato de cuantizacion no estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Gemma 3 27B), cuantizado a RQFP4_K_XL |
-| Parametros totales | 27B (modelo base Gemma 3 27B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 16K probados (4K, 8K, 16K con cache KV q8_0); contexto nativo del base no disponible en la informacion |
-| Tipos de cuantizacion | RQFP4_K_XL (general.file_type = 150), 5,6792 bpw; requiere fork de llama.cpp |
-| Idiomas soportados | Turco (tr) e ingles (en) |
+| Arquitectura | Transformer (derivado de Gemma 3 27B; solo texto, sin vision encoder) |
+| Parametros totales | 27.009.346.304 (27B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 16K probado con cache KV q8_0; 4K y 8K tambien testeados |
+| Tipos de cuantizacion | RQFP4_K_XL (general.file_type = 150), 5,6792 bpw |
+| Idiomas soportados | Turco (tr), ingles (en) |
 | Licencia | Gemma Terms of Use + Bilge Additional Terms |
-| Formato de pesos | GGUF (19.188.785.120 bytes / 17,871 GiB); solo texto, sin vision |
-| Tamano del archivo | 19,189 GB (17,871 GiB) |
-| Tensores | 808 tensores de texto; codificador de vision omitido; salida atada a token_embd |
-| GPU recomendada | NVIDIA RTX 4090 24 GB (probada); otras GPU de 24 GB deberian caber |
-| Libreria | llama.cpp (fork RQ) |
+| Formato de pesos | GGUF (808 tensores de texto; salida atada a token_embd) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un derivado de Gemma 3 27B, un transformer decoder-only de Google con atencion multi-cabeza estandar y plantilla de chat propia de Gemma 3 (turnos con etiquetas start_of_turn/end_of_turn). Sobre esa base, BILGEM-AI realizo un afinado especifico para traduccion bidireccional ingles-turco, orientado a producir traducciones literales sin comentarios adicionales. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un derivado de Gemma 3 27B de Google, una arquitectura transformer densa de 27.009.346.304 parametros. La cuantizacion elimina el vision encoder del modelo original y conserva unicamente los 808 tensores de texto, con la capa de salida atada a token_embd. Esto confirma que la variante esta orientada exclusivamente a texto.
 
-La innovacion tecnica relevante de esta publicacion no esta en el modelo sino en la cuantizacion: RQFP4_K_XL es un preset de una sola orden dentro del fork llama.cpp-rq que mantiene los tensores de alta sensibilidad en mayor precision y comprime el resto, alcanzando 5,6792 bpw. Segun el autor, preserva la calidad de traduccion del modelo original mientras permite ejecutarlo en una GPU de 24 GB con hasta 16K de contexto usando cache KV en q8_0. La cuantizacion se genero y probo con el fork en el commit 89d1030; existe un binario compatible anterior en 3da3b53f6. El fork anade tipos de tensor RQ y kernels CUDA/CPU propios que no existen en llama.cpp upstream.
+No se dispone de informacion detallada sobre el proceso de entrenamiento del modelo base BILGEM-AI/Bilge-gemma3-27b-translate en la informacion proporcionada: no se especifican numero de tokens de entrenamiento, composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO. La cuantizacion RQFP4_K_XL fue producida y probada con el fork en el commit 89d1030, y existe una build compatible previa en 3da3b53f6.
 
 ## Capacidades
 
-- Traduccion bidireccional ingles-turco e ingles-turco, con instruccion explicita de traduccion sin explicaciones adicionales.
-- Traduccion literal y tecnica con decodificacion determinista (temperature 0.0) para textos legales, tablas y contenido tecnico.
-- Traduccion literaria o idiomatica con temperature 0.1-0.2 y repeat_penalty 1.0-1.05.
-- Procesamiento de contexto largo (hasta 16K probados) para documentos completos o conversaciones multi-turno.
-- Servidor compatible con la API OpenAI (endpoint /v1/chat/completions) mediante llama-server.
-- Uso interactivo por CLI con plantilla Jinja embebida.
-- Capacidad de tool calling / function calling: no disponible en la informacion.
-- Capacidad de agentes y razonamiento multi-paso: no disponible; el modelo esta especializado en traduccion, no en tareas generales.
-- Vision: no soportada (codificador de vision omitido en esta cuantizacion).
-- Audio: no soportado.
+- Traduccion bidireccional ingles-turco (EN a TR y TR a EN) como tarea principal.
+- Generacion de texto conversacional con plantilla de chat Gemma 3 embebida, aplicable via --jinja.
+- Traduccion literal, tecnica, legal y de tablas con decodificacion determinista (temperature 0.0).
+- Traduccion literaria o idiomatica con temperature 0.1-0.2.
+- Servidor compatible con la API OpenAI a traves de llama-server.
+- Modo chat interactivo mediante llama-cli con la plantilla Jinja.
+- No dispone de vision ni audio (el vision encoder fue omitido en la cuantizacion).
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica ingles-turco en pipelines de CI/CD: el modelo puede integrarse como servicio llama-server y traducir ficheros de documentacion o mensajes de commit con temperature 0.0, garantizando terminologia consistente y sin comentarios anadidos.
-- Localizacion de interfaces y cadenas de aplicacion: dado su enfoque en traduccion literal, es adecuado para traducir ficheros de recursos (JSON, YAML, .po) donde se requiere fidelidad y no creatividad, con contexto de 16K para procesar lotes grandes por llamada.
-- Traduccion de contratos y textos legales: con decodificacion determinista y repeat_penalty bajo, el modelo produce traducciones reproducibles y auditables, apropiadas para revision humana posterior en entornos juridicos turcos.
-- Atencion al cliente bilingue turco-ingles: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 16K) para traducir consultas y respuestas en tiempo real entre agentes y clientes.
-- Traduccion de articulos academicos o periodisticos: con temperature 0.1-0.2 maneja texto idiomatico y literario, util para medios o editoriales que publican en ambos idiomas.
-- Procesamiento por lotes en una sola GPU de consumo: al caber en una RTX 4090 de 24 GB, permite desplegar un servicio de traduccion interno sin infraestructura de centro de datos, con throughput razonable para volumenes medios.
-- Traduccion de subtitulos o transcripciones: el contexto de 16K permite procesar segmentos largos manteniendo coherencia entre frases, aunque la ausencia de vision impide procesar subtitulos incrustados en video.
+- Traduccion automatica EN a TR en servidores locales: el modelo se despliega con llama-server y expone la API OpenAI, permitiendo integrarlo en pipelines de traduccion sin enviar datos a terceros. Es adecuado porque el modelo esta afinado especificamente para esta direccion y ofrece decodificacion determinista con temperature 0.0.
+- Traduccion TR a EN de documentacion tecnica: usando la instruccion "Translate the following segment into English, without additional explanation", el modelo produce traducciones literales adecuadas para manuales y documentacion, con repeat_penalty 1.0-1.05.
+- Localizacion de contenido editorial: con temperature 0.1-0.2 el modelo maneja textos idiomaticos y literarios, util para traducir articulos, blogs o narrativa manteniendo matices.
+- Traduccion de tablas y contenido estructurado: con temperature 0.0 y contexto de hasta 16K, el modelo puede procesar bloques tabulares extensos en una sola pasada en una RTX 4090.
+- Procesamiento por lotes en una sola GPU de 24 GB: la cuantizacion RQFP4_K_XL permite mantener el modelo residente en VRAM con 16K de contexto y cache KV q8_0, facilitando servicios de traduccion continuos.
+- Evaluacion comparativa de cuantizaciones: investigadores pueden usar este GGUF para medir la perdida de calidad frente al modelo base BILGEM-AI/Bilge-gemma3-27b-translate en tareas de traduccion.
+- Integracion en aplicaciones de chat multilingue: el modelo admite conversacion multi-turno con la plantilla Gemma 3, aunque su especializacion es la traduccion y no el dialogo general.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo declara que la cuantizacion RQFP4_K_XL "preserva la calidad de traduccion del modelo" y que se probaron contextos de 4K, 8K y 16K en una RTX 4090 de 24 GB con escritorio activo, sin aportar metricas BLEU, COMET, MMLU ni cifras de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 19,2 GB para los pesos; con cache KV q8_0 y contexto 16K cabe en 24 GB. Con contexto 8K o 4K se reduce el consumo y hay mas margen.
-- GPU recomendadas: NVIDIA RTX 4090 24 GB (probada por el autor); otras GPU de 24 GB (RTX 3090, A10G, L4 de 24 GB, A5000) deberian caber segun el autor.
-- GPU de gama alta: A100 40/80 GB y H100 permiten contextos mayores y mayor paralelismo, aunque no son necesarias para el caso de uso previsto.
-- Cabe en GPU de consumo: si, en RTX 4090 de 24 GB; en GPU de 16 GB o menos no cabe sin reducir contexto o aplicar cuantizaciones adicionales no documentadas.
-- Despliegue: obligatorio usar el fork llama.cpp-rq (https://github.com/kdqemre/llama.cpp-rq) con soporte de tipos RQ; llama-server, llama-cli y llama-completion del fork. No funciona con llama.cpp upstream, Ollama, vLLM ni TGI en su forma actual.
-- Compilacion CUDA recomendada con -DGGML_CUDA=ON -DGGML_CUDA_FA=ON -DGGML_CUDA_GRAPHS=ON y -DCMAKE_CUDA_ARCHITECTURES=89 para RTX 4090.
-- Inferencia solo CPU posible pero no practica para un modelo de 27B segun el autor.
-- Latencia y throughput: no disponibles en la informacion.
+- VRAM estimada para inferencia: el peso del fichero es de 19.189 GB (17.871 GiB); con cache KV q8_0 y 16K de contexto cabe en una GPU de 24 GB.
+- GPU recomendadas: NVIDIA RTX 4090 24 GB (probada por el autor); otras GPU de 24 GB deberian funcionar.
+- Cabe en consumer GPU de gama alta (RTX 4090 24 GB). No cabe en GPU de 16 GB o menos con contexto completo.
+- Opciones de despliegue: llama-server, llama-cli y llama-completion del fork github.com/kdqemre/llama.cpp-rq. NO es compatible con llama.cpp upstream, vLLM, Ollama ni TGI sin adaptacion.
+- Build CUDA recomendada con -DGGML_CUDA=ON -DGGML_CUDA_FA=ON -DGGML_CUDA_GRAPHS=ON; para RTX 4090, -DCMAKE_CUDA_ARCHITECTURES=89.
+- Fallback solo CPU posible pero no practico para un modelo de 27B.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Contexto: 4K, 8K y 16K probados en RTX 4090 con escritorio activo; si falta VRAM, reducir -c a 8192 o 4096.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|
-| Bilge-gemma3-27b-translate-RQFP4_K_XL (este) | 27B | 16K probados | tr, en | Gemma + Bilge Additional Terms | GGUF RQFP4, requiere fork |
-| Bilge-gemma3-27b-translate (base) | 27B | no disponible | tr, en | Gemma + Bilge Additional Terms | safetensors (Hugging Face) |
-| Gemma 3 27B (google/gemma-3-27b-pt) | 27B | no disponible en la informacion | multilingue | Gemma Terms of Use | safetensors, GGUF oficiales |
-| Modelos de traduccion especializados tipo NLLB o MADLAD | variable | variable | multilingue | varía (CC-BY-NC en algunos casos) | safetensors, CTranslate2 |
-
-La comparativa se limita a lo que la informacion permite: no hay datos de rendimiento para contrastar calidad de traduccion frente a alternativas. La diferencia clave frente al base es el formato y el tamano (19,189 GB frente a pesos completos en safetensors), y frente a Gemma 3 27B original, la especializacion en traduccion y la eliminacion de vision.
+No disponible. En la informacion proporcionada no se incluyen datos de rendimiento ni comparativas con otros modelos de traduccion o de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un fork no oficial de llama.cpp: el archivo no carga en llama.cpp upstream, Ollama, vLLM ni TGI; esto complica el mantenimiento, la actualizacion y el despliegue en produccion.
-- Es una cuantizacion comunitaria, no una publicacion oficial de TUBITAK BILGEM; la calidad y el soporte no estan garantizados por el autor del modelo base.
-- Solo texto: el codificador de vision ha sido eliminado, por lo que no puede procesar imagenes aunque el Gemma 3 original sea multimodal.
-- Solo dos idiomas (turco e ingles); no se ha documentado comportamiento en otros idiomas y es probable que degrade.
-- Especializado en traduccion: no es adecuado como modelo conversacional general, de codigo o de razonamiento; las capacidades de tool calling y agentes no estan disponibles.
-- Riesgo de alucinacion y de anadir comentarios si se usa temperature alta o se modifica la instruccion; el autor recomienda no anadir explicaciones a la instruccion de usuario.
-- Licencia restrictiva: Gemma Terms of Use mas Bilge Additional Terms; es necesario revisar ambas antes de cualquier uso comercial, especialmente la clausula adicional de Bilge.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de traduccion frente al modelo base ni frente a alternativas.
-- VRAM ajustada: en 24 GB con contexto 16K y cache q8_0 el margen es limitado; en produccion con concurrencia (-np mayor que 1) puede no caber.
-- Fecha de creacion y actualizacion (2026-12-11) posterior a la fecha actual de referencia; verificar la vigencia del repositorio y del fork antes de desplegar.
+- Requiere obligatoriamente el fork llama.cpp-rq: la build upstream de llama.cpp no puede cargar el formato RQFP4_K_XL (file_type = 150) y fallara al cargar el GGUF.
+- Formato de cuantizacion no estandar: RQFP4_K_XL es un formato propietario del autor, lo que limita la portabilidad a otras herramientas de inferencia.
+- Es una cuantizacion comunitaria, no una release oficial de TUBITAK BILGEM; la calidad puede diferir del modelo base.
+- Solo cubre turco e ingles; no esta entrenado para otros idiomas.
+- El vision encoder fue eliminado: no admite entrada de imagenes.
+- Riesgo de alucinacion y de anadir comentarios no solicitados si se modifica la instruccion de traduccion; el modelo esta entrenado para traducir sin explicaciones adicionales.
+- Restricciones de licencia: Gemma Terms of Use mas Bilge Additional Terms; es necesario revisar ambas para uso comercial.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible, pero al derivar de Gemma 3 hereda los sesgos del modelo base.
+- El contexto maximo probado es 16K; no se garantiza comportamiento correcto por encima de ese valor.
+- La compatibilidad depende del commit de la build del fork; builds anteriores a RQFP4 pueden no cargar el fichero.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kdqemre/Bilge-gemma3-27b-translate-RQFP4_K_XL-GGUF
+- Hugging Face: https://huggingface.co/kdqemre/Bilge-gemma3-27b-translate-RQFP4_K_XL-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-gemma3-27b-translate
+- Fork llama.cpp-rq: https://github.com/kdqemre/llama.cpp-rq
 - Modelo fundacional: https://huggingface.co/google/gemma-3-27b-pt
-- Fork de llama.cpp con soporte RQ: https://github.com/kdqemre/llama.cpp-rq
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

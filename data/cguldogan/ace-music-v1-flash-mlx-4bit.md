@@ -2,106 +2,94 @@
 
 ## Resumen
 
-ACE Music v1 Flash es un modelo de generación de música y canciones a partir de texto, desarrollado por TimeDomain, Inc. y publicado a través de acemusic.ai. Este repositorio concreto es una conversión no oficial a formato MLX de 4 bits, realizada por el usuario cguldogan, pensada para ejecutarse en Apple Silicon mediante el backend MLX del programa oficial `acemusic`. El modelo base recibe una descripción textual (caption) y una letra opcional con estructura de secciones, y genera audio estéreo a 48 kHz.
+ACE Music V1 Flash MLX 4-bit es una conversión no oficial del modelo de generación de música y canciones ACE Music V1 Flash, publicada por el usuario cguldogan. El modelo original lo desarrolla ACE Music (TimeDomain, Inc.) y se distribuye como pesos abiertos; esta versión está cuantizada a 4 bits y empaquetada en el formato MLX para su uso en Apple Silicon. El repositorio funciona como carpeta de modelos para el backend MLX del programa oficial `acemusic`.
 
-El sistema combina varios componentes: un modelo de lenguaje (derivado de Qwen3.5-2B-Base) que produce tokens musicales, un drafter DSpark para decodificación especulativa, un modelo DiT (diffusion transformer) y un decoder de audio. La innovación central que reivindica el paper asociado es el uso de una arquitectura en bucle ("loop is all you need"), donde el modelo de lenguaje, de 24 capas físicas, se expande en una disposición repetida para aumentar la profundidad efectiva sin incrementar el número de parámetros.
+Se trata de un sistema text-to-audio especializado en generar canciones completas a partir de una descripción textual (caption) y una letra opcional. Incorpora un modelo de lenguaje derivado de Qwen3.5-2B-Base, un drafter DSpark, un DiT y un decoder de audio, con una ventana de contexto del modelo de lenguaje que no se detalla en la información disponible. La cuantización a 4 bits reduce el tamaño del modelo de lenguaje de 3,93 GB en BF16 a 1,13 GB, y el total cargado en Mac de 13,7 GB a 10,9 GB, manteniendo canciones bit-idénticas.
 
-La relevancia de esta conversión es práctica: reduce el modelo de lenguaje de 3,93 GB en BF16 a 1,13 GB en 4 bits, y el total cargado en memoria en un Mac de 13,7 GB a 10,9 GB, manteniendo canciones bit-idénticas respecto al original cuantizado en carga. Está pensado para desarrolladores que quieran generar música localmente en equipos Apple sin renunciar a la fidelidad de salida.
+Su relevancia actual radica en que permite ejecutar generación musical de calidad en equipos Apple Silicon con memoria unificada, sin necesidad de cuantizar el modelo en cada carga, y con soporte para 30 idiomas en las letras y descripciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Sistema multi-componente: modelo de lenguaje tipo Qwen3.5 (24 capas físicas, expandido en disposición en bucle), drafter DSpark, DiT y decoder de audio |
-| Parametros totales | no disponible (el modelo de lenguaje deriva de Qwen3.5-2B-Base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (afinada, group size 64) sobre el modelo de lenguaje; existe versión 8 bits separada |
-| Idiomas soportados | en, zh, ja, ko, es, pt, fr, de, ru, it, th, vi, id, sv, pl, ms, uk, ro, tl, hu, tr, da, cs, hi, nl, sr, af, bg, no, el |
-| Licencia | ace-music-v1-flash-community-license (Model Derivative; uso comercial con condiciones) |
-| Formato de pesos | safetensors (MLX), cuantizado 4 bits |
+| Arquitectura | Modelo de lenguaje Qwen3.5 (24 capas físicas, expandido a layout en bucle) + drafter DSpark + DiT + decoder de audio |
+| Parámetros totales | No disponible (el modelo de lenguaje deriva de Qwen3.5-2B-Base) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4-bit affine, group size 64 (MLX `nn.quantize`); existe versión 8-bit en cguldogan/ACE-Music-V1-Flash-MLX-8bit |
+| Idiomas soportados | en, zh, ja, ko, es, pt, fr, de, ru, it, th, vi, id, sv, pl, ms, uk, ro, tl, hu, tr, da, cs, hi, nl, sr, af, bg, no, el (30 idiomas) |
+| Licencia | ace-music-v1-flash-community-license (Model Derivative); el modelo de lenguaje deriva de Qwen3.5-2B-Base bajo Apache 2.0 |
+| Formato de pesos | safetensors (MLX), cuantización 4-bit pre-aplicada |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer único, sino un pipeline de varios modelos. El componente de lenguaje está basado en Qwen3.5-2B-Base (licencia Apache 2.0) y se estructura en 24 capas físicas que `acemusic` expande en una disposición en bucle; el título del paper asociado ("Loop Is All You Need for SOTA Music Generation") sugiere que esa repetición de capas es la clave del rendimiento. A partir del caption y la letra, el modelo de lenguaje genera tokens musicales (en el ejemplo de la model card, 605 tokens para una pieza de 24,2 s), que después pasan por un DiT y un decoder de audio para producir la onda final.
+El sistema combina varios componentes: un modelo de lenguaje basado en Qwen3.5 (24 capas físicas antes de que `acemusic` lo expanda a un layout en bucle), un drafter DSpark para decodificación especulativa, un DiT (Diffusion Transformer) y un decoder de audio. El modelo de lenguaje se encarga de generar tokens musicales, que el DiT y el decoder convierten en audio estéreo a 48 kHz. El drafter DSpark se cuantiza dinámicamente al ancho del modelo de lenguaje durante la carga.
 
-La conversión de este repositorio aplica `nn.quantize` de MLX (cuantización afinada, group size 64) sobre el modelo de lenguaje, replicando exactamente la operación que `acemusic` ejecuta en carga sobre los pesos BF16 oficiales. El drafter, el DiT y el decoder se copian sin cambios, porque el loader de `acemusic` solo lee el drafter en BF16 y lo cuantiza él mismo al ancho del modelo de lenguaje. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a 4 bits se realizó con la misma llamada MLX (`nn.quantize`, affine, group size 64) que ejecuta `acemusic` al cargar el modelo oficial en BF16, de modo que la salida es bit-idéntica a la del modelo oficial cuantizado en carga. Se verificó la igualdad de los 924 parámetros y de los logits de una pasada forward, así como la generación de los mismos 605 tokens musicales y un archivo de audio byte-idéntico.
 
 ## Capacidades
 
-- Generación de canciones completas a partir de texto: acepta un caption descriptivo (estilo, instrumentación, tipo de voz) y letras con etiquetas de sección como `[verse]` y `[chorus]`.
-- Control de duración y semilla: parámetros `--duration` y `--seed` para reproducibilidad; con la misma semilla y prompt la salida es determinista.
-- Salida de audio estéreo a 48 kHz en formato WAV.
-- Generación de tokens musicales mediante un modelo de lenguaje, seguida de síntesis con DiT y decoder.
-- Decodificación especulativa mediante el drafter DSpark, que acelera la generación de tokens.
-- Soporte multilingüe en 30 idiomas para el texto de entrada (caption y letras), incluyendo español, inglés, chino, japonés, coreano, francés, alemán y otros.
-- Integración con el programa oficial `acemusic` tanto en modo CLI (`python -m acemusic.generate`) como en modo servicio (`acemusic service start`).
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Generación de canciones completas a partir de una descripción textual (caption) y letra opcional (lyrics).
+- Generación de música instrumental text-to-music.
+- Soporte multilingüe en 30 idiomas para letras y descripciones.
+- Control de duración de la canción mediante el parámetro `--duration`.
+- Control de semilla (`--seed`) para reproducibilidad.
+- Decodificación especulativa mediante el drafter DSpark (opcional, se puede desactivar con `--draft-text 0 --draft-music 0`).
+- Salida en audio estéreo a 48 kHz (WAV).
+- No se documenta soporte de tool calling, agentes, visión ni modo de razonamiento.
 
 ## Casos de uso
 
-- Prototipado musical local en Mac: un compositor puede generar maquetas de 30 segundos con estructura verso-estribillo en un Apple M4 Pro con 64 GB, usando el backend MLX y sin conexión a servicios externos.
-- Generación de bandas sonoras para vídeo y juegos: el control de caption permite fijar género e instrumentación, y la salida a 48 kHz estéreo es directamente utilizable en montaje.
-- Iteración creativa con semillas reproducibles: al ser determinista con la misma semilla, un equipo puede comparar variantes de letra manteniendo el resto de parámetros fijos.
-- Investigación en generación musical: el repositorio permite estudiar el efecto de la cuantización 4 bits frente a BF16 con salidas bit-idénticas, útil para analizar robustez de cuantización en pipelines multimodelo.
-- Despliegue en estaciones de trabajo Apple Silicon: el menor pico de memoria al cargar el modelo de lenguaje (1,23 GiB frente a 4,06 GiB) facilita ejecutar el sistema en equipos con RAM limitada.
-- Creación de contenido multilingüe: las letras pueden escribirse en cualquiera de los 30 idiomas soportados, lo que sirve para adaptar canciones a mercados locales.
-- Educación y demos: el modo servicio de `acemusic` permite exponer una API local para talleres o demostraciones de generación de música por texto.
+- Producción musical asistida: compositores y productores pueden generar borradores de canciones con letra y estilo definidos mediante caption y lyrics, usando el modelo en un Mac con Apple Silicon para iterar rápidamente sin depender de servicios en la nube.
+- Generación de bandas sonoras para vídeo y juegos: el modelo produce música instrumental a partir de descripciones textuales, adecuada para prototipado de soundtracks en pipelines de creación de contenido.
+- Creación de jingles y música publicitaria: con control de duración y estilo, se pueden generar piezas cortas para anuncios o contenido de marca, siempre que el producto cumpla con la atribución requerida por la licencia.
+- Localización de canciones multilingües: el soporte de 30 idiomas permite generar versiones de una canción en distintos idiomas cambiando la letra y el caption.
+- Investigación en generación musical: el modelo sirve como base para experimentos de text-to-music, evaluación de métricas de audio o estudio de decodificación especulativa con el drafter DSpark.
+- Prototipado en aplicaciones de karaoke o educación musical: generación de pistas con letra sincronizable para demos y herramientas educativas.
+- Uso offline en Apple Silicon: al estar empaquetado en MLX 4-bit, permite generar canciones localmente en un Mac sin conexión, con un consumo de memoria de 10,9 GB para todos los componentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta verificaciones de equivalencia técnica:
-
-| Metrica | Este repo (4 bits) | Carpeta oficial (BF16, cuantizada en carga) |
-|---|---|---|
-| Modelo de lenguaje (`lm/`) | 1,13 GB | 3,93 GB |
-| Total cargado en el Mac | 10,9 GB | 13,7 GB |
-| Pico de memoria al cargar el LM | 1,23 GiB | 4,06 GiB |
-| Canción con mismo prompt y semilla | bit-idéntica | referencia |
-| Parámetros comparados en forward pass | 924 iguales | referencia |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon (backend MLX); no funciona en GPU NVIDIA ni en CPU x86 con este repositorio.
-- Memoria: el sistema completo ocupa 10,9 GB en disco y requiere cargar en memoria el modelo de lenguaje, el drafter, el DiT y el decoder; se probó en un Apple M4 Pro con 64 GB de RAM unificada.
-- VRAM/RAM estimada: no se especifica un mínimo oficial; por el tamaño total (10,9 GB) y el pico de carga del LM (1,23 GiB), se necesita un Mac con al menos 16 GB de memoria unificada, aunque no está validado.
-- GPU recomendadas: Apple M-series (M4 Pro validado); no hay datos para M1, M2, M3 ni para chips Ultra.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon; no aplica a RTX 4090 ni A100/H100 con este formato.
-- Opciones de despliegue: programa oficial `acemusic` (CLI y modo servicio) con backend MLX; requiere instalar desde fuente con `uv sync --extra mlx`.
-- Versiones validadas: MLX 0.32.5, mlx-lm 0.32.2, mlx-dspark 0.21.3, `acemusic` en el commit 54cc099.
-- Latencia y throughput: no disponibles; la model card no reporta tiempos de generación.
+- VRAM/memoria unificada estimada: 10,9 GB para todos los componentes cargados (lm, drafter, dit, decoder) en el setup por defecto; el pico de memoria durante la carga lo marca el drafter BF16 (4,84 GiB). Con drafting desactivado (`--draft-text 0 --draft-music 0`), el modelo de lenguaje solo alcanza un pico de 1,23 GiB.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente; probado en Apple M4 Pro con 64 GB.
+- Cabe en GPU consumer: sí, en equipos Apple Silicon con al menos ~11-13 GB de memoria unificada disponibles para el setup completo; con drafting desactivado, el requisito baja a ~1,3 GB para el modelo de lenguaje.
+- Opciones de despliegue: `acemusic` (backend MLX, desde el repositorio oficial), con `python -m acemusic.generate` o `acemusic service start --backend mlx --bits 4`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El tiempo de carga es de aproximadamente 2 segundos.
+- Entorno verificado: MLX 0.32.5, mlx-lm 0.32.2, mlx-dspark 0.21.3, `acemusic` commit 54cc099, revisión del modelo base 5d871e9.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ACE Music v1 Flash MLX 4-bit (este repo) | LM derivado de Qwen3.5-2B; total no disponible | no disponible | MLX safetensors 4 bits | ace-music-v1-flash-community-license | Hugging Face, conversión no oficial |
-| ACE Music v1 Flash MLX 8-bit | LM derivado de Qwen3.5-2B; total no disponible | no disponible | MLX safetensors 8 bits | ace-music-v1-flash-community-license | Hugging Face (cguldogan) |
-| ACE Music v1 Flash oficial (BF16) | LM derivado de Qwen3.5-2B; total no disponible | no disponible | safetensors BF16 | ace-music-v1-flash-community-license | Hugging Face (ACE-Music) |
+| ACE Music V1 Flash MLX 4-bit (este repo) | No disponible (LM derivado de Qwen3.5-2B-Base) | No disponible | ace-music-v1-flash-community-license | Hugging Face, MLX | 10,9 GB cargados; salida bit-idéntica al oficial |
+| ACE Music V1 Flash MLX 8-bit | No disponible | No disponible | ace-music-v1-flash-community-license | Hugging Face, MLX | Mayor tamaño, misma arquitectura |
+| ACE Music V1 Flash oficial (BF16) | No disponible | No disponible | ace-music-v1-flash-community-license | Hugging Face | 13,7 GB cargados; cuantiza en cada carga |
+| Qwen3.5-2B-Base | ~2B | No disponible | Apache 2.0 | Hugging Face | Modelo de lenguaje base, no es text-to-music |
 
-No se dispone de información sobre otros modelos de generación de música comparables (como alternativas de otros proveedores) en la documentación proporcionada, por lo que no se incluyen en la tabla.
+No se dispone de datos de benchmarks para comparar el rendimiento con alternativas de generación musical.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está hecha, respaldada ni validada por ACE Music / TimeDomain, Inc.; el soporte y la garantía de calidad recaen en el autor de la conversión.
-- Solo Apple Silicon: el formato MLX no es portable a CUDA ni a CPU genérica; limita el despliegue en servidores tradicionales.
-- Licencia restrictiva: los pesos son un Model Derivative bajo la ACE Music v1 Flash Community License; un producto o servicio construido sobre ellos debe mostrar "ACE Music" enlazado a https://acemusic.ai, y ofrecer generación de música como servicio requiere una licencia separada de ACE Music (sección 4.3).
-- Dependencia de versiones: los kernels de cuantización de MLX pueden cambiar entre releases, por lo que otra versión de MLX podría no reproducir los bytes exactos de salida.
-- Parámetro `--bits 4` obligatorio: si se pasa otro valor, el modelo de lenguaje permanece en 4 bits pero `acemusic` usaría otro ancho para el drafter, alterando el comportamiento.
-- El drafter no puede pre-cuantizarse: el loader de `acemusic` solo lee el drafter en BF16, lo que impide reducir más el peso del sistema sin modificar el programa.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo generativo de audio, puede producir letras o estructuras no solicitadas.
-- Idiomas: aunque se listan 30 idiomas, no hay evaluación publicada de calidad por idioma, por lo que el rendimiento en lenguas menos representadas es incierto.
-- Modo servicio no probado: la model card indica que el comando `acemusic service start` no fue testeado en esta conversión.
-- Sin benchmarks: no hay métricas objetivas de calidad musical, fidelidad al prompt ni latencia, lo que dificulta comparaciones rigurosas.
+- Conversión no oficial: no está hecha, respaldada ni validada por ACE Music / TimeDomain, Inc.
+- Licencia restrictiva: un producto o servicio construido sobre estos pesos debe mostrar "ACE Music" enlazado a https://acemusic.ai (Sección 3). Ofrecer generación de música como servicio requiere una licencia separada de ACE Music (Sección 4.3).
+- Sujeto a la Acceptable Use Policy (Exhibit A) de la licencia comunitaria.
+- Las kernels de cuantización de MLX pueden cambiar entre versiones, por lo que otra versión de MLX podría no reproducir los bytes exactos.
+- Es necesario pasar `--bits 4`; otro valor no cambia los pesos pero `acemusic` reportaría y usaría otro ancho para el drafter.
+- El drafter DSpark no puede pre-cuantizarse sin modificar `acemusic`, ya que su loader solo lee el drafter en BF16.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos en la información disponible.
+- Limitaciones de contexto e idioma: no se detallan; el soporte de 30 idiomas se refiere a letras y descripciones.
+- Uso en producción: requiere verificar el cumplimiento de la licencia y la atribución obligatoria; el comando de servicio (`acemusic service start`) no fue probado por el autor de la conversión.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/cguldogan/ACE-Music-V1-Flash-MLX-4bit
-- Versión 8 bits: https://huggingface.co/cguldogan/ACE-Music-V1-Flash-MLX-8bit
-- Modelo base oficial: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
-- Repositorio GitHub oficial: https://github.com/ACE-Music/ACE-Music-V1-Flash
+- Modelo base: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
+- Versión 8-bit: https://huggingface.co/cguldogan/ACE-Music-V1-Flash-MLX-8bit
+- Repositorio oficial en GitHub: https://github.com/ACE-Music/ACE-Music-V1-Flash
 - Guía de instalación: https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/main/docs/INSTALL.md
-- Sitio web: https://acemusic.ai
-- Licencia: LICENSE (en el repositorio)
-- Aviso de modificaciones: NOTICE (en el repositorio)
-- Licencia Apache 2.0 del LM base: LICENSE-APACHE-2.0.txt (en el repositorio)
+- Sitio de ACE Music: https://acemusic.ai
+- Licencia Apache 2.0 (Qwen3.5-2B-Base): LICENSE-APACHE-2.0.txt en el repositorio

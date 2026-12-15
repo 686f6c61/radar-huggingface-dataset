@@ -2,86 +2,89 @@
 
 ## Resumen
 
-bge-small-en-v1.5-CT2 es una conversión al formato CTranslate2 del modelo de embeddings BAAI/bge-small-en-v1.5, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue: el mismo modelo base reempaquetado para su uso con la librería CTranslate2, orientada a inferencia eficiente en CPU y GPU. El modelo base original, desarrollado por el Beijing Academy of Artificial Intelligence (BAAI), es un encoder transformer especializado en generar representaciones vectoriales densas de texto para tareas de recuperación y similitud semántica.
+`bge-small-en-v1.5-CT2` es una conversión a CTranslate2 del modelo de embeddings `BAAI/bge-small-en-v1.5`, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue optimizado: el mismo modelo de recuperación de información (retrieval) empaquetado en dos carpetas con precisiones distintas (`float16` e `int8_float16`) para su uso con la librería CTranslate2 sobre CPU o GPU CUDA.
 
-La relevancia de esta conversión es puramente operativa: CTranslate2 permite ejecutar el modelo con cuantización int8 y float16 de forma nativa, reduciendo el peso en disco y memoria, y ofreciendo un rendimiento superior al de frameworks genéricos en entornos de producción con CPU. El repositorio almacena dos variantes (float16 de 68 MB e int8_float16 de 35 MB) que se seleccionan en tiempo de carga según el tipo de cómputo deseado.
+El modelo base, BGE-small-en-v1.5, es un encoder de la familia BGE (BAAI General Embedding) orientado a búsqueda semántica y recuperación aumentada por generación (RAG). Su relevancia aquí es práctica: ofrece una alternativa ligera (68 MB en `float16`, 35 MB en `int8_float16`) con velocidades declaradas de más de 5.000 consultas por segundo en una RTX 4070 Ti, lo que lo hace adecuado para indexación masiva y servicios de búsqueda de baja latencia.
 
-El modelo está pensado exclusivamente para inglés (según el nombre y el modelo base) y su licencia es MIT. El repositorio es de diciembre de 2026, tiene 0 descargas y 0 likes, por lo que se trata de una conversión reciente y sin validación comunitaria significativa.
+La ficha se elabora a partir de la información pública disponible en Hugging Face y de la model card del autor; los datos no presentes se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT-like), modelo de embeddings |
-| Parametros totales | no disponible (modelo base: ~33 M, típico de la familia small de BGE) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (CPU Intel) |
-| Idiomas soportados | inglés (según nombre y modelo base; no confirmado en la model card) |
+| Arquitectura | Transformer encoder (modelo de embeddings del base BAAI/bge-small-en-v1.5); detalles internos no disponibles en la información proporcionada |
+| Parametros totales | No disponible (el repo ocupa 0,1 GB; el base es un modelo "small" de la familia BGE) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | `float16` (68 MB) e `int8_float16` (35 MB); el primero admite carga como float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16 |
+| Idiomas soportados | No disponibles (el nombre del modelo indica inglés, "en") |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (carpetas `float16/` y `int8_float16/`) |
+| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a BAAI/bge-small-en-v1.5, un encoder transformer de tipo BERT optimizado para generar embeddings de frases. El modelo original fue entrenado por BAAI con un objetivo de contraste (contrastive learning) sobre pares de frases y consultas-documentos, lo que lo hace adecuado para recuperación semántica y ranking. No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en modelos de embeddings).
+La información disponible no describe la arquitectura interna del modelo base más allá de su identidad (`BAAI/bge-small-en-v1.5`) y de su naturaleza como modelo de embeddings para recuperación. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo etapas de ajuste como RLHF o DPO. Todo ello debe consultarse en la model card del modelo base.
 
-La conversión a CTranslate2 no modifica los pesos ni el comportamiento del modelo; únicamente los reempaqueta en un formato binario optimizado. La innovación técnica de esta ficha reside en el almacenamiento dual: la carpeta `float16/` puede cargarse como cualquiera de los tipos de cómputo listados (incluido int8 y float32), mientras que `int8_float16/` ocupa la mitad del espacio y solo admite tipos int8. Esto permite al usuario elegir entre precisión y tamaño sin descargar múltiples artefactos.
+La aportación específica de este repositorio es la conversión a CTranslate2 con dos precisiones almacenadas. Según el autor, cada carpeta puede cargarse con distintos tipos de cómputo elegidos en tiempo de carga: `float16/` acepta float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16 (este último para CPU Intel), mientras que `int8_float16/` ocupa la mitad y se carga con los tipos int8. Las mediciones declaradas se realizaron en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación de información.
-- Búsqueda semántica y dense retrieval sobre corpus en inglés.
-- Clasificación de texto y clustering mediante vectores de embedding.
-- Reranking de resultados de búsqueda (el modelo base BGE está diseñado para ello).
-- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés (no se confirman otros idiomas).
-- No dispone de modo de razonamiento ni etiquetas think.
+- Generación de embeddings de texto para búsqueda semántica y recuperación de información.
+- Recuperación en inglés (el identificador del modelo indica "en"); el benchmark declarado incluye `squad-en` y `bitext-fr-en`.
+- Ejecución en GPU CUDA y en CPU, con selección de tipo de cómputo en la carga.
+- Alto rendimiento declarado: 5.305,6 consultas/s en `float16` y 5.705,0 consultas/s en `int8_float16` en GPU.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes; es un modelo de embeddings, no un modelo generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: indexar fragmentos de documentación en inglés y recuperar los más relevantes para una consulta mediante similitud coseno, aprovechando el bajo coste de inferencia en CPU con int8.
-- Motor de recuperación en pipelines RAG: usar el modelo como retriever para alimentar un LLM generativo, con latencia reducida gracias a CTranslate2 y cuantización int8.
-- Deduplicación de registros: calcular embeddings de filas de una base de datos y agrupar registros semánticamente equivalentes mediante clustering.
-- Clasificación de tickets de soporte: entrenar un clasificador ligero sobre los embeddings generados para categorizar incidencias en inglés.
-- Reranking de resultados de un buscador léxico: combinar BM25 con similitud de embeddings para mejorar la precisión de un buscador interno.
-- Filtrado de contenido similar: detectar textos duplicados o casi duplicados en corpus en inglés durante procesos de limpieza de datos.
-- Despliegue en entornos con recursos limitados: al ocupar 35 MB en int8_float16, puede ejecutarse en contenedores pequeños o dispositivos edge sin GPU.
+- Búsqueda semántica en producción: el modelo puede indexar y consultar corpus en inglés con latencia muy baja gracias a los más de 5.000 queries/s declarados en GPU, adecuado para motores de búsqueda internos.
+- Recuperación aumentada por generación (RAG): sirve como componente de recuperación para pipelines que alimentan a un LLM generativo, con la ventaja de ocupar solo 35-68 MB de disco.
+- Indexación masiva de documentos: la variante `int8_float16` reduce el tamaño a la mitad (35 MB) con una pérdida mínima de calidad declarada (ndcg10 81,82 % frente a 82,04 % en `squad-en`), lo que facilita desplegar muchas instancias.
+- Despliegue en CPU: al soportar carga en CPU (incluido int16 para Intel), permite servicios de embeddings sin GPU en entornos con restricciones de hardware.
+- Deduplicación y clustering de textos: los embeddings permiten agrupar documentos o detectar duplicados en pipelines de curación de datos.
+- Clasificación y filtrado semántico: uso de similitud coseno para enrutar consultas, filtrar contenido o priorizar resultados en sistemas de atención al cliente.
+- Evaluación comparativa de cuantizaciones: útil para medir el compromiso calidad/velocidad entre `float16` e `int8_float16` antes de fijar una configuración de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos declarados por el autor en la model card (RTX 4070 Ti, 12 GB, CTranslate2 + CUDA):
+
+| Carpeta | Tamano | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|
+| `float16/` | 68 MB | retrieval bitext-fr-en: ndcg10 72,26 %; retrieval squad-en: ndcg10 82,04 % | 5.305,6 queries/s (GPU) | 281 MB |
+| `int8_float16/` | 35 MB | retrieval bitext-fr-en: ndcg10 72,43 %; retrieval squad-en: ndcg10 81,82 % | 5.705,0 queries/s (GPU) | 281 MB |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible; no aplican a un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier cuantización; el modelo completo en float16 ocupa 68 MB en disco y una fracción similar en memoria.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no requiere GPU para funcionar.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en CPU sin GPU.
-- Opciones de despliegue: CTranslate2 (nativo), con posibles integraciones vía Python; no se confirma soporte directo en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por lote pequeño en CPU moderna.
+- VRAM estimada: el autor indica 281 MB de memoria de proceso en carga ligera en GPU para ambas variantes; un lote mayor incrementa el consumo.
+- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU CUDA compatible con CTranslate2 debería ser suficiente dado el tamaño reducido.
+- Cabe en GPU de consumo: sí, con amplio margen (281 MB de memoria en carga ligera).
+- Opciones de despliegue: CTranslate2 (librería nativa del repositorio) sobre CUDA o CPU; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 5.305,6 queries/s (`float16`) y 5.705,0 queries/s (`int8_float16`) en GPU según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bge-small-en-v1.5-CT2 | no disponible (~33 M) | no disponible | MIT | CTranslate2 | Hugging Face (0 descargas) |
-| BAAI/bge-small-en-v1.5 | ~33 M | 512 tokens (típico) | MIT | safetensors/PyTorch | Hugging Face (ampliamente usado) |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22 M | 256 tokens | Apache 2.0 | safetensors/PyTorch | Hugging Face (muy popular) |
+| `Younicorn/bge-small-en-v1.5-CT2` | Embeddings (CTranslate2) | 68 MB / 35 MB | No disponible | MIT | Hugging Face (35 descargas) |
+| `BAAI/bge-small-en-v1.5` | Embeddings (modelo base) | No disponible en la información | No disponible | No disponible en la información | Hugging Face |
+| Otros modelos de embeddings de la familia BGE | Embeddings | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a alternativas de la misma categoría (embeddings pequeños en inglés); no se dispone de datos de rendimiento comparativo en la información proporcionada.
+La única comparativa directa posible con la información proporcionada es frente al modelo base `BAAI/bge-small-en-v1.5`, del que este repositorio es una conversión a CTranslate2. No se dispone de datos de otros modelos comparables en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de embeddings: no genera texto ni mantiene conversaciones.
-- Idiomas: probablemente solo inglés; no se confirma soporte multilingüe.
-- Sesgos: hereda los sesgos del corpus de entrenamiento del modelo base BAAI, no documentados en esta conversión.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes engañosas en dominios muy especializados.
-- Licencia MIT: permite uso comercial, pero conviene verificar la licencia del modelo base original (también MIT según la model card).
-- Sin validación comunitaria: 0 descargas y 0 likes; no hay evidencia de que la conversión haya sido probada en producción.
-- La fecha de creación (2026) y la ausencia de documentación adicional impiden confirmar la integridad de los pesos convertidos.
-- No se especifica la longitud máxima de secuencia soportada por la conversión; podría diferir del modelo base.
+- Es un modelo de embeddings, no un modelo generativo: no produce texto ni responde preguntas directamente.
+- El identificador indica inglés ("en"); el soporte multilingüe no está confirmado y la información de idiomas figura como no disponible.
+- El benchmark `bitext-fr-en` sugiere evaluación sobre pares francés-inglés, pero no se detalla el alcance multilingüe real.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden recuperar documentos irrelevantes si el índice o la consulta son deficientes.
+- Licencia MIT: permite uso comercial, aunque conviene verificar la licencia del modelo base `BAAI/bge-small-en-v1.5`, no incluida en la información disponible.
+- Repositorio con muy poca tracción (35 descargas, 0 likes) y fechas de creación/actualización en diciembre de 2026; la fiabilidad de mantenimiento no está garantizada.
+- Las cifras de rendimiento son mediciones del autor en un hardware concreto (RTX 4070 Ti); no se han reproducido de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/bge-small-en-v1.5-CT2
+- Hugging Face: https://huggingface.co/Younicorn/bge-small-en-v1.5-CT2
 - Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Documentación de CTranslate2: no disponible en la información proporcionada.

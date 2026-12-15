@@ -2,112 +2,106 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B es un modelo de lenguaje con arquitectura de mezcla de expertos (MoE) dispersa desarrollado por OpenBMB (ModelBest) dentro de la familia MiniCPM5. Está diseñado específicamente para agentes que se ejecutan en dispositivo local (moviles y PCs), priorizando la eficiencia de inferencia y la privacidad de los datos frente a los modelos desplegados en nube. El modelo combina una capacidad de razonamiento de nivel competitivo con un consumo de memoria reducido gracias a su entrenamiento con enrutamiento y prefetch nativo de expertos.
+MiniCPM5-15B-A2.5B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por OpenBMB, disenado especificamente para agentes que se ejecutan en dispositivo (on-device). El modelo combina un total de 15.000 millones de parametros con solo 2.500 millones de parametros activos por token, lo que permite una inferencia eficiente en telefonos y PC sin sacrificar capacidad. Esta ficha corresponde a la variante GGUF cuantizada en Q3_gud (LCO), un repack optimizado para dispositivos con memoria limitada, como iPhones de hasta 12 GB de RAM.
 
-El checkpoint concreto de esta ficha es un GGUF repackado con cuantización Q3_gud, orientado a inferencia en dispositivos con memoria limitada (por ejemplo, iPhone con 12 GB o menos). Incluye un predictor de expertos entrenado que se empaqueta dentro del propio fichero para anticipar qué expertos se necesitarán, lo que permite modos de ejecución con streaming de expertos desde almacenamiento o mapeo completo en memoria.
+El modelo destaca por su densidad de capacidad: segun la model card, supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parametros totales, y alcanza el primer puesto en el AA-Index entre modelos de menos de 20.000 millones de parametros. Ademas, incorpora entrenamiento nativo de prefetch-routing (LES 1.0) que mejora la precision de prediccion de expertos en aproximadamente un 11 %, permitiendo velocidades de decodificacion de 30 tokens/s con unos 3 GB de memoria en un iPhone 18 Pro Max.
 
-La relevancia actual del modelo radica en su densidad de capacidad: según el autor, supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parámetros totales, y alcanza certificación de medalla de oro en la Olimpiada China de Matemáticas (CMO 2026) con 123/126 puntos. Es el primer modelo on-device que el autor declara con nivel de medalla de oro en la IMO.
+La relevancia actual del modelo radica en su enfoque en agentes locales con privacidad de datos, compatibilidad con harnesses de agentes como Codex, Claude Code, DeepSeek Harness y WorkBuddy, y capacidades de razonamiento matematico de nivel medalla de oro en olimpiadas (CMO 2026 e IMO 2026). La licencia Apache 2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) dispersa, familia MiniCPM5 |
-| Parametros totales | 7.269.964.000 (dato de safetensors); la nomenclatura del modelo indica 15B-A2.5B (no disponible la discrepancia exacta entre ambas cifras) |
-| Parametros activos | 2,5B (según nomenclatura A2.5B) |
+| Arquitectura | Mixture-of-Experts (MoE) disperso, transformer |
+| Parametros totales | 15.000 millones (aproximado; 7.269.964.000 en metadatos del Hub para esta variante cuantizada) |
+| Parametros activos | 2.500 millones |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q3_gud (expertos enrutados en Q3_K, resto de pesos con receta Q4_K_M); existe versión Q4_K_M y versión full-precision |
+| Tipos de cuantizacion | Q3_gud (expertos enrutados en Q3_K, resto de pesos segun receta Q4_K_M); existe tambien Q4_K_M y version full-precision |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repackado para llama.cpp-omni); safetensors disponible en el modelo base |
-| Tamano del repo | 6,8 GB |
-| Requisito de runtime | llama.cpp-omni (no carga en llama.cpp estándar) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (requiere llama.cpp-omni; no compatible con llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
 
-MiniCPM5-15B-A2.5B emplea una arquitectura de mezcla de expertos dispersa con aproximadamente 2,5B de parámetros activos por token. El modelo introduce entrenamiento nativo de prefetch-routing, que mejora la precisión de predicción de expertos en torno a un 11% de media respecto a la versión anterior basada en LES 1.0. Esta innovación permite anticipar los expertos necesarios y reducir la latencia en inferencia local con memoria limitada.
+MiniCPM5-15B-A2.5B es un modelo MoE disperso de la serie MiniCPM5. La arquitectura emplea enrutamiento de expertos con un total de 15.000 millones de parametros y 2.500 millones activos por token, lo que reduce el coste computacional por token a la vez que mantiene una alta capacidad representacional. La variante Q3_gud incluida en este repositorio es un repack GGUF que reordena los pesos cuantizados para inferencia on-device y empaqueta un predictor de expertos entrenado que ayuda a precargar los siguientes expertos.
 
-Los datos de entrenamiento provienen de los conjuntos UltraData de OpenBMB: Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. La presencia de datasets específicos de SFT y RL indica un pipeline de ajuste supervisado seguido de aprendizaje por refuerzo, orientado tanto a tareas generales de agente como a código y matemáticas. No se especifica en la información disponible el número total de tokens de entrenamiento ni la composición detallada del dataset.
+El entrenamiento se apoya en un conjunto de datasets propietarios de OpenBMB: Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. La presencia de datasets especificos de SFT de agentes y de RL sugiere fases de ajuste supervisado orientadas a agentes y refuerzo (RL) para mejorar el razonamiento y el uso de herramientas. Como innovacion tecnica destacable, el modelo introduce entrenamiento nativo de prefetch-routing (LES 1.0), que mejora la precision de prediccion de expertos en aproximadamente un 11 % y habilita modos de inferencia con streaming de expertos desde almacenamiento (memory saver) o mapeo completo en memoria (fastest). No se dispone de datos sobre el numero exacto de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento matemático de alto nivel: certificación de medalla de oro en CMO 2026 (123/126) y puntuación de 32 en autoevaluación IMO 2026, por encima del corte de oro de 29.
-- Capacidades de agente de propósito general y de agente de programación (coding agent).
-- Soporte de tool calling / function calling.
-- Compatibilidad con harnesses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
-- Razonamiento multi-paso orientado a tareas de agente.
-- Inferencia on-device con predictor de expertos integrado para prefetch.
-- Capacidad de ejecución en dos modos: ahorro de memoria (streaming de expertos) y máxima velocidad (mapeo completo en memoria).
+- Generacion de texto y razonamiento general, con capacidades de agente de proposito general y de codigo.
+- Razonamiento matematico de alto nivel: certificacion de medalla de oro en CMO 2026 (123/126) y puntuacion de 32 en autoevaluacion de IMO 2026, por encima del corte de medalla de oro (29).
+- Soporte de tool calling y function calling, orientado a harnesses de agentes (Codex, Claude Code, DeepSeek Harness, WorkBuddy).
+- Razonamiento multi-paso y ejecucion de agentes en dispositivo.
+- Capacidades multilingues limitadas a ingles y chino.
+- Inferencia on-device optimizada con predictor de expertos integrado y modos de memoria (memory saver y fastest).
+- Compatibilidad con endpoints y pipeline de text-generation en transformers.
 
 ## Casos de uso
 
-- Asistente de agente local en movil: el modelo se ejecuta en un iPhone con 12 GB o menos usando el modo de ahorro de memoria, manteniendo los datos privados en el dispositivo y ofreciendo respuestas conversacionales y de tarea sin enviar información a la nube.
-- Agente de programación en escritorio: integrado en harnesses como Claude Code o Codex, el modelo puede resolver tareas de código multi-paso localmente, aprovechando su soporte de tool calling para invocar herramientas del entorno de desarrollo.
-- Tutor de matemáticas offline: gracias a su rendimiento de nivel olímpico, puede resolver y explicar problemas matemáticos complejos en dispositivos sin conexión, útil en entornos educativos con conectividad limitada.
-- Automatización de flujos de trabajo personales: con tool calling y razonamiento multi-paso, el modelo puede orquestar acciones sobre aplicaciones locales (calendario, correo, ficheros) en un PC, manteniendo la privacidad de los datos del usuario.
-- Despliegue en dispositivos edge con RAM restringida: el modo memory saver con streaming de expertos desde almacenamiento permite ejecutar el modelo en hardware con memoria muy limitada, habilitando asistentes locales en dispositivos de gama baja.
-- Prototipado de agentes en investigación: la licencia Apache 2.0 y el formato GGUF facilitan experimentar con arquitecturas MoE y técnicas de prefetch de expertos en entornos de investigación sin restricciones comerciales.
-- Asistencia multilingüe inglés-chino: atención al cliente o generación de contenido en ambos idiomas en entornos locales, con contexto conversacional multi-turno.
+- Agentes de codigo locales: el modelo puede integrarse en harnesses como Claude Code o Codex para asistencia de programacion en dispositivo, manteniendo el codigo y los datos privados en la maquina del usuario gracias a su inferencia local y su soporte de tool calling.
+- Asistentes personales en movil: con 2.500 millones de parametros activos y unos 3 GB de memoria, puede ejecutarse en iPhones de hasta 12 GB de RAM para tareas de conversacion multi-turno y automatizacion de acciones del sistema mediante function calling.
+- Razonamiento matematico asistido: su nivel de medalla de oro en olimpiadas lo hace adecuado para tutoria matematica avanzada, resolucion de problemas paso a paso y verificacion de demostraciones en entornos educativos o de investigacion.
+- Automatizacion de flujos de trabajo con agentes: el modelo puede orquestar llamadas a herramientas y APIs en pipelines multi-paso, con la ventaja de que los datos sensibles no salen del dispositivo.
+- Procesamiento de documentos en ingles y chino: su soporte bilingue permite tareas de resumen, extraccion y clasificacion de documentos en ambos idiomas en entornos de escritorio.
+- Prototipado y evaluacion de agentes en edge: desarrolladores pueden desplegar el modelo en PC o movil para probar harnesses de agentes y flujos de tool calling antes de escalar a modelos mayores.
+- Inferencia con restricciones de memoria: el modo memory saver con streaming de expertos permite ejecutar el modelo en dispositivos con RAM limitada, habilitando casos de uso en hardware de gama media.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | MiniCPM5-15B-A2.5B | Referencia |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| AA-Index | 11 (primero entre modelos <20B) | no disponible el resto de la tabla |
-| CMO 2026 | 123/126 (medalla de oro) | no disponible |
-| IMO 2026 (autoevaluación) | 32 (corte de oro: 29) | no disponible |
-| Comparativa global | Supera a Qwen3.6-35B-A3B en capacidad global | Qwen3.6-35B-A3B |
-| Velocidad de decodificación | 52 tokens/s (iPhone 18 Pro Max, sin restricción de memoria) | no disponible |
-| Velocidad con ~3 GB de memoria | 30 tokens/s (iPhone 18 Pro Max) | no disponible |
+| AA-Index | 11 | Primer puesto entre modelos de menos de 20.000 millones de parametros |
+| CMO 2026 | 123/126 | Certificacion oficial de medalla de oro |
+| IMO 2026 (autoevaluacion) | 32 | Por encima del corte de medalla de oro (29) |
+| Velocidad de decodificacion (iPhone 18 Pro Max, sin restriccion de memoria) | 52 tokens/s | Inferencia on-device |
+| Velocidad de decodificacion (iPhone 18 Pro Max, ~3 GB de memoria) | 30 tokens/s | Modo con restriccion de memoria |
+| Mejora de precision de prefetch de expertos | ~11 % | Gracias a entrenamiento nativo de prefetch-routing (LES 1.0) |
 
-No se han publicado en la información disponible resultados detallados de MMLU, HumanEval o GSM8K.
+La model card indica que el modelo supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parametros totales. No se han publicado resultados detallados de benchmarks como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero Q3_gud ocupa 6,8 GB en disco; el modo memory saver requiere aproximadamente 3 GB de memoria según el dato de velocidad del autor; el modo fastest requiere RAM suficiente para mapear el fichero completo.
-- Dispositivos objetivo: iPhone con 12 GB de memoria o menos, PCs y dispositivos edge.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no disponible confirmación explícita; el enfoque del modelo es on-device (CPU/NPU de movil y PC).
-- Opciones de despliegue: llama.cpp-omni (runtime específico); no es compatible con llama.cpp estándar. Existe versión GGUF alternativa (MiniCPM5-15B-A2.5B-GGUF) para otros runtimes.
-- Latencia y throughput: 52 tokens/s en iPhone 18 Pro Max sin restricción de memoria; 30 tokens/s con ~3 GB de uso de memoria en el mismo dispositivo.
+- VRAM/RAM estimada para inferencia: unos 3 GB de memoria en el modo con restriccion de memoria en iPhone 18 Pro Max; el archivo GGUF Q3_gud ocupa 6,9 GB en disco.
+- GPU recomendadas: no se especifican GPU de escritorio en la informacion disponible; el modelo esta orientado a inferencia on-device en telefonos y PC.
+- Cabe en consumer GPU: si, en funcion del modo de inferencia; el modo memory saver reduce el uso de memoria a unos 3 GB.
+- Opciones de despliegue: llama.cpp-omni (requerido para esta variante Q3_gud; no compatible con llama.cpp estandar). Para llama.cpp estandar debe usarse la variante MiniCPM5-15B-A2.5B-GGUF. Tambien es compatible con transformers y endpoints.
+- Latencia y throughput estimados: 52 tokens/s sin restriccion de memoria y 30 tokens/s con unos 3 GB de memoria en iPhone 18 Pro Max.
+- Aplicaciones compatibles: MiniCPM-V-Apps descarga automaticamente esta variante para la entrada MiniCPM5-15B-A2.5B.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B | 15B (nomenclatura) / 7,27B (safetensors) | 2,5B | no disponible | Apache 2.0 | Primero on-device con nivel oro IMO según el autor |
-| Qwen3.6-35B-A3B | 35B | 3B | no disponible | no disponible | Superado en capacidad global por MiniCPM5 según el autor |
-| Qwen3.5-35B-A3B | 35B | 3B | no disponible | no disponible | Incluido en el radar de capacidades del autor |
-| Gemma-4-26B-A4B-it | 26B | 4B | no disponible | no disponible | Incluido en el radar de capacidades del autor |
-| LFM2.5-24B-A2B | 24B | 2B | no disponible | no disponible | Incluido en el radar de capacidades del autor |
-| Nemotron-Lightning-30B-A3B | 30B | 3B | no disponible | no disponible | Incluido en el radar de capacidades del autor |
-
-No se dispone de datos de benchmarks comparativos detallados (MMLU, HumanEval, GSM8K) para el resto de modelos en la información proporcionada.
+| MiniCPM5-15B-A2.5B | 15.000 M | 2.500 M | no disponible | Apache 2.0 | Primer puesto en AA-Index entre modelos <20B; medalla de oro CMO 2026 |
+| Qwen3.6-35B-A3B | 35.000 M | 3.000 M | no disponible | no disponible | Superado en capacidad global por MiniCPM5 segun la model card |
+| Qwen3.5-35B-A3B | 35.000 M | 3.000 M | no disponible | no disponible | Incluido en el radar comparativo de la model card |
+| Gemma-4-26B-A4B-it | 26.000 M | 4.000 M | no disponible | no disponible | Incluido en el radar comparativo de la model card |
+| LFM2.5-24B-A2B | 24.000 M | 2.000 M | no disponible | no disponible | Incluido en el radar comparativo de la model card |
+| Nemotron-Lightning-30B-A3B | 30.000 M | 3.000 M | no disponible | no disponible | Incluido en el radar comparativo de la model card |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no hay soporte declarado de castellano ni de otros idiomas.
-- La cuantización Q3_gud prioriza el tamaño reducido sobre la calidad de salida; el propio autor recomienda Q4_K_M o full-precision para mejor calidad.
-- Requiere un runtime específico (llama.cpp-omni) y no carga en llama.cpp estándar, lo que limita la portabilidad.
-- Existe una discrepancia entre la nomenclatura del modelo (15B) y los parámetros reales en safetensors (7,27B); conviene verificar las especificaciones exactas antes de dimensionar el hardware.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan tasas específicas.
-- No se documentan sesgos conocidos en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datasets de entrenamiento.
-- El rendimiento de 52 tokens/s está medido en un iPhone 18 Pro Max; en hardware inferior la latencia será mayor.
-- No se especifica la longitud de contexto soportada, dato crítico para aplicaciones de contexto largo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar contenido incorrecto; no se han publicado tasas de alucinacion.
+- Limitaciones de contexto o idioma: solo soporta ingles y chino; la longitud de contexto no esta disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones de copyleft.
+- Caveat de despliegue: esta variante Q3_gud requiere llama.cpp-omni y no puede cargarse con llama.cpp estandar; para ello debe usarse MiniCPM5-15B-A2.5B-GGUF.
+- Calidad de cuantizacion: la cuantizacion Q3_gud reduce la calidad de salida respecto a Q4_K_M y a la version full-precision; se recomienda Q4_K_M o full-precision cuando la memoria lo permita.
+- Parametros en metadatos: el Hub reporta 7.269.964.000 parametros de pesos completos para esta variante cuantizada, lo que difiere de los 15.000 millones totales del modelo base; esto se debe a la cuantizacion y al repack, no a una version reducida.
+- Uso en produccion: el modelo esta optimizado para on-device; para cargas de servidor de alta concurrencia puede ser preferible una variante full-precision o un modelo mayor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q3_gud-LCO-GGUF
+- Hugging Face (esta variante): https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q3_gud-LCO-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Versión GGUF estándar: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF
-- Versión Q4_K_M: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q4_K_M-LCO-GGUF
-- MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
-- Paper adicional: https://arxiv.org/abs/2602.09003
+- Variante GGUF para llama.cpp estandar: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF
+- Variante Q4_K_M: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q4_K_M-LCO-GGUF
+- Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
 - Repositorio GitHub: https://github.com/OpenBMB/MiniCPM
-- Runtime llama.cpp-omni: https://github.com/tc-mb/llama.cpp-omni
+- llama.cpp-omni: https://github.com/tc-mb/llama.cpp-omni
 - MiniCPM-V-Apps: https://github.com/OpenBMB/MiniCPM-V-Apps
+- MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
 - Wiki de MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
 - UltraData: https://openbmb.cn/ultradata/
-- Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
+- Paper adicional referenciado en tags: arxiv:2602.09003

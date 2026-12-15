@@ -2,95 +2,93 @@
 
 ## Resumen
 
-SocialDecider-Auto-4B v1.0 es un modelo de pesos abiertos especializado en clasificación y decision sobre texto del sector automocion, desarrollado por terry-ai. Parte del backbone Qwen3.5-4B y anade una cabeza de decision entrenada en FP32 que devuelve decisiones categoricas (choice), juicios booleanos (noul) y puntuaciones ordenadas (score) con distribuciones de probabilidad asociadas. No es un modelo de chat: esta disenado para recibir texto o un estado JSON junto con preguntas y criterios definidos por el usuario, y emitir decisiones estructuradas.
+SocialDecider-Auto-4B-v1.0 es un modelo de clasificación de texto y toma de decisiones condicionada por políticas, desarrollado por terry-ai y publicado en diciembre de 2026. Se trata de un ajuste fino (finetune) del backbone Qwen3.5-4B con una cabeza de decisión conjunta entrenada en FP32, orientado específicamente a texto del sector de la automoción en chino, con evaluación adicional sobre traducciones emparejadas al inglés. El modelo no es un chat-completion al uso: recibe texto o estado JSON junto con instrucciones y criterios definidos por el usuario, y devuelve decisiones categóricas (`choice`), juicios booleanos (`noul`) y puntuaciones ordenadas (`score`) acompañadas de distribuciones de probabilidad.
 
-El modelo cubre tareas como relevancia de contenido, sentimiento hacia un objetivo concreto, categorizacion de contenido y seleccion de vehiculos, con foco en texto automovilistico en chino y evaluacion sobre traducciones emparejadas al ingles. Su relevancia actual radica en ofrecer un artefacto empaquetado (backbone BF16 fusionado, cabeza de esquema conjunto, tokenizador exacto y calibracion por tipo de decision) que se sirve directamente en vLLM mediante un endpoint propio, sin necesidad de servidores de inferencia adicionales ni de procesos externos para la cabeza de decision.
+Su relevancia radica en que aborda un problema concreto de producción: convertir criterios de negocio configurables en decisiones estructuradas y calibradas sobre publicaciones sociales de automoción (relevancia, sentimiento hacia la marca, categorización de contenido y selección de vehículo). Para ello se sirve mediante un motor de pooling nativo de vLLM con el endpoint `/v1/systemone`, lo que exige vLLM 0.34.0 más una capa de compatibilidad incluida en el propio repositorio; una instalación estándar de vLLM sin parchear no está cualificada.
 
-La integracion requiere vLLM 0.34.0 mas una capa de compatibilidad incluida en el repositorio; una version estandar sin parchear de vLLM no esta cualificada. El contexto cualificado es de 8.192 tokens para la evidencia de calidad y de 16.384 tokens como capacidad de servicio probada. Los pesos se distribuyen bajo licencia Apache-2.0, aunque los componentes del runtime tienen licencias distintas.
+El modelo tiene 4.659.865.088 parámetros totales (clase 4B de backbone más los parámetros de la cabeza de decisión), un tamaño de repositorio de 9,5 GB, licencia Apache-2.0 y soporte de contexto cualificado de 8.192 tokens para evidencia de calidad y de 16.384 tokens como capacidad de servicio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (base Qwen3.5-4B) con cabeza de decision de esquema conjunto entrenada en FP32 |
-| Parametros totales | 4.659.865.088 (4.66B, incluye backbone y cabeza de decision) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens (evidencia de calidad); 16.384 tokens (capacidad de servicio probada) |
-| Tipos de cuantizacion | no disponible (artefacto publicado en BF16 para backbone y FP32 para la cabeza) |
-| Idiomas soportados | zh, en (el ingles se evalua sobre traducciones emparejadas del chino) |
-| Licencia | Apache-2.0 (los componentes del runtime tienen licencias distintas) |
-| Formato de pesos | safetensors (backbone BF16 fusionado y cabeza FP32) |
+| Arquitectura | Backbone transformer Qwen3.5-4B con cabeza de decisión conjunta (joint schema head) entrenada en FP32; ejecución en motor de pooling de vLLM |
+| Parámetros totales | 4.659.865.088 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (evidencia de entrenamiento/calidad); 16.384 tokens (capacidad de servicio probada) |
+| Tipos de cuantización | No disponible (el repositorio distribuye BF16 para el backbone y FP32 para la cabeza; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Chino (zh) e inglés (en); el inglés se evalúa sobre traducciones emparejadas de publicaciones chinas |
+| Licencia | Apache-2.0 para los pesos; los componentes del runtime tienen licencias distintas |
+| Formato de pesos | safetensors (backbone BF16 fusionado y autónomo, tokenizador exacto y calibración por tipo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el backbone Qwen3.5-4B, un transformer decoder de aproximadamente 4B parametros. Sobre el se anade una cabeza de decision de esquema conjunto entrenada en FP32 que produce tres tipos de salida: eleccion categorica, juicio booleano y puntuacion ordenada, cada uno con su distribucion de probabilidad. El artefacto publicado es un backbone BF16 fusionado de forma independiente, con tokenizador exacto y calibracion por tipo de decision, de modo que no requiere descargar el modelo base por separado ni fusionar adaptadores.
+El modelo parte del backbone Qwen3.5-4B y le añade una cabeza de decisión conjunta entrenada en FP32 que emite simultáneamente tres tipos de salida: elección categórica, juicio booleano y puntuación ordenada, cada una con su distribución de probabilidad. El artefacto publicado es un backbone BF16 fusionado y autónomo, con tokenizador exacto y calibración por tipo de decisión; no requiere descargar el modelo base por separado ni fusionar adaptadores. El checkpoint seleccionado es el 50 tras un proceso de reparación revisado (documentado en `export_provenance.json`).
 
-El checkpoint seleccionado es el 50 tras una reparacion revisada, segun el fichero de procedencia de exportacion incluido. El entrenamiento se orienta a texto automovilistico en chino y se evalua tambien sobre traducciones emparejadas al ingles. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable es la integracion nativa en el motor de pooling de vLLM mediante el endpoint `/v1/systemone`, que evita un servidor de inferencia separado o un proceso externo para la cabeza de decision. El modelo es solo texto; la inferencia de imagen, audio y video no esta cualificada.
+El entrenamiento se orienta a decisiones de texto en el dominio de la automoción en chino, con evaluación sobre un conjunto holdout en inglés emparejado (`terry-ai/SocialDecider-Auto-Holdout-EN-v1.0`). El informe técnico describe la receta de entrenamiento y de reparación de flujos de trabajo, los resultados separados por idioma y las limitaciones. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación destacable es de tipo de despliegue: el modelo se ejecuta en el motor de pooling nativo de vLLM mediante el endpoint `/v1/systemone`, sin servidor de inferencia separado ni proceso externo de cabeza de decisión.
 
 ## Capacidades
 
-- Clasificacion de texto con decisiones categoricas (choice) sobre contenido automovilistico.
-- Juicios booleanos (noul) para preguntas de si/no definidas por el usuario.
-- Puntuaciones ordenadas (score) con distribuciones de probabilidad.
-- Evaluacion de relevancia de contenido, sentimiento hacia un objetivo concreto, categorizacion de contenido y seleccion de vehiculos.
-- Entrada de texto libre o estado JSON junto con preguntas y criterios suministrados por el usuario.
-- Calibracion por tipo de decision, con probabilidades asociadas a cada salida.
-- Soporte de contexto de hasta 8.192 tokens para calidad y 16.384 tokens para capacidad de servicio.
-- Capacidades multilingues limitadas a chino e ingles (el ingles sobre traducciones emparejadas del chino).
-- No soporta tool calling, function calling ni razonamiento agente multi-paso: no es un modelo de chat-completion.
-- No soporta vision, audio ni video.
+- Clasificación de texto condicionada por políticas: devuelve `choice` (categórica), `noul` (booleana) y `score` (ordenada) con distribuciones de probabilidad.
+- Decisiones de relevancia, sentimiento hacia el objetivo/marca, categorización de contenido y selección de vehículo en texto de automoción.
+- Acepta texto plano o estado JSON junto con preguntas y criterios definidos por el usuario.
+- Calibración por tipo de decisión incluida en el artefacto.
+- Capacidades multilingües limitadas a chino e inglés (este último evaluado sobre traducciones emparejadas).
+- No es un modelo de chat-completion ni de generación libre de texto.
+- No soporta tool calling, agentes ni razonamiento multi-paso según la documentación disponible.
+- Solo texto: la inferencia de imagen, audio y vídeo no está cualificada.
 
 ## Casos de uso
 
-- Analisis de sentimiento en redes sociales automovilisticas: el modelo recibe publicaciones sobre un vehiculo concreto y devuelve el sentimiento hacia el objetivo y hacia el servicio del concesionario, con distribucion de probabilidad, aprovechando su entrenamiento especifico en texto automovilistico chino.
-- Moderacion y filtrado de relevancia de contenido: dado un conjunto de publicaciones, clasifica cuales son relevantes para una marca o modelo mediante decisiones categoricas, con contexto suficiente para posts largos de hasta 8.192 tokens.
-- Categorizacion de resenas y comentarios de clientes: asigna categorias de contenido definidas por el usuario (por ejemplo, queja de entrega, elogio de espacio interior, critica de servicio) para alimentar paneles de analitica.
-- Seleccion de vehiculos en asistentes de recomendacion: con un estado JSON que describe preferencias y criterios, el modelo emite una eleccion ordenada entre candidatos, integrable en un flujo de recomendacion previo a un sistema de dialogo.
-- Investigacion de mercado sobre marcas y modelos: procesa lotes de texto automovilistico en chino e ingles emparejado para medir sentimiento y relevancia por modelo, con calibracion de probabilidades que permite umbrales de confianza.
-- Enrutamiento de tickets de soporte posventa: clasifica mensajes de clientes en categorias booleanas y ordenadas (por ejemplo, si requiere escalado) antes de derivarlos a un agente humano, reduciendo el volumen de revision manual.
-- Evaluacion de campanas y opinion publica: analiza conversaciones sobre un lanzamiento de vehiculo y devuelve puntuaciones ordenadas por criterio, util para comparar la percepcion entre mercados de habla china e inglesa.
+- Monitorización de marca en redes sociales: el modelo recibe publicaciones sociales de automoción en chino y devuelve el sentimiento hacia la marca objetivo y la relevancia de la publicación, con distribuciones de probabilidad que permiten fijar umbrales de escalado a revisión humana.
+- Categorización de contenido automovilístico: clasifica publicaciones en categorías predefinidas por criterios de negocio (por ejemplo, tipo de consulta, queja, comparativa o reseña), útil para enrutar tickets y alimentar paneles de análisis.
+- Selección de vehículo en asistentes de compra: dada una consulta de usuario y criterios configurables (presupuesto, tipo de carrocería, uso), el modelo emite una elección categórica y una puntuación ordenada entre candidatos.
+- Moderación y priorización de quejas: los juicios booleanos (`noul`) permiten filtrar publicaciones que cumplen condiciones como "¿menciona un defecto de seguridad?" antes de pasar a un agente humano.
+- Evaluación de campañas con criterios editables: al ser las preguntas y criterios parte de la entrada, el mismo despliegue sirve para distintos equipos sin reentrenar, cambiando solo la definición de criterios en la petición.
+- Análisis de publicaciones traducidas al inglés: para equipos internacionales que trabajan con traducciones emparejadas de publicaciones chinas, con la advertencia de que la calidad en inglés nativo no está establecida.
+- Enrutado en pipelines de atención al cliente: como paso previo a un modelo conversacional, el modelo decide la categoría y la urgencia de la consulta y devuelve una puntuación ordenada que el pipeline usa para asignar cola o prioridad.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado |
 |---|---|
-| Precision en chino (1.817 decisiones) | 91,25 % |
-| Precision en ingles (1.817 decisiones emparejadas) | 86,74 % |
-| Precision combinada (3.634 decisiones) | 88,99 % |
+| Exactitud en chino (1.817 decisiones) | 91,25% |
+| Exactitud en inglés (1.817 decisiones emparejadas) | 86,74% |
+| Exactitud combinada (3.634 decisiones específicas por idioma) | 88,99% |
 
-Las puntuaciones miden la concordancia con referencias adjudicadas por IA; el conjunto en ingles incluye traducciones marcadas para revision. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Las puntuaciones miden la concordancia con referencias adjudicadas por IA; el conjunto en inglés incluye traducciones marcadas para revisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 9,5 GB en BF16; se recomienda al menos 16 GB de VRAM para servir el modelo con contexto de 16.384 tokens y cache KV de 2 GiB.
-- GPU recomendadas: la integracion se valido en NVIDIA A800; son adecuadas GPU con soporte de BF16 como A100, H100 y A800.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible; el despliegue cualificado exige NVIDIA con driver compatible y compilador C/C++.
-- Opciones de despliegue: exclusivamente vLLM 0.34.0 con la capa de compatibilidad incluida y el endpoint `/v1/systemone`; no se cualifica vLLM estandar sin parchear. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; la configuracion de servicio usa `--max-num-seqs 1` y `--enforce-eager`, lo que sugiere un enfoque de baja concurrencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 9,5 GB y el despliegue de referencia usa `--dtype bfloat16` con `--kv-cache-memory-bytes 2147483648` (2 GiB de caché KV), lo que sitúa el consumo en el entorno de una GPU de clase A800/A100 de 40-80 GB para el despliegue validado.
+- GPU recomendadas: la integración se validó en NVIDIA A800; se requiere una GPU NVIDIA compatible con el driver y el compilador C/C++ del entorno.
+- GPU de consumo: no disponible; no se documenta compatibilidad con tarjetas consumer.
+- Opciones de despliegue: vLLM 0.34.0 con la capa de compatibilidad incluida (`install_compat.py` y directorio `compat/`); no está cualificado vLLM estándar sin parchear. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuración de referencia usa `--max-num-seqs 1`, `--enforce-eager`, sin prefix caching ni chunked prefill, y `--max-num-batched-tokens 32768`.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la informacion disponible. El modelo es un fine-tune especializado de Qwen3.5-4B con cabeza de decision propia, por lo que su comparacion directa con clasificadores genericos o con el modelo base requeriria datos que no se aportan.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificadores de decisión condicionados por políticas en el dominio de automoción) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat-completion; usarlo como generador de texto libre no esta soportado.
-- La calidad en ingles nativo o en dominios distintos al automovilistico no esta establecida; el ingles se evalua solo sobre traducciones emparejadas del chino.
-- Las puntuaciones de benchmark miden concordancia con referencias adjudicadas por IA, no con anotacion humana, y el conjunto ingles incluye traducciones marcadas para revision.
+- El modelo está orientado a texto de automoción en chino; la calidad en inglés nativo o en otros dominios no está establecida.
+- Las puntuaciones de benchmark miden concordancia con referencias adjudicadas por IA, no con anotación humana independiente, y el conjunto en inglés incluye traducciones marcadas para revisión.
+- No es un modelo de chat-completion: no debe usarse para generación libre de texto ni como asistente conversacional.
+- Requiere vLLM 0.34.0 más la capa de compatibilidad incluida; una instalación estándar de vLLM no está cualificada y el despliegue no es portable a otras versiones sin validación.
 - El contexto cualificado para calidad es de 8.192 tokens; los 16.384 tokens son solo capacidad de servicio probada.
-- Requiere vLLM 0.34.0 mas la capa de compatibilidad incluida; versiones estandar de vLLM no estan cualificadas y el release no promete compatibilidad con otras versiones.
-- El instalador verifica hashes de fuentes y crea una copia aislada del paquete; no edita la instalacion de vLLM existente.
-- Solo texto: inferencia de imagen, audio y video no cualificada.
-- Licencia de pesos Apache-2.0, pero los componentes del runtime tienen licencias distintas que deben revisarse para uso comercial.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
-- El servidor se enlaza localmente por defecto; para despliegue en red hay que configurar autenticacion y control de acceso.
+- Solo texto: la inferencia de imagen, audio y vídeo no está cualificada (la configuración de referencia limita `image` y `video` a 0).
+- Los pesos tienen licencia Apache-2.0, pero los componentes del runtime tienen licencias distintas que deben revisarse antes de uso comercial.
+- El servidor escucha en local por defecto; para despliegue en red hay que configurar autenticación y control de acceso.
+- No se documentan sesgos conocidos ni tasas de alucinación; al tratarse de un clasificador, el riesgo principal es de calibración y de acuerdo con las referencias, no de generación inventada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/terry-ai/SocialDecider-Auto-4B-v1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de evaluacion (ingles): https://huggingface.co/datasets/terry-ai/SocialDecider-Auto-Holdout-EN-v1.0
-- Repositorio de uso, serving y benchmarks: https://github.com/terry-code-lab/SocialDecider-Auto
+- Colección de la familia: https://huggingface.co/collections/terry-ai/socialdecider-auto-v10-6b0ec9ca770e58a601f7eba9
+- Informe técnico (PDF): https://huggingface.co/terry-ai/SocialDecider-Auto-4B-v1.0/resolve/main/docs/SocialDecider-Auto-Technical-Report-v1.0.pdf
+- Conjunto de test en inglés: https://huggingface.co/datasets/terry-ai/SocialDecider-Auto-Holdout-EN-v1.0
+- Repositorio de uso, servicio y scripts de benchmark: https://github.com/terry-code-lab/SocialDecider-Auto
 - Detalles de benchmark: https://github.com/terry-code-lab/SocialDecider-Auto/blob/main/docs/benchmark.md
-- Playground en ZeroGPU: https://huggingface.co/spaces/terry-ai/SocialDecider-Auto-Playground
-- Coleccion de la familia de modelos: https://huggingface.co/collections/terry-ai/socialdecider-auto-v10-6b0ec9ca770e58a601f7eba9
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/terry-ai/SocialDecider-Auto-Playground

@@ -2,101 +2,96 @@
 
 ## Resumen
 
-pplx-embed-v1-0.6b-ONNX es una distribucion en formato ONNX del modelo de embeddings `perplexity-ai/pplx-embed-v1-0.6b`, publicado por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion y cuantizacion del modelo base de Perplexity AI a grafos ONNX con multiples precisiones, pensada para su despliegue en ONNX Runtime desde Python, C++, C#, transformers.js o WebGPU. El repositorio empaqueta todas las precisiones en un unico paquete de 5,3 GB.
+`Younicorn/pplx-embed-v1-0.6b-ONNX` es una conversion a formato ONNX del modelo de embeddings `perplexity-ai/pplx-embed-v1-0.6b`, publicado por el usuario Younicorn. El modelo original es un encoder bidireccional de la familia Qwen3 desarrollado por Perplexity AI, orientado a generacion de embeddings de texto para tareas de recuperacion (retrieval), busqueda semantica y RAG. Con 0,6 mil millones de parametros, se posiciona como un modelo compacto de recuperacion densa.
 
-El modelo base es un encoder bidireccional de aproximadamente 0,6 mil millones de parametros, derivado de la familia Qwen3 segun la etiqueta `bidirectional_pplx_qwen3`, especializado en generacion de embeddings para tareas de recuperacion (retrieval) y similitud semantica. La contribucion de esta ficha es la matriz de precisiones: fp16, fp8, int16, int8, q4, q4f16, q8 y una variante propietaria `yd-q4sf16` (Youni Dynamic), con tamanos que van de 382 MB a 1.201 MB.
+La aportacion de este repositorio no es un modelo nuevo, sino un empaquetado multiplataforma: ofrece los grafos ONNX en seis precisiones distintas (fp16, int16, int8, q4f16, q8 y una cuantizacion propietaria yd-q4sf16), permitiendo ejecutar el modelo en GPU, CPU, NPU, WebGPU y WASM mediante ONNX Runtime en Python, C++, C# o transformers.js. Es relevante porque facilita el despliegue en entornos sin PyTorch y en dispositivos de borde, con tamanos que van de 382 MB a 1.201 MB por grafo.
 
-Es relevante para desarrolladores que necesitan integrar un modelo de embeddings en produccion sin dependencia de PyTorch, con opciones que caben en GPU de consumo, CPU, NPU y navegador. La licencia MIT del modelo base se mantiene.
+El repositorio ocupa 5,3 GB en total por incluir todas las precisiones y sus pesos externos (`*.onnx_data`). La licencia es MIT, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional (encoder), etiqueta `bidirectional_pplx_qwen3` |
-| Parametros totales | aproximadamente 0,6 mil millones (segun nombre del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Bidirectional pplx Qwen3 (encoder bidireccional basado en Qwen3) |
+| Parametros totales | 0,6 mil millones (segun el identificador del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), int8 (W8A8 estatico), q4 (pesos 4 bits, computo fp32), q4f16 (pesos 4 bits, computo fp16), q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media, computo fp16) |
-| Idiomas soportados | no disponible (los benchmarks incluidos cubren retrieval fr-en y en) |
+| Tipos de cuantizacion | fp16, int16 (A16W8), int8 (W8A8 estatico), q4f16 (4 bits pesos + fp16 compute), q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media + fp16 compute) |
+| Idiomas soportados | no disponibles (la evaluacion incluye retrieval bitext-fr-en y squad-en) |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base corresponde a un transformer bidireccional de la familia Qwen3, segun la etiqueta `bidirectional_pplx_qwen3` asociada al repositorio. Se trata de un encoder de embeddings, no de un modelo generativo: produce representaciones vectoriales para tareas de similitud y recuperacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo base es un encoder bidireccional de la familia Qwen3 con 0,6 mil millones de parametros, disenado especificamente para producir embeddings de texto. La arquitectura `bidirectional_pplx_qwen3` indica que se parte de Qwen3 pero se elimina la mascara causal para permitir atencion bidireccional, lo cual es el patron habitual en modelos de embedding derivados de LLMs. El repositorio ONNX conserva esta arquitectura y requiere `custom_code` para cargarse en transformers.
 
-La innovacion tecnica de esta publicacion no esta en el entrenamiento sino en la conversion a ONNX y en la estrategia de cuantizacion. Cada componente del modelo se distribuye como un grafo independiente con nombre `onnx/{componente}_{precision}.onnx` y pesos externos adyacentes. La variante `yd-q4sf16` (Youni Dynamic) aplica 4,5 bits de media con computo en float16, y la model card indica que las variantes que perdian calidad fueron eliminadas en lugar de publicarse. Los grafos float32 de referencia no se publican.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta en la informacion proporcionada ninguna innovacion de entrenamiento especifica. La innovacion de este repositorio concreto es de despliegue: la cuantizacion propietaria `yd-q4sf16` ("Youni Dynamic") reduce el modelo a 4,5 bits de media manteniendo calculo en float16, con una fidelidad de coseno del 100 % frente al grafo float32 en los benchmarks de retrieval reportados.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para recuperacion (retrieval) y similitud semantica.
-- Busqueda semantica bilingue: los benchmarks incluidos miden retrieval en pares fr-en y en `squad-en`.
-- Ejecucion en multiples backends via ONNX Runtime: Python, C++, C#, transformers.js y WebGPU.
-- Despliegue en GPU, CPU, NPU y navegador segun la precision elegida.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica (es un encoder, no un modelo generativo).
-- Capacidades multilingues: no confirmadas mas alla de los pares fr-en y en evaluados.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de embeddings de texto para recuperacion densa (dense retrieval) y busqueda semantica.
+- Evaluado en tareas de retrieval multilingue (bitext-fr-en) y en ingles (squad-en).
+- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js.
+- Soporte de aceleracion en GPU (CUDA), CPU, NPU, TensorRT, WebGPU, WebNN y WASM segun la precision.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni agentes multi-paso.
+- Capacidades de razonamiento, codigo, matematicas, vision o audio: no disponibles (fuera del proposito del modelo).
 
 ## Casos de uso
 
-- Busqueda semantica en produccion sin PyTorch: los grafos ONNX se cargan directamente en ONNX Runtime, lo que elimina la dependencia del ecosistema PyTorch y simplifica el despliegue en servicios C++, C# o Node.js.
-- Recuperacion aumentada (RAG) en aplicaciones web: la variante `yd-q4sf16` (382 MB) y `q4f16` (568 MB) pueden ejecutarse en WebGPU, permitiendo calcular embeddings en el navegador del cliente sin enviar texto a un servidor.
-- Indexacion masiva en CPU: las variantes `q4` (874 MB) y `q8` (614 MB) estan pensadas para CPU, adecuadas para pipelines de indexacion por lotes donde no hay GPU disponible.
-- Servicio de embeddings de baja latencia en GPU de consumo: `fp16` alcanza 1.646,4 items/s con 2.305 MB de VRAM en una RTX 4070 Ti, suficiente para atender consultas concurrentes en una sola tarjeta.
-- Despliegue en dispositivos edge con NPU: las variantes `int16` e `int8` estan orientadas a NPU y TensorRT, utiles en entornos con aceleradores dedicados de bajo consumo.
-- Deduplicacion y clustering de documentos: al ser un encoder de similitud, permite agrupar documentos por cercania vectorial en pipelines de curacion de datos o moderacion de contenido.
-- Busqueda bilingue frances-ingles: los benchmarks de retrieval fr-en (ndcg10 entre 99,67 % y 100,00 %) respaldan su uso en sistemas de busqueda que cruzan ambos idiomas.
+- RAG en produccion: el modelo genera embeddings de fragmentos documentales y de consultas para un indice vectorial; su tamano de 0,6B permite indexar y consultar con latencia baja y sin GPU dedicada en precisiones q8 o yd-q4sf16.
+- Busqueda semantica en aplicaciones web: los grafos fp16 y q4f16 corren en WebGPU y WASM via transformers.js, permitiendo busqueda en el navegador sin backend.
+- Recuperacion multilingue: los benchmarks bitext-fr-en con ndcg10 superior al 99 % en varias precisiones lo hacen adecuado para busqueda cruzada entre frances e ingles, y potencialmente otros pares.
+- Clasificacion y deduplicacion de documentos: los embeddings pueden alimentar clasificadores ligeros o detectar duplicados por similitud coseno.
+- Despliegue en dispositivos de borde: las variantes int8, q8 y yd-q4sf16 (382-614 MB) caben en CPU, NPU o WASM, utiles para entornos sin GPU como portatiles o sistemas embebidos.
+- Servicio de embeddings a gran escala: con 903-925 queries/s en una RTX 4070 Ti (fp16 y q4f16), puede atender cargas de indexacion masiva o consultas concurrentes en un solo servidor.
+- Re-ranking en pipelines de busqueda: combinando el score coseno del embedding con un re-ranker ligero para refinar resultados de un buscador lexical.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden calidad de recuperacion y fidelidad respecto al grafo float32. No se han publicado resultados en benchmarks estandar como MMLU o HumanEval, que no aplican a un modelo de embeddings.
+Los datos disponibles son de fidelidad frente al grafo float32 (similitud coseno) y de calidad de retrieval en dos tareas, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29.
 
-| Precision | Tamano | Ejecuta en | Retrieval bitext-fr-en (ndcg10) | Retrieval squad-en (ndcg10) | Velocidad | VRAM |
-|---|---|---|---|---|---|---|
-| fp16 | 1.201 MB | GPU, WebGPU | 99,88 % | 89,40 % | 1.646,4 items/s | 2.305 MB |
-| fp8 | 606 MB | CUDA, TensorRT | 100,00 % | 89,25 % | no disponible | no disponible |
-| int16 | 1.082 MB | NPU | 100,00 % | 89,26 % | no disponible | no disponible |
-| int8 | 1.082 MB | NPU, TensorRT, CPU | 99,67 % | 89,06 % | no disponible | no disponible |
-| q4 | 874 MB | CPU | 99,88 % | 89,07 % | no disponible | no disponible |
-| q4f16 | 568 MB | GPU, WebGPU | 100,00 % | 89,73 % | 1.564,3 items/s | 1.703 MB |
-| q8 | 614 MB | CPU | 99,83 % | 88,99 % | no disponible | no disponible |
-| yd-q4sf16 | 382 MB | GPU, CPU, wasm | 100,00 % | 89,27 % | 1.816,9 items/s | 1.543 MB |
+| Precision | Tamano | Calidad (ndcg10 bitext-fr-en / squad-en) | Velocidad | Memoria |
+|---|---|---|---|---|
+| fp16 | 1.201 MB | 99,88 % / 89,40 % | 903,1 queries/s (GPU) | 1.363 MB |
+| int16 | 1.082 MB | 100,00 % / 89,26 % | no medida | no medida |
+| int8 | 1.082 MB | 99,67 % / 89,06 % | 13,4 queries/s | 505 MB |
+| q4f16 | 568 MB | 100,00 % / 89,73 % | 925,2 queries/s (GPU) | 773 MB |
+| q8 | 614 MB | 99,83 % / 88,99 % | 15,5 queries/s | 496 MB |
+| yd-q4sf16 | 382 MB | 100,00 % / 89,27 % | 908,4 queries/s (GPU) | 611 MB |
 
-Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, salvo las precisiones exclusivas de CPU. La velocidad y la VRAM solo se publican donde fueron medidas en las condiciones propias de cada precision.
+No se han publicado resultados de benchmarks comparativos con otros modelos de embedding en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: entre 1.543 MB (`yd-q4sf16`) y 2.305 MB (`fp16`) medidos en RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU con al menos 3 GB de VRAM libre; la RTX 4070 Ti es la referencia medida. Para `fp8` se requiere hardware FP8 (TensorRT); para `int16` e `int8`, NPU o TensorRT.
-- GPU de consumo: si, cabe holgadamente en tarjetas de 8 GB o mas (RTX 3060, 4060, 4070, etc.) en todas las precisiones.
-- CPU: `q4`, `q8` y `yd-q4sf16` estan orientadas a CPU; `yd-q4sf16` tambien funciona en wasm.
-- Navegador: `fp16`, `q4f16` y `yd-q4sf16` soportan WebGPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT para `fp8` e `int8`.
-- Latencia y throughput: 1.816,9 items/s con `yd-q4sf16`, 1.646,4 items/s con `fp16` y 1.564,3 items/s con `q4f16` en la configuracion medida.
+- VRAM estimada para inferencia: entre 496 MB (q8 en CPU) y 1.363 MB (fp16 en GPU) segun la precision y el pool de memoria de ONNX Runtime.
+- GPU recomendadas: cualquier GPU con soporte CUDA para fp16, q4f16 y yd-q4sf16; los datos reportados usan una RTX 4070 Ti (12 GB). Para TensorRT, la variante int8.
+- Cabe holgadamente en GPU de consumo: si, en cualquier GPU con al menos 2 GB de VRAM para fp16 y menos de 1 GB para q4f16 o yd-q4sf16.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), con backends CUDA, TensorRT, WebGPU, WebNN y WASM. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un encoder de embeddings en ONNX).
+- Latencia y throughput: 903-925 queries/s en GPU para fp16, q4f16 y yd-q4sf16; 13,4-15,5 queries/s en CPU para int8 y q8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Contexto | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| pplx-embed-v1-0.6b-ONNX (esta ficha) | ~0,6 B | ONNX multi-precision | MIT | no disponible | Conversion cuantizada del modelo de Perplexity |
-| perplexity-ai/pplx-embed-v1-0.6b | ~0,6 B | safetensors (presumiblemente) | MIT | no disponible | Modelo base original en PyTorch |
-| Alternativas de embeddings de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| pplx-embed-v1-0.6b (base) | 0,6B | no disponible | referencia float32 | MIT | safetensors |
+| Younicorn/pplx-embed-v1-0.6b-ONNX | 0,6B | no disponible | ndcg10 89-100 % segun tarea y precision | MIT | ONNX (6 precisiones) |
+| Alternativas de embedding de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de modelos de embedding comparables (por ejemplo de la familia BGE, E5 o GTE) en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Es un encoder de embeddings: no genera texto ni soporta razonamiento, tool calling ni agentes.
-- No se han publicado datos sobre sesgos, idiomas soportados mas alla de fr-en y en, ni evaluaciones de robustez.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero la calidad de recuperacion depende del dominio; los ndcg10 de `squad-en` (en torno al 89 %) indican margen de error en recuperacion.
-- La longitud de contexto no esta documentada; textos largos pueden requerir truncado o fragmentacion.
-- La licencia MIT del modelo base se mantiene, pero conviene verificar las condiciones del modelo original de Perplexity antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente sin validacion comunitaria.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir la fidelidad declarada.
-- El autor del repositorio (Younicorn) no es el desarrollador original del modelo; la calidad de la conversion depende de terceros.
+- Es un modelo de embeddings: no genera texto ni responde preguntas; usarlo como generador no es valido.
+- No se documentan sesgos conocidos del modelo base ni de la conversion.
+- Riesgo de alucinacion no aplica en sentido generativo, pero los embeddings pueden producir recuperaciones incorrectas si el dominio de uso difiere del entrenamiento.
+- Los idiomas soportados no estan declarados; los unicos datos de evaluacion son en frances-ingles y en ingles, por lo que el rendimiento en castellano no esta verificado.
+- La calidad reportada es fidelidad frente al grafo float32, no una evaluacion independiente frente a otros modelos; los ndcg10 son autoinformados por el autor de la conversion.
+- La cuantizacion `yd-q4sf16` es propietaria ("Youni Dynamic") y su implementacion no esta documentada en detalle; conviene validarla en el caso de uso concreto.
+- La longitud de contexto no esta disponible, lo que limita la planificacion de chunking para documentos largos.
+- El repositorio pesa 5,3 GB por incluir todas las precisiones; en produccion conviene descargar solo el grafo necesario.
+- Uso comercial permitido por licencia MIT, pero el modelo base pertenece a Perplexity AI y conviene revisar las condiciones del modelo original.
 
 ## Enlaces
 
 - Repositorio ONNX: https://huggingface.co/Younicorn/pplx-embed-v1-0.6b-ONNX
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v1-0.6b
-- ONNX Runtime: https://onnxruntime.ai/
-- Documentacion de transformers.js: https://huggingface.co/docs/transformers.js

@@ -2,96 +2,93 @@
 
 ## Resumen
 
-`MrOvkill/t5-small-english-to-lojban` es un modelo de traduccion automatica secuencia-a-secuencia obtenido por ajuste fino (fine-tuning) de `google/flan-t5-small`, publicado por el usuario MrOvkill en Hugging Face. Su proposito es la traduccion bidireccional entre ingles (`en`) y lojban (`jbo`), una lengua construida de gramatica formal basada en logica de predicados. El modelo parte de un backbone T5 de 78.858.624 parametros (segun los pesos en safetensors) y sustituye el tokenizador original por un SentencePiece ampliado con un vocabulario de 33.981 tokens, adaptado a la morfologia del lojban (gismu, lujvo, cmavo y cmevla).
+`MrOvkill/t5-small-english-to-lojban` es un modelo de traduccion automatica secuencial (seq2seq) obtenido mediante ajuste fino de `google/flan-t5-small` para traduccion bidireccional entre ingles (`en`) y lojban (`jbo`), una lengua construida con gramatica formal basada en logica de predicados. Lo publica el usuario MrOvkill en Hugging Face bajo licencia Apache 2.0, con un pipeline de `translation` y un total de 78.858.624 parametros.
 
-La relevancia de este modelo es acotada pero clara: el lojban carece de recursos de traduccion automatica de calidad y la mayoria de los modelos multilingues generales lo ignoran o lo tratan de forma deficitaria. Un modelo pequeno y especializado, con licencia Apache 2.0 y un repositorio de apenas 0,3 GB, es facil de desplegar en CPU o en GPUs de consumo y sirve como herramienta de nicho para la comunidad de hablantes y entusiastas de lenguas construidas.
+El modelo incorpora un tokenizador SentencePiece personalizado de 33.981 tokens disenado para la morfologia del lojban (gismu, lujvo, cmavo y cmevla), lo que amplia el vocabulario original de flan-t5-small. Se entreno sobre 90.608 pares bidireccionales no solapados validados con las reglas gramaticales de `camxes.js`, cubriendo mas de 1.104 gismu con al menos 10 apariciones.
 
-Se trata de un modelo reciente y de muy baja adopcion: en el momento de redactar esta ficha registra 0 descargas y 0 likes, por lo que no existe validacion independiente de su calidad. Toda la informacion tecnica procede de su model card y de los metadatos del repositorio.
+Su relevancia es acotada pero clara: es una de las pocas alternativas publicas y con pesos abiertos para traduccion automatica ingles-lojban, un dominio con escasisimos recursos paralelos, y sirve como base para experimentos de procesamiento de lenguas construidas con gramatica formal verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5 / Flan-T5-Small, `AutoModelForSeq2SeqLM`) |
+| Arquitectura | Flan-T5-Small (encoder-decoder transformer, `AutoModelForSeq2SeqLM`, `tie_word_embeddings = False`) |
 | Parametros totales | 78.858.624 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (T5 admite entradas relativamente cortas; la model card no fija un limite explicito) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; admite cuantizacion a fp16, int8 e int4 mediante herramientas externas) |
-| Idiomas soportados | ingles (`en`) y lojban (`jbo`) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (flan-t5-small base soporta 512 tokens; el modelo no declara un valor propio) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican versiones GGUF u ONNX) |
+| Idiomas soportados | en (ingles), jbo (lojban) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Vocabulario | 33.981 tokens (SentencePiece ampliado) |
-| Checkpoint | Stage 2 (`checkpoint-9576`) |
+| Tokenizador | SentencePiece personalizado, `vocab_size = 33.981` |
+| Checkpoint publicado | Stage 2 (`checkpoint-9576`) |
 | Tamano del repositorio | 0,3 GB |
-| Modelo base | `google/flan-t5-small` |
+| Pipeline | translation |
+| Modelo base | google/flan-t5-small |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un T5 estandar en configuracion small, con encoder y decoder transformer y atencion completa. Un detalle relevante es que la model card indica `tie_word_embeddings = False`, es decir, las matrices de embedding de entrada y de salida no estan compartidas, algo que se aparta de la configuracion habitual de T5 y que explica en parte el recuento de parametros. El tokenizador se sustituyo por un SentencePiece de 33.981 entradas disenado para cubrir la morfologia del lojban.
+El modelo mantiene la arquitectura encoder-decoder de Flan-T5-Small, un transformer seq2seq con embeddings de entrada y salida no atados (`tie_word_embeddings = False`), lo que permite que el embedding de salida se ajuste de forma independiente al vocabulario extendido de lojban. El tokenizador se reemplazo por un SentencePiece ampliado a 33.981 tokens, adaptado a la morfologia del lojban: raices gismu, compuestos lujvo, particulas cmavo y nombres propios cmevla.
 
-El entrenamiento se realizo sobre un corpus de 90.608 pares bidireccionales ingles-lojban no solapados, validados contra las reglas gramaticales de `camxes.js`. El corpus cubre mas de 1.104 gismu (raices semanticas) con al menos 10 ocurrencias cada uno. La model card no detalla el numero total de tokens vistos, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; en un modelo de traduccion seq2seq de este tamano lo habitual es un entrenamiento supervisado puro. El checkpoint publicado corresponde a la etapa 2 (`checkpoint-9576`).
+El entrenamiento se realizo sobre 90.608 pares ingles-lojban en ambos sentidos, no solapados y validados frente a las reglas de `camxes.js`, con cobertura de 1.104 o mas gismu nucleares apareciendo al menos 10 veces. El checkpoint publicado corresponde a la etapa 2 (`checkpoint-9576`). La model card no documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplico RLHF o DPO; al tratarse de un ajuste fino supervisado de un seq2seq, lo esperable es entrenamiento supervisado clasico, pero el dato no se declara explicitamente.
 
 ## Capacidades
 
-- Traduccion ingles a lojban y lojban a ingles mediante prefijos de tarea explicitos: `Translate English to Lojban:` y `Translate Lojban to English:`.
-- Generacion seq2seq con decodificacion por beam search (`num_beams=4`) recomendada por el autor para mejorar la calidad.
-- Manejo de morfologia lojban especifica (gismu, lujvo, cmavo, cmevla) gracias al tokenizador especializado.
-- Traduccion de frases y oraciones cortas o de complejidad moderada.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo de razonamiento explicito ni de vision ni audio.
-- Capacidad multilingue limitada estrictamente a los dos idiomas de entrenamiento.
+- Traduccion bidireccional ingles a lojban y lojban a ingles mediante prefijos de tarea explicitos: `Translate English to Lojban: <texto>` y `Translate Lojban to English: <texto>`.
+- Generacion seq2seq con decodificacion por busqueda (la model card recomienda `num_beams=4` con `early_stopping=True`).
+- Manejo de morfologia lojban especifica (gismu, lujvo, cmavo, cmevla) gracias al tokenizador personalizado.
+- Generacion de hasta 128 tokens nuevos por defecto en los ejemplos de la model card (`max_new_tokens=128`).
+- No dispone de tool calling, function calling, modo agente, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Traduccion de documentacion y materiales didacticos de lojban al ingles para la comunidad de hablantes: el modelo traduce fragmentos de texto y permite revisar traducciones existentes, con validacion posterior mediante un parser como `camxes`.
-- Generacion de pares de ejemplo para aprendizaje del lojban: dado un enunciado en ingles, el modelo produce su equivalente en lojban y sirve como material de practica para estudiantes.
-- Preprocesamiento en pipelines de corpus: traduccion masiva de frases inglesas a lojban para construir o ampliar datasets de lenguas construidas.
-- Herramienta de asistencia en edicion: traduccion borrador que un hablante humano revisa y corrige, aprovechando la baja latencia de un modelo de 79 millones de parametros.
-- Experimentacion academica en traduccion automatica de lenguas de bajos recursos: el modelo sirve como linea base reproducible para comparar tecnicas de aumentacion de datos o tokenizacion.
-- Despliegue local en entornos sin GPU: al ocupar 0,3 GB, puede ejecutarse en CPU o en portatiles para tareas de traduccion puntuales sin depender de servicios en la nube.
-- Integracion en aplicaciones de chat o bots para la comunidad lojban: traduccion en tiempo real de mensajes entre usuarios angloparlantes y lojbanoparlantes.
+- Traduccion de documentacion tecnica y articulos divulgativos al lojban: el modelo acepta textos en ingles con el prefijo de tarea y devuelve lojban; util para proyectos de localizacion de contenido hacia lenguas construidas, donde apenas existen traductores publicos.
+- Normalizacion y traduccion de frases de ejemplo para cursos de lojban: se pueden generar pares ingles-lojban de forma masiva para alimentar materiales didacticos, con validacion posterior mediante `camxes` o `ilmentufa`.
+- Construccion de corpus paralelos aumentados: el modelo permite traducir frases cortas en ambos sentidos para ampliar datasets de entrenamiento de otros sistemas de traduccion hacia lojban, siempre que se filtre la salida con un parser gramatical.
+- Prototipado de interfaces conversacionales en lojban: con frases cortas y prefijos de tarea, se puede integrar en un chatbot que traduzca la entrada del usuario a ingles, procese la respuesta con otro sistema y la traduzca de vuelta a lojban.
+- Validacion de gramatica asistida: al traducir lojban a ingles y comprobar la salida con un parser PEG (`camxes.js` o `ilmentufa`), el modelo sirve como primera pasada para detectar frases mal formadas en un corpus.
+- Investigacion sobre lenguas construidas: el modelo es una linea base reproducible (licencia Apache 2.0, pesos abiertos, 78,9 M de parametros) para comparar estrategias de tokenizacion y ajuste fino en dominios de bajos recursos.
+- Traduccion de nombres y terminos tecnicos: el tokenizador ampliado con cmevla permite transliterar nombres propios al lojban en tareas de localizacion de software.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como BLEU, chrF, MMLU, HumanEval ni GSM8K, ni comparaciones cuantitativas con otros sistemas de traduccion a lojban.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como BLEU, chrF, MMLU ni evaluaciones comparativas frente a otros sistemas de traduccion a lojban.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,3 GB (los pesos ocupan unos 315 MB).
-- En fp16: alrededor de 0,16 GB; en int8: unos 0,08 GB; en int4: unos 0,04 GB, aunque estas cifras son estimaciones a partir del recuento de parametros y no aparecen en la model card.
-- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4060 o superior ofrece margen de sobra. Tambien funciona en A100 o H100, aunque estan sobredimensionadas para este tamano.
-- Cabe holgadamente en cualquier GPU de consumo, incluida una GTX 1650 de 4 GB, y en CPU.
-- Opciones de despliegue: `transformers` (referencia del autor), y por compatibilidad de arquitectura T5, herramientas como `llama.cpp` (si se convierte a GGUF), ONNX Runtime o TorchScript. No se documenta soporte especifico para vLLM ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera latencia de milisegundos por frase en GPU y de decenas a cientos de milisegundos en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,32 GB de pesos (78,9 M de parametros), mas el overhead de activaciones y del tokenizador; en la practica cabe en cualquier GPU con 1-2 GB de VRAM.
+- VRAM estimada en FP16/BF16: alrededor de 0,16 GB de pesos, con margen amplio en GPUs de gama baja.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencias de decenas a cientos de milisegundos por frase corta. En GPU, cualquier RTX 3060 o superior, T4, A100 o H100 lo ejecuta sin problemas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer, incluso integradas con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM` (metodo documentado en la model card); no se publican pesos GGUF, por lo que llama.cpp y Ollama no son aplicables sin conversion previa. vLLM y TGI soportan modelos seq2seq T5, aunque no hay configuracion publicada para este checkpoint.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; con `num_beams=4` y `max_new_tokens=128` en CPU, la generacion es del orden de segundos por frase, y en GPU del orden de decenas de milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `MrOvkill/t5-small-english-to-lojban` | 78,9 M | no disponible | en, jbo | Apache 2.0 | Especializado en lojban, tokenizador adaptado |
-| `google/flan-t5-small` (base) | ~77 M | 512 tokens (configuracion T5 tipica) | multilingue limitado | Apache 2.0 | Modelo general; no traduce lojban de forma fiable |
-| `Helsinki-NLP/opus-mt-en-*` | variable (~70-80 M) | ~512 tokens | pares de idiomas | Apache 2.0 / CC-BY | Familia de traduccion; no cubre lojban |
-| Modelos multilingues grandes (p. ej. NLLB-200) | 600 M - 54 B | 512-1024 tokens | 200 idiomas | CC-BY-NC | No incluye lojban entre sus idiomas |
+| MrOvkill/t5-small-english-to-lojban | 78,9 M | no disponible (base 512) | en, jbo | Apache 2.0 | Hugging Face, safetensors |
+| google/flan-t5-small | 77 M aprox. | 512 | multilingue (sin lojban) | Apache 2.0 | Hugging Face |
+| google-t5/t5-small | 60 M aprox. | 512 | multilingue (sin lojban) | Apache 2.0 | Hugging Face |
+| Otros traductores en-lojban publicos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos para el par ingles-lojban, ya que no existen benchmarks publicos para esa direccion.
+La comparativa directa con alternativas especificas de traduccion a lojban no esta disponible en la informacion proporcionada. Frente a los modelos base de la familia T5, la diferencia principal es el tokenizador personalizado de 33.981 tokens y el ajuste fino sobre 90.608 pares bilingues; el resto de la arquitectura y el tamano son practicamente identicos a flan-t5-small.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que las salidas se generan estadisticamente y no garantizan pasar las comprobaciones gramaticales estrictas de `camxes` en todas las entradas.
-- Las estructuras complejas (bridi anidados, fu'ivla poco frecuentes, discursos largos con multiples clausulas) pueden requerir beam search o validacion posterior con un parser PEG como `camxes` o `ilmentufa`.
-- Riesgo de alucinacion y de traducciones gramaticalmente plausibles pero semanticamente incorrectas, especialmente fuera del dominio del corpus de entrenamiento.
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre un corpus limitado, puede reflejar los sesgos de las fuentes de datos originales.
-- Limitacion de contexto: al derivar de T5, la longitud de entrada efectiva es corta; textos largos deben dividirse en fragmentos.
-- Cobertura limitada a dos idiomas; no es un modelo multilingue general.
-- Adopcion practicamente nula (0 descargas, 0 likes) y sin evaluacion independiente: la calidad real no esta verificada por terceros.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la calidad ni sobre la idoneidad para produccion.
-- Al ser un modelo de 79 millones de parametros, su capacidad de generalizacion es limitada en comparacion con modelos de traduccion de mayor tamano.
+- Las salidas se generan de forma estadistica y no garantizan pasar las comprobaciones gramaticales estrictas de `camxes` en todas las entradas; se recomienda validacion posterior con `camxes` o `ilmentufa`.
+- Las estructuras complejas (bridi anidados, fu'ivla poco frecuentes o discursos largos con multiples clausulas) pueden requerir busqueda por haces (`num_beams=4`) y aun asi producir errores.
+- El contexto efectivo es limitado (heredado de flan-t5-small, 512 tokens); no es adecuado para documentos largos sin troceado previo.
+- Sesgos conocidos: no se documentan en la model card; al entrenarse sobre un corpus de 90.608 pares, la cobertura lexica fuera de los 1.104 gismu nucleares puede ser baja.
+- Riesgo de alucinacion en terminos y construcciones poco representadas en el corpus de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; no hay restricciones adicionales documentadas.
+- Para produccion: el modelo es pequeno (78,9 M de parametros) y su calidad en lojban dependera fuertemente de la validacion gramatical externa; conviene tratarlo como componente de un pipeline con verificacion, no como traductor autonomo de alta fiabilidad.
+- El repositorio tiene muy poca traccion (75 descargas, 1 like en el momento de la consulta), por lo que no hay evidencia comunitaria extensa sobre su comportamiento en dominios diversos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MrOvkill/t5-small-english-to-lojban
 - Modelo base: https://huggingface.co/google/flan-t5-small
 - Dataset de entrenamiento: https://huggingface.co/datasets/MrOvkill/english-to-lojban
-- Validador gramatical camxes.js: no disponible en la informacion proporcionada
-- Parser ilmentufa: no disponible en la informacion proporcionada
+- Validador gramatical camxes.js: no disponible en la informacion proporcionada (referenciado en la model card)
+- Parser ilmentufa: no disponible en la informacion proporcionada (referenciado en la model card)

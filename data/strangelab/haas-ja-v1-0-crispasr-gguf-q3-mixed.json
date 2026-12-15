@@ -51,6 +51,307 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Weight download (MB)",
+      "value": 295.1
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "FM Amagasaki edits for 2540 reference characters (count)",
+      "value": 201
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "J-WAVE edits for 2266 reference characters (count)",
+      "value": 163
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Two continuous IngCrowd conversations, edits for 1969 reference characters (count)",
+      "value": 558
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Download reduction vs Q4_K (%)",
+      "value": 23.6
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Stock Q4_K FM Amagasaki edits (count)",
+      "value": 217
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Stock Q4_K J-WAVE edits (count)",
+      "value": 154
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Stock Q4_K IngCrowd edits (count)",
+      "value": 565
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Stock Q4_K weight download (MB)",
+      "value": 386.4
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Compact edits on the first 48 read and acted clips (1809 reference characters)",
+      "value": 78
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Stock Q4_K edits on the first 48 read and acted clips (count)",
+      "value": 76
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Reference characters in the first 48 read and acted clips (count)",
+      "value": 1809
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Compact edits on 48 additional read and acted clips (1844 reference characters)",
+      "value": 73
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Stock Q4_K edits on 48 additional read and acted clips (count)",
+      "value": 70
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Reference characters in 48 additional read and acted clips (count)",
+      "value": 1844
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Compact edits on two continuous LibriVox readings (1109 reference characters)",
+      "value": 194
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Stock Q4_K edits on two continuous LibriVox readings (count)",
+      "value": 186
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Reference characters in two continuous LibriVox readings (count)",
+      "value": 1109
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Reference characters in FM Amagasaki (count)",
+      "value": 2540
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Reference characters in J-WAVE (count)",
+      "value": 2266
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Japanese CrispASR Q3/Q2. Character edits against reference transcripts. Lower is better.",
+      "metric": "Reference characters in two IngCrowd conversations (count)",
+      "value": 1969
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Conversations",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Audio duration in seconds",
+      "value": 581.26
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Normalized reference characters",
+      "value": 3597
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Reference turns up to one second",
+      "value": 99
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact character edits",
+      "value": 1089
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact short turns without a cue",
+      "value": 7
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact uncovered speech in seconds",
+      "value": 36.16
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Original Q4_K character edits",
+      "value": 1105
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Original Q4_K short turns without a cue",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Original Q4_K uncovered speech in seconds",
+      "value": 40.67
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Dialogue Q4_K character edits",
+      "value": 1225
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Dialogue Q4_K short turns without a cue",
+      "value": 16
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Dialogue Q4_K uncovered speech in seconds",
+      "value": 61.43
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Dialogue Q8_0 character edits",
+      "value": 1189
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Dialogue Q8_0 short turns without a cue",
+      "value": 14
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Dialogue Q8_0 uncovered speech in seconds",
+      "value": 57.29
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact CLI without split flags total cues",
+      "value": 89
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact CLI without split flags cues over 24 characters",
+      "value": 46
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact CLI without split flags cues over six seconds",
+      "value": 39
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact CLI without split flags cues below one second",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact editor standard total cues",
+      "value": 125
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact editor standard cues over 24 characters",
+      "value": 55
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact editor standard cues over six seconds",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact editor standard cues below one second",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Compact editor standard normalized matches to unsplit (out of 5)",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Original Q4_K editor standard total cues",
+      "value": 130
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Original Q4_K editor standard cues over 24 characters",
+      "value": 53
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Original Q4_K editor standard cues over six seconds",
+      "value": 31
+    },
+    {
+      "task": null,
+      "dataset": "Five Japanese conversation excerpts with CrispASR 0.8.59 on macOS, 50-character punctuation split unless noted, annotation order, 250 ms coverage tolerance",
+      "metric": "Original Q4_K editor standard cues below one second",
+      "value": 24
+    }
+  ],
   "sources": []
 }

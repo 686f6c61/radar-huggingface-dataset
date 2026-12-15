@@ -2,89 +2,80 @@
 
 ## Resumen
 
-Stanza-kmr es el paquete de modelos lingüísticos de Stanza para el kurdo septentrional (kurmanji, código ISO 639-3 `kmr`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, y este repositorio contiene los modelos entrenados específicamente para kurmanji dentro de ese ecosistema.
+Stanza-kmr es el paquete de modelos de procesamiento del lenguaje natural de la suite Stanza de la Universidad de Stanford, especializado en kurdo del norte (kmr). Incluye los componentes necesarios para el análisis lingüístico completo de este idioma: tokenización, etiquetado morfosintáctico (POS), lematización, análisis de dependencias y reconocimiento de entidades nombradas. El repositorio se publica bajo la etiqueta `token-classification` y la librería `stanza`.
 
-El modelo se publica como un pipeline de token-classification dentro de la librería Stanza y está pensado para su uso a través de la propia librería, no como un modelo de lenguaje generativo. No se trata de un LLM: no genera texto libre ni razona, sino que aplica una cadena de anotadores (segmentación de frases y palabras, lematización, etiquetado POS, análisis de dependencias y NER) sobre texto en kurdo septentrional.
+El modelo se distribuye como un paquete de pesos de 3,3 GB que contiene varios modelos neuronales entrenados específicamente para kurdo del norte, un idioma de la familia iraní occidental con recursos limitados en el ecosistema NLP. La versión actual es la 1.16.0 y el repositorio se actualiza periódicamente mediante un proceso automatizado (`hugging_stanza.py`).
 
-Es relevante por su carácter de recurso de bajo nivel para una lengua de bajos recursos: permite incorporar kurmanji a pipelines de procesamiento lingüístico, extracción de información o construcción de corpus anotados con una licencia permisiva (Apache 2.0). El repositorio ocupa 3,3 GB y las descargas registradas son muy bajas (18), lo que refleja un uso de nicho.
+Su relevancia radica en que proporciona una cadena de análisis lingüístico lista para usar en un idioma con escasa cobertura en herramientas NLP convencionales, bajo licencia Apache 2.0 y con integración directa en la librería Stanza, lo que facilita su uso en pipelines de investigación y aplicaciones de procesamiento de texto en kurdo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos Stanza (redes neuronales para tokenizacion, POS, dependencias y NER); arquitectura interna no detallada en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en el formato propio de Stanza) |
-| Idiomas soportados | kurdo septentrional (kmr) |
+| Arquitectura | No disponible (paquete de modelos neuronales de Stanza; la model card no detalla la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Kurdo del norte (kmr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | formato de modelos Stanza (no safetensors ni GGUF) |
+| Formato de pesos | Pesos de la librería Stanza (paquete de 3,3 GB en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna ni los datos de entrenamiento. Stanza es un toolkit de anotación lingüística que combina tokenización, etiquetado morfosintáctico, lematización, análisis de dependencias y reconocimiento de entidades mediante modelos neuronales entrenados por lengua; este repositorio corresponde al conjunto de modelos de kurmanji. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de ajuste como RLHF o DPO (no procede en un modelo de este tipo).
+La model card no proporciona detalles sobre la arquitectura interna de los modelos que componen el paquete Stanza para kurdo del norte. Stanza es una colección de herramientas de análisis lingüístico que combina modelos neuronales para diferentes tareas (tokenización, POS, lematización, dependencias y NER) dentro de un pipeline unificado. No se especifican en la información disponible el número de parámetros, los datos de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de ajuste como RLHF o DPO.
 
-La model card indica que el repositorio se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, con última actualización el 6 de diciembre de 2026. No se documentan innovaciones técnicas específicas para esta lengua.
+El repositorio corresponde a la versión 1.16.0 del modelo, etiquetada como `v1.16.0`, y fue generado automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. La última actualización registrada es del 10 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases y palabras en kurdo septentrional.
-- Etiquetado de partes de la oración (POS) y rasgos morfológicos.
-- Lematización.
+- Análisis lingüístico completo de texto en kurdo del norte (kmr): tokenización, segmentación de frases y palabras.
+- Etiquetado morfosintáctico (POS tagging) y lematización.
 - Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER), según el pipeline de token-classification declarado.
-- Integración con la librería Stanza para procesar texto en pipelines.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión ni tool calling.
-- No dispone de modo de razonamiento ni capacidades multimodales.
-- Capacidad multilingüe limitada al kurdo septentrional.
+- Reconocimiento de entidades nombradas (NER), según la clasificación del repositorio como `token-classification`.
+- Procesamiento de texto crudo de entrada a análisis estructurado de salida.
+- Integración con la librería Stanza y su ecosistema de pipelines.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni modos especiales como thinking.
 
 ## Casos de uso
 
-- Anotación lingüística de corpus en kurmanji: aplicar el pipeline de Stanza para obtener POS, lemas y dependencias sobre textos recopilados, facilitando la creación de corpus anotados para investigación.
-- Extracción de entidades en documentos en kurdo: usar el anotador NER para identificar nombres de personas, lugares y organizaciones en noticias o textos administrativos.
-- Preprocesamiento para búsqueda y recuperación de información: tokenizar y lematizar texto en kurmanji antes de indexarlo, mejorando la coincidencia entre consultas y documentos.
-- Análisis sintáctico para estudios lingüísticos: obtener árboles de dependencias sobre muestras de kurdo septentrional para análisis gramatical o dialectológico.
-- Construcción de recursos para lenguas de bajos recursos: servir como base para entrenar o evaluar otros sistemas de PLN en kurmanji, dado que hay pocas herramientas disponibles para esta lengua.
-- Normalización y limpieza de texto en pipelines de datos: segmentar frases y palabras en corpus multilingües donde el kurmanji aparece mezclado con otros idiomas.
-- Enseñanza asistida de la lengua: generar anotaciones morfosintácticas que apoyen materiales didácticos o ejercicios de análisis gramatical.
+- Análisis lingüístico para investigación en kurdo del norte: el paquete permite obtener anotaciones morfosintácticas y sintácticas de corpus en kmr, útil para estudios de lingüística computacional y comparada en un idioma con recursos escasos.
+- Construcción de corpus anotados: se puede usar Stanza para generar automáticamente anotaciones POS, lemas y dependencias sobre grandes volúmenes de texto en kurdo, acelerando la creación de recursos lingüísticos.
+- Extracción de entidades nombradas en documentos en kurdo: el componente NER permite identificar personas, organizaciones y lugares en textos periodísticos o administrativos en kmr.
+- Preprocesamiento para pipelines de búsqueda y recuperación: la tokenización y lematización facilitan la normalización de texto en kurdo antes de indexar documentos en motores de búsqueda.
+- Análisis de sentimiento y clasificación de textos en kurdo: las representaciones lingüísticas generadas por Stanza pueden servir como características de entrada para modelos downstream de clasificación.
+- Traducción automática asistida: el análisis de dependencias y lematización puede mejorar la calidad de sistemas de traducción en idiomas de bajos recursos al proporcionar estructuras sintácticas explícitas.
+- Educación y herramientas de aprendizaje de idiomas: las anotaciones morfosintácticas permiten construir aplicaciones que expliquen la estructura gramatical de frases en kurdo del norte.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al no ser un LLM, los requisitos dependen del pipeline de Stanza y del tamaño del repositorio (3,3 GB), que puede cargarse en CPU.
-- GPU recomendadas: no especificadas; Stanza puede ejecutarse en CPU y, opcionalmente, en GPU para acelerar el procesamiento por lotes.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio, aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: librería Stanza (Python), con descarga de modelos desde Hugging Face o desde los servidores de Stanford.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3,3 GB, lo que da una referencia del espacio en disco necesario, pero no se especifica la VRAM requerida en ejecución.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería Stanza (instalación vía pip) es el mecanismo de uso previsto; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-kmr | Kurdo septentrional (kmr) | Pipeline linguistico completo (tokenizacion, POS, dependencias, NER) | Apache 2.0 | Hugging Face, libreria Stanza |
-| Otros paquetes Stanza por lengua | Distintas lenguas | Mismo pipeline linguistico | Apache 2.0 | Hugging Face, libreria Stanza |
-| Modelos NER multilingues genericos | Multiples lenguas | NER | Variable | Hugging Face |
-| Modelos de lenguaje multilingues | Multiples lenguas | Generacion y tareas varias | Variable | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo para esta lengua en la informacion disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Stanza cubre múltiples idiomas con paquetes específicos por lengua, pero no se han facilitado datos de rendimiento ni comparativas con otras herramientas NLP para kurdo del norte.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a una sola lengua (kurdo septentrional); no sirve para kurdo sorani ni para otras variedades sin modelos específicos.
-- Al ser un modelo de anotación y no generativo, no puede producir texto, razonar ni responder preguntas.
-- Riesgo de errores en la anotación sobre dominios o registros alejados del corpus de entrenamiento; la model card no documenta la composición del corpus.
-- No se documentan sesgos específicos, pero al ser un recurso para una lengua de bajos recursos la cobertura léxica puede ser limitada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base de Stanza y de los datos de entrenamiento originales.
-- No se especifican requisitos de hardware ni límites de longitud de entrada; el rendimiento en textos muy largos dependerá de la implementación de Stanza.
-- Repositorio de gran tamaño (3,3 GB) y muy pocas descargas, lo que puede implicar menor validación por parte de la comunidad.
+- La model card no documenta sesgos conocidos ni evaluación de sesgos para kurdo del norte.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos generativos, pero los errores de etiquetado y análisis pueden propagarse en pipelines downstream.
+- Cobertura limitada a un único idioma (kmr); no debe usarse con otros idiomas o variantes del kurdo sin verificar el soporte.
+- La información sobre arquitectura, parámetros y contexto es inexistente en la documentación disponible, lo que dificulta estimar el rendimiento y los requisitos de recursos.
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con las obligaciones habituales de atribución y aviso de licencia.
+- El repositorio se actualiza de forma automatizada; conviene fijar la versión (v1.16.0) en entornos de producción para garantizar reproducibilidad.
+- No se especifican requisitos de hardware ni latencias, por lo que la planificación de despliegue en producción requiere pruebas propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-kmr
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-kmr
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generación de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

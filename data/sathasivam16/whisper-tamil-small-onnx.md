@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Whisper Tamil small ONNX es una conversión al formato ONNX del modelo `vasista22/whisper-tamil-small`, desarrollado originalmente por el Speech Lab del IIT Madras con financiación de la misión Bhashini (MeitY, India). El modelo original es un ajuste fino de Whisper small de OpenAI especializado en reconocimiento automático de voz (ASR) en tamil. Esta versión, publicada por el usuario Sathasivam16, no modifica los pesos: solo cambia el formato de los ficheros para permitir la inferencia offline en el navegador mediante Transformers.js.
+`Sathasivam16/whisper-tamil-small-ONNX` es una conversión a formato ONNX del modelo de reconocimiento automático del habla `vasista22/whisper-tamil-small`, desarrollado originalmente por Speech Lab del IIT Madras con financiación de la misión Bhashini (MeitY, India). El modelo realiza transcripción de voz en tamil y está empaquetado para ejecutarse íntegramente en el navegador mediante Transformers.js, sin conexión a red.
 
-La relevancia de esta conversión reside en su empaquetado: los dos componentes del modelo (encoder y decoder) se distribuyen cuantizados dinámicamente a 8 bits, con un peso total de aproximadamente 293 MB, lo que hace viable ejecutar ASR en tamil directamente en un navegador de móvil sin conexión. Está pensada para la aplicación ASHA Kural, un caso de uso de accesibilidad y servicios sanitarios en zonas con conectividad limitada.
+La conversión la firma el usuario Sathasivam16 y su objetivo declarado es alimentar la aplicación ASHA Kural en navegadores de móvil. Se ofrecen dos variantes cuantizadas: una de 8 bits (QInt8) y otra de 4 bits (MatMulNBits) para dispositivos con menos memoria RAM. El modelo base es Whisper small de OpenAI, ajustado para tamil, y hereda la licencia Apache-2.0.
 
-Arquitectónicamente hereda el diseño transformer encoder-decoder de Whisper small, con aproximadamente 244 millones de parámetros en su forma original. El repositorio tiene 0,3 GB y está etiquetado como `transformers.js` y `onnx`, con licencia Apache-2.0.
+Su relevancia radica en que demuestra un flujo completo de despliegue de ASR en el cliente: exportación con `optimum-cli`, cuantización dinámica con ONNX Runtime y consumo directo desde JavaScript, lo que permite transcripción offline en entornos con conectividad limitada o requisitos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper small), exportado a ONNX |
-| Parametros totales | no disponible (el modelo base Whisper small tiene ~244 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper small usa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | Cuantizacion dinamica 8-bit (QInt8, MatMul + Gather, simetrica) |
-| Idiomas soportados | Tamil (ta) unicamente |
+| Arquitectura | Transformer encoder-decoder (Whisper small) exportado a ONNX |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo base Whisper small tiene aproximadamente 244 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (Whisper small admite ventanas de audio de 30 segundos) |
+| Tipos de cuantizacion | 8 bits dinamica (QInt8, MatMul + Gather, simetrica) y 4 bits (MatMulNBits, bloque 32, con puntos cero); tabla de palabras a 8 bits |
+| Idiomas soportados | Tamil (`ta`) unicamente |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX cuantizado (`encoder_model_quantized.onnx`, `decoder_model_merged_quantized.onnx`) |
+| Formato de pesos | ONNX (`encoder_model_quantized.onnx`, `decoder_model_merged_quantized.onnx`, `encoder_model_q4.onnx`, `decoder_model_merged_q4.onnx`) |
+| Tamano del repositorio | 0.5 GB |
+| Libreria | transformers.js |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | vasista22/whisper-tamil-small |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un ajuste fino de Whisper small sobre datos de voz en tamil, realizado por el Speech Lab del IIT Madras en el marco de la misión Bhashini. Whisper small es un transformer encoder-decoder con atención completa, entrenado originalmente por OpenAI con supervisión débil sobre audio y texto multilingüe. El ajuste fino adapta el vocabulario y el comportamiento al tamil.
+El modelo subyacente es Whisper small, un transformer encoder-decoder diseñado para reconocimiento de voz, ajustado al tamil por Speech Lab (IIT Madras) en el marco de la misión Bhashini. La conversión de este repositorio no modifica los pesos ni el entrenamiento: solo cambia el formato de serialización.
 
-Esta conversión concreta se realizó con `optimum-cli export onnx --task automatic-speech-recognition-with-past`, seguida de una cuantización dinámica de 8 bits mediante `onnxruntime.quantize_dynamic` (QInt8, operadores MatMul y Gather, simétrica, con subgrafos activados). El fichero `generation_config.json` se tomó de `onnx-community/whisper-small` porque comparte vocabulario, lo que permite invocar la generación con `language: "tamil"`. No se aportan datos sobre el volumen ni la composición del corpus de entrenamiento original.
+La exportación se realizó con `optimum-cli export onnx --task automatic-speech-recognition-with-past`, generando un encoder y un decoder fusionado con caché de pasado. Sobre esos grafos se aplicó cuantización dinámica de 8 bits con `quantize_dynamic` de ONNX Runtime (QInt8, operadores MatMul y Gather, esquema simétrico, subgrafos activados). Para la variante de 4 bits se convirtieron los pesos de MatMul a MatMulNBits (4 bits, bloque 32, con puntos cero) y la tabla de palabras a 8 bits. El archivo `generation_config.json` se tomó de `onnx-community/whisper-small` por compartir vocabulario, lo que habilita el parámetro `language: "tamil"`.
+
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (transcripción) en tamil.
-- Ejecución offline en navegador mediante Transformers.js y ONNX Runtime Web.
-- Inferencia con ventanas de audio de 30 segundos (heredado de Whisper small).
-- No traduce: solo transcribe; según el autor, escribe palabras inglesas con letras tamil.
-- No soporta tool calling ni function calling.
-- No dispone de modo de razonamiento multi-paso ni capacidades de agente.
-- No soporta visión ni audio más allá de la transcripción.
-- Monolingüe: únicamente tamil.
+- Transcripción de voz en tamil a texto (ASR) mediante pipeline `automatic-speech-recognition`.
+- Ejecución offline en el navegador con Transformers.js, sin dependencia de servidor.
+- Soporte de dos niveles de cuantización seleccionables mediante `dtype` (`q8` o `q4`) para adaptar el consumo de memoria.
+- Decodificación con caché de pasado (`with-past`) para reducir el coste computacional en secuencias largas.
+- Configuración de idioma explícita (`language: "tamil"`) y tarea de transcripción (`task: "transcribe"`).
+- No soporta traducción: el autor advierte que el modelo escribe palabras inglesas con letras tamil y no traduce.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Aplicaciones de salud comunitaria offline: integrado en la app ASHA Kural para que trabajadores sanitarios en zonas rurales transcriban consultas en tamil sin conexión, aprovechando el tamaño reducido (~293 MB) y la ejecución en navegador.
-- Formularios por voz en navegador: transcripción de dictado en tamil en aplicaciones web progresivas, sin backend, gracias a la integración directa con Transformers.js.
-- Accesibilidad para hablantes de tamil: subtitulado en tiempo casi real de notas de voz o grabaciones cortas en dispositivos de gama media.
-- Digitalización de entrevistas y encuestas de campo: conversión de audio de 30 s por segmento a texto para su posterior análisis, ejecutándose en el propio dispositivo.
-- Prototipado rápido de ASR en tamil: uso como referencia ligera en demos web o cuadernos sin necesidad de infraestructura de GPU.
-- Educación y preservación lingüística: transcripción de material oral en tamil para corpus docentes o archivos, con despliegue en navegador para facilitar el acceso.
+- **Aplicaciones de salud comunitaria en zonas rurales**: la app ASHA Kural puede transcribir dictados en tamil de trabajadoras sanitarias en dispositivos móviles sin conexión, aprovechando que el modelo se ejecuta en el navegador con 0.9-1.0 GB de memoria.
+- **Formularios por voz en movilidad**: registro de informes de campo en tamil directamente desde el navegador, con privacidad de datos porque el audio no sale del dispositivo.
+- **Subtitulado offline de grabaciones en tamil**: transcripción de notas de voz o entrevistas almacenadas localmente, sin requerir infraestructura de servidor.
+- **Integración en PWA (aplicaciones web progresivas)**: uso del pipeline de Transformers.js dentro de una PWA que funcione tras la primera carga, con los archivos ONNX almacenados en caché.
+- **Prototipado rápido de ASR en tamil**: validación de ideas de producto en navegador sin montar backend, usando `dtype: "q8"` para calidad o `dtype: "q4"` para dispositivos con poca RAM.
+- **Accesibilidad web para hablantes de tamil**: dictado por voz en campos de formulario o búsqueda dentro de una página, ejecutado en el cliente.
+- **Procesamiento por lotes en el edge**: transcripción de clips cortos en dispositivos con recursos limitados, donde la variante de 4 bits reduce el consumo de memoria de 1.0 GB a aproximadamente 0.9 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica que, en sus clips sintéticos de voz tamil, la variante de 4 bits obtiene la misma puntuación que los archivos de 8 bits, sin aportar métricas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso principal (inferencia en CPU/navegador); el modelo cuantizado ocupa ~293 MB en memoria.
-- GPU recomendadas: no se especifican; al ser ONNX cuantizado, puede ejecutarse en CPU. Para lotes grandes, una GPU consumer como RTX 3060 o superior sería suficiente, aunque no hay datos publicados.
-- Cabe en GPU consumer: sí, con holgura, dado el tamaño reducido de los pesos cuantizados.
-- Opciones de despliegue: Transformers.js (navegador), ONNX Runtime (Web, CPU o GPU), y potencialmente servidores ONNX Runtime en backend.
-- Latencia y throughput: no disponibles.
+- **VRAM/RAM estimada**: aproximadamente 1.0 GB en el navegador con cuantización de 8 bits; aproximadamente 0.9 GB con la variante de 4 bits, según el autor.
+- **Tamano de los archivos**: encoder 8 bits 98 MB, decoder 8 bits 195 MB; encoder 4 bits 67 MB, decoder 4 bits 140 MB. Repositorio completo 0.5 GB.
+- **GPU recomendadas**: no aplica en el escenario principal (ejecución en navegador). Para ejecución en servidor con ONNX Runtime, no se especifican GPUs recomendadas.
+- **Consumer GPU**: el modelo está pensado para ejecutarse en CPU del dispositivo cliente (móvil o escritorio) a través del navegador; no se documentan requisitos de GPU dedicada.
+- **Opciones de despliegue**: Transformers.js en navegador (principal), ONNX Runtime en Node.js o Python, y cualquier runtime compatible con ONNX.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Contexto audio |
-|---|---|---|---|---|---|
-| Sathasivam16/whisper-tamil-small-ONNX | ~244 M (base) | Tamil | ONNX q8 | Apache-2.0 | 30 s |
-| vasista22/whisper-tamil-small | ~244 M | Tamil | safetensors/PyTorch | Apache-2.0 | 30 s |
-| openai/whisper-small | ~244 M | Multilingue (incl. tamil) | PyTorch/ONNX | Apache-2.0 | 30 s |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sathasivam16/whisper-tamil-small-ONNX | No disponible (base Whisper small, ~244 M) | No disponible (ventanas de 30 s en Whisper small) | Tamil | Apache-2.0 | ONNX cuantizado (8 y 4 bits) | Hugging Face, transformers.js |
+| vasista22/whisper-tamil-small | No disponible (base Whisper small, ~244 M) | No disponible | Tamil | No disponible en la informacion proporcionada | Pesos originales | Hugging Face |
+| onnx-community/whisper-small | No disponible (base Whisper small, ~244 M) | No disponible | Multilingue | No disponible en la informacion proporcionada | ONNX | Hugging Face, transformers.js |
 
-La diferencia principal frente al modelo original es el formato (ONNX cuantizado frente a PyTorch) y el objetivo de despliegue (navegador frente a servidor). Frente a Whisper small de OpenAI, esta versión está especializada en tamil y es monolingüe, mientras que el original cubre muchos idiomas con menor precisión específica en tamil.
+La comparativa se limita a los modelos mencionados en la información disponible. No se han encontrado datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Monolingüe: solo transcribe tamil; no traduce ni reconoce otros idiomas de forma fiable.
-- Según el autor, escribe palabras inglesas con letras tamil, lo que puede introducir errores en audio con code-switching.
-- La cuantización dinámica a 8 bits puede degradar ligeramente la precisión respecto al modelo original en PyTorch.
-- Ventana de audio limitada a 30 segundos por segmento, heredada de Whisper.
-- Riesgo de alucinación en pasajes de audio ruidoso o silencioso, comportamiento típico de los modelos Whisper.
-- Sesgos potenciales derivados del corpus de ajuste fino original, no documentados en esta ficha.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso en producción.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales.
-- No hay benchmarks publicados que permitan estimar la calidad real de esta conversión.
+- **Solo tamil**: el modelo no traduce y, según el autor, escribe palabras inglesas con letras tamil, lo que produce transcripciones incorrectas en audio con préstamos del inglés.
+- **Riesgo de alucinación**: como cualquier modelo Whisper, puede generar texto plausible en segmentos con ruido o silencio; no se documentan mecanismos de mitigación en esta conversión.
+- **Sesgos**: no se documentan sesgos específicos en la información disponible; al estar entrenado para tamil, el rendimiento fuera de ese idioma será deficiente.
+- **Ventana de audio**: Whisper small procesa ventanas de 30 segundos; para audio más largo será necesario segmentar, aunque este detalle no se explicita en la model card.
+- **Restricciones de licencia**: Apache-2.0 permite uso comercial con atribución y conservación del aviso de licencia; el autor indica que todos los créditos del modelo corresponden a los autores originales.
+- **Caveats de producción**: la variante de 4 bits solo se validó con clips sintéticos de voz tamil; el rendimiento en audio real no está verificado. El repositorio tiene 45 descargas y 0 likes, lo que indica poca validación comunitaria.
+- **Dependencia de la configuración de generación**: el `generation_config.json` se tomó de otro repositorio (`onnx-community/whisper-small`); cambios en ese archivo podrían afectar al comportamiento del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Sathasivam16/whisper-tamil-small-ONNX
+- Hugging Face: https://huggingface.co/Sathasivam16/whisper-tamil-small-ONNX
 - Modelo base: https://huggingface.co/vasista22/whisper-tamil-small
 - Documentación de Transformers.js: https://huggingface.co/docs/transformers.js
 - Configuración de generación de referencia: https://huggingface.co/onnx-community/whisper-small

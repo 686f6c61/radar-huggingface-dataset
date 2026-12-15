@@ -2,97 +2,88 @@
 
 ## Resumen
 
-Ornith-1.5-122B-MLX-4bit es una conversión a 4 bits del modelo Ornith-1.5-122B (ornith-ai), una arquitectura Qwen3.5-MoE de 122.000 millones de parámetros totales con 10.000 millones activos por token (122B-A10B) que incorpora una torre de visión y se distribuye bajo licencia MIT. Esta ficha concreta no es el modelo original, sino una cuantización comunitaria publicada por el usuario BobClawblaw en formato MLX, pensada para ejecutarse en Apple Silicon con memoria unificada.
+Ornith-1.5-122B-MLX-4bit es una cuantizacion en 4 bits del modelo multimodal Ornith-1.5-122B de ornith-ai, publicada por el usuario BobClawblaw en formato MLX para su ejecucion en hardware Apple Silicon. El modelo base es un Qwen3.5-MoE de 122.000 millones de parametros totales con 10.000 millones activos (122B-A10B) y torre de vision, con licencia MIT, lo que lo convierte en una opcion interesante para inferencia multimodal de gran escala en equipos de sobremesa con memoria unificada.
 
-El problema que resuelve es el de hacer viable un MoE multimodal de 122B en hardware de consumo profesional de Apple: los pesos pasan de un tamaño propio de precisión completa a 65 GB en 4 bits afines con grupos de 64, lo que permite servirlo en una única máquina con un Apple M5 Ultra. La conversión se realizó con mlx-vlm 0.7.9 y se acompaña de una receta de despliegue basada en el motor nativo Metal de TensorFold, con decodificación especulativa mediante el drafter incoai/Ornith-1.5-122B-DFlash2, caché de prompt y hasta cuatro flujos concurrentes.
+La cuantizacion se ha realizado con mlx-vlm 0.7.9 a pesos afines de 4 bits en grupos de 64, dejando los routers y las compuertas de expertos compartidos en 8 bits, con un promedio de 4,544 bits por peso y un total de 65 GB. El repositorio ocupa 69,6 GB e incluye la torre de vision, el tokenizador y la plantilla de chat originales del modelo base.
 
-Es relevante ahora porque combina tres piezas poco habituales en el ecosistema abierto: un MoE multimodal de gran tamaño con licencia permisiva, un formato de cuantización de bajo nivel (4,544 bits por peso) y un stack de inferencia optimizado para Metal. La información publicada no incluye longitud de contexto, idiomas soportados ni resultados de benchmarks.
+Su relevancia radica en que permite servir un modelo MoE multimodal de 122B en un unico Apple M5 Ultra mediante el motor Metal nativo de TensorFold, con soporte de decodificacion especulativa mediante el drafter incoai/Ornith-1.5-122B-DFlash2, cache de prompt y hasta cuatro flujos simultaneos. Es una alternativa practica para desarrolladores que quieren evaluar modelos de frontera sin infraestructura de GPU dedicada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen3.5-MoE) con torre de visión |
-| Parametros totales | 122.562.817.776 (122B) |
-| Parametros activos | 10B (designación 122B-A10B) |
+| Arquitectura | Qwen3.5-MoE con torre de vision (transformer Mixture-of-Experts multimodal) |
+| Parametros totales | 122B (segun el nombre del modelo base; no verificado en el repo) |
+| Parametros activos | 10B (A10B, segun el nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afín, grupo de 64, 4,544 bits por peso; routers y puertas de shared-expert en 8 bits |
+| Tipos de cuantizacion | 4-bit affine en grupos de 64 (routers y compuertas de expertos compartidos en 8-bit); 4,544 bits por peso de media |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX); GGUF no disponible |
-| Libreria de carga | mlx (mlx-vlm 0.7.9) |
-| Modelo base | ornith-ai/Ornith-1.5-122B (revisión 346ec829dd63e107aad8771d74e885e901cec95d) |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 69,6 GB (pesos cuantizados: 65 GB) |
-| Tipo de cuantizacion | peso completo, salvo torre de visión, tokenizer y chat template, que se conservan del release original |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de la familia Qwen3.5: 122B parámetros totales con 10B activos por token, lo que sitúa su coste de cómputo por paso en el orden de un modelo denso de ~10B mientras mantiene la capacidad de un modelo mucho mayor. Sobre el tronco de texto se añade una torre de visión, de ahí la etiqueta image-text-to-text. La cuantización afecta al tronco y a los expertos, pero deja routers y puertas de shared-expert en 8 bits para preservar la calidad del enrutamiento, un detalle técnico relevante porque los errores de cuantización en el gate degradan la selección de expertos de forma desproporcionada.
+El modelo base, ornith-ai/Ornith-1.5-122B, es un Qwen3.5-MoE de 122B parametros totales con 10B activos por token, equipado con una torre de vision para tareas de imagen-texto-a-texto. La naturaleza Mixture-of-Experts permite que cada token active solo una fraccion de los parametros, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano mientras mantiene la capacidad total del modelo.
 
-Los detalles de entrenamiento del modelo original (número de tokens, composición del corpus, uso de RLHF/DPO o métodos de alineación) no están disponibles en la información proporcionada. La innovación documentada en esta ficha es de despliegue, no de entrenamiento: decodificación especulativa con el drafter DFlash2, caché de prompt y servicio de hasta cuatro flujos simultáneos sobre el motor Metal nativo de TensorFold, además de compatibilidad con mlx-vlm. El comando de conversión publicado usa dtype bfloat16 como base y cuantización afín de 4 bits con grupo de 64.
+Esta version concreta es una cuantizacion post-entrenamiento generada con mlx-vlm 0.7.9 aplicando cuantizacion affine de 4 bits con tamano de grupo 64 y dtype bfloat16. Los routers y las compuertas de expertos compartidos se mantienen en 8 bits para preservar la calidad del enrutamiento, lo que eleva el promedio a 4,544 bits por peso. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. El autor menciona soporte para decodificacion especulativa mediante el drafter incoai/Ornith-1.5-122B-DFlash2, integrado en la receta de despliegue con TensorFold.
 
 ## Capacidades
 
-- Entrada multimodal de imagen y texto con salida de texto (pipeline image-text-to-text).
-- Conversación multi-turno (etiqueta conversational en el modelo base).
-- Razonamiento y generación de texto heredados del tronco Qwen3.5-MoE de 122B totales y 10B activos.
-- Enrutamiento MoE con routers y puertas de shared-expert preservados en 8 bits durante la cuantización.
-- Decodificación especulativa soportada mediante el drafter incoai/Ornith-1.5-122B-DFlash2.
-- Servicio concurrente de hasta cuatro flujos con caché de prompt en el stack TensorFold.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso, thinking mode o audio: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Comprension de imagenes y respuesta sobre ellas (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base Qwen3.5-MoE; no se detallan en la model card).
+- Soporte de decodificacion especulativa con drafter externo (DFlash2) para acelerar la inferencia.
+- Cache de prompt y hasta cuatro flujos concurrentes en el motor TensorFold.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling y soporte de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos escaneados en local: al aceptar imagen y texto, el modelo puede recibir capturas o páginas renderizadas y devolver texto estructurado, sin enviar el documento a una API externa, algo crítico en sectores con requisitos de confidencialidad.
-- Asistencia sobre bases de código privadas: con 10B parámetros activos el coste por token es contenido, y al ejecutarse en una sola máquina el código nunca sale de la infraestructura de la organización.
-- Transcripción y explotación de material gráfico (capturas de paneles, gráficos, tablas en imagen) para pipelines internos de datos, aprovechando la torre de visión incluida en el release.
-- Prototipado e investigación sobre MoE multimodal: al ser una cuantización de 4,544 bits por peso, permite estudiar el impacto de la cuantización en el enrutamiento comparando contra el modelo base en precisión completa.
-- Servicio de chat multi-turno con concurrencia limitada: los cuatro flujos con caché de prompt del stack TensorFold encajan en un uso de equipo pequeño o en un entorno de demostración interna.
-- Evaluación de decodificación especulativa: el par modelo + drafter DFlash2 permite medir ganancias de throughput en Metal con una configuración reproducible.
-- Despliegue en estaciones de trabajo Apple con memoria unificada alta, donde no hay GPU NVIDIA disponible y se necesita un modelo de gran tamaño con licencia MIT para modificar y redistribuir.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones con imagenes adjuntas (capturas de pantalla, fotos de productos, documentos escaneados) gracias a su torre de vision y su naturaleza conversacional, todo ello en un unico equipo Apple Silicon sin GPU dedicada.
+- Analisis de documentos e imagenes en local: para equipos que necesitan procesar informacion sensible sin enviarla a la nube, el modelo puede describir, extraer y resumir contenido visual en un M5 Ultra con 65 GB de pesos.
+- Prototipado de asistentes multimodales en macOS: desarrolladores que trabajan en entornos Apple pueden cargar el modelo con mlx-vlm y evaluar capacidades de vision y lenguaje sin infraestructura adicional.
+- Servicio de inferencia de alto rendimiento en un solo nodo: con TensorFold, cache de prompt y hasta cuatro flujos, el modelo puede atender peticiones concurrentes en un unico M5 Ultra, adecuado para demos internas o entornos de desarrollo.
+- Aceleracion mediante decodificacion especulativa: integrando el drafter DFlash2 se reduce la latencia de generacion, util en aplicaciones interactivas donde el tiempo de respuesta por token es critico.
+- Evaluacion comparativa de modelos MoE cuantizados: investigadores que quieren medir el impacto de la cuantizacion 4-bit affine en un MoE de 122B con vision pueden usar esta version como referencia reproducible con el comando de conversion documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al README de la receta ornith-15-122b-mlx-m5-ultra para las mediciones de latencia y throughput, pero esas cifras no se incluyen en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 65 GB de pesos en 4 bits, según la model card; el repositorio ocupa 69,6 GB. Hay que añadir memoria para caché KV, caché de prompt y buffers de visión, no cuantificada en la información disponible.
-- Hardware de referencia: un único Apple M5 Ultra con memoria unificada, sirviendo el modelo con el motor Metal nativo de TensorFold.
-- GPU NVIDIA: no hay datos publicados sobre ejecución en A100, H100 o RTX 4090; el formato es MLX y la librería declarada es mlx, orientada a Apple Silicon.
-- Cabe en GPU de consumo: no en el sentido habitual (65 GB superan la VRAM de una RTX 4090 de 24 GB); sí en equipos Apple Silicon con memoria unificada igual o superior a ~96 GB, aunque el mínimo real debe cubrir pesos más caché y no está documentado.
-- Opciones de despliegue: mlx-vlm 0.7.9 y TensorFold (motor Metal nativo). vLLM, llama.cpp, Ollama y TGI no están mencionados ni se distribuye GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; las mediciones están referenciadas al README de la receta.
+- VRAM estimada: 65 GB de pesos en 4-bit affine; el repositorio ocupa 69,6 GB. Con memoria unificada, se necesita un equipo con al menos 65-70 GB disponibles para los pesos, mas el margen para cache KV, imagenes y el drafter.
+- GPU recomendadas: Apple M5 Ultra (unico hardware mencionado en la model card para el despliegue con TensorFold). No se documenta soporte para GPU NVIDIA.
+- Cabe en consumer GPU: no en GPUs consumer convencionales (la mayoria tiene 24 GB o menos); si cabe en equipos Apple Silicon de gama alta con memoria unificada de 128 GB o superior.
+- Opciones de despliegue: mlx-vlm 0.7.9 (carga directa) y el motor Metal nativo de TensorFold con la receta ornith-15-122b-mlx-m5-ultra. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card remite a las mediciones del README de la receta de TensorFold.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Ornith-1.5-122B-MLX-4bit (esta ficha) | 122B | 10B | no disponible | 4 bits afín, grupo 64 (65 GB) | MIT | MLX, safetensors |
-| ornith-ai/Ornith-1.5-122B (base) | 122B | 10B | no disponible | precisión completa del release | MIT | safetensors |
-| incoai/Ornith-1.5-122B-DFlash2 | no disponible | no disponible | no disponible | drafter para decodificación especulativa | no disponible | safetensors |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-122B-MLX-4bit | 122B totales / 10B activos | no disponible | MIT | MLX safetensors 4-bit | Hugging Face (107 descargas) |
+| ornith-ai/Ornith-1.5-122B | 122B totales / 10B activos | no disponible | MIT | safetensors (original) | Hugging Face |
+| incoai/Ornith-1.5-122B-DFlash2 | no disponible (drafter) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone en la información proporcionada de datos de otros modelos de la misma categoría (por ejemplo, otros MoE multimodales de ~100B) que permitan una comparación de rendimiento verificable. Cualquier comparación con modelos externos requeriría benchmarks que aquí no están publicados.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con modelos equivalentes de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad por cuantización: 4,544 bits por peso implican un compromiso de precisión frente al modelo base; no se han publicado evaluaciones que cuantifiquen esa degradación.
-- Longitud de contexto e idiomas soportados no documentados: no se puede planificar una integración en producción que dependa de una ventana concreta o de cobertura multilingüe sin verificarlo empíricamente.
-- Disponibilidad exclusiva para Apple Silicon: el formato MLX y la dependencia del motor Metal de TensorFold impiden desplegarlo en clústeres NVIDIA sin una conversión adicional no incluida.
-- Conversión comunitaria: el repositorio lo publica BobClawblaw, no ornith-ai; no es una cuantización oficial y no consta validación por parte del autor del modelo base.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay datos publicados de tasas de alucinación ni de evaluaciones de fiabilidad para esta cuantización.
-- Sesgos: no se documenta ninguna evaluación de sesgos en la información disponible.
-- Licencia MIT: permisiva para uso comercial, pero exige conservar el aviso de copyright y de licencia; conviene revisar el fichero LICENSE del modelo base antes de redistribuir.
-- Requisito de memoria: 65 GB de pesos más caché dejan poco margen en configuraciones de 64 GB de memoria unificada; es necesario dimensionar por encima.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay señal de uso en producción.
+- La cuantizacion a 4 bits puede degradar la calidad de generacion y el razonamiento frente al modelo original en bfloat16; no se han publicado evaluaciones que cuantifiquen esta perdida.
+- La cuantizacion esta orientada exclusivamente a MLX y hardware Apple Silicon; no es directamente utilizable en ecosistemas CUDA o ROCm.
+- El requisito de 65 GB de pesos limita el despliegue a equipos con memoria unificada muy alta; no cabe en GPUs consumer.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni comportamiento en contextos largos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se documentan medidas de mitigacion.
+- La licencia MIT permite uso comercial, pero conviene verificar los terminos del modelo base y del drafter DFlash2 antes de produccion.
+- El modelo tiene muy pocas descargas (107) y cero likes, lo que sugiere una validacion comunitaria limitada.
+- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad sin verificar con el modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BobClawblaw/Ornith-1.5-122B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/BobClawblaw/Ornith-1.5-122B-MLX-4bit
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
 - Licencia del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B/blob/main/LICENSE
-- Drafter para decodificación especulativa: https://huggingface.co/incoai/Ornith-1.5-122B-DFlash2
-- Motor de inferencia TensorFold: https://github.com/ashhart/TensorFold
-- Receta de despliegue en M5 Ultra: https://github.com/BobClawblaw/ornith-15-122b-mlx-m5-ultra
+- Drafter DFlash2: https://huggingface.co/incoai/Ornith-1.5-122B-DFlash2
+- Motor TensorFold: https://github.com/ashhart/TensorFold
+- Receta de despliegue: https://github.com/BobClawblaw/ornith-15-122b-mlx-m5-ultra

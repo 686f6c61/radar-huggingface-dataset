@@ -2,118 +2,117 @@
 
 ## Resumen
 
-risorc-Bilge-9B-NVFP4 es una cuantizacion no oficial del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Se trata de una version comprimida en formato NVFP4 (W4A4, 4 bits tanto en pesos como en activaciones) realizada por el usuario risorc, sin entrenamiento ni ajuste fino adicional: solo conversion de formato y cuantizacion. El modelo resultante ocupa 6,79 GB en disco frente a los 18,06 GB de la version BF16 original, lo que permite desplegarlo en GPUs de consumo con 8 GB o mas de VRAM.
+risorc-Bilge-9B-NVFP4 es una cuantización no oficial del modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Se trata de un modelo de generación de texto de 9B parámetros (según el nombre del repositorio) convertido al formato NVFP4 (W4A4) de NVIDIA, que cuantiza tanto pesos como activaciones a 4 bits en bloques, mediante llm-compressor 0.15.0 y compressed-tensors 0.20.1. El resultado ocupa 6,79 GB en disco frente a los 18,06 GB del BF16 original.
 
-El modelo subyacente es un transformer decoder-only de 9.031.693.312 parametros con arquitectura de la familia Qwen3, orientado a generacion de texto en turco e ingles. Es un modelo base (no instruct), por lo que no dispone de plantilla de chat y su funcion es continuar texto; para tareas de pregunta-respuesta requiere prompting few-shot. La cuantizacion esta calibrada sobre 256 muestras de 512 tokens y utiliza el formato de bloque FP4 de NVIDIA, disenado para GPUs Blackwell (RTX 50, B200).
+La relevancia de esta versión radica en que permite ejecutar un modelo de 9B en GPUs Blackwell (RTX 50, B200) con un consumo de memoria sugerido de 8 GB o más, manteniendo una calidad media de 63,51 puntos en el conjunto de benchmarks turcos frente a 65,93 del BF16, es decir, una pérdida de 2,42 puntos. Está pensado para servir con vLLM (probado con vLLM 0.35.0, transformers ≥ 5 y RTX 5090) y también es cargable con transformers.
 
-La relevancia de esta ficha radica en que documenta el primer formato NVFP4 disponible para Bilge-9B, con mediciones comparativas frente a BF16, FP8, AWQ-INT4 y GPTQ-INT4 sobre el mismo harness. La cuantizacion NVFP4 pierde 2,42 puntos de media respecto a BF16, pero multiplica por 2,4 el throughput en un solo stream y por 2,36 en 32 streams sobre una RTX 5090, lo que la hace atractiva para despliegues de alta concurrencia con VRAM limitada.
+Es importante señalar que se trata de un modelo base sin plantilla de chat: no conversa, sino que continúa texto. Los idiomas soportados son turco (tr) e inglés (en), y la licencia es la TÜBİTAK Bilge Community License (bilge-community-1.0), que parte de Apache-2.0 con términos adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parametros totales | 9.031.693.312 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de despliegue usa `--max-model-len 4096`) |
-| Tipos de cuantizacion | NVFP4 (W4A4), con `lm_head` sin cuantizar; el autor publica tambien FP8, NVFP4A16, AWQ-INT4, GPTQ-INT4 e INT8-W8A8 |
-| Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License, Apache-2.0 con terminos adicionales) |
-| Formato de pesos | safetensors en formato `compressed-tensors` (compatible con vLLM y transformers) |
+| Arquitectura | Transformer (familia Qwen3, según tags; no se detalla en la model card) |
+| Parametros totales | 9B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de despliegue usa `--max-model-len 4096` |
+| Tipos de cuantizacion | NVFP4 (W4A4, pesos y activaciones a 4 bits en bloques); `lm_head` sin cuantizar |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License, Apache-2.0 con términos adicionales) |
+| Formato de pesos | compressed-tensors (NVFP4), safetensors; cargable con vLLM y transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Bilge-9B-base es un transformer decoder-only de aproximadamente 9.000 millones de parametros, con tokenizer propio cuyos identificadores especiales son `<|im_start|>` (BOS, id 0) y `<|im_end|>` (end-of-text, id 1). No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo original.
+La model card no detalla la arquitectura interna del modelo base Bilge-9B-base más allá de los tags de Hugging Face, que lo asocian a la familia Qwen3. Esta versión concreta es una cuantización del modelo base original: no se ha realizado entrenamiento ni fine-tuning, solo conversión de formato y cuantización. La cuantización NVFP4 (W4A4) se calibró con 256 muestras de 512 tokens, aplicando el formato de punto flotante de 4 bits en bloques de NVIDIA tanto a pesos como a activaciones, y dejando la cabeza de salida (`lm_head`) sin cuantizar.
 
-Esta version concreta no ha sido entrenada ni ajustada: el autor indica explicitamente que solo se realizo conversion de formato y cuantizacion. La cuantizacion NVFP4 aplica el formato de bloque FP4 de NVIDIA a pesos y activaciones (W4A4), con calibracion sobre 256 muestras de 512 tokens, y deja la cabeza de salida (`lm_head`) en precision sin cuantizar. Se genero con llm-compressor 0.15.0 y compressed-tensors 0.20.1, y esta pensada para GPUs Blackwell (RTX 50, B200) con vLLM 0.35.0 o superior; tambien es cargable con transformers 5 o superior.
+El modelo base es un modelo de tipo base, sin plantilla de chat ni ajuste por instrucciones: su función es continuar texto. Los tokens especiales son `<|im_start|>` como BOS (id 0) y `<|im_end|>` como fin de texto (id 1). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto por continuacion (modelo base, sin plantilla de chat).
-- Razonamiento y conocimiento factual en turco e ingles, medido sobre ARC-TR, HellaSwag-TR y PIQA-TR.
-- Razonamiento matematico basico en turco (GSM8K-TR, evaluado en modo 8-shot).
-- Capacidad multilingue limitada a turco e ingles.
-- Soporte de tool calling / function calling: no disponible (es un modelo base sin entrenamiento de instrucciones).
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa; requeriria prompting few-shot o un modelo instruct derivado.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto por continuación (modelo base, sin plantilla de chat).
+- Razonamiento y respuesta a preguntas mediante few-shot en el prompt.
+- Matemáticas: resolución de problemas tipo GSM8K en turco (52,84 puntos en la versión NVFP4).
+- Comprensión lectora y sentido común en turco (ARC-TR, HellaSwag-TR, PIQA-TR).
+- Capacidades multilingües limitadas a turco e inglés.
+- No se menciona soporte de tool calling, function calling, agentes ni modo de razonamiento explícito.
+- No se mencionan capacidades de visión ni audio.
+- No dispone de plantilla de chat; para preguntas y respuestas se recomienda usar ejemplos few-shot.
 
 ## Casos de uso
 
-- Generacion de texto en turco a gran escala: el modelo puede utilizarse para completar articulos, resumenes o descripciones en turco con un throughput de hasta 5.600 tokens/s en 32 streams sobre una RTX 5090, lo que lo hace adecuado para pipelines de generacion masiva por lotes.
-- Prototipado de asistentes conversacionales en turco: aunque no tiene plantilla de chat, mediante prompting few-shot se pueden construir respuestas de pregunta-respuesta; la ventana de contexto de al menos 4.096 tokens permite mantener varios ejemplos en el prompt.
-- Evaluacion de modelos base en investigacion: sirve como referencia cuantizada para comparar el impacto de NVFP4 frente a BF16 en tareas turcas, con datos publicos de ARC-TR, HellaSwag-TR, PIQA-TR y GSM8K-TR.
-- Despliegue en hardware de consumo: con 8 GB o mas de VRAM cabe en GPUs como la RTX 5090 o modelos Blackwell de gama inferior, permitiendo inferencia local sin depender de servidores con A100/H100.
-- Servicio de inferencia con vLLM en produccion: el formato `compressed-tensors` y la compatibilidad con el endpoint `/v1/completions` de vLLM permiten integrarlo en infraestructuras OpenAI-compatible existentes.
-- Generacion de datos sinteticos en turco: la velocidad de decodificacion (205 tok/s en un solo stream) y el bajo coste de memoria lo hacen util para generar corpus de entrenamiento o evaluacion a gran volumen.
-- Fine-tuning posterior sobre la base cuantizada: al ser un modelo base, puede servir de punto de partida para ajustes especificos (clasificacion, extraccion, resumen) siempre que se respete la licencia.
+- Continuación de texto en turco: el modelo está diseñado para completar texto dado un prefijo, por lo que encaja en tareas de autocompletado, redacción asistida o generación de borradores en turco con decodificación de temperatura 0,6 y top_p 0,9.
+- Respuesta a preguntas en turco mediante few-shot: al no tener plantilla de chat, se pueden incluir varios ejemplos de pregunta-respuesta en el prompt para obtener respuestas de comprensión lectora o conocimiento general.
+- Evaluación de cuantizaciones: el repositorio incluye un arnés de evaluación reproducible sobre los conjuntos oficiales turcos de BILGEM-AI, útil para comparar NVFP4 con BF16, FP8, AWQ-INT4 o GPTQ-INT4 en el mismo entorno.
+- Despliegue de alto rendimiento en vLLM: con 205 tok/s por stream y 5600 tok/s totales con 32 streams en una RTX 5090, es adecuado para servir cargas concurrentes de generación de texto en GPUs Blackwell.
+- Investigación sobre cuantización W4A4: sirve como referencia práctica de cómo afecta NVFP4 a un modelo de 9B en tareas turcas, con una pérdida media de 2,42 puntos frente a BF16.
+- Generación de texto en entornos con VRAM limitada: con 6,79 GB en disco y 8 GB+ de memoria sugerida, permite ejecutar un modelo de 9B en GPUs de gama consumer Blackwell.
+- Procesamiento de texto en inglés: aunque el foco es el turco, el modelo mantiene perplejidad en inglés de 17,31 (frente a 16,29 en BF16), por lo que puede usarse para continuación de texto en inglés.
 
 ## Benchmarks y rendimiento
 
-Resultados del harness comun del autor sobre los conjuntos oficiales turcos de BILGEM-AI (puntuacion media = media de ARC-TR, HellaSwag-TR, PIQA-TR y GSM8K-TR):
+Resultados de calidad (mismo arnés para todas las variantes, conjuntos oficiales turcos de BILGEM-AI):
 
 | Variante | Tamano (GB) | ARC-TR | HellaSwag-TR | PIQA-TR | GSM8K-TR | Media | PPL tr | PPL en |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | BF16 (original) | 18,06 | 73,38 | 60,49 | 72,31 | 57,54 | 65,93 | 18,27 | 16,29 |
-| FP8 | 10,23 | 73,21 | 60,55 | 72,31 | 57,54 | 65,90 | 18,32 | 16,33 |
-| **NVFP4 (este repo)** | 6,79 | 69,20 | 59,20 | 72,80 | 52,84 | 63,51 | 19,04 | 17,31 |
-| NVFP4A16 | 6,79 | 70,39 | 59,91 | 72,63 | 52,46 | 63,85 | 18,72 | 16,83 |
-| AWQ-INT4 | 6,45 | 71,16 | 59,59 | 72,91 | 54,21 | 64,47 | 18,57 | 16,67 |
-| GPTQ-INT4 | 6,42 | 71,08 | 59,85 | 73,12 | 54,89 | 64,73 | 18,49 | 16,60 |
+| FP8 | 10,23 | 73,21 | 60,55 | 72,31 | 57,54 | 65,90 (-0,03) | 18,32 | 16,33 |
+| NVFP4 (este repo) | 6,79 | 69,20 | 59,20 | 72,80 | 52,84 | 63,51 (-2,42) | 19,04 | 17,31 |
+| NVFP4A16 | 6,79 | 70,39 | 59,91 | 72,63 | 52,46 | 63,85 (-2,08) | 18,72 | 16,83 |
+| AWQ-INT4 | 6,45 | 71,16 | 59,59 | 72,91 | 54,21 | 64,47 (-1,46) | 18,57 | 16,67 |
+| GPTQ-INT4 | 6,42 | 71,08 | 59,85 | 73,12 | 54,89 | 64,73 (-1,20) | 18,49 | 16,60 |
 | INT8-W8A8 | 10,23 | n/m | n/m | n/m | n/m | n/m | n/m | n/m |
 
-Velocidad con vLLM en una RTX 5090, 256 tokens nuevos por peticion:
+Velocidad con vLLM en una RTX 5090, 256 tokens nuevos por petición:
 
 | Modelo | 1 stream (tok/s) | 8 streams (tok/s total) | 32 streams (tok/s total) |
 |---|---:|---:|---:|
-| BF16 | 85 | 633 | 2.368 |
-| FP8 | 139 | 1.092 | 3.941 |
-| **NVFP4** | 205 | 1.590 | 5.600 |
-| NVFP4A16 | 199 | 1.541 | 4.569 |
-| AWQ-INT4 | 210 | 1.624 | 4.713 |
-| GPTQ-INT4 | 211 | 1.634 | 4.751 |
+| BF16 | 85 | 633 | 2368 |
+| FP8 | 139 | 1092 | 3941 |
+| NVFP4 | 205 | 1590 | 5600 |
+| NVFP4A16 | 199 | 1541 | 4569 |
+| AWQ-INT4 | 210 | 1624 | 4713 |
+| GPTQ-INT4 | 211 | 1634 | 4751 |
 
-Nota del autor: estas cifras no coinciden con las de la model card original (54,35 / 58,40 / 72,91 / 51,48) porque los prompts exactos de BILGEM no estan publicados; solo PIQA-TR se reproduce con fidelidad. El ruido entre ejecuciones del harness es de aproximadamente ±0,3 puntos.
+Nota del autor: estos resultados no coinciden con los de la model card original (54,35 / 58,40 / 72,91 / 51,48) porque los prompts exactos de BİLGEM no están publicados; solo PIQA-TR se reproduce con fidelidad. El ruido del arnés es de aproximadamente ±0,3 puntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8 GB o mas (pesos de 6,79 GB mas cache KV; vLLM preasigna lo que se le permita).
-- GPUs recomendadas: NVIDIA Blackwell (RTX 50, B200) por el soporte nativo de NVFP4; probado en RTX 5090 con driver 610 y CUDA 13.
-- Cabe en GPU de consumo: si, en RTX 5090 y en general en GPUs Blackwell con 8 GB o mas.
-- Opciones de despliegue: vLLM 0.35.0 o superior (recomendado, endpoint `/v1/completions`); tambien cargable con transformers 5 o superior. No se menciona soporte de llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: 205 tok/s en un stream y 5.600 tok/s agregados en 32 streams sobre RTX 5090 con 256 tokens de salida.
+- VRAM estimada: 8 GB o más (pesos más caché KV; vLLM preasigna lo que se le permita). Tamaño en disco: 6,79 GB.
+- GPU diseñadas para NVFP4: Blackwell, es decir, RTX 50 (probado en RTX 5090 con driver 610 y CUDA 13) y B200.
+- Cabe en GPU consumer Blackwell (RTX 50); no se indica compatibilidad con GPUs anteriores a Blackwell para NVFP4.
+- Opciones de despliegue: vLLM ≥ 0.35 (recomendado, con endpoint de completions) y transformers ≥ 5.
+- Latencia y throughput: 205 tok/s por stream, 1590 tok/s con 8 streams y 5600 tok/s con 32 streams en una RTX 5090 con vLLM.
+- El endpoint recomendado es `/v1/completions`, no chat, porque el modelo no tiene plantilla de chat.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (modelos base turcos de ~9B con cuantizacion NVFP4) en la informacion proporcionada. La comparativa mas directa disponible es entre las propias variantes de cuantizacion del mismo modelo Bilge-9B:
+| Modelo | Tamano (GB) | Media benchmark | Velocidad 32 streams (tok/s) | Formato | Licencia |
+|---|---:|---:|---:|---|---|
+| BF16 (original) | 18,06 | 65,93 | 2368 | BF16 | bilge-community-1.0 |
+| FP8 | 10,23 | 65,90 | 3941 | FP8 | bilge-community-1.0 |
+| NVFP4 (este repo) | 6,79 | 63,51 | 5600 | NVFP4 W4A4 | bilge-community-1.0 |
+| AWQ-INT4 | 6,45 | 64,47 | 4713 | AWQ INT4 | bilge-community-1.0 |
+| GPTQ-INT4 | 6,42 | 64,73 | 4751 | GPTQ INT4 | bilge-community-1.0 |
 
-| Variante | Parametros | Contexto | Media benchmark | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BF16 (original) | 9,03B | no disponible | 65,93 | bilge-community-1.0 | Hugging Face (BILGEM-AI) |
-| FP8 | 9,03B | no disponible | 65,90 | bilge-community-1.0 | Hugging Face (risorc) |
-| NVFP4 | 9,03B | no disponible | 63,51 | bilge-community-1.0 | Hugging Face (risorc) |
-| AWQ-INT4 | 9,03B | no disponible | 64,47 | bilge-community-1.0 | Hugging Face (risorc) |
-| GPTQ-INT4 | 9,03B | no disponible | 64,73 | bilge-community-1.0 | Hugging Face (risorc) |
+Frente a las alternativas INT4 del mismo modelo, NVFP4 sacrifica entre 0,96 y 1,22 puntos de media adicionales, pero ofrece mayor throughput en cargas concurrentes (5600 frente a 4713 y 4751 tok/s con 32 streams) y requiere hardware Blackwell. Frente a BF16, reduce el tamaño en disco un 62 % y multiplica por más de dos el throughput con 32 streams.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion no oficial: no ha sido creada, probada, respaldada ni soportada por TÜBİTAK ni por TÜBİTAK BİLGEM.
-- Perdida de calidad respecto a BF16: 2,42 puntos de media, con caida notable en GSM8K-TR (de 57,54 a 52,84) y en ARC-TR (de 73,38 a 69,20).
-- Modelo base sin plantilla de chat: no responde a instrucciones de forma nativa; requiere prompting few-shot para tareas de pregunta-respuesta.
-- La `repetition_penalty` de 1,1 por defecto degrada gravemente tareas numericas y de codigo (el autor reporta que GSM8K-TR cae por debajo de 1); debe ponerse a 1,0 en esos casos.
-- Riesgo de alucinacion inherente a un modelo base de 9B sin alineamiento por RLHF/DPO; no se han publicado evaluaciones de sesgo.
-- Idiomas limitados a turco e ingles; el rendimiento en castellano no esta evaluado y previsiblemente sera bajo.
-- Licencia `bilge-community-1.0` con terminos de uso aceptable adicionales sobre Apache-2.0: es obligatorio revisar `LICENSE`, `NOTICE` y `TRADEMARK.md` antes de un uso comercial; "Tübitak Bilge" es una marca registrada de TÜBİTAK BİLGEM.
-- Requiere hardware Blackwell para aprovechar NVFP4; en GPUs anteriores el formato puede no ser eficiente o no estar soportado.
-- Repositorio sin descargas ni likes en el momento de la consulta y creado el 11 de diciembre de 2026: madurez y mantenimiento no verificados.
+- Es una cuantización no oficial de la comunidad: no está creada, probada, respaldada ni soportada por TÜBİTAK ni por TÜBİTAK BİLGEM.
+- Es un modelo base sin plantilla de chat: no responde a instrucciones conversacionales; requiere continuación de texto o few-shot.
+- La cuantización NVFP4 degrada el rendimiento frente a BF16, especialmente en GSM8K-TR (57,54 a 52,84) y en ARC-TR (73,38 a 69,20).
+- Con `repetition_penalty` de 1,1 (valor por defecto de `generation_config.json`), la puntuación de GSM8K-TR cae de 57,5 a menos de 1; para números, código y few-shot debe usarse `repetition_penalty: 1.0`.
+- Requiere GPUs Blackwell para aprovechar NVFP4; en hardware anterior el soporte no está garantizado.
+- La licencia bilge-community-1.0 incluye términos de uso aceptable adicionales a Apache-2.0; deben revisarse antes de uso comercial.
+- El modelo base original no documenta detalles de entrenamiento, sesgos ni riesgos de alucinación en la información disponible.
+- Los benchmarks del autor no son comparables con los de la model card original debido a diferencias en los prompts; solo deben usarse para comparar cuantizaciones entre sí.
+- El recuento de parámetros (9B) proviene del nombre del modelo y no está verificado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/risorc/risorc-Bilge-9B-NVFP4
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Coleccion de cuantizaciones del autor: https://huggingface.co/risorc
-- Benchmarks y scripts de cuantizacion: https://huggingface.co/risorc/risorc-Bilge-9B-quantization-benchmarks
+- Repositorio Hugging Face: https://huggingface.co/risorc/risorc-Bilge-9B-NVFP4
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Colección de cuantizaciones de risorc: https://huggingface.co/risorc
+- Sitio del cuantizador: https://risorc.com
 - Licencia Bilge: https://bilge.gov.tr/license
-- Dataset ARC-Challenge-TR: https://huggingface.co/datasets/BILGEM-AI/ARC-Challenge-TR
-- Dataset Hellaswag-TR: https://huggingface.co/datasets/BILGEM-AI/Hellaswag-TR
-- Dataset PIQA-TR: https://huggingface.co/datasets/BILGEM-AI/PIQA-TR
-- Dataset GSM8K-TR: https://huggingface.co/datasets/BILGEM-AI/GSM8K-TR
+- Conjuntos de evaluación: https://huggingface.co/BILGEM-AI/ARC-Challenge-TR, https://huggingface.co/BILGEM-AI/Hellaswag-TR, https://huggingface.co/BILGEM-AI/PIQA-TR, https://huggingface.co/BILGEM-AI/GSM8K-TR

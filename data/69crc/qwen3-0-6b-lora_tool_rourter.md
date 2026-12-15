@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Qwen3-0.6B-LoRA_Tool_Rourter (publicado por el usuario 69crc bajo el nombre interno "Qwen3-0.6B Router Student") es un modelo pequeno de 596 millones de parametros derivado de Qwen/Qwen3-0.6B mediante LoRA y fusion de pesos, especializado exclusivamente en enrutamiento de herramientas dentro de agentes. No es un modelo conversacional: su unica funcion es emitir un objeto JSON que selecciona entre tres acciones (`answer`, `call`, `clarify`) y, en su caso, el nombre de la herramienta y sus argumentos.
+Qwen3-0.6B Router Student es un clasificador de enrutamiento de 0,6B parámetros desarrollado por el usuario 69crc, obtenido mediante destilación de un profesor de 27B (denominado Qwen3.8-27B en la model card) especializado en tareas de routing. No es un modelo de chat general: no genera texto para el usuario, sino que emite exactamente un objeto JSON por turno eligiendo entre tres acciones (`answer`, `call` o `clarify`). Su propósito es sustituir a un clasificador basado en palabras clave dentro de un agente que usa herramientas, aportando una política aprendida capaz de gestionar ambigüedad, routing biomédico y detección de datos en vivo.
 
-El modelo se destila a partir de un profesor de 27B (denominado Qwen3.8-27B en la model card) usado unicamente como router. Su proposito es sustituir clasificadores basados en palabras clave, que son rapidos pero incapaces de detectar ambiguedad y dependientes de vocabulario mantenido a mano. El estudiante alcanza, segun el autor, mas del 83 % de acuerdo con el profesor en una bateria de 943 prompts, frente al 53 % del clasificador por palabras clave al que reemplaza.
+El modelo se construye como un adaptador LoRA sobre Qwen/Qwen3-0.6B, con el checkpoint fusionado en safetensors y una cuantización Q8_0 en GGUF para `llama.cpp`. Según la model card, alcanza más del 91,3 % de acuerdo con el profesor en una batería de 943 prompts, frente al 53 % del clasificador por palabras clave al que reemplaza, con una latencia de aproximadamente 0,3 s por turno en Q8_0 sobre `llama-server`.
 
-Es relevante ahora porque demuestra que un modelo sub-1B puede asumir una tarea de decision acotada con latencia de aproximadamente 0,3 s por turno en Q8_0 sobre `llama-server`, liberando al modelo principal del agente de pagar el coste de un router de 27B en cada turno. La arquitectura subyacente es la de Qwen3-0.6B (transformer denso), con contexto heredado del modelo base.
+Su relevancia actual radica en que permite delegar la decisión de enrutamiento a un modelo sub-1B barato y rápido, liberando al modelo principal del agente de pagar varios segundos de latencia por turno en la misma GPU. La licencia es Apache 2.0 y el repositorio ocupa 3,6 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-0.6B) con adaptador LoRA fusionado |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-0.6B; no especificada en la informacion) |
-| Tipos de cuantizacion | Q8_0 (GGUF incluido en el repo); otras cuantizaciones no documentadas |
-| Idiomas soportados | ingles (`en` en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint fusionado para transformers) y GGUF (`student_q8.gguf` para llama.cpp) |
+| Arquitectura | Transformer (Qwen3-0.6B) con adaptador LoRA fusionado; clasificador de routing que emite JSON |
+| Parametros totales | 0,6B (modelo base Qwen/Qwen3-0.6B; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (GGUF `student_q8.gguf`); safetensors en precisión del checkpoint fusionado |
+| Idiomas soportados | inglés (etiqueta `en` en la model card; campo de idiomas de HF no disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (checkpoint HF fusionado) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer denso de 0,6B parametros, sobre el que se aplica un adaptador LoRA entrenado para la tarea de enrutamiento y posteriormente fusionado en un checkpoint unico de safetensors. El entrenamiento es una destilacion desde un profesor de 27B que actua como router de referencia; el dataset es propio (`dataset:custom`) y no se detalla su composicion, numero de tokens ni si hubo etapas de RLHF o DPO.
+El modelo parte de Qwen/Qwen3-0.6B y se entrena mediante destilación desde un profesor de 27B utilizado exclusivamente como router. El resultado se empaqueta como adaptador LoRA que posteriormente se fusiona en un checkpoint de `transformers`, y se publica además una versión cuantizada Q8_0 en GGUF para `llama.cpp`. La tarea es de clasificación estructurada: dado un turno de usuario, contexto previo opcional y una lista `available_tools`, el modelo debe emitir un único objeto JSON con la forma exacta de una de las tres acciones, sin prosa ni bloques de código.
 
-La innovacion principal no es arquitectonica sino de politica de decision: el estudiante aprende cinco reglas explicitas (comprobacion de ambiguedad primero, deteccion de datos en vivo despues, prioridad del vocabulario biomedico sobre la comprobacion temporal, enrutamiento de operaciones de codigo y ficheros, y respuesta directa para conocimiento estable). El modelo se entrena contra un registro de 18 herramientas y debe seleccionar solo dentro del subconjunto que el agente padre le ofrece en inferencia, no sobre el registro completo.
+La política de decisión aprendida durante la destilación sigue un orden explícito: primero comprobación de ambigüedad (si no hay referente enlazable, emitir `clarify`, salvo que un turno previo o `available_context` ya lo haya fijado); después comprobación de datos en vivo (precios, clima, clasificaciones, cargos, términos como "current", "latest", "today"), que se enruta a `brave_search` salvo que el tema sea biomédico, en cuyo caso va a `pubmed_search`; el vocabulario médico tiene prioridad sobre la comprobación temporal; las operaciones de código y ficheros se enrutan a herramientas específicas (`read_file`, `edit_file`, `write_file`, `list_dir`, `search_codebase`, `grep_with_context`, `run_terminal_command`); y el resto de consultas (definiciones, hechos históricos, principios científicos, resultados matemáticos) se responden con `answer`. La model card menciona un registro de 30 herramientas esperadas por el bucle del agente, aunque el README proporcionado solo detalla parcialmente las categorías de recuperación e investigación y de código y ficheros.
 
 ## Capacidades
 
-- Clasificacion de intencion en tres acciones con salida JSON estricta: `{"action": "answer"}`, `{"action": "call", "tool": ..., "args": {...}}` o `{"action": "clarify", "question": ...}`.
-- Deteccion de ambiguedad: emite `clarify` ante pronombres sin referente, fragmentos sueltos ("More.", "Try that.") o peticiones cuyo referente no es resoluble desde el contexto previo.
-- Enrutamiento a busqueda web (`brave_search`) ante senales de datos en vivo: precios, meteorologia, clasificaciones, cargos publicos, terminos como "current", "latest", "today".
-- Enrutamiento biomedico prioritario a `pubmed_search` ante enfermedades, farmacos, mecanismos de accion o terminos de neuro, psiquiatria, oncologia, cardiologia e inmunologia, incluso con modificadores temporales.
-- Enrutamiento de operaciones de codigo y ficheros: `read_file`, `edit_file`, `write_file`, `list_dir`, `search_codebase`, `grep_with_context`, `run_terminal_command`.
-- Soporte de herramientas de escritura de libros (`manage_outline`, `manage_characters`, `track_progress`) y de finanzas (`predict_stocks`).
-- Generacion de argumentos que deben validar contra el esquema de parametros de la herramienta seleccionada.
-- No genera texto dirigido al usuario, no mantiene conversacion y no hace razonamiento multi-paso general.
-- Capacidades multilingues limitadas al ingles segun la model card.
+- Clasificación de intención en tres acciones: `answer`, `call` y `clarify`, con salida JSON estricta y sin texto adicional.
+- Selección de herramienta entre las suministradas en `available_tools`, con generación de `args` que debe validar contra el esquema de parámetros de la herramienta elegida.
+- Detección de ambigüedad y formulación de una pregunta de aclaración corta cuando el referente no es resoluble.
+- Detección de consultas que requieren datos en vivo y enrutamiento a búsqueda web (`brave_search`).
+- Enrutamiento biomédico prioritario a `pubmed_search` ante enfermedades, síndromes, fármacos, mecanismos de acción o términos de neurociencia, psiquiatría, oncología, cardiología e inmunología.
+- Enrutamiento de operaciones de código y ficheros a herramientas específicas de lectura, edición, escritura, listado, búsqueda en código y ejecución en terminal.
+- Soporte de tool calling y function calling en el sentido de elegir la herramienta y construir sus argumentos.
+- Uso en agentes multi-paso como capa de decisión previa al modelo principal.
+- Capacidad multilingüe: no disponible (etiqueta de idioma `en`).
+- Modo de razonamiento o etiquetas think: no disponible en la información proporcionada.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento en agentes con herramientas: el modelo se coloca como primera etapa del pipeline y decide en aproximadamente 0,3 s si la consulta requiere una herramienta, cual y con que argumentos, evitando que el modelo principal (potencialmente de decenas de miles de millones de parametros) pague ese coste en cada turno.
-- Deteccion de consultas ambiguas en atencion al cliente: cuando el usuario escribe "lo mismo de antes" o "prueba eso", el modelo emite `clarify` con una pregunta corta en lugar de adivinar, reduciendo llamadas erroneas a herramientas.
-- Enrutamiento biomedico en asistentes clinicos o de investigacion: consultas sobre farmacos, ensayos clinicos o mecanismos fisiopatologicos se dirigen a `pubmed_search` de forma consistente, incluso cuando el usuario emplea terminos temporales como "latest".
-- Asistentes de programacion con acceso a workspace: peticiones de lectura, edicion, escritura o busqueda en el codigo se enrutan a la herramienta de ficheros adecuada, con argumentos validables contra el esquema correspondiente.
-- Agentes de datos en vivo: consultas sobre cotizaciones, resultados deportivos o meteorologia se derivan a `brave_search` o `predict_stocks` segun el dominio, sin depender de listas de palabras clave mantenidas manualmente.
-- Escritura asistida de novelas: el modelo selecciona entre `manage_outline`, `manage_characters` y `track_progress` para operaciones de estructura, fichas de personajes y seguimiento de objetivos de palabra.
-- Sustitucion de clasificadores heuristicos en produccion: al alcanzar mas del 83 % de acuerdo con un profesor de 27B frente al 53 % de un clasificador por palabras clave, sirve como reemplazo directo con coste de inferencia minimo en CPU o GPU de gama baja.
+- Enrutamiento previo en agentes con herramientas: el modelo recibe el turno del usuario y la lista de herramientas disponibles y devuelve `{"action": "call", "tool": ..., "args": ...}`, permitiendo al agente padre identificar el grupo de herramientas aplicable y exponer al modelo principal solo el subconjunto relevante. Es adecuado porque sustituye un clasificador por palabras clave con una política aprendida que alcanza más del 91,3 % de acuerdo con el profesor.
+- Gestión de peticiones ambiguas en asistentes conversacionales: ante fragmentos como "More." o "Try that.", el modelo emite `clarify` con una pregunta corta, evitando que el modelo principal invente un referente. Es adecuado porque la política aprendida incluye una comprobación explícita de ambigüedad que el clasificador por palabras clave no realizaba.
+- Enrutamiento de consultas biomédicas: cualquier consulta con terminología médica se dirige a `pubmed_search` incluso si incluye modificadores temporales como "latest", lo que resulta útil en asistentes de investigación clínica donde la búsqueda web genérica daría resultados menos fiables.
+- Detección de consultas que requieren datos en vivo: precios, clima, clasificaciones deportivas, cargos públicos o noticias se enrutan a búsqueda web, evitando que el modelo principal responda con conocimiento desactualizado.
+- Automatización de operaciones sobre código: peticiones como leer un fichero, editar una línea o ejecutar un comando se enrutan a las herramientas correspondientes (`read_file`, `edit_file`, `run_terminal_command`, etc.), integrándose en asistentes de desarrollo o pipelines de CI/CD.
+- Reducción de latencia y coste en despliegues con GPU compartida: al ejecutarse en `llama-server` con Q8_0 a aproximadamente 0,3 s por turno, el routing deja de competir con el modelo principal por la misma GPU, lo que permite escalar agentes con presupuesto de latencia ajustado.
+- Filtrado previo de consultas que no necesitan herramientas: definiciones, hechos históricos, principios científicos y resultados matemáticos se clasifican como `answer`, evitando llamadas innecesarias a búsqueda o recuperación.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Referencia |
-|---|---|---|
-| Acuerdo con el profesor (27B) en bateria de 943 prompts | mas del 83 % | Profesor de 27B como router |
-| Acuerdo del clasificador por palabras clave sustituido | 53 % | Clasificador heuristico previo |
-| Latencia por turno en Q8_0 sobre `llama-server` | aproximadamente 0,3 s | Inferencia local |
+| Metrica | Valor |
+|---|---|
+| Acuerdo con el profesor (batería de 943 prompts) | 91,3 % o más |
+| Clasificador por palabras clave sustituido | 53 % de acuerdo |
+| Latencia por turno en Q8_0 sobre `llama-server` | aproximadamente 0,3 s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1,2 GB en Q8_0 (596 M parametros a 8 bits mas overhead de contexto y runtime); en fp16 aproximadamente 1,2 GB solo de pesos, con overhead adicional.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente; tambien cabe en CPU mediante llama.cpp.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, e incluso iGPU con suficiente memoria compartida).
-- Opciones de despliegue: `llama.cpp` / `llama-server` con el GGUF Q8_0 incluido; `transformers` con el checkpoint safetensors fusionado; vLLM y TGI no estan documentados explicitamente para este modelo.
-- Latencia y throughput: aproximadamente 0,3 s por turno en Q8_0 sobre `llama-server` segun el autor; throughput agregado no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base tiene 0,6B parámetros y el repositorio ocupa 3,6 GB, pero la model card no publica cifras de VRAM. La cuantización Q8_0 reduce el peso respecto al checkpoint en safetensors.
+- GPU recomendadas: no disponible. Por el tamaño del modelo base (0,6B), es razonable esperar que quepa en GPU de consumo, pero la información proporcionada no lo confirma.
+- Cabe en GPU de consumo: no disponible de forma explícita.
+- Opciones de despliegue: `transformers` con el checkpoint safetensors fusionado; `llama.cpp` / `llama-server` con el GGUF Q8_0 (`student_q8.gguf`). La model card indica `inference: false` en los metadatos.
+- Latencia y throughput estimados: aproximadamente 0,3 s por turno en Q8_0 sobre `llama-server`; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-0.6B-LoRA_Tool_Rourter | 596 M | no disponible | Router JSON de 3 acciones | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Qwen3-0.6B (base) | 596 M | segun Qwen3-0.6B | Chat/generacion general | Apache 2.0 | Hugging Face |
-| Profesor de 27B citado (Qwen3.8-27B) | 27 B | no disponible | Router de referencia | no disponible | no disponible |
-| Clasificador por palabras clave | no aplica | no aplica | Enrutamiento heuristico | no aplica | interno |
+| Qwen3-0.6B Router Student (este modelo) | 0,6B | no disponible | 91,3 %+ de acuerdo con el profesor en 943 prompts; ~0,3 s/turno en Q8_0 | apache-2.0 | Hugging Face (safetensors y GGUF) |
+| Profesor Qwen3.8-27B (router) | 27B | no disponible | preciso pero con varios segundos de latencia por turno en la misma GPU | no disponible | no disponible |
+| Clasificador por palabras clave | no aplica | no aplica | 53 % de acuerdo con el profesor; no emite `clarify` | no disponible | implementación propia |
 
-La comparativa con alternativas publicas de enrutamiento especializado no esta disponible en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría (clasificadores de routing sub-1B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: no genera texto para el usuario y su uso fuera de la tarea de enrutamiento produce salidas invalidas o sin sentido.
-- Solo enruta dentro del registro de 18 herramientas con el que fue entrenado; herramientas fuera de esa lista no son seleccionables.
-- Entrenado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente es deficiente.
-- Riesgo de alucinacion en los argumentos: aunque el autor exige que `args` valide contra el esquema, no se documenta una tasa de error de validacion, por lo que en produccion conviene validar el JSON y el esquema antes de ejecutar la herramienta.
-- La cifra de acuerdo del 83 % con el profesor implica que aproximadamente una de cada seis decisiones difiere de la referencia; no se detalla la distribucion de errores por accion.
-- La politica de decision depende de reglas aprendidas (ambiguedad, datos en vivo, prioridad biomedica) que pueden fallar en dominios no cubiertos por el dataset de destilacion, no documentado.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3-0.6B conviene verificar las condiciones del modelo base.
-- El autor marca `inference: false` en los metadatos de la model card, lo que puede afectar a la carga automatica en algunos pipelines de Hugging Face.
+- No es un modelo de chat general: no genera texto para el usuario y su salida debe ser exactamente un objeto JSON; usarlo fuera de esa tarea produce resultados no previstos.
+- La model card advierte de que la selección de herramienta es una decisión de routing y no implica que la herramienta elegida se ejecute directamente; el agente padre debe implementar las funciones y sus esquemas JSON.
+- Para reproducir el comportamiento descrito se necesita implementar las 30 herramientas esperadas por el bucle del agente y sus esquemas; la model card solo detalla parcialmente el registro.
+- El modelo está entrenado y etiquetado para inglés; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto no está publicada, lo que limita la planificación de conversaciones largas.
+- El acuerdo con el profesor es del 91,3 % o más, lo que implica que aproximadamente un 8,7 % de las decisiones puede diferir de la política del profesor.
+- Riesgo de alucinación en `args`: la model card exige que los argumentos validen contra el esquema de la herramienta, por lo que el agente debe validar la salida antes de ejecutar cualquier acción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3-0.6B tiene su propia licencia que debe verificarse.
+- El recuento de parámetros de 0,6B procede del nombre del modelo base y no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- El repositorio ocupa 3,6 GB, un tamaño desproporcionado para un modelo de 0,6B, lo que puede deberse a artefactos adicionales no detallados en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/69crc/Qwen3-0.6B-LoRA_Tool_Rourter
+- Hugging Face: https://huggingface.co/69crc/Qwen3-0.6B-LoRA_Tool_Rourter
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper de referencia citado en los tags (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
+- Paper referenciado en los tags (arxiv:2505.09388): https://arxiv.org/abs/2505.09388

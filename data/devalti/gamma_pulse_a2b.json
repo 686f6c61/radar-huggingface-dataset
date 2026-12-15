@@ -5,7 +5,7 @@
   "author": "DevAlti",
   "url": "https://huggingface.co/DevAlti/gamma_pulse_a2b",
   "created_at": "2026-12-09T11:41:19.000Z",
-  "updated_at": "2026-12-13T14:46:37.000Z",
+  "updated_at": "2026-12-15T03:43:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "transformers",
-    "safetensors",
     "gguf",
     "gemma4",
     "image-text-to-text",
@@ -33,17 +32,16 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 653,
+  "downloads_30d": 1643,
   "trending_score": 0,
-  "parameters": 4647450147,
-  "parameters_human": "4.65B",
-  "storage_bytes": 43558847774,
-  "storage_human": "43.6 GB",
+  "parameters": 4628569635,
+  "parameters_human": "4.63B",
+  "storage_bytes": 132713258302,
+  "storage_human": "132.7 GB",
   "context_length": 131072,
   "base_model": null,
   "formats": [
-    "gguf",
-    "safetensors"
+    "gguf"
   ],
   "is_conversational": true,
   "gated": false,

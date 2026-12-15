@@ -2,102 +2,98 @@
 
 ## Resumen
 
-`Younicorn/clip-ViT-B-32-text-ONNX` es una distribucion en formato ONNX del codificador de texto del modelo CLIP ViT-B/32, partiendo de la version publicada por Qdrant (`Qdrant/clip-ViT-B-32-text`). El autor, Younicorn, no entrena un modelo nuevo: exporta y cuantiza el codificador de texto original en multiples precisiones (bf16, fp16, fp8, int16, mxfp4, q4f16, q8f16 y variantes propietarias "Youni Dynamic"), empaquetando todos los grafos en un unico repositorio con pesos externos en ficheros `*.onnx_data`.
+`Younicorn/clip-ViT-B-32-text-ONNX` es una distribucion en formato ONNX del codificador de texto del modelo CLIP ViT-B/32, tomado como base de `Qdrant/clip-ViT-B-32-text`. El repositorio empaqueta en un unico lugar hasta siete precisiones numericas distintas (fp32, fp16, fp8, int16, mxfp4, q4f16 y yd-q4sf16), cada una con sus pesos externos en ficheros `*.onnx_data`, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas sin conversion previa.
 
-El modelo resuelve un problema de despliegue: permite ejecutar el encoder de texto de CLIP en cualquier runtime compatible con ONNX (ONNX Runtime en Python, C++, C# o transformers.js) sin necesidad de PyTorch, y elegir el compromiso entre tamano, precision y hardware objetivo. Es relevante para pipelines de busqueda multimodal y generacion de embeddings de texto donde se quiere minimizar huella de memoria y dependencias.
+El modelo resuelve una necesidad muy concreta en pipelines de busqueda multimodal y recuperacion semantica: disponer del encoder de texto de CLIP en un formato portable y cuantizado, con tamanos que van de 40 MB a 254 MB y fidelidad coseno frente a fp32 entre 0,971 y 1,000. La relevancia practica esta en el despliegue en entornos sin PyTorch, en navegador (WebGPU/WASM) o en aceleradores NPU, donde CLIP en formato nativo no es viable.
 
-La arquitectura subyacente es el encoder de texto de CLIP ViT-B/32 (transformer de 12 capas, ancho 512, 8 cabezas de atencion, ~63M parametros, contexto de 77 tokens). El repositorio ocupa 1.0 GB e incluye grafos de 40 MB a 141 MB segun precision. La licencia es MIT.
+El repositorio tiene un uso muy bajo (31 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que se trata de un artefacto reciente y poco validado por la comunidad. No incluye el codificador de vision, solo el componente de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder de texto CLIP ViT-B/32 (12 capas, hidden 512, 8 cabezas) |
-| Parametros totales | no disponible (el encoder de texto de ViT-B/32 ronda los 63M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | CLIP ViT-B/32, componente de texto (transformer codificador de texto) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (CLIP ViT-B/32 usa tipicamente 77 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | bf16, fp16, fp8 (E4M3 W8A8), int16 (A16W8), mxfp4 (bloques de 32), q4f16, q8f16, yd-q4mf16 (4.85 bits), yd-q4sf16 (4.5 bits), yd-q4xf16 (5.3 bits), yd-q8mf16 (8.4 bits), yd-q8xf16 (9.0 bits) |
+| Longitud de contexto | no disponible (CLIP ViT-B/32 usa tipicamente 77 tokens) |
+| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), mxfp4 (4-bit float en bloques de 32), q4f16 (pesos 4-bit, computo fp16), yd-q4sf16 (Youni Dynamic, 4,5 bits de media, computo fp16) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tamano del repositorio | 1,4 GB |
+| Modelo base | `Qdrant/clip-ViT-B-32-text` |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el codificador de texto de CLIP ViT-B/32, un transformer encoder que proyecta texto a un espacio de embedding alineado con el codificador de imagen de CLIP. No hay entrenamiento propio por parte de Younicorn: el trabajo consiste en exportar el grafo a ONNX y generar variantes cuantizadas del mismo. Los grafos en float32 son la referencia a partir de la cual se construyen las demas precisiones y no se publican.
+El componente es el codificador de texto de CLIP ViT-B/32, un transformer que proyecta texto en el mismo espacio latente que el codificador de vision de CLIP, permitiendo comparar similitud coseno entre texto e imagen. No se dispone de informacion sobre el entrenamiento original en la informacion proporcionada; se hereda del modelo base `Qdrant/clip-ViT-B-32-text`.
 
-La innovacion tecnica esta en las precisiones "Youni Dynamic" (`yd-*`), que usan bits medios variables por tensor (de 4.5 a 9.0 bits) manteniendo computo en float16, y en la cobertura de formatos para hardware diverso: `fp8` para CUDA y TensorRT, `int16` para NPU, `mxfp4` para GPUs FP4 y compiladores, y variantes `q*` para GPU, CPU y wasm. Las variantes que perdian calidad fueron descartadas y no se listan. No se documentan datos de entrenamiento, RLHF ni DPO porque el modelo hereda el entrenamiento original de CLIP.
+La innovacion de este repositorio no esta en el modelo sino en el empaquetado: exporta el grafo a ONNX en multiples precisiones y publica tambien el grafo fp32 de referencia a partir del cual se construyen las demas. Segun la model card, las variantes que perdian calidad o no aportaban ganancia fueron eliminadas. La fidelidad se mide como similitud coseno de las salidas frente al grafo fp32 sobre entradas reales (1 = identico).
 
 ## Capacidades
 
-- Generacion de embeddings de texto para busqueda semantica y recuperacion multimodal (alineados con el encoder de imagen de CLIP).
-- Calculo de similitud texto-imagen cuando se combina con el codificador visual correspondiente.
-- Ejecucion en ONNX Runtime desde Python, C++, C# y transformers.js, sin dependencia de PyTorch.
-- Despliegue en GPU (CUDA, WebGPU), CPU, wasm y NPU segun la precision elegida.
-- Precision configurable con fidelidad al float32 documentada (de 0.971 en mxfp4 a 1.000 en bf16, fp16, int16, q8f16 y yd-q8*).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder de texto, no un modelo generativo.
-- No dispone de modo thinking, vision ni audio (la vision reside en el encoder de imagen, no en este repositorio).
+- Generacion de embeddings de texto en el espacio latente de CLIP, utilizables para busqueda texto-imagen y texto-texto.
+- Compatibilidad con cualquier runtime de ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, WebNN.
+- Ejecucion en GPU (CUDA, TensorRT), CPU y NPU segun la precision elegida.
+- Cuantizacion agresiva con perdida de fidelidad controlada (hasta 0,971 de similitud coseno en mxfp4).
+- No incluye el codificador de vision; solo el componente de texto.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking.
 
 ## Casos de uso
 
-- Busqueda semantica de documentos: generar embeddings de consultas y pasajes con el grafo `q8f16` o `yd-q8mf16` (fidelidad 1.000 al float32) e indexarlos en una base vectorial como Qdrant, reduciendo el coste de inferencia frente a fp32.
-- Recuperacion multimodal texto-imagen: usar este encoder de texto junto al encoder de imagen de CLIP ViT-B/32 para calcular similitudes y construir sistemas de busqueda por imagen o por descripcion.
-- Despliegue en el navegador: la variante `yd-q4sf16` (40 MB) o `q8f16` (92 MB) permite ejecutar el encoder en wasm o WebGPU via transformers.js para busqueda local sin servidor.
-- Clasificacion zero-shot de texto: aprovechar los embeddings de CLIP para comparar textos contra etiquetas descriptivas y clasificar sin entrenamiento adicional.
-- Sistemas de recomendacion basados en contenido: generar vectores de descripciones de productos y calcular vecindad para recomendaciones, eligiendo `fp16` en GPU para maximizar fidelidad (1.000) con 127 MB.
-- Pipelines de deduplicacion y clustering de textos: procesar grandes volumenes en CPU con `yd-q4mf16` (43 MB) o `yd-q4sf16` (40 MB) para agrupar documentos por similitud coseno.
-- Despliegue en edge o NPU: usar la variante `int16` (141 MB, fidelidad 1.000) en aceleradores con soporte de enteros de 16 bits.
+- Busqueda semantica texto-imagen en produccion: usar el embedding de texto junto a un indice vectorial (por ejemplo Qdrant) para recuperar imagenes por consulta en lenguaje natural, aprovechando la fidelidad de fp16 o fp32.
+- Despliegue en navegador: la precision fp16 o q4f16 corre en WebGPU/WASM via transformers.js, permitiendo busqueda multimodal en cliente sin backend.
+- Inferencia en CPU sin PyTorch: la precision int16 o mxfp4 esta pensada para CPU/NPU, reduciendo dependencias en entornos embebidos.
+- Aceleracion con TensorRT: la precision fp8 (W8A8) ofrece 153,1 runs/s frente a 149,2 de fp16 en la RTX 4070 Ti medida, con fidelidad 0,998.
+- Sistemas de recuperacion aumentada (RAG) multimodal: indexar imagenes y consultar con texto usando el mismo espacio CLIP.
+- Clasificacion zero-shot de imagenes por etiquetas textuales: generar embeddings de las etiquetas con este encoder y compararlos con los de vision.
+- Filtrado y moderacion de contenido por similitud semantica en pipelines ligeros.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque no aplican a un encoder de texto. El autor reporta unicamente la fidelidad al float32 (similitud coseno de las salidas frente al grafo float32 en entradas reales) y el tamano de cada grafo:
+Datos medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29, segun la model card:
 
-| Precision | Tamano | Fidelidad a float32 | Hardware |
-|---|---|---|---|
-| bf16 | 127 MB | 1.000 | CUDA |
-| fp16 | 127 MB | 1.000 | GPU, WebGPU |
-| fp8 | 64 MB | 0.998 | CUDA, TensorRT |
-| int16 | 141 MB | 1.000 | NPU |
-| mxfp4 | 72 MB | 0.971 | TensorRT (GPUs FP4), compiladores |
-| q4f16 | 73 MB | 0.987 | GPU, WebGPU |
-| q8f16 | 92 MB | 1.000 | GPU, wasm |
-| yd-q4mf16 | 43 MB | 0.990 | GPU, CPU, wasm |
-| yd-q4sf16 | 40 MB | 0.990 | GPU, CPU, wasm |
-| yd-q4xf16 | 59 MB | 0.994 | GPU, CPU, wasm |
-| yd-q8mf16 | 71 MB | 1.000 | GPU, CPU, wasm |
-| yd-q8xf16 | 75 MB | 1.000 | GPU, CPU, wasm |
+| Precision | Tamano | Ejecuta en | Fidelidad (coseno vs fp32) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 127 MB | GPU, CPU, WebGPU, WASM | 1,000 | 149,2 runs/s (GPU) | 323 MB |
+| fp32 | 254 MB | GPU, CPU, WebGPU, WASM | referencia | 142,7 runs/s (GPU) | 439 MB |
+| fp8 | 64 MB | TensorRT, CUDA | 0,998 | 153,1 runs/s | 289 MB |
+| int16 | 141 MB | NPU, CPU, WebNN, WASM | 1,000 | no disponible | no disponible |
+| mxfp4 | 72 MB | TensorRT, CPU | 0,971 | no disponible | no disponible |
+| q4f16 | 73 MB | GPU, CPU, WebGPU, WASM | 0,987 | 142,3 runs/s (GPU) | 273 MB |
+| yd-q4sf16 | 40 MB | GPU, CPU, WASM | 0,990 | 140,4 runs/s (GPU) | 243 MB |
 
-No se aportan cifras de velocidad ni de VRAM en la informacion disponible; el autor indica que solo se medirian en las condiciones propias de cada precision y que no hay datos para `mxfp4`, `fp8` ni `int16`.
+Notas de la model card: una ejecucion es una llamada de cada componente sobre entradas grabadas; la velocidad y memoria de fp8 son su ganancia sobre fp16 en TensorRT aplicada a la fila fp16; la memoria es la del proceso en carga ligera y aumenta con lotes mayores o con el pool de memoria por defecto de ONNX Runtime.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 40 MB (`yd-q4sf16`) y 141 MB (`int16`) de pesos; el consumo real depende del runtime y del batch, pero es muy inferior a 1 GB en todos los casos.
-- GPUs recomendadas: cualquier GPU con CUDA para `bf16`, `fp16`, `fp8` y `q*`; GPUs con soporte FP4 (TensorRT) para `mxfp4`; NPU con enteros de 16 bits para `int16`.
-- Cabe en cualquier GPU consumer: el autor midio en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29, y los grafos de 40-141 MB caben incluso en GPUs de gama baja o en iGPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js (wasm y WebGPU), TensorRT para `fp8` y `mxfp4`.
-- Latencia y throughput: no disponibles; la model card no publica cifras de velocidad medidas.
+- VRAM estimada: entre 243 MB (yd-q4sf16) y 439 MB (fp32) de memoria de proceso en carga ligera; el grafo fp32 completo ocupa 254 MB en disco.
+- GPU recomendadas: cualquier GPU con CUDA para fp16/fp32/fp8; TensorRT para fp8 y mxfp4. Los datos se midieron en una RTX 4070 Ti (12 GB), muy por encima de lo necesario.
+- Cabe en GPU de consumo: si, con margen amplio; incluso en iGPU o CPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT, WebGPU, WASM, WebNN.
+- Latencia y throughput: 140-153 runs/s en GPU segun precision (RTX 4070 Ti); no se publican datos de latencia en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/clip-ViT-B-32-text-ONNX | no disponible (~63M en el encoder original) | no disponible (77 tokens tipicos) | ONNX multi-precision | MIT | Hugging Face |
-| Qdrant/clip-ViT-B-32-text | no disponible | no disponible | PyTorch/safetensors | no disponible en la informacion | Hugging Face |
-| CLIP ViT-B/32 original (OpenAI) | ~63M en el encoder de texto | 77 tokens | PyTorch | MIT | Hugging Face / OpenAI |
+| Younicorn/clip-ViT-B-32-text-ONNX | no disponible | no disponible | ONNX multi-precision | MIT | Hugging Face, 31 descargas |
+| Qdrant/clip-ViT-B-32-text (base) | no disponible | no disponible | no disponible | MIT | Hugging Face |
+| CLIP ViT-B/32 original (OpenAI) | ~150M (par completo) | 77 tokens | PyTorch | MIT | Hugging Face / OpenAI |
 
-La ventaja frente al modelo base de Qdrant es la ausencia de dependencia de PyTorch y la eleccion de precision (de 40 MB a 141 MB) con fidelidad documentada. Frente al CLIP original, ofrece grafos optimizados para ONNX Runtime y despliegue en wasm, CPU y NPU. No se dispone de datos de rendimiento comparativo mas alla de la fidelidad al float32.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un encoder de texto, no un modelo generativo: no produce texto, codigo ni razonamiento; su unica salida son embeddings.
-- La fidelidad al float32 no es perfecta en todas las precisiones: `mxfp4` baja a 0.971 y `q4f16` a 0.987, lo que puede afectar a la calidad de recuperacion en tareas sensibles.
-- No se documentan sesgos, idiomas soportados ni evaluaciones de robustez; hereda los sesgos del CLIP original, no analizados en la model card.
-- El contexto esta limitado al diseno original de CLIP ViT-B/32 (tipicamente 77 tokens); textos mas largos requieren truncado o troceado.
-- Licencia MIT, que permite uso comercial, pero el autor no ofrece garantias ni soporte; el repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad declarada sin acceso al modelo base.
-- El rendimiento real depende del runtime y del hardware; no hay cifras de latencia ni throughput para planificar capacidad en produccion.
+- Solo contiene el codificador de texto; para busqueda texto-imagen hace falta ademas un codificador de vision compatible con el mismo espacio CLIP.
+- La longitud de contexto no esta documentada; CLIP ViT-B/32 suele limitarse a 77 tokens, lo que restringe consultas largas.
+- Riesgo de alucinacion no aplica en sentido generativo, pero los embeddings pueden degradarse en dominios fuera de la distribucion de entrenamiento de CLIP.
+- La precision mxfp4 pierde fidelidad (0,971) y puede afectar a tareas sensibles a la similitud fina.
+- Repositorio con uso muy bajo (31 descargas, 0 likes) y reciente; no hay validacion de la comunidad.
+- La licencia MIT se hereda del modelo base; conviene verificar las condiciones del modelo original de CLIP para uso comercial.
+- No se documentan sesgos conocidos ni idiomas soportados en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/clip-ViT-B-32-text-ONNX
 - Modelo base: https://huggingface.co/Qdrant/clip-ViT-B-32-text
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

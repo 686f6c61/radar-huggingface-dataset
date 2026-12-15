@@ -2,99 +2,94 @@
 
 ## Resumen
 
-`qwen-2.5-0.5b-block-transformer-hiba-wikitext2` es un checkpoint experimental publicado por el usuario Hooshaai dentro del proyecto NeuralOps Attention Surgery Zoo. No se trata de un modelo entrenado desde cero, sino de una cirugía de atención sobre `Qwen/Qwen2.5-0.5B`: 18 de las 24 capas del decoder han sido sustituidas por el operador `BlockTransformerHIBA` de la librería NeuralOps, mientras que 6 capas conservan la atención GQA original de Qwen2 como anclas de recuperación global. El resultado se ha destilado después sobre WikiText-2.
+Este checkpoint es una variante experimental de Qwen/Qwen2.5-0.5B publicada por el usuario Hooshaai dentro del proyecto NeuralOps (Attention Surgery Zoo). El autor ha sustituido 18 de las 24 capas de atencion del transformer original por el operador `BlockTransformerHIBA`, una atencion jerarquica por bloques de complejidad subcuadratica, manteniendo 6 capas con la atencion GQA original de Qwen2 como anclas de recuperacion global. Posteriormente aplico una destilacion de conocimiento en dos etapas sobre WikiText-2 para recuperar el rendimiento perdido tras la cirugia de atencion.
 
-El modelo resuelve un problema de investigación muy concreto: evaluar si es viable reemplazar atención softmax cuadrática por atención jerárquica de bloques con dispersión top-k en un transformer causal compacto sin destruir su capacidad de modelado. La relevancia es metodológica, no de producto: documenta el coste (en perplejidad) de la sustitución y la recuperación lograda mediante destilación de representaciones ocultas en dos etapas.
-
-El checkpoint tiene 535.364.224 parámetros reales según safetensors, ventana de contexto heredada de Qwen2.5-0.5B (no confirmada en la información disponible), licencia MIT e idioma declarado inglés. Su perplejidad final en WikiText-2 es de 399,26 frente a los 15,38 del modelo profesor, lo que lo sitúa como artefacto de estudio y no como modelo listo para producción.
+El modelo tiene 535.364.224 parametros segun los metadatos del Hub (frente a los 494M del Qwen2.5-0.5B base), un tamano de repositorio de 1,3 GB y se distribuye bajo licencia MIT. Su relevancia es fundamentalmente de investigacion: sirve como banco de pruebas reproducible para evaluar si operadores de atencion subcuadratica pueden injertarse en modelos causales pequenos y recuperarse mediante destilacion, aunque su perplexity final (399,26) sigue muy lejos de la linea base del profesor (15,38), por lo que no es un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal (Qwen2) con atención híbrida: 18/24 capas `BlockTransformerHIBA` + 6/24 capas GQA softmax nativas |
+| Arquitectura | Transformer causal hibrido: 18/24 capas con `BlockTransformerHIBA` (atencion jerarquica por bloques) + 6/24 capas con GQA Softmax nativa de Qwen2 |
 | Parametros totales | 535.364.224 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5-0.5B) |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16 completo, 1021,18 MB, más adaptador) |
-| Idiomas soportados | en |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (evaluado a longitud de secuencia 512) |
+| Tipos de cuantizacion | No disponible (pesos en FP16 completo, 1021,18 MB, mas adaptador) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (FP16 completo + adaptador) |
+| Modelo base | Qwen/Qwen2.5-0.5B |
+| Libreria | neuralops |
+| Dimensiones internas | D=896, H_q=14, H_kv=2, d_h=64, 24 capas, RoPE con theta=1.000.000 |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen2.5-0.5B: 24 capas, dimensión oculta D=896, 14 cabezas de consulta y 2 cabezas KV (GQA), dimensión por cabeza 64, RoPE con theta 1.000.000. Sobre esa base se aplica una topología `hybrid_3_1`: las capas en índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `BlockTransformerHIBA` envuelto en `QwenAttentionAdapter`, y las capas [3, 7, 11, 15, 19, 23] conservan la atención GQA original. El operador HIBA combina atención densa intra-bloque con atención dispersa top-k entre bloques no locales, unificadas bajo un único softmax sobre las puntuaciones intra e inter. Soporta causalidad autorregresiva, GQA y RoPE mediante adaptador, con despacho de kernels en tres niveles (CUDA, Triton, PyTorch).
+La arquitectura parte de Qwen2.5-0.5B (24 bloques decodificadores, GQA con 14 cabezas de consulta y 2 de clave/valor, RoPE) y aplica una "cirugia de atencion" determinista con ratio `hybrid_3_1`: las capas con indices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `BlockTransformerHIBA` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atencion GQA original como anclas de enrutamiento contextual global. El operador `BlockTransformerHIBA` combina atencion densa intra-bloque con atencion dispersa top-k inter-bloque bajo un unico softmax sobre las puntuaciones combinadas, con soporte causal autoregresivo, manejo de GQA (expansion de KV de 2 a 14 cabezas) y despacho de kernels en tres niveles (CUDA/Triton/PyTorch). Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` preentrenados del profesor.
 
-Cada capa transplantada inicializa desde los tensores preentrenados `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única `o_proj` sin duplicación. Tras la cirugía, la perplejidad cero-shot se dispara a 114.801,79. La recuperación se hace con destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), longitud de secuencia 512, batch 8 y acumulación de gradiente 4, en una RTX 3090 de 24 GB con caché offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). La etapa 1 (30 % del presupuesto, 124 pasos) congela embeddings, MLP y `lm_head` y entrena solo atención y layer norms con AdamW (lr 2.0e-4, weight decay 0.01, clipping 1.0, FP32 maestro con AMP FP16), minimizando MSE por capa más 0,25·(1 − coseno) entre estados ocultos. La etapa 2 (70 %, 287 pasos) hace destilación extremo a extremo con un objetivo de representación más estricto.
+El entrenamiento consistio en una destilacion de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), realizada en una RTX 3090 de 24 GB con cacheado offline de representaciones del profesor: la etapa 1 (30% del presupuesto, 124 pasos) congela el backbone y alinea solo modulos de atencion y layernorms con una perdida combinada de MSE por capas mas 0,25 veces (1 - coseno) entre estados ocultos del estudiante y del profesor; la etapa 2 (70% del presupuesto, 287 pasos) aplica destilacion de representaciones extremo a extremo con un objetivo mas estricto. Se uso AdamW (lr=2.0e-4, weight decay 0.01, clipping de gradiente 1.0) con pesos maestros FP32 y AMP FP16.
 
 ## Capacidades
 
-- Generación de texto causal autorregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
-- Razonamiento básico y respuesta conversacional de un modelo de 0,5B, degradados por la pérdida de perplejidad tras la cirugía.
-- Sin soporte verificado de tool calling ni function calling en este checkpoint.
-- Sin soporte verificado de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés declarado; el modelo base soporta más idiomas, pero este checkpoint no lo declara.
-- Sin modo thinking, visión ni audio.
-- Valor principal: servir como banco de pruebas reproducible para investigación en atención subcuadrática y destilación.
+- Generacion de texto causal autoregresiva en ingles.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen2.5-0.5B, aunque degradados por la destilacion incompleta.
+- Soporte de conversacion multi-turno (etiqueta `conversational` en el Hub).
+- Atencion subcuadratica con atencion densa intra-bloque y dispersa top-k inter-bloque, pensada para reducir el coste computacional frente a la atencion cuadratica completa.
+- Compatibilidad con GQA y RoPE mediante adaptador.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigación en atención eficiente: comparar el operador `BlockTransformerHIBA` frente a atención softmax completa en un mismo esqueleto Qwen2.5-0.5B, midiendo perplejidad y coste computacional con la misma configuración de evaluación.
-- Reproducción de experimentos de destilación: usar el protocolo de dos etapas y la caché offline de representaciones como referencia para destilar otros operadores de atención en GPUs de consumo.
-- Estudio de cirugía de pesos: analizar cómo se comporta la inicialización desde `q_proj`/`k_proj`/`v_proj`/`o_proj` del profesor con expansión GQA de 2 a 14 cabezas KV.
-- Benchmark de kernels: validar el despacho CUDA/Triton/PyTorch del operador HIBA en entornos controlados antes de integrarlo en modelos mayores.
-- Docencia y formación: ilustrar de forma práctica el impacto de sustituir atención cuadrática por esquemas jerárquicos dispersos en un transformer pequeño.
-- Pruebas de pipeline de serialización: verificar flujos de carga con la librería `neuralops` y formatos safetensors FP16 más adaptador.
-- No recomendado para atención al cliente, generación de código en producción ni aplicaciones comerciales reales dada la perplejidad de 399,26.
+- Investigacion en atencion subcuadratica: el checkpoint permite reproducir el injerto de `BlockTransformerHIBA` en un modelo causal pequeno y medir la caida de perplexity antes y despues de la destilacion, comparando con la linea base del profesor (15,38 frente a 399,26).
+- Estudio de recuperacion tras cirugia de atencion: sirve para evaluar protocolos de destilacion de representaciones en dos etapas con presupuestos de pasos fijos (124 + 287) y determinar cuanta capacidad se recupera al congelar o descongelar el backbone.
+- Banco de pruebas de kernels CUDA/Triton: el despacho en tres niveles del operador permite comparar rendimiento y correccion numerica de implementaciones de atencion por bloques en una GPU consumer como la RTX 3090.
+- Experimentos de ablacion de topologia hibrida: cambiando el ratio 3:1 o los indices de las capas ancla se puede estudiar el equilibrio entre eficiencia lineal y recuperacion de cabezas de induccion.
+- Docencia y formacion: ejemplo reproducible de cirugia de arquitectura y destilacion con telemetria completa (PPL pre-KD de 114.801,79 y post-KD de 399,26).
+- Generacion de texto exploratoria en ingles: puede usarse para prototipos de generacion causal en entornos de investigacion donde la calidad no sea critica, dado su bajo coste de inferencia (0,5B parametros, FP16 de ~1 GB).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente), medidos en WikiText-2 `wikitext-2-raw-v1` validation, secuencia 512, batch 8, grad accum 4, sobre RTX 3090 24 GB.
+Datos declarados por el autor (no verificados) sobre WikiText-2 (`wikitext-2-raw-v1`, split de validacion, longitud de secuencia 512, batch_size=8, grad_accum=4):
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 |
-| Perplejidad cero-shot tras la cirugía (pre-KD) | 114.801,79 |
-| Perplejidad tras destilación (post-KD) | 399,26 |
-| Delta absoluto de perplejidad | −114.402,54 |
-| Reducción relativa de perplejidad | 99,65 % |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+| Metrica | Valor | Notas |
+|---|---:|---|
+| Perplexity del profesor (Qwen/Qwen2.5-0.5B) | 15,38 | Referencia GQA Softmax causal exacta |
+| Perplexity del estudiante zero-shot tras cirugia (pre-KD) | 114.801,79 | Inmediatamente despues del transplante de 18/24 capas |
+| Perplexity del estudiante destilado (post-KD) | 399,26 | Tras destilacion de representaciones en dos etapas |
+| Delta absoluto de perplexity | -114.402,54 | Cambio logrado mediante destilacion |
+| Reduccion relativa de PPL | 99,65% | Recuperacion desde el pico zero-shot post-cirugia |
 
 ## Requisitos de hardware
 
-- Inferencia en FP16: aproximadamente 1,07 GB solo de pesos (1021,18 MB), más overhead de activaciones y KV cache; cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100, H100; el entrenamiento de destilación documentado se hizo en una RTX 3090 de 24 GB.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con al menos 4 GB de VRAM en FP16; en cuantizaciones de 8 o 4 bits cabría en GPUs con 2-3 GB.
-- Despliegue: la librería `neuralops` es la vía documentada; no hay confirmación de soporte en vLLM, llama.cpp, Ollama o TGI, y el operador HIBA requeriría kernels específicos en esos motores.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: ~1,1 GB en FP16 (pesos de 1021,18 MB mas adaptador y overhead de activaciones); ~0,6 GB en cuantizacion de 8 bits y ~0,35 GB en 4 bits, aunque no se publican checkpoints cuantizados.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; el autor realizo la destilacion en una NVIDIA GeForce RTX 3090 de 24 GB con 0 MB de VRAM del profesor gracias al cacheado offline de representaciones.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 3090 o superiores; tambien en GPUs integradas con suficiente memoria compartida para cuantizaciones bajas.
+- Opciones de despliegue: la libreria `neuralops` es la via documentada; al estar basado en Qwen2 con adaptador de atencion, la compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta garantizada ni documentada, ya que los kernels personalizados de `BlockTransformerHIBA` requieren el runtime de NeuralOps.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (WikiText-2 PPL) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (block_transformer_hiba) | 535 M | no disponible | 399,26 | MIT | Hugging Face |
-| Qwen/Qwen2.5-0.5B (profesor) | 494 M | no disponible en la información | 15,38 | Apache 2.0 (según modelo base; no confirmado aquí) | Hugging Face |
-| Qwen2.5-0.5B-Instruct | no disponible | no disponible | no disponible | Apache 2.0 (no confirmado aquí) | Hugging Face |
-
-Las alternativas comparables en la misma categoría de atención subcuadrática (Mamba, RWKV, retnet) no aparecen en la información proporcionada, por lo que no se incluyen datos de comparación.
+| Hooshaai/qwen-2.5-0.5b-block-transformer-hiba-wikitext2 | 535M | No disponible | 399,26 (post-KD, autor) | MIT | Hugging Face, libreria neuralops |
+| Qwen/Qwen2.5-0.5B (profesor) | 494M | 32.768 tokens (segun documentacion de Qwen2.5) | 15,38 (referencia del autor) | Apache 2.0 | Hugging Face, amplio soporte (vLLM, llama.cpp, etc.) |
+| Qwen/Qwen2.5-0.5B-Instruct | ~494M | 32.768 tokens | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Perplejidad de 399,26 frente a 15,38 del profesor: la calidad de generación está severamente degradada y el modelo no es apto para uso en producción.
-- Riesgo alto de alucinación y de texto incoherente, especialmente en secuencias largas.
-- Solo declara inglés; no hay evidencia de comportamiento multilingüe correcto.
-- Licencia MIT, lo que permite uso comercial del artefacto, pero la degradación de calidad hace inviable ese escenario en la práctica.
-- Dependencia de la librería `neuralops` para cargar el modelo; la integración con ecosistemas estándar (transformers, vLLM, llama.cpp) no está documentada.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- La ventana de contexto efectiva tras el transplante no está documentada; el adaptador maneja RoPE, pero no se especifica si se conserva el contexto nativo de Qwen2.5-0.5B.
-- El checkpoint incluye pesos FP16 completos más un adaptador; conviene revisar el contenido del repo antes de integrarlo en pipelines automatizados.
+- La perplexity post-destilacion (399,26) es aproximadamente 26 veces peor que la del modelo base (15,38); la calidad de generacion es muy baja y no es apta para uso en produccion.
+- Solo soporta ingles; no hay datos de rendimiento multilingue.
+- La longitud de contexto efectiva no esta documentada y la evaluacion se limita a secuencias de 512 tokens.
+- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`).
+- Requiere la libreria `neuralops` y kernels personalizados (CUDA/Triton/PyTorch); no hay evidencia de compatibilidad con runtimes estandar como llama.cpp, vLLM u Ollama.
+- Riesgo elevado de alucinacion y degeneracion de texto coherente con la perplexity reportada.
+- La licencia MIT del repositorio se enlaza al proyecto NeuralOps; el modelo base Qwen2.5-0.5B tiene licencia Apache 2.0, por lo que conviene revisar las condiciones de ambas antes de cualquier uso comercial.
+- Sesgos no evaluados: no se publican analisis de sesgo ni de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-block-transformer-hiba-wikitext2
+- Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-block-transformer-hiba-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/adaptive/block_transformer_hiba.py
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/adaptive/block_transformer_hiba.py
+- Dataset: https://huggingface.co/datasets/Salesforce/wikitext

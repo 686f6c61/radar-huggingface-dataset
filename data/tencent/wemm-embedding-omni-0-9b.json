@@ -29,9 +29,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 41,
+  "likes": 42,
   "downloads_30d": 1753,
-  "trending_score": 40,
+  "trending_score": 41,
   "parameters": 960586048,
   "parameters_human": "960.6M",
   "storage_bytes": 1942448852,
@@ -67,14 +67,14 @@
       "snippet": "Tencent (Chinese: 腾讯; pinyin: Téngxùn) is a Chinese multinational technology conglomerate and holding company headquartered …Read more"
     },
     {
-      "title": "Tencent Games",
-      "url": "https://www.tencent.com/products/tencent-games/",
-      "snippet": "Tencent Games was launched in 2003, and has since grown into the leading global platform for game developer, publishing and …Read more"
+      "title": "Tencent - Tencent 腾讯",
+      "url": "https://www.tencent.com/en-us/about.html.html",
+      "snippet": "About Us Tencent is a world-leading internet and technology company that develops innovative products and services to improve the …Read more"
     },
     {
-      "title": "Home | Tencent Careers",
-      "url": "https://careers.tencent.com/en-us/home.html",
-      "snippet": "Who we are Tencent is a world-leading internet and technology company that develops innovative products and services to improve …Read more"
+      "title": "腾讯会议官方——腾讯会议 会开会",
+      "url": "https://meeting.tencent.com/",
+      "snippet": "基于腾讯20多年音视频通讯经验，腾讯会议提供一站式音视频会议解决方案，让您能随时随地体验高清流畅的会议以及会议协作。"
     }
   ]
 }

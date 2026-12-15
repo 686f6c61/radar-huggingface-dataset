@@ -2,91 +2,96 @@
 
 ## Resumen
 
-El modelo `Younicorn/long-t5-tglobal-base-16384-book-summary-ONNX` es una exportación a formato ONNX del modelo `pszemraj/long-t5-tglobal-base-16384-book-summary`, un sistema de resumen abstractivo basado en la arquitectura LongT5. El modelo original, desarrollado por Peter Szemraj, está especializado en la generación de resúmenes de documentos largos, como libros o artículos extensos, aprovechando la ventana de contexto extendida de LongT5. Esta versión ONNX la publica el usuario Younicorn con el objetivo de facilitar el despliegue en entornos de producción que utilizan ONNX Runtime en distintas plataformas (Python, C++, C#, transformers.js).
+`Younicorn/long-t5-tglobal-base-16384-book-summary-ONNX` es una exportación a formato ONNX del modelo `pszemraj/long-t5-tglobal-base-16384-book-summary`, un LongT5-base ajustado para resumen de documentos largos (hasta 16 384 tokens de contexto). El modelo original lo desarrolla el usuario pszemraj de Hugging Face sobre la arquitectura LongT5 de Google, y esta variante la publica el usuario Younicorn con grafos ONNX en varias precisiones para su uso en ONNX Runtime.
 
-La relevancia de esta ficha radica en que empaqueta múltiples precisiones de cuantización en un único repositorio, lo que permite seleccionar el equilibrio entre calidad, velocidad y consumo de VRAM según el hardware disponible. Sin embargo, el repositorio no incluye información sobre el pipeline de la tarea, los idiomas soportados ni resultados de benchmarks más allá de una métrica ROUGE-L parcial para la precisión fp16.
+El problema que resuelve es el resumen de textos muy largos (libros, informes, artículos extensos) en una sola pasada, algo que los modelos T5 estándar no pueden abordar por su ventana de contexto limitada. La relevancia de esta versión concreta reside en la disponibilidad de grafos ONNX cuantizados (fp16, fp8 e int16) que reducen el peso a 356-699 MB y permiten ejecución en GPU de consumo, CPU, WebGPU, WASM y NPU.
 
-El modelo base LongT5 es una variante de T5 que sustituye la atención tradicional por atención local-global (TGlobal), lo que le permite manejar secuencias de hasta 16 384 tokens de forma eficiente. Esta exportación ONNX conserva esa arquitectura y está pensada para tareas de resumen de documentos extensos, no para generación de texto general.
+Es un modelo de tipo encoder-decoder de aproximadamente 250 millones de parámetros (LongT5-base), con contexto de 16 384 tokens y licencia dual Apache 2.0 y BSD 3-Clause. No es un modelo de chat ni de propósito general: está especializado en resumen abstractivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LongT5 (transformer encoder-decoder con atención local-global TGlobal) |
-| Parametros totales | no disponible (el modelo base long-t5-tglobal-base tiene aproximadamente 248 M, pero no se confirma en la información proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 16 384 tokens (según el nombre del modelo base) |
+| Arquitectura | LongT5 (encoder-decoder transformer con atención global local, TGlobal) |
+| Parametros totales | ~250 M (base de LongT5; no confirmado en la información proporcionada) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16 384 tokens |
 | Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0-and-bsd-3-clause (heredada del modelo base) |
-| Formato de pesos | ONNX (grafos `.onnx` con pesos externos `.onnx_data`) |
+| Idiomas soportados | no disponibles (el modelo base se entrenó principalmente en inglés) |
+| Licencia | apache-2.0-and-bsd-3-clause |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `pszemraj/long-t5-tglobal-base-16384-book-summary` es un LongT5, una arquitectura encoder-decoder tipo transformer que incorpora atención local-global (TGlobal) en lugar de la atención completa estándar. Esta innovación permite procesar secuencias de hasta 16 384 tokens con un coste computacional menor que un transformer tradicional con atención completa. El modelo está afinado específicamente para la tarea de resumen abstractivo de libros y documentos largos, partiendo de un checkpoint preentrenado de LongT5.
+El modelo base es un LongT5-base, variante de T5 que sustituye la atención estándar por atención global local (TGlobal) para escalar la longitud de contexto hasta 16 384 tokens sin el coste cuadrático de la atención completa. El checkpoint original (`pszemraj/long-t5-tglobal-base-16384-book-summary`) fue ajustado sobre el modelo LongT5-base de Google para la tarea de resumen de libros y documentos largos, presumiblemente sobre datasets tipo BookSum y CNN/DailyMail.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset de afinamiento ni si se aplicaron técnicas de RLHF o DPO. La model card del repositorio ONNX no incluye estos datos, y la información proporcionada no los detalla. La exportación ONNX conserva la arquitectura y los pesos del modelo original, pero no añade ninguna innovación técnica adicional más allá del empaquetado en múltiples precisiones (fp16, fp8, int16) para su uso con ONNX Runtime.
+Esta variante concreta no introduce entrenamiento nuevo: es una conversión y cuantización del checkpoint original a grafos ONNX. El autor indica que las precisiones que perdían calidad o no aportaban ganancia fueron eliminadas, y que los grafos float32 de referencia no se publican. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de resúmenes abstractivos de documentos largos, con soporte para entradas de hasta 16 384 tokens.
-- Procesamiento de texto en formato encoder-decoder, adecuado para tareas de secuencia a secuencia.
-- Ejecución en ONNX Runtime en múltiples plataformas (Python, C++, C#, transformers.js) gracias al formato ONNX.
-- Selección de precisión según hardware: fp16 para GPU y WebGPU, fp8 para CUDA y TensorRT, int16 para NPU.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión o audio).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Resumen abstractivo de documentos largos (hasta 16 384 tokens) en una sola pasada.
+- Generación de texto condicionada a entrada larga (encoder-decoder).
+- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM y NPU.
+- Cuantización integrada con tres precisiones (fp16, fp8, int16) para distintos compromisos de tamaño y calidad.
+- No soporta tool calling ni function calling (no es un modelo instructivo de chat).
+- No dispone de modo de razonamiento ni etiquetas think.
+- No tiene capacidades multimodales (visión, audio) ni de agentes.
+- Capacidad multilingüe no confirmada; el modelo base está orientado a inglés.
 
 ## Casos de uso
 
-- Resumen automático de libros y documentos extensos: el modelo puede condensar textos de hasta 16 384 tokens en un resumen coherente, lo que lo hace adecuado para editoriales, bibliotecas digitales o sistemas de gestión documental que necesitan generar sinopsis de obras completas.
-- Generación de resúmenes ejecutivos en entornos empresariales: integrado en un pipeline de ONNX Runtime, puede procesar informes anuales, actas de reuniones o documentación técnica larga y producir resúmenes para directivos, aprovechando la ventana de contexto extendida.
-- Preprocesamiento de datos para sistemas de recuperación de información: el modelo puede resumir documentos largos antes de indexarlos en un motor de búsqueda o en una base de datos vectorial, reduciendo la longitud de los textos y mejorando la eficiencia de la recuperación.
-- Despliegue en dispositivos con recursos limitados: la precisión int16 (649 MB) está pensada para NPU, y la fp8 (356 MB) para CUDA/TensorRT, lo que permite ejecutar el modelo en hardware de borde o en GPUs de consumo sin necesidad de infraestructura de alto rendimiento.
-- Integración en aplicaciones web mediante transformers.js: al estar en formato ONNX, el modelo puede cargarse en el navegador con WebGPU (precisión fp16), lo que habilita funcionalidades de resumen de documentos directamente en el cliente sin enviar datos a un servidor.
-- Automatización de resúmenes en flujos de trabajo de publicación: editores y creadores de contenido pueden usar el modelo para generar resúmenes de capítulos o artículos largos de forma automatizada, reduciendo el trabajo manual en la preparación de metadatos y descripciones.
+- Resumen de libros completos: el modelo puede procesar hasta 16 384 tokens de una obra y generar un resumen abstractivo en una sola inferencia, algo inviable con T5 estándar (512-1024 tokens).
+- Resumen de informes técnicos y legales extensos: útil para condensar documentación corporativa o contratos largos antes de revisión humana, aprovechando la ventana de contexto extendida.
+- Generación de resúmenes en pipelines de procesamiento por lotes: los grafos ONNX permiten integrar el modelo en servicios C++, C# o Python con ONNX Runtime sin dependencias de PyTorch.
+- Ejecución en navegador o edge: la precisión fp16 (699 MB) y fp8 (356 MB) permiten desplegar resumen de documentos en WebGPU/WASM o en dispositivos con NPU, sin GPU de datacenter.
+- Resumen de artículos científicos o noticias largas: el modelo está ajustado sobre datos tipo CNN/DailyMail (RougeL 19,02 % en fp16), adecuado para condensar piezas periodísticas o papers.
+- Prototipado de aplicaciones de resumen con bajo presupuesto de memoria: con 1,25-1,44 GB de memoria en carga ligera, cabe en GPUs de consumo como la RTX 4070 Ti empleada en las mediciones del autor.
+- Preprocesado para sistemas RAG: resumir documentos largos antes de indexarlos o pasarlos a un LLM de contexto limitado.
 
 ## Benchmarks y rendimiento
 
-La model card del repositorio proporciona una única métrica de calidad para la precisión fp16, medida en el dataset CNN-DailyMail:
+El autor proporciona una tabla de prestaciones por precisión medida en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Metrica | Valor |
-|---|---|---|
-| fp16 | ROUGE-L (cnn-dailymail) | 19,27 % |
-| fp8 | Fidelidad a float32 (cosine similarity) | 0,999 |
-| int16 | Fidelidad a float32 (cosine similarity) | 0,998 |
+| Precision | Tamano | Ejecuta en | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 699 MB | GPU, CPU, WebGPU, WASM | summary cnn-dailymail: rougeL 19,02 % | 0,29 articles/s (GPU) | 1 437 MB |
+| fp8 | 356 MB | TensorRT, CUDA | fidelidad a float32: 0,999 | 0,28 articles/s | 1 254 MB |
+| int16 | 649 MB | NPU, CPU, WebNN, WASM | fidelidad a float32: 0,998 | no medido | no medido |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas de velocidad y VRAM solo se proporcionan para fp16: 0,3 items/s y 2 494 MB de VRAM en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA.
+Notas del autor: la fidelidad es la similitud coseno de las salidas frente al grafo float32 en entradas reales (1 = idéntico); la memoria es la del proceso en carga ligera; la velocidad y memoria de fp8 son su ganancia sobre fp16 en TensorRT aplicada a la fila fp16. No hay `encoder_model` en fp8 (usar el de fp16). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 2 494 MB para fp16 (medido en RTX 4070 Ti); para fp8 e int16 no se proporcionan datos de VRAM en la información disponible.
-- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) para fp16; para fp8 se requiere hardware compatible con FP8 (CUDA, TensorRT); para int16 se orienta a NPU.
-- Cabe en GPU de consumo: sí, la precisión fp16 cabe en GPUs consumer con al menos 3 GB de VRAM libre (medido en RTX 4070 Ti). Las precisiones fp8 e int16 reducen el tamaño del modelo (356 MB y 649 MB respectivamente), pero requieren hardware específico.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), con soporte para CUDA, TensorRT, WebGPU y NPU según la precisión.
-- Latencia y throughput estimados: 0,3 items/s para fp16 en RTX 4070 Ti; no se proporcionan datos para fp8 ni int16.
+- VRAM estimada: ~1,25 GB en fp8 y ~1,44 GB en fp16 en carga ligera (medido por el autor en RTX 4070 Ti).
+- GPU recomendadas: NVIDIA RTX 4070 Ti (usada en las mediciones), cualquier GPU con CUDA para fp16/fp8; fp8 requiere TensorRT o CUDA con soporte FP8.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~2 GB de VRAM; también en CPU, WebGPU, WASM y NPU según la precisión.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT (para fp8), WebGPU, WASM, WebNN.
+- Latencia y throughput: ~0,29 articles/s en GPU (fp16) y ~0,28 articles/s (fp8 en TensorRT) según el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede mencionar que el modelo base `pszemraj/long-t5-tglobal-base-16384-book-summary` es la referencia directa, pero no se han encontrado datos de rendimiento de alternativas como LED, BigBird o otros modelos de resumen de documentos largos en la información disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/long-t5-tglobal-base-16384-book-summary-ONNX | ~250 M (base) | 16 384 | Resumen | apache-2.0 + bsd-3-clause | ONNX en HF |
+| pszemraj/long-t5-tglobal-base-16384-book-summary | ~250 M (base) | 16 384 | Resumen | apache-2.0 + bsd-3-clause | PyTorch en HF |
+| LongT5-base (google/long-t5-tglobal-base) | ~250 M | 16 384 | Base (no ajustado) | Apache 2.0 | PyTorch en HF |
+| T5-base | ~220 M | 512-1024 | Base | Apache 2.0 | PyTorch en HF |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Younicorn/long-t5-tglobal-base-16384-book-summary-ONNX | no disponible | 16 384 | apache-2.0-and-bsd-3-clause | ONNX |
-| pszemraj/long-t5-tglobal-base-16384-book-summary | no disponible | 16 384 | apache-2.0-and-bsd-3-clause | safetensors (presumiblemente) |
-| Alternativas (LED, BigBird) | no disponible | no disponible | no disponible | no disponible |
+La ventaja de esta variante frente al checkpoint original es la disponibilidad de grafos ONNX cuantizados y multiplataforma; frente a LongT5-base y T5-base, está ajustada específicamente para resumen de documentos largos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información proporcionada, pero al derivar de un modelo entrenado con datos web, es probable que herede sesgos presentes en dichos datos.
-- Riesgo de alucinación: como todo modelo generativo, puede producir resúmenes que no reflejen fielmente el contenido original, especialmente en textos muy largos o ambiguos.
-- Limitaciones de contexto o idioma: la ventana de contexto es de 16 384 tokens, pero no se especifican los idiomas soportados; el modelo base está entrenado principalmente en inglés, aunque no se confirma.
-- Restricciones de licencia para uso comercial: la licencia es apache-2.0-and-bsd-3-clause, lo que permite uso comercial con atribución, pero se debe verificar el cumplimiento de ambas licencias.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad; además, no se proporcionan datos de rendimiento para fp8 e int16, y las precisiones con pérdida de calidad fueron eliminadas, pero no se detalla el criterio. La fecha de creación (2026-12-12) es futura respecto a la fecha actual, lo que puede indicar un error en los metadatos.
-- No se dispone de información sobre el pipeline de la tarea ni sobre el tokenizador utilizado en la exportación ONNX.
+- Es un modelo especializado en resumen: no es un modelo de chat, instrucciones generales ni tool calling.
+- Riesgo de alucinación inherente a los modelos de resumen abstractivo: puede introducir información no presente en el texto fuente.
+- Idiomas no confirmados; el modelo base está orientado a inglés, por lo que el rendimiento en castellano no está garantizado.
+- El grafo float32 de referencia no se publica; no se puede reproducir la fidelidad exacta frente a la versión original.
+- En fp8 no hay `encoder_model`: hay que combinar con el de fp16.
+- La licencia es dual (apache-2.0 y bsd-3-clause) heredada del modelo base; conviene revisar los términos antes de uso comercial.
+- Modelo con muy pocas descargas (29) y 0 likes: poca validación comunitaria.
+- El repositorio ocupa 2,8 GB por contener varias precisiones; cargar solo la precisión necesaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/long-t5-tglobal-base-16384-book-summary-ONNX
+- Hugging Face: https://huggingface.co/Younicorn/long-t5-tglobal-base-16384-book-summary-ONNX
 - Modelo base: https://huggingface.co/pszemraj/long-t5-tglobal-base-16384-book-summary
 - Licencia del modelo base: https://huggingface.co/pszemraj/long-t5-tglobal-base-16384-book-summary
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

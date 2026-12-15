@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "hoangkhaiminh/opengop-hubert-base-int8",
+  "slug": "hoangkhaiminh-opengop-hubert-base-int8",
+  "author": "hoangkhaiminh",
+  "url": "https://huggingface.co/hoangkhaiminh/opengop-hubert-base-int8",
+  "created_at": "2026-12-15T00:58:13.000Z",
+  "updated_at": "2026-12-15T00:58:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "pronunciation-assessment",
+    "goodness-of-pronunciation",
+    "gop",
+    "ctc",
+    "int8",
+    "speech",
+    "call",
+    "esl",
+    "hubert",
+    "audio-classification",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "dataset:mispeech/speechocean762",
+    "base_model:facebook/hubert-base-ls960",
+    "base_model:quantized:facebook/hubert-base-ls960",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 175591182,
+  "storage_human": "176 MB",
+  "context_length": null,
+  "base_model": "facebook/hubert-base-ls960",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-Granularity Pronunciation Assessment",
+      "dataset": "speechocean762 (Official Test)",
+      "metric": "Phoneme Accuracy PCC (Selective INT8 ONNX)",
+      "value": 0.6662
+    },
+    {
+      "task": "Multi-Granularity Pronunciation Assessment",
+      "dataset": "speechocean762 (Official Test)",
+      "metric": "Word Accuracy PCC (Selective INT8 ONNX)",
+      "value": 0.6442
+    },
+    {
+      "task": "Multi-Granularity Pronunciation Assessment",
+      "dataset": "speechocean762 (Official Test)",
+      "metric": "Utterance Fluency PCC (Selective INT8 ONNX)",
+      "value": 0.8144
+    },
+    {
+      "task": "Multi-Granularity Pronunciation Assessment",
+      "dataset": "speechocean762 (Official Test)",
+      "metric": "Utterance Prosodic PCC (Selective INT8 ONNX)",
+      "value": 0.8246
+    },
+    {
+      "task": "Multi-Granularity Pronunciation Assessment",
+      "dataset": "speechocean762 (Official Test)",
+      "metric": "Utterance Total PCC (Selective INT8 ONNX)",
+      "value": 0.8
+    },
+    {
+      "task": "Multi-Granularity Pronunciation Assessment",
+      "dataset": "speechocean762 (Official Test)",
+      "metric": "Phoneme Mispronunciation Detection AUROC (<1.0)",
+      "value": 0.9457
+    }
+  ],
+  "sources": []
+}

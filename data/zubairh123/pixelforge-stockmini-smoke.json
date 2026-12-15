@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "zubairH123/PixelForge-StockMini-Smoke",
+  "slug": "zubairh123-pixelforge-stockmini-smoke",
+  "author": "zubairH123",
+  "url": "https://huggingface.co/zubairH123/PixelForge-StockMini-Smoke",
+  "created_at": "2026-12-14T19:43:32.000Z",
+  "updated_at": "2026-12-14T20:22:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "diffusion",
+    "ddpm",
+    "image-restoration",
+    "super-resolution",
+    "text-to-image",
+    "from-scratch",
+    "research",
+    "baseline",
+    "image-to-image",
+    "en",
+    "dataset:zubairH123/PixelForge-Stock15-Smoke",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 415395,
+  "parameters_human": "415395",
+  "storage_bytes": 1806805,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image restoration (refinement + super-resolution)",
+      "dataset": "PixelForge Stock-15 (test split, 2 photos)",
+      "metric": "Model restoration PSNR (dB)",
+      "value": 8.53
+    },
+    {
+      "task": "Image restoration (refinement + super-resolution)",
+      "dataset": "PixelForge Stock-15 (test split, 2 photos)",
+      "metric": "Bicubic baseline PSNR (dB)",
+      "value": 40.91
+    },
+    {
+      "task": "Image restoration (refinement + super-resolution)",
+      "dataset": "PixelForge Stock-15 (test split, 2 photos)",
+      "metric": "Held-out noise-prediction MSE (lower is better)",
+      "value": 0.439
+    }
+  ],
+  "sources": []
+}

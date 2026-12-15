@@ -2,87 +2,84 @@
 
 ## Resumen
 
-Esta ficha describe `positron-ai/mistralai_Ministral-3-8B-Instruct-2512-ingest-best-gptq`, una compilacion cuantizada en GPTQ de 4 bits del modelo `mistralai/Ministral-3-8B-Instruct-2512-text-bf16`, publicada por Positron AI. No se trata de un modelo entrenado desde cero, sino de un artefacto de inferencia que preserva la arquitectura y los pesos del modelo base de Mistral AI en una representacion de menor precision (4 bits) para reducir el uso de VRAM y acelerar el despliegue en GPU.
+Este repositorio contiene una build cuantizada en GPTQ de 4 bits del modelo `mistralai/Ministral-3-8B-Instruct-2512`, publicada por Positron AI. Se trata de un artefacto derivado del modelo base de Mistral AI, orientado a inferencia en GPU con menor huella de memoria que la versión original en bf16, manteniendo la licencia Apache 2.0 del modelo fuente.
 
-El modelo base pertenece a la familia Ministral de Mistral AI, orientada a instrucciones y conversacion, con aproximadamente 8.490 millones de parametros segun los pesos reales del repositorio (8.489.553.920). La version aqui documentada es la variante "text" del modelo, es decir, sin el componente de vision que pudiera tener la familia completa. El repositorio ocupa 6,2 GB en safetensors y se distribuye bajo licencia Apache 2.0.
+El modelo base es un modelo de generación de texto de tipo instruct, de aproximadamente 8.000 millones de parámetros según su denominación, pensado para tareas conversacionales y de instrucciones. La build de Positron AI aplica cuantización GPTQ de 4 bits con grupo de 64 y cuantización simétrica, calibrada sobre un conjunto de 256 muestras de conversaciones multiturno con longitud de secuencia 2048.
 
-La relevancia de este artefacto es practica: permite ejecutar un modelo de 8B en GPUs de consumo o en entornos con VRAM limitada manteniendo una fidelidad razonable respecto al original en bf16. La model card declara explicitamente que no publica metricas de calidad ni de divergencia KL, por lo que la validacion de la cuantizacion debe hacerse por cuenta del usuario antes de llevarla a produccion.
+Su relevancia radica en que permite desplegar el modelo base en hardware con menos VRAM que la versión bf16, con un formato compatible con el ecosistema `transformers` y con endpoints. No obstante, la model card no publica métricas de calidad, por lo que la degradación introducida por la cuantización debe validarse antes de usar en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Ministral, segun modelo base) |
-| Parametros totales | 8.489.553.920 (~8,49B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (modelo base de tipo transformer, según la nomenclatura del modelo) |
+| Parametros totales | no disponible (el nombre del modelo indica 8B, dato no verificado) |
+| Parametros activos | no disponible (no es un modelo MoE según la model card: expertos MoE por token = n/a) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4-bit, grupo de 64, simetrica, sin desc_act |
+| Tipos de cuantizacion | GPTQ 4 bits, grupo de 64, simétrica, `desc_act` desactivado, damp 0,05 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (GPTQ), compatible con transformers |
+| Formato de pesos | safetensors (cuantizados en GPTQ) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto hereda la arquitectura del modelo base `mistralai/Ministral-3-8B-Instruct-2512-text-bf16`, un transformer decoder-only de la familia Ministral de Mistral AI. La model card de esta compilacion no detalla la composicion del dataset de preentrenamiento ni el proceso de alineacion (RLHF, DPO u otros) del modelo original; esa informacion corresponde a la model card del modelo base, que no se ha incluido en la informacion disponible.
+No se dispone de información detallada sobre la arquitectura del modelo base en la documentación proporcionada. La model card del artefacto cuantizado no describe la arquitectura interna (tipo de atención, capas, mecanismos de normalización, etc.) ni los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO). El único dato estructural explícito es que no se trata de un modelo MoE, ya que el campo de expertos MoE por token figura como no aplicable.
 
-La innovacion tecnica de este repositorio es el proceso de cuantizacion. Se aplico GPTQ con precision de pesos de 4 bits, grupo de 64, cuantizacion simetrica y `desc_act` desactivado. Las activaciones no se cuantizan. El conjunto de calibracion fue `calib-instruct-multiturn-2048`, con 256 muestras de 2048 tokens y plantilla de chat aplicada a las filas de mensajes, lo que orienta la calibracion hacia dialogos multiturno. La cadena de herramientas empleada fue GPTQModel 7.3.4, transformers 5.12.1, torch 2.9.1 y CUDA 12.8.
+Lo que sí está documentado es el proceso de cuantización: se partió de la precisión bf16 del modelo base y se aplicó GPTQ de 4 bits con grupo de 64, cuantización simétrica y sin `desc_act`. La calibración se realizó con el conjunto `calib-instruct-multiturn-2048`, que aplica la plantilla de chat a filas de mensajes, con 256 muestras y longitud de secuencia 2048. La cadena de herramientas empleada fue GPTQModel 7.3.4, transformers 5.12.1, torch 2.9.1 y CUDA 12.8. Las activaciones no se cuantizan.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multiturno, al ser una variante instruct del modelo base.
-- Razonamiento y respuesta a instrucciones en formato chat.
-- Capacidades de codigo y matematicas heredadas del modelo base (no verificadas en esta compilacion).
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta variante.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no disponibles en la model card.
-- Vision: no, se trata de la variante "text" del modelo.
-- Modo thinking: no disponible.
-- Inferencia en 4 bits con GPTQ, apta para GPU con transformers.
+- Generación de texto conversacional en formato instruct, según la etiqueta `conversational` y la plantilla de chat aplicada durante la calibración.
+- Generación de texto general mediante el pipeline `text-generation`.
+- Compatibilidad con endpoints, según la etiqueta `endpoints_compatible`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (los idiomas no están listados).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo: al ser un GPTQ de 4 bits de un modelo de 8B, permite ejecutar el modelo en tarjetas con 8-12 GB de VRAM, algo inviable en bf16 completo.
-- Asistentes conversacionales multiturno: la calibracion se hizo sobre dialogos multiturno, lo que favorece la coherencia en conversaciones encadenadas.
-- Prototipado rapido de aplicaciones de texto: el formato safetensors GPTQ es compatible con transformers, lo que simplifica la integracion en pipelines existentes.
-- Servicio de generacion de texto en entornos con presupuesto de memoria ajustado: reduce el coste por instancia frente a la version bf16.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para contrastar GPTQ frente a otros formatos (GGUF, AWQ) del mismo modelo base antes de decidir un despliegue.
-- Generacion de codigo y asistencia tecnica: si el modelo base conserva sus capacidades de codigo, esta variante puede integrarse en herramientas de autocompletado o revision, siempre validando la calidad tras la cuantizacion.
+- Despliegue en GPU de gama media: la versión GPTQ de 4 bits reduce el requisito de VRAM frente al modelo en bf16, lo que permite servir el modelo en tarjetas con menos memoria para tareas de generación de texto conversacional.
+- Prototipado de asistentes conversacionales: al estar calibrado con una plantilla de chat multiturno, el artefacto es adecuado para probar flujos de conversación con historial antes de escalar a la versión de mayor precisión.
+- Integración en pipelines basados en `transformers`: el repositorio usa la librería `transformers` y pesos safetensors, lo que facilita su carga en entornos Python existentes sin cambios de formato.
+- Servicio de inferencia compatible con endpoints: la etiqueta `endpoints_compatible` indica que puede desplegarse en infraestructuras de endpoints gestionados.
+- Evaluación comparativa de cuantizaciones: útil para comparar la calidad de GPTQ 4 bits frente a bf16 u otros formatos cuantizados antes de fijar una configuración de producción.
+- Generación de texto por lotes en entornos con límite de memoria: la menor huella de pesos permite procesar lotes mayores o ejecutar el modelo junto a otros servicios en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no reporta metricas de rendimiento ni de calidad (ni divergencia KL, ni exactitud, ni perplejidad), y que la validacion se gestiona internamente por Positron AI.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no reporta métricas de rendimiento ni de calidad (ni divergencia KL, ni precisión, ni perplejidad) y que las validaciones se gestionan internamente en Positron AI.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 6,2 GB, por lo que en 4 bits se necesita aproximadamente 7-9 GB de VRAM incluyendo overhead de activaciones y cache KV.
-- GPU recomendadas: RTX 3090, RTX 4090, A100, H100 para despliegues de produccion; GPUs con 8 GB o mas para pruebas.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, aunque la longitud de contexto efectiva condiciona la VRAM necesaria para la cache KV.
-- Opciones de despliegue: transformers con soporte GPTQ; vLLM y TGI admiten GPTQ segun version; llama.cpp y Ollama no son el formato nativo de este artefacto (requeririan conversion a GGUF).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma verificada. El tamaño del repositorio es de 6,2 GB, lo que da una referencia del espacio en disco de los pesos cuantizados, pero no se infiere VRAM a partir de él.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible (no se especifica hardware objetivo; la model card indica `n/a` en hardware target y runtime).
+- Opciones de despliegue: `transformers` (librería declarada) y endpoints compatibles; no se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| positron-ai/mistralai_Ministral-3-8B-Instruct-2512-ingest-best-gptq | ~8,49B | no disponible | GPTQ 4-bit | Apache 2.0 | Hugging Face |
-| mistralai/Ministral-3-8B-Instruct-2512-text-bf16 (base) | ~8,49B | no disponible | bf16 | Apache 2.0 | Hugging Face |
-| positron-ai/mistralai_Ministral-3-3B-Instruct-2512-ingest-best-* | ~3B | no disponible | GPTQ | Apache 2.0 | Hugging Face |
+| positron-ai/mistralai_Ministral-3-8B-Instruct-2512-ingest-best-gptq | no disponible (nombre indica 8B) | no disponible | GPTQ 4 bits | Apache 2.0 | Hugging Face, 60 descargas |
+| mistralai/Ministral-3-8B-Instruct-2512 (base) | no disponible (nombre indica 8B) | no disponible | bf16 | Apache 2.0 | Hugging Face (modelo base referenciado) |
+| Otras alternativas de 8B instruct | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base y a la variante de 3B del mismo autor, ambas mencionadas en la busqueda web. No se dispone de datos de rendimiento para contrastar con alternativas de otros fabricantes.
+La única comparación documentada es con el modelo base del que deriva; no se dispone de datos de rendimiento ni de especificaciones detalladas de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion GPTQ 4-bit puede degradar la calidad respecto al modelo en bf16; no se han publicado metricas que cuantifiquen esa perdida.
-- Riesgo de alucinacion inherente a los modelos generativos de este tamano; debe validarse en dominios sensibles.
-- Idiomas soportados no declarados en la model card; no se puede garantizar un rendimiento multilingue concreto.
-- Longitud de contexto no disponible; conviene consultar la model card del modelo base antes de disenar aplicaciones con contextos largos.
-- La licencia Apache 2.0 permite uso comercial, pero se mantienen las restricciones del modelo original de Mistral AI; conviene revisar la licencia del modelo base.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que sugiere poca validacion comunitaria.
-- No se ha verificado el soporte de tool calling ni de agentes en esta variante cuantizada.
-- El artefacto se publico el 2026-12-11; su ecosistema de herramientas (transformers 5.12.1, torch 2.9.1) debe coincidir con el entorno de despliegue para evitar incompatibilidades.
+- La cuantización GPTQ de 4 bits introduce una pérdida de precisión frente al modelo en bf16; la model card no publica métricas que cuantifiquen esa degradación, por lo que debe validarse en el caso de uso concreto.
+- La model card recomienda comparar este artefacto con el modelo original y con otros formatos cuantizados antes de desplegarlo en producción.
+- Riesgo de alucinación: no disponible como dato específico; es una característica general de los modelos de generación de texto que debe evaluarse empíricamente.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto e idioma: no disponible (no se documentan ni la ventana de contexto ni los idiomas soportados).
+- Restricciones de licencia: Apache 2.0, con la indicación de que las restricciones de uso del modelo original siguen aplicándose.
+- El artefacto tiene un uso muy limitado en la comunidad (60 descargas, 1 like) y fue publicado en 2026-12-11, por lo que la validación externa es escasa.
+- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/positron-ai/mistralai_Ministral-3-8B-Instruct-2512-ingest-best-gptq
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-text-bf16
-- Perfil de Positron AI en Hugging Face: https://huggingface.co/positron-ai/models
+- Repositorio en Hugging Face: https://huggingface.co/positron-ai/mistralai_Ministral-3-8B-Instruct-2512-ingest-best-gptq
+- Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512

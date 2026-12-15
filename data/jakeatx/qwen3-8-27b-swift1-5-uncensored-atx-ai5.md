@@ -2,112 +2,120 @@
 
 ## Resumen
 
-qwen3.8-27b-Swift1.5-Uncensored-ATX-AI5 es una cuantizacion GGUF del modelo Swift 1.5 Qwen3.8-27B Uncensored, un derivado de Qwen3.8-27B de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) publicado por el usuario jakeatx. El archivo emplea el formato propietario AI+ de llamAmpere, con una mezcla de tipos de 5 y 6,5 bits y embeddings de tokens en 8 bits, lo que resulta en un peso de aproximadamente 5,5 bits por parametro y un tamano de 18,63 GiB (20.003.971.904 bytes).
+`qwen3.8-27b-Swift1.5-Uncensored-ATX-AI5` es una cuantización GGUF en formato AI+ de 5,79 bits por peso (19,99 GB / 18,62 GiB) del modelo base `d0xin/Swift-1.5-Qwen3.8-27B-Uncensored-BF16`, una variante abliterated y sin censura de Qwen3.8-27B. Lo publica el usuario jakeatx y está pensado para ejecutarse con el runtime llamAmpere (fork de llama.cpp), no con llama.cpp estándar. El modelo conserva la cabeza de borrador MTP (multi-token prediction) del original, lo que habilita decodificación especulativa automática.
 
-El modelo base es una version "abliterated" o "uncensored" de Qwen3.8-27B, es decir, con las capas de rechazo reducidas mediante tecnicas de abliteration, segun el archivo ABLITERATION.json referenciado en la model card. La cuantizacion conserva la cabeza de borrador MTP (multi-token prediction), lo que permite decodificacion especulativa automatica en el runtime llamAmpere.
+La relevancia de esta ficha es práctica: se trata de un empaquetado orientado a dos GPU de 24 GB (por ejemplo, dos RTX 3090) con reparto tensorial uniforme, y el autor publica métricas de fidelidad frente a los pesos de 16 bits (divergencia KL y tasa de aceptación esperada de vocabulario completo). Con 27.320.697.856 parámetros totales y un repositorio de 40,0 GB, es una opción de despliegue local para generación de texto conversacional sin las restricciones de contenido del modelo original.
 
-La relevancia de esta ficha radica en que el archivo esta disenado especificamente para ejecutarse en dos tarjetas graficas de 24 GB (por ejemplo, dos RTX 3090) mediante el reparto tensorial de llamAmpere, y requiere la version v0.8.2.3 o superior de dicho runtime, ya que no carga en llama.cpp estandar. El autor reporta una tasa de aceptacion esperada (EAR) del 99,05% frente a los pesos de 16 bits de origen, lo que lo situa en el umbral de "estadisticamente sin perdida" segun el criterio de Kaitchup.
+El contexto máximo no está documentado en la información disponible; el autor indica que en una sola tarjeta de 24 GB el contexto práctico queda limitado a unos 8K–32K tokens, y que para contexto largo se usen dos tarjetas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.8-27B; detalles de atencion no disponibles) |
-| Parametros totales | 27.320.697.856 (aproximadamente 27,3 mil millones) |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B), con cabeza de borrador MTP para decodificación especulativa; detalles internos no disponibles |
+| Parametros totales | 27.320.697.856 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens probados; en una sola tarjeta de 24 GB se limita a entre 8K y 32K; con dos tarjetas, mayor |
-| Tipos de cuantizacion | AI+ de llamAmpere: mezcla de 5 bits y 6,5 bits, embeddings de tokens en 8 bits; aproximadamente 5,5 bits por parametro |
+| Longitud de contexto | No documentada en la ficha del modelo; el autor señala un rango práctico de 8K–32K tokens en una GPU de 24 GB y recomienda dos tarjetas para contexto largo |
+| Tipos de cuantizacion | AI+ mixto: tipos de 5 bits, 6,5 bits y 8 bits; embeddings de tokens en Q6_K; cero tensores de 3 bits; 5,79 bits por peso |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (18,63 GiB; SHA-256 5601ad1a868a9bf01d2d6fe9c22a4799efdd1dd31d087fc8b2322cbdaccd52eb) |
+| Licencia | swift-open-license-1.0 (campo `license: other` en el Hub) |
+| Formato de pesos | GGUF (llama.cpp / llamAmpere), archivo único de 18,62 GiB (19.993.690.944 bytes), SHA-256 `587434225634dc863ec1ef2bee2623e71143fd512b25c0b301ffac52fc638a26` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un derivado de Qwen3.8-27B, segun la model card, con aproximadamente 27,3 mil millones de parametros. La cuantizacion aqui presentada no entrena el modelo, sino que comprime los pesos de 16 bits de Swift 1.5 Qwen3.8-27B Uncensored (revision de origen 15165fce17cb716934a2b15e746d9c7b061d4a0f) en el formato AI+ de llamAmpere. Este formato combina tipos de 5 bits y 6,5 bits con embeddings de tokens en 8 bits, y conserva la cabeza de borrador MTP, que habilita decodificacion especulativa automatica en el runtime.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su origen en Qwen3.8-27B y de que se trata de una variante abliterated (eliminación de direcciones de rechazo) y sin censura, derivada de `d0xin/Swift-1.5-Qwen3.8-27B-Uncensored-BF16`, que a su vez procede de Swift 1.5 de UkisAI. No se publican datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
-El autor no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO. La model card indica que el autor del modelo fuente (UkisAI) reporta validacion estructural pero no ha publicado mediciones de comportamiento ni de capacidades. La naturaleza "uncensored" o "abliterated" implica que se han reducido las capas de rechazo mediante tecnicas de abliteration, segun el archivo ABLITERATION.json mencionado. La innovacion tecnica destacable de esta ficha es la cuantizacion AI+ con EAR del 99,05% y KLD de 0,0021 frente a los pesos de 16 bits, con un desglose por dominio: codigo (KLD 0,0015, EAR 99,12%), tareas de agente (KLD 0,0019, EAR 98,96%) y preguntas sobre documentos (KLD 0,0028, EAR 99,05%).
+La innovación técnica destacable de este archivo es el proceso de cuantización: el autor compara cada archivo contra los pesos de 16 bits originales sobre el mismo texto y mide la deriva de las probabilidades del siguiente token mediante divergencia KL y tasa de aceptación esperada (EAR) de vocabulario completo. La codificación v2 reduce la KL un 27,9 % respecto a la v1 de 20,00 GB (IC bootstrap del 95 %: 15,8 % a 40,8 %), sube el Top-1 match en +0,11 puntos y la EAR en +0,105 puntos. Se mantiene la cabeza MTP del modelo original, que activa decodificación especulativa de forma automática en llamAmpere.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline es text-generation y la model card lo etiqueta como "conversational".
-- Razonamiento y codigo: la evaluacion de la cuantizacion incluye dominios de codigo, tareas de agente y preguntas sobre documentos, lo que sugiere capacidades en esas areas, aunque no se publican mediciones de capacidades del modelo base.
-- Decodificacion especulativa: la cabeza de borrador MTP se activa automaticamente en llamAmpere, lo que puede acelerar la generacion.
-- Formato sin censura: el modelo es una variante "abliterated" con rechazos reducidos, orientada a generar contenido que el modelo original rechazaria.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: la evaluacion incluye tareas de agente, pero no se detallan capacidades de agente en la model card.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible; no se mencionan en la model card.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y tareas de agente: el autor evalúa el archivo en dominios de código, tareas de agente y preguntas sobre documentos (RAG).
+- Generación de código: dominio evaluado explícitamente en las métricas de cuantización.
+- Recuperación aumentada (RAG): dominio evaluado con preguntas sobre documentos.
+- Decodificación especulativa mediante cabeza MTP incluida en el archivo.
+- Compatibilidad con API compatible con OpenAI a través de `llama-server` de llamAmpere (endpoint local en `http://127.0.0.1:8080`).
+- Modo sin censura / abliterated: el modelo base está modificado para reducir rechazos.
+- Soporte de tool calling, function calling, visión, audio o modo de pensamiento: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles (los idiomas no están listados).
 
 ## Casos de uso
 
-- Despliegue en dos GPU de 24 GB: el archivo esta dimensionado para dos tarjetas (por ejemplo, dos RTX 3090) y el reparto tensorial de llamAmpere divide los pesos de forma uniforme, lo que permite servir el modelo en hardware de consumo de gama alta con contexto de hasta 32K tokens.
-- Generacion de codigo en local: la cuantizacion mantiene un KLD de 0,0015 y un EAR de 99,12% en el dominio de codigo, por lo que es adecuada para asistentes de programacion en entornos con requisitos de privacidad, ejecutados en estaciones de trabajo con dos GPU.
-- Investigacion sobre modelos sin censura: al ser una variante abliterated, sirve para estudiar comportamientos de rechazo, sesgos y alineacion en modelos de 27B, comparando respuestas con el modelo original.
-- Procesamiento de documentos largos: con 32K tokens de contexto y un EAR de 99,05% en preguntas sobre documentos, puede emplearse para extraccion y resumen de documentos extensos en local.
-- Tareas de agente con contexto medio: aunque el EAR en tareas de agente es ligeramente inferior (98,96%), el modelo puede integrarse en pipelines de agente que requieran llamadas a herramientas, siempre que se validen las capacidades del modelo base.
-- Evaluacion de tecnicas de cuantizacion: el archivo incluye metricas detalladas (KLD, Top-1 match, EAR) frente a otras cuantizaciones, lo que lo convierte en un caso de estudio para comparar formatos AI+ con Q5_K_M, Q8_0 y UD-Q8_K_XL.
-- Prototipado conversacional en local: con la API compatible con OpenAI de llama-server, se puede integrar en aplicaciones de chat sin depender de servicios en la nube, aunque con la limitacion de hardware descrita.
+- Asistencia de programación local: el archivo mantiene una fidelidad del 99,20 % de EAR en el dominio de código frente a los pesos de 16 bits, por lo que puede usarse como autocompletado o generación de código en un servidor `llama-server` local con API compatible con OpenAI, sin depender de servicios en la nube.
+- Agentes autónomos de múltiples pasos: el modelo está evaluado en tareas de agente (EAR 99,06 %) y la cabeza MTP acelera la generación en bucles de razonamiento iterativo donde la latencia por token es crítica.
+- RAG sobre documentación interna: con EAR del 99,19 % en preguntas sobre documentos, es adecuado para responder consultas sobre corpus privados, siempre que se despliegue con dos GPU para contexto largo.
+- Despliegue en estación de trabajo con dos RTX 3090: el archivo está dimensionado para repartirse de forma uniforme entre dos tarjetas de 24 GB con `-sm tensor`, lo que permite servir un modelo de 27B en hardware de consumo profesional.
+- Investigación sobre alineación y censura: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin filtros de rechazo en entornos controlados y con supervisión humana.
+- Evaluación de cuantizaciones: el archivo incluye métricas reproducibles (KLD, Top-1, EAR) y un SHA-256 verificable, lo que lo convierte en un caso de estudio para comparar esquemas de cuantización mixta frente a Q5_K_M, Q8_0 o UD-Q5_K_XL.
+- Generación de texto creativo sin restricciones temáticas: el modelo base sin censura permite redacción de ficción o guiones con temáticas que los modelos alineados suelen rechazar, en un entorno local y privado.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de cuantizacion, no benchmarks de capacidades (MMLU, HumanEval, GSM8K). Se presentan a continuacion los datos de KLD, Top-1 match y EAR sobre 16.200 posiciones de conversaciones reales de codigo, agente y documentos, con cache KV comprimida de 4 bits.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente a los pesos de 16 bits, evaluadas sobre 16.200 posiciones de conversaciones reales de código, agente y preguntas sobre documentos, con caché KV comprimida de 4 bits:
 
-| Archivo | Tamano | KLD (menor mejor) | Top-1 match | EAR (mayor mejor) |
-|---|---|---|---|---|
-| Unsloth UD-Q8_K_XL (8 bits) | 31,5 GB | 0,00045 | 99,45% | 99,54% |
-| Q8_0 estandar | 28,9 GB | 0,00057 | 99,41% | 99,49% |
-| ATX-AI5 (este archivo) | 20,0 GB | 0,0021 | 99,03% | 99,05% |
-| Q5_K_M estandar | 19,6 GB | 0,0060 | 97,96% | 98,25% |
-| ATX-AI4 | 14,4 GB | 0,0078 | 97,74% | 98,00% |
+| Archivo (mismos pesos Swift 1.5) | Tamano | KLD (menor es mejor) | Top-1 match | EAR vocabulario completo |
+|---|---:|---:|---:|---:|
+| Unsloth UD-Q8_K_XL (8 bits, 53 tensores en 16 bits) | 31,5 GB | 0,00045 | 99,5 % | 99,54 % |
+| Q8_0 estándar | 28,9 GB | 0,00057 | 99,4 % | 99,49 % |
+| **ATX-AI5 (este archivo, v2)** | **19,99 GB** | **0,0015** | **99,1 %** | **99,15 %** |
+| ATX-AI5 (v1 anterior) | 20,00 GB | 0,0021 | 99,0 % | 99,05 % |
+| Q5_K_M estándar | 19,6 GB | 0,0060 | 98,0 % | 98,25 % |
+| ATX-AI4 | 14,4 GB | 0,0078 | 97,7 % | 98,00 % |
 
-Desglose por dominio de este archivo: codigo KLD 0,0015 y EAR 99,12%; tareas de agente KLD 0,0019 y EAR 98,96%; preguntas sobre documentos KLD 0,0028 y EAR 99,05%.
+Desglose por dominio de este archivo:
 
-Comparacion con archivos populares de tamano similar, cada uno frente a su propio padre de 16 bits (guia aproximada, no comparacion directa):
+| Dominio | KLD | Top-1 | EAR |
+|---|---:|---:|---:|
+| Código | 0,0012 | 99,4 % | 99,20 % |
+| Tareas de agente | 0,0016 | 98,9 % | 99,06 % |
+| Preguntas sobre documentos (RAG) | 0,0017 | 99,1 % | 99,19 % |
+
+Comparación con archivos populares de tamaño similar (cada uno frente a su propio padre de 16 bits, por lo que no es una comparación estrictamente homogénea):
 
 | Archivo | Tamano | KLD | Top-1 match | EAR |
-|---|---|---|---|---|
-| Unsloth UD-Q5_K_XL | 21,0 GB | 0,0018 | 98,77% | 98,98% |
-| Unsloth UD-Q4_K_XL | 17,7 GB | 0,0036 | 98,44% | 98,54% |
-| ATX-AI5 (frente a Swift 1.5) | 20,0 GB | 0,0021 | 99,03% | 99,05% |
-
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+|---|---:|---:|---:|---:|
+| **ATX-AI5 (este archivo, vs Swift 1.5)** | **19,99 GB** | **0,0015** | **99,1 %** | **99,15 %** |
+| Unsloth UD-Q5_K_XL (vs Qwen3.8-27B stock) | 20,98 GB | 0,0018 | 98,8 % | 98,98 % |
+| Unsloth UD-Q4_K_XL (vs Qwen3.8-27B stock) | 17,7 GB | 0,0036 | 98,4 % | 98,54 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo pesa 18,63 GiB; en una sola tarjeta de 24 GB, el contexto se limita a entre 8K y 32K tokens. El autor probo una sola RTX 3090 a 32K de contexto con un pico de memoria de aproximadamente 23,1 GB, incluida la cabeza de borrador.
-- GPU recomendadas: dos RTX 3090 o 3090 Ti (24 GB cada una) para el reparto tensorial completo; una sola RTX 3090 funciona con contexto reducido. No se mencionan A100 ni H100 en la informacion disponible.
-- Cabe en GPU de consumo: si, en RTX 3090 / 3090 Ti; no se confirma en tarjetas de 16 GB o menos.
-- Opciones de despliegue: llamAmpere v0.8.2.3 o superior (obligatorio; no carga en llama.cpp estandar). El servidor llama-server expone una API compatible con OpenAI en http://127.0.0.1:8080.
-- Latencia y throughput: no disponibles; el autor indica que no ha publicado cifras de velocidad. La cabeza MTP se activa automaticamente y puede contribuir a la decodificacion especulativa.
+- VRAM estimada para inferencia: el archivo pesa 18,62 GiB (19,99 GB); con caché KV y overhead de runtime, se necesitan aproximadamente 20–21 GB de VRAM como mínimo.
+- GPU recomendadas: dos GPU de 24 GB (el autor cita dos RTX 3090) con reparto tensorial (`-sm tensor`) para contexto largo; una sola RTX 3090 o 3090 Ti permite contexto de unos 8K–32K tokens.
+- ¿Cabe en GPU de consumo? Sí, en tarjetas de 24 GB (RTX 3090, 3090 Ti, 4090) con contexto limitado; en tarjetas de 16 GB o menos no cabe sin descarga parcial a RAM.
+- Opciones de despliegue: exclusivamente llamAmpere v0.9.0.2 o superior (fork de llama.cpp de JakeATX); el autor indica explícitamente que el archivo no carga en llama.cpp estándar. El servidor `llama-server` expone una API compatible con OpenAI.
+- Compilación de ejemplo: `cmake -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86 -DLLAMA_BUILD_BORINGSSL=ON` y ejecución con `-ngl 99 -fa on -ctk sjkvarn4 -ctv sjkvarn4 -c 32768`.
+- Latencia y throughput: no disponibles (no se publican cifras).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad de cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Fidelidad de cuantizacion (KLD / EAR) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ATX-AI5 (este archivo) | 27,3 mil millones | 32K probados | EAR 99,05%, KLD 0,0021 | swift-open-license-1.0 | GGUF en Hugging Face; requiere llamAmpere |
-| ATX-AI4 (mismo autor) | 27,3 mil millones | no disponible | EAR 98,00%, KLD 0,0078 | swift-open-license-1.0 | GGUF en Hugging Face |
-| Unsloth UD-Q5_K_XL (Qwen3.8-27B estandar) | 27,3 mil millones (aproximado) | no disponible | EAR 98,98%, KLD 0,0018 | no disponible | GGUF en Hugging Face |
-| Q5_K_M estandar (misma base Swift) | 27,3 mil millones | no disponible | EAR 98,25%, KLD 0,0060 | swift-open-license-1.0 | GGUF |
+| qwen3.8-27b-Swift1.5-Uncensored-ATX-AI5 (este) | 27,3 B | No documentado (8K–32K en 1 GPU de 24 GB) | 0,0015 / 99,15 % | swift-open-license-1.0 | GGUF en HF, solo llamAmpere |
+| ATX-AI4 (mismo autor, misma base) | 27,3 B | No documentado | 0,0078 / 98,00 % | swift-open-license-1.0 | GGUF en HF, 14,4 GB |
+| Unsloth UD-Q5_K_XL (Qwen3.8-27B stock) | 27,3 B | No disponible | 0,0018 / 98,98 % | Licencia de Qwen3.8 (no disponible en detalle) | GGUF en HF, 20,98 GB |
+| Unsloth UD-Q4_K_XL (Qwen3.8-27B stock) | 27,3 B | No disponible | 0,0036 / 98,54 % | Licencia de Qwen3.8 (no disponible en detalle) | GGUF en HF, 17,7 GB |
 
-La comparacion con Unsloth UD-Q5_K_XL no es directamente equivalente, ya que este ultimo se evalua frente al Qwen3.8-27B estandar y no frente a Swift 1.5. El autor no reclama superioridad sobre UD-Q5_K_XL, solo una calidad en el mismo rango.
+La comparación con los archivos de Unsloth es aproximada, ya que sus padres de 16 bits son el Qwen3.8-27B estándar y no la variante Swift 1.5 sin censura.
 
 ## Limitaciones y advertencias
 
-- Requiere llamAmpere v0.8.2.3 o superior; no es compatible con llama.cpp estandar, lo que limita la portabilidad y el ecosistema de herramientas disponible.
-- La licencia swift-open-license-1.0 esta etiquetada como "other" en Hugging Face; no se detallan en la informacion proporcionada las restricciones para uso comercial, por lo que es necesario revisar el texto completo de la licencia antes de un despliegue en produccion.
-- El modelo es una variante "uncensored" o "abliterated": se han reducido los rechazos, lo que implica un mayor riesgo de generar contenido inapropiado, danino o sesgado, y una menor adherencia a directrices de seguridad.
-- El autor del modelo fuente no ha publicado mediciones de comportamiento ni de capacidades; solo se reporta validacion estructural, por lo que no hay evidencia publica de rendimiento en tareas concretas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; al ser un derivado sin datos de entrenamiento detallados, el riesgo es desconocido pero plausible.
-- Limitaciones de contexto: en una sola GPU de 24 GB el contexto se reduce a entre 8K y 32K tokens; para contextos mayores se necesitan dos tarjetas.
-- Idiomas soportados: no disponibles; no se puede confirmar un rendimiento multilingue adecuado.
-- El archivo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- La evaluacion de la cuantizacion se realizo con cache KV comprimida de 4 bits; el comportamiento con otros tipos de cache puede diferir.
+- Requiere llamAmpere v0.9.0.2 o superior; no es compatible con llama.cpp estándar, lo que limita las opciones de despliegue y el soporte de la comunidad.
+- Licencia `swift-open-license-1.0` (campo `license: other` en el Hub): no se detallan en la información disponible las condiciones para uso comercial; hay que revisar el texto completo de la licencia antes de producción.
+- Variante abliterated y sin censura: reduce los rechazos del modelo original, lo que implica mayor riesgo de generar contenido inapropiado, peligroso o no alineado; requiere filtros y supervisión a nivel de aplicación.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; el modelo base es un Qwen3.8-27B sin datos de benchmarks en esta ficha.
+- La cuantización no es idéntica a los pesos de 16 bits: la EAR del 99,15 % implica que aproximadamente 1 de cada 100 tokens puede diferir en la distribución respecto al modelo original.
+- Contexto limitado en una sola GPU de 24 GB (8K–32K tokens); para ventanas largas se necesitan dos tarjetas.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe específico.
+- El autor indica que los archivos de 8 bits están más cerca del modelo de 16 bits; si la fidelidad es crítica, este archivo no es la opción máxima.
+- Procedencia del modelo base: la cadena de derivación incluye `ukisai/Swift-1.5-Qwen3.8` y `d0xin/Swift-1.5-Qwen3.8-27B-Uncensored-BF16`; conviene verificar las licencias de toda la cadena.
+- Con 496 descargas y 0 likes, la validación comunitaria es muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI5
-- Modelo base (Swift 1.5 Qwen3.8-27B Uncensored): https://huggingface.co/d0xin/Swift-1.5-Qwen3.8-27B-Uncensored-BF16
-- Modelo fuente original (UkisAI Swift 1.5): https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Version ATX-AI4 del mismo autor: https://huggingface.co/jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4
-- Runtime llamAmpere (release v0.8.2.3): https://github.com/JakeATX/llamAmpere/releases/tag/v0.8.2.3
+- Modelo base: https://huggingface.co/d0xin/Swift-1.5-Qwen3.8-27B-Uncensored-BF16
+- Variante de menor tamano ATX-AI4: https://huggingface.co/jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4
+- Origen Swift 1.5 de UkisAI: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8
+- Runtime llamAmpere (release v0.9.0.2): https://github.com/JakeATX/llamAmpere/releases/tag/v0.9.0.2
 - Repositorio llamAmpere: https://github.com/JakeATX/llamAmpere

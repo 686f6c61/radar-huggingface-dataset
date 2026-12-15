@@ -2,85 +2,105 @@
 
 ## Resumen
 
-SquashKit es un toolkit de visión por computador de código abierto orientado al análisis de partidos de squash. Lo desarrolla el autor `skahessay` como base del sistema RallyIQ, y su objetivo es medir de forma automática la posición de los jugadores y de la bola a partir de una única cámara situada detrás del cristal trasero de la pista. El paquete agrupa siete redes neuronales que cubren la detección de la pista (Court Lock), la localización de los jugadores y el seguimiento de la bola, y ofrece tanto un pipeline offline ("Replay") como un modo ligero para superposiciones en directo ("Live").
+SquashKit es un toolkit de visión por computador de código abierto, desarrollado por el usuario skahessay, orientado al análisis automático de partidos de squash. A partir de una única cámara situada detrás de la pared trasera, el sistema calibra la pista, localiza la posición en el suelo de cada jugador en metros y sigue la trayectoria de la pelota, tanto si es negra como blanca. Es la base tecnológica del proyecto RallyIQ y la versión 0.2.0 añade el script `analyze.py`, que procesa cualquier pista con un solo comando.
 
-La relevancia del proyecto está en que convierte una grabación de vídeo convencional en datos estructurados en metros sobre el plano de la pista, incluyendo la métrica T-Distance (distancia de cada jugador a la T). No es un modelo de lenguaje: es un conjunto de detectores de keypoints y objetos empaquetados en formato ONNX y Core ML, con pesos safetensors para experimentación en PyTorch. El repositorio ocupa unos 0,1 GB y se distribuye bajo licencia Apache 2.0.
+El modelo no es una red neuronal única, sino un ensamblaje de varios componentes: un modelo de keypoint detection para la pista (`squash-court-keypoint-s`), un detector de pelota (`squash-ball-s`), el modelo de pose RTMO-t de Xenova para localizar a los jugadores y un backbone MobileNetV4 de timm. Los pesos se distribuyen en formato ONNX, CoreML y safetensors, con un tamaño de repositorio de 0,1 GB. La licencia es Apache 2.0 y el pipeline declarado en Hugging Face es `keypoint-detection`.
 
-La versión v0.1.1 añade una demo reproducible, una comparación configurable de T-Distance y los ficheros de despliegue de Court Lock, manteniendo sin cambios las siete redes respecto a v0.1. La información pública no detalla parámetros totales ni longitud de contexto (no aplica), por lo que varios campos de la ficha figuran como no disponibles.
+Su relevancia radica en que resuelve un problema práctico de análisis deportivo amateur y profesional sin necesidad de infraestructura de múltiples cámaras ni de sensores adicionales. La versión 0.2.0 mejora notablemente la detección de pelota en retransmisiones profesionales (62 de 63 frente a 0 de 63 en la versión anterior) y la identificación de jugadores (363 de 417 frente a 273 de 417), según los datos publicados por el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conjunto de siete redes de visión (detección de keypoints de pista, detección de jugadores y seguimiento de bola); el modelo base de bola deriva de timm/mobilenetv4_conv_medium.e500_r256_in1k |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Ensamblaje de modelos: keypoint detection para pista, detector de pelota, RTMO-t (pose) y MobileNetV4 como backbone |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX y Core ML; el modelo base de bola aparece como quantized) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, Core ML (.mlpackage), safetensors (carpeta pytorch) |
+| Formato de pesos | ONNX, CoreML, safetensors |
 
 ## Arquitectura y entrenamiento
 
-SquashKit no es una única red, sino un sistema de siete redes de visión que colaboran en cadena. Court Lock estima los keypoints de la pista y calcula una transformación proyectiva 3×3 que convierte metros de suelo en píxeles de imagen, con el origen en la esquina frontal izquierda y la T situada en (3,2; 5,465) metros. Sobre esa referencia, dos detectores de jugador combinan sus salidas para localizar los pies en el suelo y expresar la posición en metros. El seguimiento de bola usa una red de cinco fotogramas que, además, contrasta píxeles locales frente a un fondo mediano construido con fotogramas anteriores y comprueba si las mediciones vecinas apoyan cada candidato.
+SquashKit es un pipeline de visión por computador compuesto por varios modelos especializados. El componente de pista (`squash-court-keypoint-s`) realiza la detección de keypoints de la cancha y la calibración de la cámara; el componente de pelota (`squash-ball-s`) ejecuta dos redes de detección de pelota sobre cada fotograma y sobre su copia con colores invertidos, de modo que una pelota blanca sobre cristal oscuro se detecta igual que una pelota oscura sobre pared clara. Un pequeño ranker aprendido puntúa los candidatos y enlaza la mejor trayectoria a lo largo de cada vista. Para los jugadores se emplea RTMO-t de Xenova, un modelo de estimación de pose, y las identidades se resuelven a lo largo de todo el plano combinando movimiento y color de la ropa. El backbone MobileNetV4 de timm actúa como extractor de características.
 
-El modelo de bola original de tres fotogramas (`squash-ball-s`) podía perder la bola cuando rodaba por el suelo; la versión Replay añade la ventana de cinco fotogramas y las comprobaciones de consistencia para mitigarlo. El runner construye un fondo mediano a partir de fotogramas previos (se recomiendan al menos 22 segundos de la misma vista), remuestrea el segmento a 30 fps y un ancho de 1920 píxeles. La carpeta `pytorch` incluye definiciones y pesos safetensors del ancla de jugador y de la red de bola de cinco fotogramas, lo que permite experimentar con reentrenamiento. No se detallan en la información disponible el número de tokens ni la composición exacta de los datasets de entrenamiento.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, ya que se trata de un modelo de visión y no de lenguaje. La innovación técnica destacable es el tratamiento dual de la pelota (fotograma original e invertido) y la calibración automática de la pista por vista, incluyendo recalibración fotograma a fotograma en cámaras con paneo. El autor indica que en la versión 0.2.0 se añadió un ajuste de pista de último recurso (`court-lock`) para vistas difíciles como las de Katowice y Whyalla.
 
 ## Capacidades
 
-- Detección de keypoints de la pista de squash y cálculo de la homografía suelo-imagen (Court Lock).
-- Localización de hasta dos jugadores por fotograma, con posición de pies en píxeles, punto en metros, confianza y T-Distance.
-- Seguimiento de la bola en píxeles de imagen mediante ventana de cinco fotogramas y validación contra fondo previo.
-- Cálculo de la métrica T-Distance: tiempo y número de fotogramas en que cada jugador está más cerca de la T.
-- Modo "ball-only" para entrenamientos individuales o cuando falla Court Lock.
-- Procesamiento offline de segmentos de 0,2 a 60 segundos y modo "Live" para superposiciones en el navegador con estimación por fotograma.
-- Salida estructurada en JSON (transformación proyectiva, jugadores, bola, puntuaciones de decisión).
-- Visor HTML (`replay.html`) para explorar las mediciones de forma local.
-- Exportación a Core ML para clientes nativos y a ONNX para despliegue multiplataforma.
-- No soporta tool calling, agentes ni capacidades multilingües: es un sistema puramente visual.
+- Detección y seguimiento de la pelota de squash, tanto negra como blanca, en pistas de cristal, pistas de club y grabaciones con teléfono móvil.
+- Calibración automática de la pista a partir de las líneas del suelo, con recalibración fotograma a fotograma en cámaras con paneo.
+- Localización de los jugadores en el suelo en metros mediante el modelo de pose RTMO-t.
+- Identificación de jugadores a lo largo de todo el plano combinando movimiento y color de la ropa, sin identificación facial.
+- Segmentación del vídeo en cortes de cámara y calibración independiente de cada vista trasera.
+- Procesamiento de vídeo en orientación horizontal y vertical (aunque en vertical solo se obtienen posiciones de pelota).
+- Ejecución completamente offline tras la descarga del repositorio.
+- Generación de un fichero JSON de análisis (`rally.json`) y visualización mediante `replay.html` en el navegador.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes.
 
 ## Casos de uso
 
-- Análisis táctico de partidos: procesar una grabación completa con el pipeline Replay para obtener, fotograma a fotograma, la posición en metros de ambos jugadores y calcular quién pasó más tiempo cerca de la T, útil para entrenadores que preparan informes post-partido.
-- Entrenamientos individuales: con `--ball-only`, el sistema sigue la bola aunque Court Lock falle, lo que permite analizar drills de golpeo sin necesidad de dos jugadores en pista.
-- Superposición en directo para retransmisión: el modo Live usa `court.onnx`, `player.onnx` y opcionalmente `ball-v01.onnx` para dibujar posiciones, T-Distance y cobertura sobre el vídeo en el navegador, con análisis que permanece en el dispositivo.
-- Aplicación nativa de club: integrando los paquetes Core ML (incluido `CourtKeypointModel.mlpackage.zip`) en una app iOS o macOS para medir sesiones sin subir vídeo a la nube.
-- Investigación en visión deportiva: la carpeta `pytorch` con safetensors permite reentrenar el ancla de jugador o la red de bola de cinco fotogramas sobre nuevos datasets y comparar variantes.
-- Automatización de estadísticas de liga: el JSON de salida (con `court_to_pixel`, `players` y `ball`) se puede ingerir en un pipeline de datos para generar métricas agregadas de cobertura y dominio de pista por jugador.
-- Herramientas de arbitraje asistido: la T-Distance y las posiciones en metros sirven como apoyo objetivo en revisiones de jugadas, aunque el propio autor aclara que los relojes comparan distancias y no determinan quién ganó el rally.
+- Análisis táctico de partidos amateur: el sistema procesa grabaciones de una sola cámara situada detrás de la pared trasera y genera posiciones de jugadores en metros y trayectoria de la pelota, lo que permite medir qué jugador pasa más tiempo cerca de la T y reconstruir patrones de movimiento.
+- Retransmisiones profesionales: con 62 de 63 pelotas detectadas dentro de 15 px en pistas de cristal profesionales (El Gouna, Doha, Nueva York), el modelo es adecuado para extraer estadísticas automáticas de partidos televisados sin operadores humanos.
+- Entrenamiento y corrección técnica en clubes: con 42 de 47 pelotas detectadas en cámaras de club fijas (Bermuda, Rotterdam, Whyalla), el toolkit permite a entrenadores revisar posicionamiento y desplazamientos de jugadores con material grabado con equipos sencillos.
+- Análisis con teléfono móvil: la versión 0.2.0 detecta 33 de 43 pelotas en grabaciones con teléfono (dos horizontales y dos verticales), lo que abre el uso a jugadores que graban sus partidos con el móvil.
+- Integración en pipelines de análisis deportivo automatizado: el script `analyze.py` acepta un vídeo y un rango temporal (`--start`, `--seconds`) y produce un JSON estructurado, fácil de integrar en sistemas de estadísticas o visualización web mediante `replay.html`.
+- Investigación en visión por computador aplicada al deporte: el repositorio incluye los modelos base y los scripts de análisis, lo que permite reproducir los resultados publicados y adaptar los componentes a otras disciplinas de raqueta.
+- Procesamiento offline en portátil: todo el pipeline funciona sin conexión tras la descarga, con soporte de ONNX Runtime y Core ML en Apple Silicon, lo que facilita su uso en entornos sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados por el autor corresponden a un conjunto de test de once fuentes recopiladas después de congelar el diseño inicial: tres pistas de cristal profesionales, tres pistas de club con cámara fija y cinco grabaciones con teléfono (tres de ellas en vertical). Se etiquetó un fotograma por segundo manualmente.
+
+| Pelota a menos de 15 px (ancho 1920 px) | v0.1.1 | v0.2.0 |
+|---|---:|---:|
+| Pistas de cristal profesionales: El Gouna, Doha, Nueva York | 0 / 63 | 62 / 63 |
+| Cámaras de club: Bermuda, Rotterdam, Whyalla | 42 / 47 | 42 / 47 |
+| Teléfonos: dos horizontales y dos verticales | 22 / 43 | 33 / 43 |
+| Total de pelotas etiquetadas | 64 / 153 | 137 / 153 |
+| Posición errónea reportada | 7 | 0 |
+| Pelota reportada en 32 fotogramas etiquetados sin pelota | 3 | 1 |
+
+| Jugadores con identidad correcta a menos de 60 px | v0.1.1 | v0.2.0 |
+|---|---:|---:|
+| Pistas de cristal profesionales: Doha, Nueva York | 72 / 123 | 116 / 123 |
+| Cámaras de club: Bermuda, Rotterdam | 89 / 93 | 90 / 93 |
+| Teléfono en trípode, ambos jugadores con camiseta blanca y pantalón negro | 56 / 64 | 57 / 64 |
+| Teléfono en mano (Katowice) y cámara de club gran angular (Whyalla) | 56 / 107 | 100 / 107 |
+| El Gouna, donde ninguna versión encontró pista | 0 / 30 | 0 / 30 |
+| Total de posiciones de jugador etiquetadas | 273 / 417 | 363 / 417 |
+
+A una tolerancia de 5 px (la de las tablas de v0.1), los totales son 64 y 131 de 153, y v0.1.1 supera a v0.2.0 en cámaras de club (42 frente a 38 de 47). No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 0,1 GB y las redes son ligeras (el modelo base de bola deriva de MobileNetV4 conv medium), por lo que es plausible su ejecución en CPU, aunque no se confirma.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el diseño con ONNX y Core ML sugiere despliegue en CPU, GPU integrada o Neural Engine de Apple.
-- Opciones de despliegue: ONNX Runtime (ficheros `.onnx`), Core ML (`.mlpackage`), scripts Python (`from_video.py`, `replay.py`) y visor HTML local. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El modo Live "salta fotogramas bajo carga" en el navegador, lo que indica que el rendimiento depende del dispositivo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 0,1 GB y el pipeline ejecuta modelos de visión ligeros (RTMO-t, MobileNetV4, detectores de pelota), por lo que cabe en GPUs de gama media y en CPU.
+- GPU recomendadas: no se especifican modelos concretos; el autor indica que en un portátil con Apple Silicon el conjunto de test tardó entre tres y cinco veces su duración, con ONNX Runtime usando Core ML para las redes de pelota. En otras máquinas se usa la CPU y es más lento.
+- Cabe en GPU de consumo: sí, dado el tamaño del repositorio (0,1 GB) y la naturaleza ligera de los modelos; no se enumeran modelos concretos.
+- Opciones de despliegue: ONNX Runtime (con backend Core ML en Apple Silicon), Python 3.12 y FFmpeg como dependencias; los pesos están en ONNX, CoreML y safetensors.
+- Latencia y throughput estimados: el autor indica que el conjunto de test tardó entre tres y cinco veces su duración en un portátil Apple Silicon; no se proporcionan cifras absolutas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de seguimiento de squash en la documentación proporcionada. Como referencia de la misma familia, el propio autor publica los modelos base `skahessay/squash-ball-s` (detección de bola de tres fotogramas) y `skahessay/squash-court-keypoint-s` (Court Lock), que SquashKit integra y amplía; el modelo de bola parte de `timm/mobilenetv4_conv_medium.e500_r256_in1k`. No hay datos de benchmarks que permitan una comparación cuantitativa con alternativas.
+No se dispone de una comparativa con modelos alternativos de la misma categoría en la información proporcionada. El modelo se apoya en componentes conocidos (RTMO-t de Xenova y MobileNetV4 de timm) cuyos datos comparativos propios no se incluyen en la ficha. Se indica "no disponible" para la comparativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Requiere una vista fija en horizontal de la pista, con dos jugadores y marcas de suelo visibles; los cortes de cámara obligan a iniciar un nuevo segmento con su propio fondo.
-- Necesita al menos tres segundos de la misma vista antes del segmento (se recomiendan 22) para construir el fondo mediano; los dos primeros y los dos últimos fotogramas carecen de ventana de bola completa.
-- Las puntuaciones de decisión no están calibradas, por lo que no deben interpretarse como probabilidades.
-- Una bola en vuelo no se puede mapear a 3D con la transformación de suelo; solo se obtiene su punto en píxeles.
-- Los relojes de T-Distance comparan distancias y no determinan el ganador del rally; las mediciones ausentes quedan como huecos.
-- El modo Live tiene características de rendimiento y precisión distintas (y peores) que el pipeline Replay offline.
-- No se documentan sesgos ni riesgos de alucinación al no ser un modelo generativo, pero la precisión depende de la calidad de la imagen, la iluminación y la oclusión de jugadores o bola.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los modelos base y de las dependencias (FFmpeg se instala por separado).
-- La información pública no detalla parámetros, datasets de entrenamiento ni métricas de error, lo que dificulta evaluar su robustez en producción.
+- Los ajustes de pista de último recurso (`court-lock`) son aproximados: en el conjunto de test su peor línea estuvo a 46 px de la pintura a 1280 px de ancho (3,6%). Un modelo de IA valoró 15 superposiciones muestreadas y las consideró aproximadamente correctas, pero ninguna persona las revisó y el error en metros no se midió.
+- Algunas vistas no obtienen pista: El Gouna, una pista de cristal filmada de noche, no obtuvo calibración. En 76 vistas de desarrollo, la calibración fue correcta en 65, ligeramente desviada en tres, no encontró nada en ocho y nunca fue claramente errónea. Los fallos habituales son suelos de cristal oscuro con reflejos fuertes, planos generales de estadio, cámaras a ras de suelo o con ojo de pez y vistas laterales.
+- Pelota entre rallies: en tres tramos sin pelota en vista, 80 de 900 fotogramas tuvieron una posición de pelota reportada.
+- Equipación idéntica: con ambos jugadores con camiseta blanca y pantalón negro, se intercambiaron tres pares etiquetados.
+- Teléfonos: v0.2.0 encuentra 33 de 43 pelotas en grabaciones con teléfono, frente a 62 de 63 en retransmisiones. El vídeo en vertical solo obtiene posiciones de pelota.
+- Velocidad: el conjunto de test tardó entre tres y cinco veces su duración en un portátil Apple Silicon; en otras máquinas se usa la CPU y es más lento.
+- Cambios de escena: un desplazamiento de cámara, personas fuera de la pista, reflejos, pies ocultos o un tercer jugador pueden afectar al análisis.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor indica que la versión publicada no incluye grabaciones, fotografías ni identificadores personales.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de falsos positivos en la detección de pelota (1 fotograma de 32 etiquetados sin pelota en v0.2.0) y de intercambio de identidades de jugadores.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/skahessay/squashkit
-- Modelo base de bola: https://huggingface.co/skahessay/squash-ball-s
-- Modelo base de keypoints de pista (Court Lock): https://huggingface.co/skahessay/squash-court-keypoint-s
-- Modelo base de timm: https://huggingface.co/timm/mobilenetv4_conv_medium.e500_r256_in1k
+- Hugging Face: https://huggingface.co/skahessay/squashkit
+- Modelo base de pose: https://huggingface.co/Xenova/RTMO-t
+- Repositorio del modelo base de pista: https://huggingface.co/skahessay/squash-court-keypoint-s
+- Repositorio del modelo base de pelota: https://huggingface.co/skahessay/squash-ball-s
+- Backbone: https://huggingface.co/timm/mobilenetv4_conv_medium.e500_r256_in1k

@@ -2,87 +2,96 @@
 
 ## Resumen
 
-Younicorn/embeddinggemma-2-ONNX es una conversion a formato ONNX del modelo de embeddings google/embeddinggemma-2, publicada por el usuario Younicorn. El repositorio no contiene un modelo nuevo entrenado desde cero, sino los grafos ONNX del modelo base de Google en multiples precisiones numericas (fp16, fp8, int16, mxfp4, q4f16, q8 y q8f16), acompanados de los pesos externos en ficheros `*.onnx_data`. El objetivo es permitir la carga directa del modelo de embeddings en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js), sin depender del ecosistema de PyTorch.
+Repositorio de grafos ONNX cuantizados del modelo de embeddings `google/embeddinggemma-2`, publicado por el usuario Younicorn. El objetivo es ofrecer el modelo base en multiples precisiones (fp16, int16, mxfp4, q4f16, q8 y q8f16) dentro de un unico repositorio, de modo que cualquier programa basado en ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlos directamente sin necesidad de convertir los pesos.
 
-La relevancia de esta publicacion radica en la portabilidad y en la variedad de precisiones ofrecidas en un unico repositorio: desde fp16 para GPU y WebGPU hasta q8 para CPU, pasando por mxfp4 para GPUs con soporte FP4 y int16 para NPU. El modelo base, embeddinggemma-2 de Google, es un modelo de embeddings derivado de la familia Gemma, orientado a tareas de recuperacion de informacion, similitud semantica y clasificacion zero-shot.
+El modelo base, EmbeddingGemma 2 de Google, es un modelo de representaciones vectoriales (embeddings) orientado a tareas de recuperacion, similitud semantica y clasificacion zero-shot. Este repositorio no publica pesos en formato original ni el grafo float32 de referencia, sino exclusivamente las variantes ONNX cuantizadas con sus pesos externos (`*.onnx_data`).
 
-El repositorio ocupa 6,3 GB e incluye los grafos en todas las precisiones publicadas. No se proporcionan datos sobre el tamano de parametros del modelo base ni sobre su longitud de contexto en la informacion disponible. La licencia es Apache 2.0, heredada del modelo original de Google.
+Es relevante para desarrolladores que necesitan desplegar embeddings en entornos con recursos limitados (CPU, WebGPU, WASM, NPU) y que quieren elegir la precision segun el compromiso calidad/memoria/velocidad, con datos de fidelidad medidos frente al grafo float32 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de embeddings derivado de la familia Gemma; detalles del modelo base no proporcionados) |
+| Arquitectura | no disponible (modelo base: google/embeddinggemma-2; grafos ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), mxfp4 (bloques de 32), q4f16, q8 (int8 dinamico), q8f16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | fp16, int16 (A16W8), mxfp4, q4f16, q8 (int8 dinamico), q8f16 |
+| Idiomas soportados | no disponibles (el modelo base se evalua en retrieval bitext-fr-en y squad-en) |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base google/embeddinggemma-2 ni su proceso de entrenamiento. Se trata de un modelo de embeddings, es decir, un encoder que transforma texto en vectores densos utilizables para recuperacion, similitud semantica y clasificacion. Por la nomenclatura y la familia a la que pertenece, cabe esperar una arquitectura transformer, pero no se confirman en la documentacion proporcionada ni el numero de capas, ni la dimension de los embeddings, ni el volumen de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF, DPO o entrenamiento contrastivo especifico.
+La informacion disponible no detalla la arquitectura interna del modelo base `google/embeddinggemma-2` (tipo de transformer, numero de capas, dimensiones ocultas, datos de entrenamiento o uso de RLHF/DPO). Lo que si se especifica es que los grafos ONNX se construyen a partir de un grafo float32 de referencia que no se publica, y que las variantes cuantizadas se midieron frente a ese grafo en terminos de similitud coseno de las salidas sobre entradas reales (1 = identico).
 
-La aportacion tecnica de este repositorio es la conversion y cuantizacion del modelo a ONNX en siete precisiones distintas, con validacion de calidad medida como fidelidad al grafo float32 (similitud coseno de las salidas) y mediante metricas de tarea sobre datasets concretos (ndcg10 en retrieval bitext-fr-en y squad-en, top1 en zero-shot cifar10 y stl10). Los grafos float32 de referencia no se publican. Las variantes que perdian calidad fueron descartadas y no aparecen listadas.
+Las precisiones publicadas y su definicion tecnica son: `fp16` (pesos y computo en float16), `int16` (activaciones int16, pesos int8, esquema A16W8), `mxfp4` (pesos MXFP4, floats de 4 bits en bloques de 32), `q4f16` (pesos de 4 bits, computo float16), `q8` (int8 dinamico en pesos y activaciones) y `q8f16` (pesos de 8 bits, computo float16). Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas y no aparecen listadas.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para recuperacion de informacion (retrieval), con resultados medidos en bitext-fr-en y squad-en.
-- Similitud semantica entre textos y busqueda por vecino mas cercano.
-- Clasificacion zero-shot de imagenes, segun las metricas reportadas sobre cifar10 y stl10 (top1 hasta 98,20 % en stl10 con fp16).
-- Ejecucion en multiples backends mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, wasm, TensorRT y NPU.
-- Soporte de precisiones adaptadas a hardware diverso: GPU, WebGPU, CPU, NPU, GPUs con FP4 y compiladores.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision general o audio en la informacion disponible.
+- Generacion de embeddings de texto para recuperacion (retrieval) y similitud semantica.
+- Evaluado en tareas de retrieval bilingue frances-ingles (`bitext-fr-en`) y en `squad-en`.
+- Evaluado en clasificacion zero-shot sobre imagenes (CIFAR-10 y STL-10), lo que indica uso como encoder multimodal en el modelo base.
+- Ejecucion multiplataforma via ONNX Runtime: GPU con CUDA, CPU, WebGPU, WASM, NPU y WebNN segun la precision.
+- No se documenta soporte de tool calling, agentes ni generacion de texto en la informacion disponible.
+- No se documenta modo de razonamiento ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Busqueda semantica en produccion sobre CPU: la variante q8 (734 MB) permite desplegar un motor de embeddings en servidores sin GPU, con una perdida de calidad minima respecto a fp16 (ndcg10 de 99,71 % frente a 99,83 % en bitext-fr-en).
-- Recuperacion aumentada (RAG) en aplicaciones web del lado del cliente: la variante q4f16 (629 MB) o q8f16 (920 MB) se ejecuta en WebGPU y wasm mediante transformers.js, lo que permite indexar y consultar documentos sin enviar datos a un servidor.
-- Clasificacion zero-shot de imagenes en pipelines de vision: los grafos ONNX permiten usar el mismo modelo para etiquetar imagenes sin entrenamiento especifico, con top1 de 94,40 % en cifar10 y 98,20 % en stl10 en fp16.
-- Deduplicacion y agrupamiento de documentos: los embeddings generados permiten calcular similitud coseno entre textos para detectar duplicados o agrupar contenido tematicamente en lotes de gran volumen.
-- Despliegue en infraestructura con NPU: la variante int16 (1.187 MB, activaciones int16 y pesos int8) esta pensada para aceleradores neuronales, util en entornos de borde con requisitos de eficiencia energetica.
-- Servicio de embeddings de alta concurrencia en GPU: la variante q8f16 alcanza 2.571,7 items/s en una RTX 4070 Ti con 2.582 MB de VRAM, adecuada para indexar grandes corpus en pipelines batch.
-- Sistemas de recomendacion basados en contenido: los vectores del modelo permiten calcular afinidad entre items y perfiles de usuario sin depender de metadatos estructurados.
+- Busqueda semantica y RAG en produccion: los grafos ONNX permiten integrar el modelo de embeddings en pipelines de recuperacion documental usando ONNX Runtime directamente, sin dependencias de PyTorch, eligiendo `q8` para CPU o `q4f16`/`fp16` para GPU.
+- Despliegue en navegador: las variantes `fp16`, `q4f16`, `q8` y `q8f16` estan marcadas como compatibles con WebGPU y WASM, lo que permite generar embeddings en cliente para busqueda local o clasificacion sin servidor.
+- Clasificacion zero-shot de imagenes: segun las metricas publicadas, el modelo alcanza top1 94,40 % en CIFAR-10 y 98,20 % en STL-10 con `fp16`, `int16`, `q4f16` y `q8f16`, por lo que sirve para clasificacion sin reentrenamiento.
+- Recuperacion bilingue frances-ingles: las metricas de ndcg10 en `bitext-fr-en` se mantienen por encima del 99,7 % en todas las precisiones publicadas, adecuado para sistemas de busqueda multilingue.
+- Entornos con NPU o WebNN: la variante `int16` esta marcada para NPU, CPU, WebNN y WASM, pensada para dispositivos con aceleracion de bajo consumo.
+- Inferencia de alto rendimiento en GPU: `fp16` alcanza 1720,9 queries/s en una RTX 4070 Ti con ONNX Runtime 1.29, util para servicios de embeddings con alta concurrencia.
+- Despliegue en contenedores ligeros: `q4f16` (629 MB) y `mxfp4` (610 MB) reducen el tamano del artefacto a menos de la mitad que `fp16` (1465 MB), adecuado para imagenes de contenedor pequenas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor, medidos en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, salvo las precisiones exclusivas de CPU. La calidad se expresa con la metrica propia de cada tarea (ndcg10 en retrieval, top1 en clasificacion zero-shot).
+Metricas publicadas por el autor, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno frente al grafo float32 (1 = identico).
 
-| Precision | Tamano | Calidad (bitext-fr-en ndcg10) | Calidad (squad-en ndcg10) | cifar10 top1 | stl10 top1 | Velocidad (items/s) | VRAM |
+| Precision | Tamano | Retrieval bitext-fr-en (ndcg10) | Retrieval squad-en (ndcg10) | Zero-shot CIFAR-10 (top1) | Zero-shot STL-10 (top1) | Velocidad | Memoria |
 |---|---|---|---|---|---|---|---|
-| fp16 | 1.465 MB | 99,83 % | 85,87 % | 94,40 % | 98,20 % | 2.405,0 | 2.795 MB |
-| fp8 | 736 MB | 99,88 % | 85,97 % | 93,40 % | 98,20 % | no medido | no medido |
-| int16 | 1.187 MB | 99,83 % | 86,14 % | 94,40 % | 98,20 % | no medido | no medido |
-| mxfp4 | 610 MB | 99,88 % | 84,85 % | 93,20 % | 97,80 % | no medido | no medido |
-| q4f16 | 629 MB | 99,88 % | 85,45 % | 94,00 % | 98,20 % | 2.485,2 | 2.513 MB |
-| q8 | 734 MB | 99,71 % | 83,83 % | 93,20 % | 96,40 % | no medido (CPU) | no medido |
-| q8f16 | 920 MB | 99,83 % | 86,20 % | 94,40 % | 98,20 % | 2.571,7 | 2.582 MB |
+| fp16 | 1.465 MB | 99,83 % | 85,87 % | 94,40 % | 98,20 % | 1720,9 queries/s (GPU) | 2.611 MB |
+| int16 | 1.187 MB | 99,83 % | 86,14 % | 94,40 % | 98,20 % | no disponible | no disponible |
+| mxfp4 | 610 MB | 99,88 % | 84,85 % | 93,20 % | 97,80 % | no disponible | no disponible |
+| q4f16 | 629 MB | 99,88 % | 85,45 % | 94,00 % | 98,20 % | 1031,6 queries/s (GPU) | 1.713 MB |
+| q8 | 734 MB | 99,71 % | 83,83 % | 93,20 % | 96,40 % | 27,1 queries/s | 1.403 MB |
+| q8f16 | 920 MB | 99,83 % | 86,20 % | 94,40 % | 98,20 % | 1384,6 queries/s (GPU) | 2.061 MB |
 
-No se han publicado resultados de benchmarks del modelo base google/embeddinggemma-2 en la informacion disponible, por lo que no es posible comparar directamente con otros modelos de embeddings.
+Nota: la memoria indicada corresponde a la carga ligera del proceso; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas. Las celdas vacias de velocidad o memoria no se midieron en las condiciones propias de esa precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 2.513 MB (q4f16) y 2.795 MB (fp16) en GPU, segun las mediciones del autor en una RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU con al menos 3 GB de VRAM para las variantes fp16, q4f16 y q8f16; las variantes fp8 y mxfp4 requieren hardware con soporte FP8 o FP4 (TensorRT, GPUs de nueva generacion).
-- Cabe en GPU de consumo: si, en tarjetas como la RTX 4070 Ti empleada en las mediciones y en modelos con VRAM similar o superior.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, wasm, TensorRT y NPU.
-- Latencia y throughput: 2.405,0 items/s (fp16), 2.485,2 items/s (q4f16) y 2.571,7 items/s (q8f16) en RTX 4070 Ti; el resto de precisiones no tienen mediciones publicadas.
+- VRAM estimada: entre 610 MB (`mxfp4`) y 1.465 MB (`fp16`) de pesos; el proceso completo ocupa entre 1.403 MB (`q8`) y 2.611 MB (`fp16`) en carga ligera.
+- GPU recomendadas: el autor midio con una RTX 4070 Ti (12 GB); no se publican mediciones en A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, con margen amplio en tarjetas de 4-8 GB o superiores para las variantes cuantizadas.
+- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM, WebNN, TensorRT (`mxfp4`) y NPU (`int16`).
+- Latencia y throughput: 1720,9 queries/s (`fp16`), 1384,6 queries/s (`q8f16`) y 1031,6 queries/s (`q4f16`) en GPU; 27,1 queries/s en `q8` sobre CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento del modelo base google/embeddinggemma-2 ni de otros modelos de embeddings que permitan una comparacion rigurosa de parametros, contexto, rendimiento y licencia.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, la comparativa entre las propias precisiones del repositorio es la siguiente:
+
+| Variante | Tamano | Calidad relativa | Uso recomendado |
+|---|---|---|---|
+| fp16 | 1.465 MB | Referencia de maxima fidelidad en GPU | GPU con VRAM holgada |
+| q8f16 | 920 MB | Practicamente identica a fp16 | GPU con menos VRAM |
+| q4f16 | 629 MB | Perdida minima (squad-en 85,45 % vs 85,87 %) | GPU/WebGPU con restricciones |
+| mxfp4 | 610 MB | Perdida ligera en zero-shot (CIFAR-10 93,20 %) | TensorRT y CPU |
+| int16 | 1.187 MB | Equivalente a fp16 en las metricas medidas | NPU y WebNN |
+| q8 | 734 MB | Mayor perdida (squad-en 83,83 %, STL-10 96,40 %) | CPU y WASM |
 
 ## Limitaciones y advertencias
 
-- No se documentan los sesgos del modelo base ni del proceso de cuantizacion; deben evaluarse antes de un uso en produccion.
-- Riesgo de alucinacion no aplicable en sentido estricto al ser un modelo de embeddings, pero si existe riesgo de recuperaciones erroneas o similitudes espurias en dominios alejados de los datos de entrenamiento.
-- La variante q8 presenta la mayor perdida de calidad relativa (ndcg10 de 83,83 % en squad-en frente a 86,20 % en q8f16), por lo que conviene validar su idoneidad en la tarea concreta.
-- No se especifican los idiomas soportados; las metricas de retrieval se limitan a pares frances-ingles (bitext-fr-en) e ingles (squad-en).
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones originales de google/embeddinggemma-2.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir la validacion de fidelidad reportada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad sobre su correcto funcionamiento.
+- El repositorio no publica el grafo float32 de referencia, por lo que no es posible reproducir las mediciones de fidelidad desde este repositorio.
+- No se documentan sesgos conocidos del modelo base en la informacion disponible.
+- No se documenta la longitud de contexto del modelo base, dato critico para planificar pipelines de retrieval sobre documentos largos.
+- Los idiomas soportados no estan declarados; las evaluaciones publicadas se limitan a frances-ingles y a `squad-en`.
+- La licencia apache-2.0 se hereda de `google/embeddinggemma-2`; conviene verificar las condiciones del modelo base antes de uso comercial.
+- Las metricas de velocidad y memoria se midieron en un unico hardware (RTX 4070 Ti e i7-8700K) y con ONNX Runtime 1.29; no son extrapolables a otras configuraciones.
+- El repositorio tiene 34 descargas y 0 likes, por lo que no cuenta con validacion de la comunidad.
+- No se documenta soporte de tool calling, agentes ni generacion de texto: es un modelo de embeddings, no un modelo generativo conversacional.
 
 ## Enlaces
 

@@ -5,7 +5,7 @@
   "author": "GAIK-project",
   "url": "https://huggingface.co/GAIK-project/whisper-large-v3-fi-dialects",
   "created_at": "2026-10-13T18:06:40.000Z",
-  "updated_at": "2026-10-30T10:03:21.000Z",
+  "updated_at": "2026-12-14T19:54:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

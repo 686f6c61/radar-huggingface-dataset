@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Transovi/MiniMax-H3-GGUF-Q4_K-slim",
+  "slug": "transovi-minimax-h3-gguf-q4_k-slim",
+  "author": "Transovi",
+  "url": "https://huggingface.co/Transovi/MiniMax-H3-GGUF-Q4_K-slim",
+  "created_at": "2026-12-15T01:16:16.000Z",
+  "updated_at": "2026-12-15T01:16:17.000Z",
+  "license": "minimax-h3-community-license-agreement",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:MiniMaxAI/MiniMax-H3",
+    "base_model:quantized:MiniMaxAI/MiniMax-H3",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20111438744,
+  "parameters_human": "20.11B",
+  "storage_bytes": 35451792232,
+  "storage_human": "35.5 GB",
+  "context_length": null,
+  "base_model": "MiniMaxAI/MiniMax-H3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

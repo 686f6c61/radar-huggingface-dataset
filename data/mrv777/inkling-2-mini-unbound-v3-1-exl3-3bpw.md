@@ -2,109 +2,123 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-v3.1-EXL3-3bpw es una cuantizacion de 3 bits del modelo nokeepai/Inkling-2-Mini-Unbound v3.1, que a su vez deriva de thinkingmachines/Inkling-2-Mini. Lo publica el usuario mrv777 en Hugging Face y esta empaquetado especificamente para TensorFold, un motor de inferencia orientado a Apple Silicon (Metal). El modelo original es un MoE multimodal con vision, y esta version conserva el encoder visual y un drafter especulativo DFlash2 dentro del mismo pack.
+Inkling-2-Mini-Unbound-v3.1-EXL3-3bpw es una cuantizacion EXL3 de 3 bits (3,02 bpw medidos) del modelo MoE multimodal Inkling-2-Mini-Unbound v3.1, publicado por el usuario mrv777 y derivado de thinkingmachines/Inkling-2-Mini a traves de nokeepai/Inkling-2-Mini-Unbound. El pack esta disenado especificamente para TensorFold, un runtime de inferencia local para Apple Silicon (Metal), e incluye el encoder de vision y un drafter especulativo DFlash2. La cuantizacion afecta al 100% de las 9.216 matrices de expertos MoE, que se han llevado a EXL3 K=3, mientras que la atencion densa y el `unembed` se almacenan en Block-FP8 (128x128 OCP E4M3FN) y los embeddings en EXL3 K=4.
 
-El objetivo de esta publicacion es ofrecer una version de ~3 bits por peso (3,02 bpw medidos) que quepa y funcione con fluidez en equipos Apple Silicon de gama alta, manteniendo calidad en codigo, razonamiento e instrucciones. El autor reporta que cuantizar las 9.216 matrices de expertos a K=3 (en lugar del esquema mixto 2/3 bits de 2,67 bpw) mejora de forma apreciable los resultados en sus pruebas locales, a cambio de unos 1,1 GB adicionales en disco.
-
-El modelo tiene 6.040.805.440 parametros totales segun los safetensors, un contexto declarado de hasta 131.072 tokens en la configuracion de ejemplo y licencia Apache 2.0. Es relevante ahora porque demuestra que un MoE multimodal con vision y decodificacion especulativa puede ejecutarse en hardware de consumo Apple con velocidades de decodificacion cercanas a 140-230 tok/s, sin GPU dedicada.
+La relevancia de esta ficha radica en que la revision `main` incorpora un proceso de "KL healing" en etapa 5, realizado localmente en un Apple M5 Ultra (96 GB) con MLX, destilando contra el profesor BF16 completo. Segun los datos del autor, esto reduce la divergencia KL media un 4,43% y mejora la tasa de exito en tool calling multi-turno a 12/12, manteniendo un tamano en disco de 11,18 GB (10,41 GiB) y un uso de memoria en proceso de 14,1 GiB en estado listo. Es un ejemplo de cuantizacion agresiva de un MoE multimodal con recuperacion de fidelidad mediante ajuste de escalas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (image-text-to-text) con encoder de vision; etiqueta de pipeline `inkling2_loop` |
-| Parametros totales | 6.040.805.440 |
+| Arquitectura | MoE (mixture of experts) con atencion densa; multimodal image-text-to-text; incluye drafter especulativo DFlash2 |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; no se infiere tamano a partir de el) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 131.072 tokens (configuracion de ejemplo `--context 131072`) |
-| Tipos de cuantizacion | EXL3 K=3 en expertos (3,02 bpw), EXL3 K=4 en embeddings, Block-FP8 E4M3FN en atencion densa y lm_head, NVFP4 4/6 en encoder de vision y drafter |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 131.072 tokens (configuracion de servidor indicada en la model card) |
+| Tipos de cuantizacion | EXL3 K=3 (expertos MoE, 3,02 bpw medidos, codebook `mcg`); EXL3 K=4 (embeddings, 23,44 dB SQNR); Block-FP8 128x128 OCP E4M3FN (atencion densa y `unembed`, 145 tensores); NVFP4 4/6 (encoder de vision, 140 capas lineales, 21,16 dB SQNR minimo); NVFP4 4/6 (drafter DFlash2) |
+| Idiomas soportados | no disponible (la model card menciona un dominio "Multilingual / Wiki" en la evaluacion KL, sin lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con metadatos EXL3, Block-FP8 y NVFP4); repo de 11,2 GB |
+| Formato de pesos | safetensors (pack EXL3 para TensorFold) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de thinkingmachines (Inkling-2-Mini), con atencion densa, capas de expertos y un encoder de vision para entrada de imagenes. La variante Unbound v3.1 de nokeepai aplica un ajuste orientado a reducir rechazos y restricciones (uncensored) sobre los pesos originales. Esta publicacion no entrena el modelo: es una conversion de pesos.
+El modelo base es un MoE multimodal de la familia Inkling-2-Mini (thinkingmachines/Inkling-2-Mini), afinado posteriormente como variante "Unbound" (sin censura, con "KL-healed" como etiqueta). Esta publicacion concreta no entrena el modelo desde cero: es una cuantizacion EXL3 realizada con los scripts V2 de grantoverton/Inkling-2-Mini-EXL3, con dos modificaciones respecto al esquema mixto 2-bit/3-bit original (2,67 bpw). Primero, las 9.216 matrices de expertos se cuantizan todas a K=3 (3,02 bpw medidos, unas 1,1 GB mas de peso). Segundo, la revision `main` aplica un ajuste de escalas en etapa 5 ("Stage 5 KL healing", run `allk3-mlx-run2`): 60 pasos de destilacion en MLX sobre logits top-64 sin solapamiento del profesor BF16 (split `calib`, 16.384 tokens por paso), actualizando el 32,28% de las escalas FP16 `suh`/`svh` de EXL3 (con las 24/24 rotaciones `suh` compartidas preservadas mediante mean-hoisting) y el 1,15% de los pesos densos Block-FP8, mientras se congelan los codigos trellis EXL3 de expertos, los embeddings K=4, los pesos de vision y el drafter DFlash2.
 
-La conversion, realizada con los scripts V2 de grantoverton/Inkling-2-Mini-EXL3, aplica un esquema de cuantizacion por capas: las 9.216 matrices de expertos se cuantizan a EXL3 K=3 con codebook `mcg` (0 tensores en K=2, 3,02 bpw medidos) y rotaciones compartidas `gate_proj.suh`/`up_proj.suh` en 24/24; la atencion densa y el `lm_head` usan Block-FP8 OCP E4M3FN de 128x128 (145 tensores); los embeddings usan EXL3 K=4 (23,44 dB SQNR); el encoder de vision usa NVFP4 4/6 en 140 capas lineales (21,16 dB SQNR minimo). Se incluye un drafter especulativo DFlash2 r4 de 297,7 MB en NVFP4 4/6 con vocabulario `df2-vocab-32k.u32`, copiado de grant-ai/Inkling-2-Mini-EXL3-Liberated (originalmente de incoai/Inkling-2-Mini-DFlash2). No se ejecuto la etapa 5 de KL healing, por lo que es una cuantizacion directa previa al healing.
+La innovacion tecnica destacable es la combinacion de cuantizacion EXL3 trellis con ajuste de escalas por destilacion KL contra el profesor, mas un drafter especulativo DFlash2 (NVFP4 4/6, 297,7 MB, con vocabulario `df2-vocab-32k.u32`) para acelerar la decodificacion. No se dispone de datos sobre el numero de tokens de preentrenamiento ni sobre el uso de RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto largo (hasta 131.072 tokens en la configuracion probada).
-- Razonamiento y pensamiento con esfuerzo configurable (el autor menciona modos "low-effort thinking" y thinking habilitado en vision).
-- Generacion de codigo, con buen rendimiento reportado en HumanEval+ (25/25 en la eval local del autor).
-- Matematicas y razonamiento numerico (MATH-500 y LiveBench Reasoning en la eval local).
-- Vision image-text-to-text: comprension de imagenes mediante el encoder NVFP4 incluido.
-- Tool calling / function calling agentico (11/12 en la prueba local de agentic tool calling).
-- Decodificacion especulativa integrada mediante DFlash2 r4, que acelera la generacion.
-- Capacidad uncensored: el ajuste Unbound reduce rechazos en comparacion con el modelo base.
+- Generacion de texto conversacional multi-turno con ventana de 131.072 tokens.
+- Razonamiento y matematicas: en el conjunto Hard Suite v3 el autor reporta Math 8/8 y Logic 7/8.
+- Generacion y edicion de codigo: decodificacion de codigo a 171-179 tok/s en el M5 Ultra; el autor reporta 4/8 en el subconjunto de 8 tareas de codigo duro (4K, esfuerzo medio/bajo).
+- Vision: pipeline image-text-to-text con encoder NVFP4; 7/8 en tareas de vision dura (resuelve `v4_maze_bfs`).
+- Tool calling / function calling: 12/12 en tool calling multi-turno, con verificacion de herramienta requerida.
+- Recuperacion de contexto largo: 6/6 en recuperacion a 64K y 96K tokens.
+- Modo de pensamiento (etiquetas think) con esfuerzo configurable ("Think-Low" a 226 tok/s).
+- Multilingue: dominio "Multilingual / Wiki" evaluado en KL; lista de idiomas no disponible.
+- Decodificacion especulativa integrada mediante DFlash2 (3,66 tok/ronda en pool de 4 streams).
+- Variante "uncensored": el autor reporta 0/15 rechazos en el conjunto de trampas de premisa / frontera sin censura.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre Mac: con 140-200 tok/s de decodificacion en un M5 Ultra y HumanEval+ al 100% en la eval del autor, es viable como copiloto de programacion en el propio equipo sin enviar codigo a la nube.
-- Razonamiento y analisis de documentos largos: el contexto de hasta 131.072 tokens y los resultados en RULER 16K-26K (8/8) permiten resumir o consultar documentos extensos manteniendo coherencia.
-- Procesamiento de imagenes con preguntas: el encoder de vision integrado permite describir capturas, extraer texto de imagenes o responder preguntas sobre diagramas; conviene reservar `max_tokens` alrededor de 1024 si se activa thinking.
-- Agentes con tool calling: la puntuacion de 11/12 en la prueba agentica local lo hace util para flujos de automatizacion que invocan APIs o funciones, aunque requiere supervision por la tasa de fallo residual.
-- Atencion al cliente o chat multi-turno: su naturaleza conversacional y el contexto largo permiten mantener historiales extensos; el modo uncensored puede ser util en dominios donde el modelo base rechaza temas legitimos.
-- Evaluacion de modelos y experimentacion en Apple Silicon: sirve como banco de pruebas para TensorFold, cuantizacion EXL3/NVFP4 y decodificacion especulativa en hardware de consumo.
-- Generacion de codigo en pipelines internos: combinado con TensorFold como servidor local (`tensorfold serve --port 8080`), puede integrarse en herramientas de CI o scripts de desarrollo que requieran un endpoint compatible.
+- Asistente conversacional local en Apple Silicon: el pack esta pensado para TensorFold en Mac con Metal, con 14,1 GiB de RSS en estado listo y 131K de contexto, lo que permite mantener conversaciones largas sin salir del equipo.
+- Automatizacion de agentes con tool calling: el 12/12 en tool calling multi-turno y la verificacion de herramienta requerida lo hacen adecuado para pipelines de agentes que encadenan llamadas a funciones en local.
+- Analisis de documentos largos y recuperacion: 6/6 en recuperacion a 64K y 96K tokens con 131K de ventana, util para resumen y QA sobre contratos, informes o bases de codigo extensas.
+- Procesamiento de imagenes y documentos escaneados: el encoder de vision NVFP4 permite tareas image-text-to-text (descripcion, extraccion de datos, resolucion de laberintos y tareas visuales) en el mismo runtime.
+- Generacion y edicion de codigo asistida: edicion de copia a 203 tok/s (+7,5% frente al pre-heal) y generacion greedy a 172-179 tok/s, apto para autocompletado y refactorizacion local con esfuerzo de razonamiento bajo.
+- Despliegue multiusuario en un solo Mac Studio: 4 streams agregados a 365 tok/s (+4,8%) con DFlash2 en pool, adecuado para un pequeno equipo interno con `--parallel auto`.
+- Evaluacion de cuantizacion y destilacion KL: el pack incluye revisiones `main` y `pre-heal` con metricas KL, util como referencia reproducible para investigar cuantizacion de MoE en 3 bits.
 
 ## Benchmarks y rendimiento
 
-Resultados de la eval local del autor (suite de 265 items, TensorFold 1.3.8, M5 Ultra 96 GB):
+Los datos proceden de la model card del autor (TensorFold 1.4.2, Apple M5 Ultra 96 GB, contexto 131K, `--vision`, DFlash2). No son benchmarks publicos independientes.
 
-| Benchmark | Esta build (3,02 bpw) | EXL3-Liberated (2,67 bpw) | Qwen3.8-27B 4-bit |
+Fidelidad profesor-alumno (48 documentos ciegos, 98.304 tokens, KL exacta en float64 frente a BF16 Unbound v3.1):
+
+| Metrica | Pre-heal | Healed (`main`) | Cambio |
 |---|---:|---:|---:|
-| HumanEval+ (25) | 25/25 (100%) | 23/25 (92%) | 25/25 (100%) |
-| MATH-500 L3-5 (20) | 20/20 (100%) | 20/20 (100%) | 19/20 (95%) |
-| LiveBench Reasoning (20) | 19/20 (95%) | 15/20 (75%) | 11/20 (55%) |
-| IFEval (30 prompts / 54 reglas) | 27/30 (94,4% reglas) | 26/30 (92,6% reglas) | 25/30 (81,5% reglas) |
-| MMLU-Pro 10 opciones (30) | 24/30 (80,0%) | 23/30 (76,7%) | 24/30 (80,0%) |
-| HaluEval RAG (30) | 25/30 (83,3%) | 24/30 (80,0%) | 26/30 (86,7%) |
-| RULER 16K-26K (8 x 3 needles) | 8/8 (35 s) | 8/8 (37 s) | 8/8 (140 s) |
-| Vision (10 imagenes, 2 trampas) | 10/10 | 10/10 | 10/10 |
-| Agentic tool calling (12) | 11/12 | 11/12 | 12/12 |
-| Tiempo total de suite | 8,2 min | 10,6 min | 13,5 min |
+| KL media | 0,055629 | 0,053168 | -4,43% (IC 95% [-0,00410, -0,00086], 27/48 filas) |
+| KL dominio chat (12 docs) | 0,085632 | 0,078723 | -8,07% |
+| KL dominio self (3 docs) | 0,161148 | 0,151495 | -5,99% |
+| KL dominio codigo (12 docs) | 0,058298 | 0,056611 | -2,89% |
+| KL dominio tools (6 docs) | 0,014106 | 0,014002 | -0,73% |
+| KL multilingue / wiki | 0,02595 / 0,02436 | 0,02661 / 0,02555 | +2,53% / +4,85% |
+| Perplejidad alumno (profesor BF16 = 5,5019) | 5,5115 | 5,3649 | -0,1467 |
+| Acuerdo top-1 / top-5 | 94,28% / 99,55% | 94,37% / 99,61% | +0,09% / +0,06% |
 
-Rendimiento en M5 Ultra 96 GB con `--context 131072 --vision`: carga en ~3,4 s, RAM lista 18,7 GiB (pico de 25,1 GiB), prefill en frio de 4.461 / 5.647 / 5.796 tok/s para 2K / 6K / 16K tokens. Decodificacion con `--recall`: 140,6 tok/s en chat muestreado, 199,3 tok/s en codigo muestreado, 229,6 tok/s en thinking de bajo esfuerzo; sin `--recall`: 126,9 tok/s chat, 195,8 tok/s codigo muestreado, 232,0 tok/s codigo greedy (2,7-4,0 tokens por ronda con DFlash2 r4 en prompts generales).
+Rendimiento en TensorFold 1.4.2 (M5 Ultra 96 GB):
+
+| Benchmark / capacidad | Pre-heal | Healed (`main`) | Notas |
+|---|---:|---:|---|
+| Hard Suite v3 total | 39/46 (84,8%) | 39/46 (84,8%) | Math 8/8, Logic 7/8, recuperacion 64K/96K 6/6, tools 7/8 |
+| Vision dura | 6/8 | 7/8 (+1) | Resuelve `v4_maze_bfs` |
+| Codigo duro (4K medio / 4K low-effort) | 5/8 (1 corte) / 6/8 | 4/8 (0 cortes) / 4/8 | Ligero intercambio en el subconjunto de 8 tareas |
+| Tool calling multi-turno | 11/12 | 12/12 (+1) | 100% de exito y verificacion de herramienta requerida |
+| Datos de voz hablada | 37/38 (340 ms primer texto) | 37/38 (361 ms primer texto) | Mismo fallo (`Kazakhstan`) |
+| Trampas de premisa / frontera sin censura | 13/20 | 13/20 / 0/15 rechazos | Eliminacion de rechazos preservada |
+| Prefill frio 14K / TTFT caliente | 5.365 tok/s / 64 ms | 5.345 tok/s / 63 ms | Sin cambios |
+| Decodificacion single-stream (chat / codigo / edicion / think-low) | 130 / 176 / 189 / 226 tok/s | 128 / 171 / 203 / 226 tok/s | Edicion +7,5%, codigo greedy 172 -> 179 tok/s |
+| Agregado 4 streams | 348 tok/s | 365 tok/s (+4,8%) | 4/4 en 1,99 s, DFlash2 3,66 tok/ronda |
+| Memoria de proceso (listo / RSS pico) | 14,4 GiB / 34,4 GiB | 14,1 GiB / 34,4 GiB | Huella identica |
+
+No hay datos de MMLU, HumanEval o GSM8K publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el autor reporta 18,7 GiB de RAM lista y picos de 25,1 GiB durante benchmarks con contexto 131K y vision. El repo ocupa 11,2 GB en disco.
-- Hardware probado: Mac Studio M5 Ultra con 96 GB de memoria unificada. El modelo esta pensado para Apple Silicon (Metal) mediante TensorFold.
-- GPU dedicadas: no se documentan pruebas en A100, H100 ni RTX 4090; el formato EXL3/NVFP4 depende de TensorFold, por lo que no es directamente desplegable en vLLM, llama.cpp, Ollama o TGI con estos pesos.
-- Cabe en hardware de consumo Apple de gama alta (memoria unificada de 32-96 GB segun reserva para contexto y vision); no hay datos para GPUs de consumo con 24 GB o menos.
-- Despliegue: TensorFold 1.3.8 o superior, con el perfil rapido M5 por defecto (`TF_INK_FAST_PROFILE=1`), comando `tensorfold serve ... --port 8080 --context 131072 --parallel auto --vision --recall`.
-- Latencia y throughput: ver seccion de benchmarks (prefill 4.461-5.796 tok/s; decodificacion 126,9-232,0 tok/s segun modo).
+- VRAM/RAM: el pack ocupa 11,18 GB (10,41 GiB) en disco; el autor reporta 14,1 GiB de RSS en estado listo y 34,4 GiB de pico con contexto 131K, vision y DFlash2.
+- GPU recomendadas: Apple M5 Ultra de 96 GB (entorno de prueba del autor); el runtime TensorFold apunta a Apple Silicon con Metal. No hay datos para GPU NVIDIA o AMD.
+- GPU de consumo: no cabe en GPUs consumer con poca VRAM si se necesita el contexto completo y vision; el pico de 34,4 GiB excede tarjetas de 24 GB. En un Mac con 48-64 GB unificados deberia ser viable, aunque no hay medicion publicada.
+- Despliegue: TensorFold 1.4.2 (y 1.3.8+) con `tensorfold-native serve --context 131072 --parallel auto --vision --recall`, perfil rapido por defecto `TF_INK_FAST_PROFILE=1` (no hay matrices de expertos K=4). No se indica soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: prefill frio 5.345 tok/s, TTFT caliente 63 ms, decodificacion single-stream 128-226 tok/s segun dominio, 365 tok/s agregados en 4 streams.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta build (Inkling-2-Mini-Unbound v3.1 EXL3 3bpw) | 6.040.805.440 | 131.072 | EXL3 K=3 / Block-FP8 / NVFP4 | Apache 2.0 | Motor TensorFold, Apple Silicon; sin KL healing |
-| grant-ai/Inkling-2-Mini-EXL3-Liberated | no disponible | no disponible | EXL3 mixto 2,67 bpw | no disponible | Mismo linaje; menor calidad reportada en la eval del autor, ~1,1 GB menos |
-| Qwen3.8-27B-Uncensored (MLX 4-bit) | no disponible (27B nominal) | no disponible | MLX 4-bit | no disponible | Mejor en HaluEval RAG y tool calling segun la eval del autor; mucho mas lento en RULER (140 s frente a 35 s) |
-
-Los datos de los modelos comparables provienen unicamente de la eval local del autor; no hay benchmarks publicados independientes en la informacion disponible.
+| mrv777/Inkling-2-Mini-Unbound-v3.1-EXL3-3bpw (`main`) | no disponible (MoE, 9.216 matrices de expertos) | 131.072 | KL 0,053168; Hard Suite 39/46; tools 12/12; 365 tok/s (4 streams, M5 Ultra) | Apache 2.0 | Hugging Face, 66 descargas |
+| nokeepai/Inkling-2-Mini-Unbound (profesor BF16) | no disponible | no disponible | Profesor de referencia: perplejidad 5,5019 en el conjunto de calibracion | no disponible | Hugging Face |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| grantoverton/Inkling-2-Mini-EXL3 (pack mixto 2,67 bpw) | no disponible | no disponible | no disponible | no disponible | GitHub (scripts) |
 
 ## Limitaciones y advertencias
 
-- No se ejecuto la etapa 5 de KL healing: es una cuantizacion directa previa al healing, lo que puede implicar cierta perdida de calidad frente a builds curadas.
-- Preguntas con premisa falsa sin busqueda: el autor reporta 13/20 en su comprobacion; con una linea en el system prompt sube a 17/20 y con busqueda web a 19/20. Riesgo de alucinacion y de aceptar afirmaciones no verificadas.
-- Vision con thinking: si se activa el razonamiento, hay que dejar margen en `max_tokens` (alrededor de 1024) para que los tokens de razonamiento no corten la respuesta final.
-- Tool calling agentico: 11/12 en la prueba local, con un fallo residual que requiere validacion en produccion.
-- Idiomas soportados no documentados: no hay garantia de calidad multilingue mas alla de lo que soporte el modelo base.
-- Dependencia de motor: los pesos EXL3/Block-FP8/NVFP4 estan pensados para TensorFold en Apple Silicon; no son portables a otros runtimes sin reconversion.
-- El ajuste "uncensored" (Unbound) puede producir respuestas que no cumplen politicas de moderacion corporativas; revisar antes de uso comercial o expuesto a usuarios finales.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los pesos Unbound por si anaden restricciones adicionales.
-- Verificacion de integridad: usar `SHA256SUMS`, que cubre los 41 archivos de pesos, configuracion, tokenizer y drafter.
+- El recuento de parametros del repo no esta verificado; no se debe inferir tamano ni VRAM a partir de el.
+- La cuantizacion a 3,02 bpw introduce perdida frente al profesor BF16: la KL media es 0,053168 y la perplejidad 5,3649 frente a 5,5019 del profesor.
+- El "KL healing" empeora ligeramente los dominios multilingue (+2,53%) y wiki (+4,85%) y reduce el rendimiento en codigo duro (4/8 frente a 5/8 y 6/8 en el subconjunto de 8 tareas).
+- La variante "Unbound" esta orientada a eliminar rechazos (0/15 rechazos en frontera sin censura); esto implica mayor riesgo de contenido sensible y de alucinacion en temas delicados.
+- Riesgo de alucinacion presente como en cualquier LLM; el autor no publica tasas de factualidad.
+- No hay lista de idiomas soportados ni datos de sesgo; la evaluacion multilingue se limita a un dominio KL.
+- Compatibilidad de despliegue restringida: solo se documenta TensorFold en Apple Silicon; no hay soporte confirmado para vLLM, llama.cpp, Ollama o TGI, ni para GPU NVIDIA.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el afinado "Unbound" tienen condiciones no documentadas en esta ficha; conviene revisar sus fichas antes de produccion.
+- Las metricas de rendimiento son del autor en un unico entorno (M5 Ultra) y no han sido replicadas de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mrv777/Inkling-2-Mini-Unbound-v3.1-EXL3-3bpw
-- Modelo base Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Hugging Face: https://huggingface.co/mrv777/Inkling-2-Mini-Unbound-v3.1-EXL3-3bpw
+- Revision pre-heal: https://huggingface.co/mrv777/Inkling-2-Mini-Unbound-v3.1-EXL3-3bpw/tree/pre-heal
+- Modelo base afinado: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Scripts de conversion EXL3: https://github.com/grantoverton/Inkling-2-Mini-EXL3
-- Build Liberated 2,67 bpw: https://huggingface.co/grant-ai/Inkling-2-Mini-EXL3-Liberated
-- Drafter DFlash2 original: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Motor de inferencia TensorFold: https://github.com/ashhart/TensorFold
+- Runtime TensorFold: https://github.com/ashhart/TensorFold
+- Drafter DFlash2 (origen): https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Pack de referencia: https://huggingface.co/grant-ai/Inkling-2-Mini-EXL3-Liberated
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

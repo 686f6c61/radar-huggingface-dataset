@@ -2,103 +2,97 @@
 
 ## Resumen
 
-`tinyllama-1.1b-block-transformer-hiba-wikitext2` es un checkpoint experimental publicado por Taha Majlesi (tahamajs) dentro del proyecto NeuralOps, un "attention surgery zoo" que sustituye mecanismos de atención estándar en modelos LLaMA por variantes subcuadráticas. En concreto, este artefacto parte de `TinyLlama/TinyLlama_v1.1` (decoder LLaMA de 22 capas, hidden_size 2048, GQA 32Q:4KV) y reemplaza la atención de 17 de sus 22 capas por el operador `BlockTransformerHIBA`, una atención jerárquica por bloques con softmax único sobre puntuaciones intra-bloque e inter-bloque.
+TinyLlama-1.1B BlockTransformerHIBA (WikiText-2) es un checkpoint quirúrgico derivado de TinyLlama/TinyLlama_v1.1, publicado por el autor tahamajs dentro del proyecto NeuralOps (Attention Surgery Zoo). El modelo sustituye la atención densa estándar por un operador jerárquico denominado BlockTransformerHIBA en 17 de las 22 capas del decoder, manteniendo 5 capas de atención cuadrática como anclas. El objetivo es explorar mecanismos de atención subcuadrática y adaptativa sobre un transformer LLaMA de 1.1B parámetros sin reentrenar el modelo completo.
 
-El modelo no es un modelo base entrenado desde cero ni un fine-tune convencional: es un delta quirúrgico de pesos que solo contiene las atenciones modificadas y los layernorms entrenados, serializado en FP16 (310,80 MB) frente a los 2,05 GB del TinyLlama original. El objetivo es demostrar que es posible recuperar calidad tras una cirugía agresiva de atención mediante destilación de conocimiento, pasando de una perplejidad de 231,91 en zero-shot a 22,01 tras el proceso de KD, frente al baseline del profesor de 8,73.
+La relevancia de este checkpoint es metodológica: no busca ser un modelo de producción, sino un artefacto reproducible de investigación sobre cirugía de atención y destilación de conocimiento. El autor reporta una perplejidad de 22.01 en WikiText-2 (validación) tras un proceso de destilación de dos etapas, frente a 231.91 en el estado previo a la destilación y 8.73 del modelo profesor original. El artefacto serializado ocupa 310.80 MB en safetensors FP16, lo que supone una reducción del 85.2% respecto a los pesos FP16 completos del modelo base.
 
-Su relevancia es principalmente metodológica y de investigación: documenta de forma reproducible (manifiesto, telemetría de entrenamiento, métricas) cómo afeitar atención cuadrática en un transformer pequeño y cuantificar la pérdida. No está pensado como modelo de producción: tiene 0 descargas, está entrenado y evaluado solo en inglés y su evaluación se limita a WikiText-2.
+El modelo está orientado a generación de texto en inglés, se distribuye bajo licencia MIT y se carga mediante la librería `neuralops` en lugar de las librerías estándar de Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LLaMA decoder (TinyLlama-1.1B) con atención `BlockTransformerHIBA` en 17/22 capas; 5 capas ancla cuadráticas [3, 7, 11, 15, 19] |
-| Parámetros totales | 1,1B (modelo base TinyLlama_v1.1); el artefacto guardado contiene 265 tensores de atención y layernorms |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder LLaMA (22 capas, hidden_size=2048, 32Q:4KV GQA, head_dim=64, sin bias) con operador BlockTransformerHIBA en 17/22 capas |
+| Parametros totales | 1.1B (modelo base TinyLlama_v1.1); el artefacto quirúrgico guarda solo 265 tensores de atención y layernorms entrenados |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en FP16) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | no disponible (pesos guardados en FP16 safetensors) |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, `weights_format=attention_only_fp16`) |
+| Formato de pesos | safetensors (attention_weights.safetensors, FP16, 310.80 MB) + surgical_manifest.json |
+| Libreria de carga | neuralops (no transformers) |
+| Modelo base | TinyLlama/TinyLlama_v1.1 |
+| Dataset de evaluacion | Salesforce/wikitext (wikitext-2-raw-v1, validation) |
 
 ## Arquitectura y entrenamiento
 
-La base es el decoder LLaMA de TinyLlama_v1.1: 22 capas, hidden_size 2048, GQA con ratio 8:1 (32 cabezas de query, 4 de key/value), head_dim 64 y sin bias. Sobre esa base, NeuralOps aplica "attention surgery": en las 17 capas seleccionadas (esquema `hybrid_3_1`) se sustituye la atención densa por `BlockTransformerHIBA`, que combina atención densa intra-bloque con atención dispersa top-k entre bloques no locales, unificadas bajo un único softmax sobre la concatenación de puntuaciones intra e inter. Las 5 capas restantes permanecen cuadráticas como anclas. Los MLPs, `embed_tokens` y `lm_head` quedan congelados y no se incluyen en el artefacto.
+El modelo parte de TinyLlama/TinyLlama_v1.1, un decoder LLaMA de 22 capas con hidden_size=2048, atención GQA con ratio 32:4 (8:1) y head_dim=64. Sobre esa base, el autor aplica una cirugía de atención que reemplaza el mecanismo denso por BlockTransformerHIBA en 17 de las 22 capas, siguiendo un patrón `hybrid_3_1`. Las 5 capas restantes ([3, 7, 11, 15, 19]) se mantienen como anclas cuadráticas. Los MLPs, `embed_tokens` y `lm_head` permanecen congelados y no se incluyen en el artefacto serializado.
 
-El entrenamiento es una destilación de conocimiento en dos etapas (66 pasos la primera, 155 la segunda; 221 pasos totales) ejecutada en una única RTX 3090 de 24 GB, con 18.381 MB de VRAM pico y 150,4 segundos de duración. La evaluación se realiza sobre la partición de validación de WikiText-2 (`wikitext-2-raw-v1`). El resultado clave es la recuperación de perplejidad: 231,91 antes de KD y 22,01 después, frente a 8,73 del profesor TinyLlama original. El delta guardado ocupa 310,80 MB, un 85,2 % menos que el checkpoint FP16 completo.
+BlockTransformerHIBA implementa una atención jerárquica por bloques: atención densa intra-bloque y atención dispersa top-k inter-bloque hacia bloques no locales, combinadas mediante un único softmax sobre la concatenación de puntuaciones intra e inter. El entrenamiento se realizó mediante destilación de conocimiento en dos etapas (66 pasos en la etapa 1, 155 en la etapa 2; 221 pasos totales) sobre una NVIDIA GeForce RTX 3090 de 24 GB, con un pico de VRAM de 18381 MB y una duración total de 150.4 segundos. No se especifican el número de tokens de entrenamiento ni la composición del dataset de destilación.
 
 ## Capacidades
 
-- Generación de texto causal en inglés, heredada del tokenizador y vocabulario de TinyLlama.
-- Modelado de lenguaje y evaluación de perplejidad sobre corpus tipo WikiText-2.
-- Atención subcuadrática experimental: el interés es medir el comportamiento de `BlockTransformerHIBA` frente a atención densa en las mismas capas.
-- Carga modular mediante la API `neuralops.hub.load_surgeried_model`, que recompone el modelo a partir del delta y del base.
+- Generación de texto autoregresiva en inglés (tarea causal language modeling).
+- Razonamiento y comprensión de lenguaje básicos heredados del modelo base TinyLlama-1.1B, aunque degradados por la cirugía de atención y la destilación parcial.
+- Evaluación de mecanismos de atención subcuadrática y adaptativa en un entorno reproducible.
+- Carga modular mediante la API `neuralops.hub.load_surgeried_model`.
 - No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe: no disponible; la model card declara únicamente inglés.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-- Investigación en atención eficiente: comparar la perplejidad de `BlockTransformerHIBA` (22,01) con la del profesor (8,73) en WikiText-2 para cuantificar el coste de sustituir atención densa por atención jerárquica dispersa.
-- Reproducción de experimentos de attention surgery: el manifiesto `surgical_manifest.json` y `training_metrics.json` permiten replicar la topología de capas modificadas y las métricas de las dos etapas de destilación.
-- Estudio de destilación de conocimiento: analizar la brecha entre el estado zero-shot (PPL 231,91) y el estado post-KD (PPL 22,01) con solo 221 pasos de optimización en una GPU de consumo.
-- Benchmarking de operadores en el zoo NeuralOps: servir como punto de comparación frente a otros operadores de la misma familia `adaptive` sobre la misma base TinyLlama.
-- Prototipado de pipelines de evaluación de perplejidad: usar el checkpoint como sujeto de prueba en herramientas que midan PPL sobre `wikitext-2-raw-v1` validation.
-- Docencia y divulgación técnica: ejemplo compacto (310,80 MB de delta) para explicar GQA, atención dispersa por bloques y destilación en un modelo de 1,1B que cabe en una sola GPU.
+- Investigación en atención subcuadrática: el checkpoint sirve como referencia reproducible para comparar BlockTransformerHIBA frente a atención densa en un modelo LLaMA de 1.1B, dado que el autor publica el manifiesto quirúrgico y las métricas de destilación.
+- Experimentos de destilación de conocimiento: el par de métricas pre-KD (231.91) y post-KD (22.01) permite estudiar la eficacia de la destilación en dos etapas sobre capas de atención modificadas.
+- Benchmarking de perplejidad en WikiText-2: útil como punto de comparación para nuevas variantes del zoo de atención del proyecto NeuralOps.
+- Auditoría de artefactos quirúrgicos: el `surgical_manifest.json` (schema_version=neuralops.surgery/v2, 265 tensores) permite validar pipelines de cirugía de modelos y verificar la integridad de los pesos guardados.
+- Prototipado de despliegues ligeros: con 310.80 MB de pesos FP16, el artefacto cabe en GPUs de consumo y sirve para probar flujos de carga modular antes de escalar a modelos mayores.
+- Docencia y formación: ejemplo práctico de cómo modificar la atención de un transformer sin reentrenar el modelo completo, con telemetría de entrenamiento publicada (221 pasos, 150.4 s, 18381 MB de VRAM pico).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (`verified: false`):
+Datos declarados por el autor en el model-index (no verificados):
 
-| Métrica | Profesor (TinyLlama_v1.1) | Pre-KD / zero-shot | Post-KD / final | Delta |
+| Metrica | Profesor (TinyLlama_v1.1) | Pre-KD / Zero-Shot | Post-KD / Final | Delta |
 |---|---:|---:|---:|---:|
-| Perplejidad WikiText-2 (validation) | 8,73 | 231,91 | 22,01 | -209,90 |
+| Perplejidad WikiText-2 (wikitext-2-raw-v1, validation) | 8.73 | 231.91 | 22.01 | -209.90 |
 
-| Telemetría de entrenamiento | Valor |
-|---|---|
-| Hardware | NVIDIA GeForce RTX 3090 (24 GB) |
-| Pasos de optimización | 221 (etapa 1: 66; etapa 2: 155) |
-| Duración | 150,4 s |
-| VRAM pico | 18.381 MB |
-| Tamaño del delta en disco | 310,80 MB (325.896.304 bytes) |
-| Ahorro frente a FP16 completo (2,05 GB) | 1,75 GB (-85,2 %, 6,75x más pequeño) |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento usó 18.381 MB pico en una RTX 3090, pero la inferencia del modelo recompuesto (1,1B en FP16) requiere bastante menos.
-- GPU recomendadas: cualquier GPU con al menos 24 GB para reproducir el entrenamiento (RTX 3090, A100, H100); para inferencia, una GPU consumer moderna con suficiente VRAM para un modelo de 1,1B en FP16.
-- Cabe en GPU consumer: sí, el modelo base de 1,1B es apto para GPUs consumer; el delta por sí solo ocupa 310,80 MB.
-- Opciones de despliegue: la model card solo documenta la API `neuralops.hub.load_surgeried_model` con PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `attention_only_fp16` no es directamente compatible con esos motores sin reconstruir el modelo completo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto de pesos ocupa 310.80 MB en FP16, por lo que la inferencia completa (pesos + activaciones + KV cache) es viable en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el modelo base de 1.1B en FP16; el autor entrenó en una RTX 3090 (24 GB) con 18381 MB de pico.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, aunque no se publican mediciones específicas.
+- Opciones de despliegue: la model card solo documenta carga mediante `neuralops.hub.load_surgeried_model`; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tinyllama-1.1b-block-transformer-hiba-wikitext2 | 1,1B (delta de 265 tensores) | no disponible | 22,01 | MIT | Hugging Face (0 descargas) |
-| TinyLlama/TinyLlama_v1.1 (profesor) | 1,1B | no disponible en esta ficha | 8,73 (declarado por el autor) | Apache-2.0 (según el modelo base) | Hugging Face |
-| Otros operadores del NeuralOps Attention Surgery Zoo | 1,1B | no disponible | no disponible | MIT | Hugging Face |
+| tinyllama-1.1b-block-transformer-hiba-wikitext2 | 1.1B (17/22 capas modificadas) | no disponible | 22.01 (post-KD) | MIT | Hugging Face (libreria neuralops) |
+| TinyLlama/TinyLlama_v1.1 (profesor) | 1.1B | 2048 | 8.73 (segun el autor) | Apache 2.0 | Hugging Face (transformers) |
+| Otras variantes del zoo NeuralOps | no disponible | no disponible | no disponible | MIT (proyecto) | Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradación de calidad respecto al profesor: la perplejidad final (22,01) es 2,5 veces la del TinyLlama original (8,73); no es un sustituto equivalente.
-- Evaluación muy limitada: solo WikiText-2 validation y solo perplejidad; no hay evidencia sobre tareas downstream, código, matemáticas o instrucciones.
-- Solo inglés: la model card declara `language: en`; no hay soporte multilingüe documentado.
-- Artefacto incompleto por diseño: contiene únicamente atenciones modificadas y layernorms; requiere el modelo base TinyLlama_v1.1 y la librería `neuralops` para reconstruirse.
-- Ecosistema restringido: formato `attention_only_fp16` y API propietaria del proyecto; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI.
-- Resultados no verificados: la métrica de perplejidad está marcada como `verified: false` y procede del propio autor.
-- Madurez: 0 descargas y 0 likes; sin validación externa ni adopción comunitaria.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un modelo de 1,1B entrenado sobre datos de TinyLlama, hereda sus sesgos y su propensión a errores factuales.
-- Licencia MIT: permite uso comercial, pero al derivar de TinyLlama_v1.1 conviene revisar las condiciones del modelo base.
+- La perplejidad post-KD (22.01) sigue siendo muy superior a la del modelo profesor (8.73), lo que indica una degradación sustancial de la calidad del lenguaje.
+- El modelo solo está entrenado y evaluado en inglés; no hay evidencia de capacidades multilingües.
+- La carga requiere la librería `neuralops`, no compatible de forma estándar con `transformers`, lo que limita su integración en pipelines convencionales.
+- El artefacto contiene solo pesos de atención y layernorms quirúrgicos; es necesario el modelo base TinyLlama_v1.1 para reconstruir el modelo completo.
+- No hay datos publicados sobre sesgos, tasas de alucinación, longitud de contexto efectiva tras la cirugía ni comportamiento en tareas de razonamiento o código.
+- El autor declara los resultados como no verificados (`verified: false` en el model-index).
+- La licencia MIT permite uso comercial, pero el modelo base TinyLlama_v1.1 tiene su propia licencia (Apache 2.0) que debe respetarse.
+- No se documentan opciones de cuantización ni compatibilidad con motores de inferencia de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/tinyllama-1.1b-block-transformer-hiba-wikitext2
-- Modelo base: https://huggingface.co/TinyLlama/TinyLlama_v1.1
+- Hugging Face: https://huggingface.co/tahamajs/tinyllama-1.1b-block-transformer-hiba-wikitext2
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/adaptive/block_transformer_hiba.py
+- Implementación BlockTransformerHIBA: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/adaptive/block_transformer_hiba.py
 - Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Modelo base: https://huggingface.co/TinyLlama/TinyLlama_v1.1
+- Política de uso de IA del autor: https://tahamajlesi.me/ai-policy/
 - Dataset de evaluación: https://huggingface.co/datasets/Salesforce/wikitext

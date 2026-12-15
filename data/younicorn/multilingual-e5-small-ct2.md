@@ -2,85 +2,94 @@
 
 ## Resumen
 
-multilingual-e5-small-CT2 es una conversión al formato CTranslate2 del modelo de embeddings multilingüe intfloat/multilingual-e5-small, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue optimizado: el autor ha empaquetado los pesos del modelo original en dos carpetas (`float16/` e `int8_float16/`) que permiten elegir el tipo de cómputo en el momento de la carga, en lugar de fijarlo durante la conversión.
+multilingual-e5-small-CT2 es una conversion a CTranslate2 del modelo de embeddings multilingue intfloat/multilingual-e5-small, publicada por el usuario Younicorn. Se trata de un modelo de representacion de frases y pasajes orientado a recuperacion de informacion (retrieval) y busqueda semantica, no de un modelo generativo. La conversion ofrece dos carpetas con precisiones distintas (`float16` e `int8_float16`) que permiten elegir el tipo de computo en el momento de la carga.
 
-El modelo subyacente, multilingual-e5-small, es un encoder de la familia E5 (EmbEddings from bidirEctional Encoder rEpresentations) de Microsoft, diseñado para generar embeddings de frases y pasajes en más de 90 idiomas. La conversión a CTranslate2 está pensada para servir inferencia de embeddings con mayor eficiencia en CPU y GPU, especialmente en pipelines de recuperación (RAG), búsqueda semántica y clasificación.
+La relevancia de esta publicacion radica en que CTranslate2 permite ejecutar el modelo con alto rendimiento en GPU y CPU, reduciendo el peso del repositorio a 0,4 GB y ofreciendo velocidades de miles de consultas por segundo en una GPU de consumo. El modelo base es pequeno (familia E5 small) y esta pensado para indexar y consultar grandes volumenes de texto en pipelines de RAG o busqueda vectorial.
 
-La relevancia de esta ficha es doble: por un lado, documenta un artefacto de despliegue listo para producción con licencia MIT; por otro, sirve de referencia para entender cómo se traduce un modelo de embeddings de Hugging Face Transformers a CTranslate2 y qué implicaciones tiene en cuanto a cuantización, hardware y latencia. El repositorio ocupa 0,4 GB y no registra descargas ni likes en el momento de la consulta.
+La ficha se apoya en los datos disponibles en la model card y en la informacion de Hugging Face; cualquier dato no publicado se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (familia E5, base intfloat/multilingual-e5-small) |
-| Parametros totales | no disponible (el modelo base E5-small tiene ~118 M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Transformer (encoder) para embeddings de texto, base intfloat/multilingual-e5-small |
+| Parametros totales | no disponible (familia "small" del modelo base; cifra exacta no publicada en la informacion disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo E5 original admite secuencias de hasta 512 tokens, dato no confirmado aqui) |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (este ultimo para CPU Intel) |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base es multilingue, pero el repo no enumera idiomas) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (int16 para CPU Intel) |
+| Idiomas soportados | no disponible en la ficha (el modelo base es multilingue) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
+| Formato de pesos | CTranslate2 (carpetas `float16/` y `int8_float16/`) |
+| Tamano del repositorio | 0,4 GB |
+| Tamano por carpeta | `float16/`: 264 MB; `int8_float16/`: 148 MB |
+| Libreria | ctranslate2 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base intfloat/multilingual-e5-small, un encoder Transformer bidireccional de tipo BERT-like entrenado con objetivos de representación de embeddings. La familia E5 se entrena con pares de texto débilmente supervisados y ajuste con datos supervisados de recuperación, y produce embeddings normalizados que se comparan por similitud coseno. No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (en modelos de embeddings no es habitual).
+El modelo es una conversion de intfloat/multilingual-e5-small a CTranslate2. El modelo base pertenece a la familia E5 (EmbEddings from bidirectional Encoder rEpresentations), basada en un transformer encoder bidireccional entrenado para producir embeddings de frases y pasajes utiles en tareas de recuperacion. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-La aportación de este repositorio no es el entrenamiento, sino la conversión a CTranslate2. El autor indica que almacena dos modelos (`float16/` de 264 MB e `int8_float16/` de 148 MB) y que el tipo de cómputo se elige al cargar, de modo que un mismo artefacto sirve para varios tipos de cuantización. Esta estrategia reduce el número de artefactos a mantener y permite adaptar precisión y memoria al hardware disponible sin reconvertir el modelo. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+La innovacion de esta publicacion es operativa: se almacenan dos modelos con precisiones distintas y el tipo de computo se elige al cargar. La carpeta `float16/` puede cargarse como float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 o int16 (este ultimo para CPU Intel); la carpeta `int8_float16/` ocupa la mitad de espacio y se carga con los tipos int8. Las mediciones publicadas se realizaron en una NVIDIA RTX 4070 Ti de 12 GB con CTranslate2 y CUDA.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes para búsqueda semántica y recuperación de información.
-- Soporte multilingüe heredado del modelo base (el repo no detalla la lista de idiomas).
-- Codificación bidireccional apta para similitud coseno entre consultas y documentos.
-- Compatible con pipelines de recuperación aumentada por generación (RAG) como recuperador denso.
-- No es un modelo generativo: no produce texto, razonamiento, código ni matemáticas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No incluye visión, audio ni modo de razonamiento (thinking).
+- Generacion de embeddings de texto para recuperacion y busqueda semantica (no es un modelo generativo).
+- Recuperacion de informacion (retrieval) evaluada en los conjuntos bitext-fr-en y squad-en.
+- Ejecucion en GPU CUDA y en CPU.
+- Seleccion del tipo de computo en tiempo de carga entre float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16.
+- Soporte multilingue heredado del modelo base intfloat/multilingual-e5-small (los idiomas concretos no estan listados en la informacion disponible).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación interna: se indexan los fragmentos con embeddings del modelo y se recuperan los más similares a la consulta del usuario por similitud coseno; la conversión a CTranslate2 permite servir la búsqueda en CPU con latencia baja.
-- Recuperador denso en pipelines RAG: el modelo actúa como primer paso de recuperación antes de un LLM generativo, seleccionando los pasajes relevantes de una base vectorial.
-- Deduplicación y agrupamiento de textos: se calculan embeddings de registros y se agrupan por proximidad para detectar duplicados o temas recurrentes en grandes volúmenes de datos.
-- Clasificación de tickets de soporte: los embeddings se usan como características de entrada a un clasificador ligero (regresión logística, SVM) para enrutar incidencias por categoría.
-- Moderación y filtrado de contenido: comparación de mensajes contra un conjunto de referencia de embeddings para detectar similitud con patrones conocidos.
-- Búsqueda multilingüe entre idiomas: al compartir espacio de embeddings, una consulta en un idioma puede recuperar documentos en otro, útil en bases de conocimiento internacionales.
-- Despliegue en entornos con recursos limitados: la variante `int8_float16/` (148 MB) permite ejecutar el modelo en servidores modestos o en el borde sin GPU dedicada.
+- Busqueda semantica en corpus multilingues: el modelo genera embeddings de consultas y documentos para recuperar los pasajes mas relevantes mediante similitud vectorial; su naturaleza multilingue permite consultar en un idioma y recuperar contenido en otro.
+- Pipelines de RAG (generacion aumentada por recuperacion): se usa como componente de recuperacion para indexar una base documental y devolver los fragmentos mas pertinentes antes de pasarlos a un modelo generativo.
+- Indexacion a gran escala con requisitos de memoria ajustados: la carpeta `int8_float16/` ocupa 148 MB y reduce el consumo de memoria, adecuada para desplegar en servidores con recursos limitados o en CPU.
+- Servicio de busqueda de baja latencia: con 5879,9 consultas por segundo en `float16` y 6845,5 en `int8_float16` sobre una RTX 4070 Ti, es apto para atender volumenes altos de consultas en tiempo real.
+- Deduplicacion y agrupacion de textos: los embeddings permiten calcular similitud entre documentos para detectar duplicados o agrupar contenidos similares en procesos de limpieza de datos.
+- Clasificacion y filtrado por similitud: comparar la representacion de un texto con representaciones de referencia para etiquetar o filtrar contenido en tareas de moderacion o enrutamiento.
+- Recuperacion en entornos sin GPU: al poder ejecutarse en CPU con tipos int8 o int16, es viable en estaciones de trabajo o servidores sin acelerador grafico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos publicados en la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA:
+
+| Carpeta | Tamano | Calidad (retrieval bitext-fr-en, ndcg10) | Calidad (retrieval squad-en, ndcg10) | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|---|
+| `float16/` | 264 MB | 97,29 % | 87,20 % | 5879,9 consultas/s | 557 MB |
+| `int8_float16/` | 148 MB | 97,15 % | 87,34 % | 6845,5 consultas/s | 377 MB |
+
+La memoria indicada corresponde a la carga ligera del proceso; lotes mayores consumen mas memoria. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto `float16/` ocupa 264 MB en disco y el `int8_float16/` 148 MB; la memoria en ejecución es del mismo orden, por lo que cabe en cualquier GPU consumer con más de 1 GB de VRAM.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier tarjeta moderna (RTX 3060 o superior, A100, H100) es sobredimensionada para este modelo.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre.
-- Opciones de despliegue: CTranslate2 (librería nativa), con integración en servidores de inferencia compatibles con CTranslate2; también puede usarse a través de wrappers de Python sobre CTranslate2.
-- Latencia y throughput: no disponibles en la información proporcionada. La variante int8 reduce el uso de memoria y suele aumentar el throughput en CPU, pero no se aportan cifras.
+- Memoria en inferencia: 557 MB para `float16/` y 377 MB para `int8_float16/` en carga ligera, segun las mediciones del autor.
+- GPU recomendada en las mediciones: NVIDIA RTX 4070 Ti (12 GB) con CUDA.
+- Cabe en GPU de consumo: si, con un consumo de memoria inferior a 600 MB en carga ligera, por lo que es viable en tarjetas de gama media y baja con CUDA.
+- Ejecucion en CPU: soportada; `float16/` admite el tipo int16 para CPU Intel y `int8_float16/` los tipos int8.
+- Opciones de despliegue: CTranslate2 (libreria declarada); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Rendimiento: 5879,9 consultas/s en `float16` y 6845,5 consultas/s en `int8_float16` en GPU; la latencia no se publica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| multilingual-e5-small-CT2 (este) | no disponible | no disponible | MIT | CTranslate2 | Conversión del E5-small, dos variantes de precisión |
-| intfloat/multilingual-e5-small | no disponible | no disponible | MIT | safetensors (Transformers) | Modelo original, sin optimizar para CTranslate2 |
-| intfloat/multilingual-e5-base | no disponible | no disponible | MIT | safetensors (Transformers) | Versión mayor del mismo family, más coste de inferencia |
-| BAAI/bge-m3 | no disponible | no disponible | MIT | safetensors (Transformers) | Modelo multilingüe de embeddings con soporte denso y disperso; no disponible en CTranslate2 en la informacion consultada |
+| multilingual-e5-small-CT2 | no disponible | no disponible | ndcg10 97,29 % (bitext-fr-en) y 87,20 % (squad-en) en float16 | MIT | Hugging Face, formato CTranslate2 |
+| intfloat/multilingual-e5-small (modelo base) | no disponible | no disponible | no disponible en la informacion proporcionada | MIT (segun el modelo base referenciado) | Hugging Face |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion proporcionada solo permite comparar la conversion con su modelo base; no se dispone de datos de otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no documenta sesgos conocidos; al heredar el modelo base, puede reproducir sesgos presentes en los datos de entrenamiento de E5.
-- Riesgo de alucinación no aplica en sentido generativo, pero los embeddings pueden producir similitudes engañosas en textos ambiguos o muy cortos.
-- No se especifican los idiomas soportados ni la longitud máxima de contexto en la información proporcionada; conviene verificar ambos contra el modelo base antes de usarlo en producción.
-- Licencia MIT: permite uso comercial, pero el usuario debe conservar el aviso de copyright y la licencia original.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria documentada.
-- Es un artefacto de conversión, no un modelo entrenado por el autor; la calidad depende enteramente del modelo base intfloat/multilingual-e5-small.
-- No se aportan métricas de latencia ni de rendimiento en recuperación, por lo que la evaluación debe hacerse en el entorno objetivo.
+- No es un modelo generativo: solo produce embeddings, por lo que no puede usarse para generar texto, responder preguntas de forma directa ni mantener conversaciones.
+- La longitud maxima de contexto no esta documentada en la informacion disponible, lo que impide garantizar el tratamiento de textos largos.
+- Los idiomas concretos soportados no estan listados; la condicion multilingue se hereda del modelo base y no se detalla.
+- No se publican datos sobre sesgos, riesgo de alucinacion ni comportamiento en dominios especificos.
+- El rendimiento publicado se midio en una unica GPU (RTX 4070 Ti) y con cargas ligeras; en lotes mayores la memoria y la latencia variaran.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base intfloat/multilingual-e5-small antes de desplegar en produccion.
+- El repositorio tiene un uso muy bajo (35 descargas, 0 likes) y fue creado y actualizado en diciembre de 2026, por lo que carece de validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/multilingual-e5-small-CT2
+- Hugging Face: https://huggingface.co/Younicorn/multilingual-e5-small-CT2
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Documentación de CTranslate2: no disponible en la información proporcionada

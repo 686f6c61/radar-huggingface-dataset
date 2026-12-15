@@ -2,111 +2,112 @@
 
 ## Resumen
 
-LeanQwen-35B-A3B es un ajuste fino de Qwen4-35B-A3B desarrollado por Headroom (headroomlabs) orientado especificamente a tareas de agente de programacion. El objetivo del modelo es resolver tareas de codificacion agentica con menos turnos de interaccion y menos tokens de razonamiento que el modelo base, reduciendo asi el coste y la latencia en pipelines de agentes. El entrenamiento se realizo con un LoRA de rango 16 sobre las proyecciones de atencion, atencion lineal y expertos compartidos, fusionado en fp32 con los pesos base antes de la cuantizacion.
+LeanQwen-35B-A3B es un ajuste fino (fine-tune) del modelo Qwen4-35B-A3B de Qwen, desarrollado por Headroom (headroomlabs) para resolver tareas de agente de programación (coding-agent) con menos turnos y menos razonamiento. El ajuste se realizó mediante un LoRA de rango 16 aplicado sobre las proyecciones de atención, atención lineal y expertos compartidos, que posteriormente se fusionó en los pesos base en fp32 antes de la cuantización. Los expertos enrutados, el router, los embeddings y la cabeza de salida (LM head) permanecen sin cambios respecto al modelo base.
 
-El repositorio publicado contiene unicamente cuantizaciones GGUF para llama.cpp y runtimes compatibles, y es solo texto: la torre de vision del modelo base no esta incluida. El modelo base es un MoE de Qwen con 56.376.690.560 parametros totales (la nomenclatura comercial habla de 35B-A3B, es decir, 35B totales con 3B activos, aunque el dato real de safetensors es de 56,4B totales). Los expertos enrutados, el router, los embeddings y la LM head permanecen sin cambios respecto al base.
+El repositorio contiene únicamente cuantizaciones GGUF para llama.cpp y runtimes compatibles, en formato solo texto: la torre de visión del modelo base no está incluida. Se ofrecen tres cuantizaciones: Q4_K_M (36,1 GB), Q8_0 en dos partes (60,0 GB) e IQ4_NL con matriz de importancia (35,8 GB). El modelo está publicado bajo licencia Apache-2.0, la misma que el modelo base.
 
-La relevancia actual del modelo radica en su propuesta de eficiencia: segun las mediciones del autor, reduce un 48% los tokens de razonamiento, un 41% los tokens totales generados y un 35% el coste por tarea resuelta frente al Qwen4 base, manteniendo una tasa de resolucion dentro del ruido estadistico. Es una opcion a considerar para despliegues de agentes de codigo en local con llama.cpp u Ollama.
+Su relevancia radica en que, según las mediciones del autor sobre 80 tareas de corrección de errores con el agente OpenCode, el ajuste reduce el coste por tarea un 33 % y el coste por tarea resuelta un 35 %, con una tasa de resolución estadísticamente equivalente (76,3 % frente a 73,6 %), lo que lo convierte en una alternativa más económica para pipelines de agentes de programación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal (hibrida), derivada de Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | no disponible (nomenclatura comercial: 3B activos) |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en llama.cpp; contexto nativo del base no disponible) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, IQ4_NL (imatrix) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con atención lineal (derivada de Qwen4-35B-A3B); no se detalla la arquitectura completa en la información disponible |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | No disponible (el nombre indica 35B-A3B, pero no se confirma en la información proporcionada) |
+| Longitud de contexto | No disponible en la model card; los ejemplos de uso emplean `-c 32768` |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, IQ4_NL (con imatrix) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors solo en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp); Q8_0 dividido en dos partes con `llama-gguf-split` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, una arquitectura Mixture of Experts que combina proyecciones de atencion clasica con proyecciones de atencion lineal (tensores `ssm_*`), expertos compartidos (`*_shexp`), tensores de hiperconexion (`hc_*`) y proyecciones de embedding por capa. El ajuste fino consistio en un LoRA de rango 16 aplicado sobre las proyecciones de atencion, atencion lineal y expertos compartidos, entrenado sobre ejecuciones de agente ya resueltas generadas por profesores Qwen4 y DeepSeek V4. El LoRA se fusiono en fp32 con los pesos base antes de cuantizar; los expertos enrutados, el router, los embeddings y la LM head no se modificaron.
+El modelo parte de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) con componentes de atención lineal (tensores `ssm_*`), expertos compartidos (`*_shexp`) y tensores de hiperconexión (`hc_*`). El ajuste fino se realizó con un LoRA de rango 16 sobre las proyecciones de atención, atención lineal y expertos compartidos, entrenado con ejecuciones de agente resueltas generadas por profesores Qwen4 y DeepSeek V4. El LoRA se fusionó en los pesos base en fp32 antes de la cuantización; los expertos enrutados, el router, los embeddings y la LM head no se modificaron.
 
-La cuantizacion IQ4_NL utiliza una importance matrix calculada sobre aproximadamente 430K tokens: texto general (conjunto publico de calibracion mas WikiText-2 train) y 150 conversaciones de agente de codigo renderizadas con la plantilla de chat de Qwen4. El 99,95% de las ranuras de expertos enrutados recibieron datos de calibracion. En esta cuantizacion, los expertos enrutados se mantienen en IQ4_NL ponderado por la imatrix, mientras que las proyecciones de atencion, atencion lineal, expertos compartidos, hiperconexion, embeddings de token y cabeza de salida se mantienen en Q8_0; el router MoE y las normas quedan en F32. No se documenta el uso de RLHF o DPO en la informacion disponible.
+La cuantización IQ4_NL se generó con una matriz de importancia (imatrix) calculada sobre la cuantización Q8_0 con aproximadamente 430 000 tokens: texto general (un conjunto público de calibración más WikiText-2 train) y 150 conversaciones de agente de programación renderizadas con la plantilla de chat de Qwen4. El 99,95 % de las ranuras de expertos enrutados recibió datos de calibración. En esta cuantización, los expertos enrutados se mantienen en IQ4_NL ponderado por la imatrix, mientras que las proyecciones de atención y atención lineal, el experto compartido, los tensores de hiperconexión, las proyecciones de embedding por capa, el embedding de tokens y la cabeza de salida se conservan en Q8_0; el router MoE y las normas permanecen en F32. Las estadísticas de activación se publican como `LeanQwen-35B-A3B.imatrix.gguf`, aunque el texto de calibración no se publica.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think), compatible con `--reasoning-format deepseek` en llama.cpp.
-- Resolucion de tareas de agente de programacion: correccion de bugs, edicion multi-archivo y ejecucion de herramientas en entornos como OpenCode.
-- Soporte de tool calling y function calling a traves de la plantilla de chat de Qwen4 incluida en el GGUF.
-- Razonamiento multi-paso y uso de agentes con menos turnos de interaccion que el modelo base.
-- Generacion de codigo en multiples lenguajes (heredada del modelo base; no se detalla la lista).
-- Capacidades multilingues: no disponible (los idiomas no estan documentados).
-- Vision: no disponible en estos GGUF; la torre de vision del base no se incluye.
+- Generación de texto conversacional con plantilla de chat de Qwen4 incluida en el GGUF.
+- Razonamiento con modo de pensamiento (etiquetas think), compatible con `--reasoning-format deepseek` en llama.cpp.
+- Resolución de tareas de agente de programación: corrección de errores, edición de código y uso de herramientas en bucles multi-turno.
+- Soporte de tool calling y function calling a través de la plantilla Jinja (`--jinja`) y endpoints compatibles con OpenAI.
+- Ejecución de agentes con menos turnos y menos tokens de razonamiento que el modelo base (reducción del 21 % en llamadas al modelo y del 48 % en tokens de pensamiento según las mediciones del autor).
+- Capacidades multilingües: no disponibles (no se especifican idiomas soportados).
+- Sin capacidades de visión ni audio: los archivos son solo texto y no incluyen la torre de visión del modelo base.
 
 ## Casos de uso
 
-- Correccion automatica de bugs en produccion: el modelo esta entrenado sobre ejecuciones de agente resueltas y reduce un 21% las llamadas al modelo y un 48% los tokens de razonamiento, lo que lo hace adecuado para pipelines de CI que lanzan agentes sobre issues etiquetados como bug.
-- Agente de codigo en local con Ollama o LM Studio: el GGUF Q4_K_M (36,1 GB) permite desplegar un agente de programacion en una estacion de trabajo con GPU de 48 GB o con descarga parcial a CPU, sin depender de APIs externas.
-- Asistente de refactorizacion multi-archivo: con 32K de contexto y soporte de tool calling, puede leer varios ficheros, aplicar parches y verificar el resultado dentro del mismo bucle de agente.
-- Automatizacion de revision de codigo: integrado en un servidor compatible con OpenAI (`llama-server`), puede conectarse a herramientas de revision que invocan el endpoint `/v1` y procesar diffs con contexto de repositorio.
-- Reduccion de coste en agentes hosted: segun el autor, el coste por tarea resuelta baja un 35% frente al base; es util para equipos que sirven agentes de codigo a traves de vLLM con el adaptador sin fusionar.
-- Generacion de tests y parches en entornos de integracion continua: la menor latencia (26% menos tiempo medio por tarea, 39% menos en p90) encaja en pipelines con timeouts ajustados.
-- Prototipado de agentes de codigo en investigacion: al ser Apache-2.0 y estar disponible en GGUF, permite experimentar con cuantizaciones de 4 bits y comparar perplejidad y calidad frente al base.
+- Agentes de programación autónomos en CI/CD: el modelo puede integrarse en pipelines que corrigen errores o aplican cambios de código mediante tool calling, con un coste por tarea resuelta un 35 % inferior al del modelo base según las mediciones del autor.
+- Asistentes de revisión de código en producción: gracias a la reducción del 41 % en tokens generados totales y del 43 % en tokens de entrada, resulta adecuado para revisiones frecuentes donde el coste por invocación es crítico.
+- Automatización de corrección de bugs con OpenCode u otros agentes compatibles: el ajuste se entrenó específicamente con ejecuciones de agente resueltas, por lo que encaja en flujos de trabajo que invocan herramientas y editan archivos.
+- Despliegue local en estaciones de trabajo con GPU de consumo: la cuantización Q4_K_M (36,1 GB) o IQ4_NL (35,8 GB) permite ejecutar el modelo con llama.cpp u Ollama sin depender de APIs externas.
+- Servidores de inferencia compatibles con OpenAI: llama-server expone un endpoint `/v1` que permite sustituir llamadas a la API de Qwen4 en aplicaciones existentes sin cambiar el código cliente.
+- Entornos con requisitos de soberanía de datos: al ser Apache-2.0 y ejecutarse en local, el modelo es apto para organizaciones que no pueden enviar código a servicios en la nube.
+- Evaluación comparativa de cuantizaciones: el repositorio publica métricas de perplejidad y divergencia KL frente a Q8_0, lo que facilita elegir entre Q4_K_M e IQ4_NL según el presupuesto de memoria y la precisión requerida.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre 80 tareas de correccion de bugs retenidas, con el agente OpenCode y un intento por tarea. Los datos provienen del base en bf16 con el LoRA sin fusionar servido con vLLM, no de los GGUF.
+Resultados del autor sobre 80 tareas de corrección de errores con el agente OpenCode, un intento por tarea, medidos con el modelo base en bf16 y el LoRA sin fusionar servido con vLLM (no con los archivos GGUF de este repositorio):
 
-| Metrica (media por tarea) | Qwen4-35B-A3B | LeanQwen-35B-A3B | Cambio |
+| Métrica (media por tarea) | Qwen4-35B-A3B | LeanQwen-35B-A3B | Cambio |
 |---|---|---|---|
-| Tareas resueltas | 73,6% | 76,3% | dentro del ruido (IC 95% ratio 0,96-1,13x) |
-| Llamadas al modelo | 41,5 | 33,0 | -21% |
-| Tokens de razonamiento | 25,0K | 12,9K | -48% |
-| Tokens de salida visibles | 8,8K | 7,0K | -20% |
-| Tokens generados totales | 33,8K | 19,9K | -41% |
-| Tokens de entrada | 3,0M | 1,7M | -43% |
-| Coste por tarea | 0,0266 $ | 0,0179 $ | -33% |
-| Coste por tarea resuelta | 0,0361 $ | 0,0235 $ | -35% (IC 95% -25% a -43%) |
-| Tiempo por tarea (media) | 10,7 min | 7,9 min | -26% |
-| Tiempo por tarea (p90) | 25,7 min | 15,7 min | -39% |
+| Tareas resueltas | 73,6 % | 76,3 % | dentro del ruido (IC 95 % de la ratio: 0,96–1,13x) |
+| Llamadas al modelo | 41,5 | 33,0 | −21 % |
+| Tokens de pensamiento | 25,0K | 12,9K | −48 % |
+| Tokens de salida visibles | 8,8K | 7,0K | −20 % |
+| Tokens generados totales | 33,8K | 19,9K | −41 % |
+| Tokens de entrada | 3,0M | 1,7M | −43 % |
+| Coste por tarea | 0,0266 $ | 0,0179 $ | −33 % |
+| Coste por tarea resuelta | 0,0361 $ | 0,0235 $ | −35 % (IC 95 %: −25 % a −43 %) |
+| Tiempo por tarea (media) | 10,7 min | 7,9 min | −26 % |
+| Tiempo por tarea (p90) | 25,7 min | 15,7 min | −39 % |
 
-Calidad de cuantizacion (perplejidad con llama.cpp, contexto 512, ~25K tokens retenidos por conjunto; KLD y coincidencia de token superior frente a Q8_0):
+Costes calculados con precios alojados de Qwen4: 0,06 $/M de entrada, 0,003 $/M de entrada en caché y 0,36 $/M de salida. La latencia se midió en 50 de las tareas, en los mismos servidores y con el ajuste bajo una carga aproximadamente 2x mayor.
 
-| Cuantizacion | Tamano | PPL WikiText-2 test | PPL tareas de agente retenidas | Mismo token superior vs Q8_0 (wiki / agente) | KLD percentil 99 (wiki / agente) |
+Métricas de cuantización con `llama-perplexity` (contexto 512) sobre unos 25 000 tokens retenidos por conjunto:
+
+| Cuantización | Tamaño | PPL WikiText-2 test | PPL tareas de agente retenidas | Mismo token top vs Q8_0 (wiki / agente) | KLD percentil 99 (wiki / agente) |
 |---|---|---|---|---|---|
 | Q8_0 | 60,0 GB | 6,543 | 3,066 | — | — |
-| Q4_K_M | 36,1 GB | 6,695 (+2,3%) | 3,159 (+3,0%) | 85,8% / 90,9% | 1,19 / 0,76 |
-| IQ4_NL (imatrix) | 35,8 GB | 6,614 (+1,1%) | 3,079 (+0,4%) | 90,1% / 94,7% | 0,57 / 0,30 |
+| Q4_K_M | 36,1 GB | 6,695 (+2,3 %) | 3,159 (+3,0 %) | 85,8 % / 90,9 % | 1,19 / 0,76 |
+| IQ4_NL (imatrix) | 35,8 GB | 6,614 (+1,1 %) | 3,079 (+0,4 %) | 90,1 % / 94,7 % | 0,57 / 0,30 |
+
+El autor advierte de que el conjunto de agente procede de tareas retenidas de la calibración pero se parece a las conversaciones de calibración, por lo que parte de la ventaja de IQ4_NL en ese conjunto puede deberse al dominio de calibración.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ocupa 36,1 GB y IQ4_NL 35,8 GB; Q8_0 ocupa 60,0 GB. Hay que anadir el espacio de cache KV para el contexto configurado (32K recomendado).
-- GPU recomendadas: A100 80 GB o H100 para Q8_0 con contexto completo; A100 40 GB, L40S 48 GB o RTX 6000 Ada para las cuantizaciones de 4 bits.
-- GPU de consumo: Q4_K_M e IQ4_NL no caben en GPUs de 24 GB (RTX 4090, 3090) sin descarga parcial a CPU mediante `--n-gpu-layers`; con 32 GB (RTX 5090) el margen es muy ajustado y el contexto se vera limitado.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama (via Modelfile), LM Studio, y cualquier runtime compatible con GGUF. Para el adaptador sin fusionar, vLLM con el base bf16.
-- Latencia y throughput: no se publican tokens por segundo de los GGUF. El autor reporta tiempos por tarea del modelo servido en vLLM (7,9 min de media, 15,7 min en p90) bajo una carga aproximadamente 2x superior a la del base.
+- VRAM estimada para inferencia: aproximadamente 36 GB para Q4_K_M (36,1 GB) e IQ4_NL (35,8 GB), y 60 GB para Q8_0 (60,0 GB), más el margen para el contexto KV.
+- GPU recomendadas: A100 40/80 GB, H100, GPU con 48 GB o más para Q8_0; para Q4_K_M e IQ4_NL se requiere una GPU de 40 GB o superior o bien configuraciones con descarga parcial a CPU.
+- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090, RTX 3090) sin descarga de capas a CPU o memoria del sistema; el autor recomienda packs Basalt (NVFP4 y MXFP8) para GPUs Blackwell (RTX 50, RTX PRO Blackwell, DGX Spark), que decodifican más rápido.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama, LM Studio y runtimes compatibles con GGUF. El autor indica que en Blackwell es preferible el repositorio Basalt.
+- Latencia y throughput: no se publican cifras de tokens por segundo para los GGUF; el autor solo indica que hizo una prueba básica (smoke test) de Q4_K_M con llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LeanQwen-35B-A3B | 56,4B totales (MoE) | 32K recomendado | Agente de codigo eficiente | Apache-2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (base) | 56,4B totales (MoE) | no disponible | Modelo generalista multimodal | Apache-2.0 | Pesos completos y GGUF de terceros |
-| DeepSeek V4 (profesor) | no disponible | no disponible | Modelo generalista usado como profesor | no disponible | no disponible |
-
-La comparacion cuantitativa disponible se limita al base Qwen4: LeanQwen resuelve un 76,3% frente a un 73,6% (dentro del ruido) con un 41% menos de tokens generados y un 35% menos de coste por tarea resuelta. No hay datos publicados frente a otros modelos de la misma categoria en la informacion disponible.
+| LeanQwen-35B-A3B (este) | 56,38B totales (metadatos Hub); nombre indica 35B-A3B | No disponible (ejemplos con 32768) | Apache-2.0 | GGUF en Hugging Face; packs Basalt aparte | Ajuste para agentes de programación; 76,3 % de tareas resueltas, 0,0235 $ por tarea resuelta |
+| Qwen4-35B-A3B (base) | No disponible en la información proporcionada | No disponible | Apache-2.0 | Hugging Face | Modelo base; 73,6 % de tareas resueltas, 0,0361 $ por tarea resuelta; incluye torre de visión |
+| DeepSeek V4 | No disponible | No disponible | No disponible | No disponible | Usado como profesor para generar ejecuciones de agente; sin datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los resultados del benchmark provienen de un unico repositorio de codigo, con un solo intento por tarea; la diferencia en tasa de resolucion esta dentro del ruido estadistico.
-- Los GGUF no se reevaluaron en el benchmark; solo se hizo una prueba de humo de Q4_K_M con llama.cpp.
-- El modelo es solo texto: no admite entrada de imagen ni video.
-- El ajuste fino esta orientado a codificacion agentica; el comportamiento en otras tareas no se ha medido y puede degradarse respecto al base.
-- Parte de la ventaja de IQ4_NL en el conjunto de agente puede deberse a que ese conjunto se parece a las conversaciones de calibracion; el texto de calibracion no se publica.
-- El contexto recomendado en los comandos de ejemplo es de 32K; no se documenta el contexto nativo maximo del base.
-- Riesgo de alucinacion y sesgos: no documentados por el autor; al ser un fine-tune sobre Qwen4, hereda los sesgos del base, no disponibles en esta ficha.
-- Licencia Apache-2.0, igual que el base, lo que permite uso comercial sin restricciones adicionales documentadas; conviene verificar los terminos del modelo base Qwen4 por si existieran condiciones adicionales no reflejadas aqui.
-- El repositorio pesa 132,3 GB; la descarga de Q8_0 requiere bajar la carpeta completa de dos partes y cargar la primera con `-00001-of-00002`.
+- Las tareas del benchmark proceden de un único código base y con un intento por tarea; la diferencia en tasa de resolución está dentro del ruido estadístico.
+- Las cuantizaciones GGUF no se reevaluaron en el benchmark; solo se hizo una prueba básica de Q4_K_M con llama.cpp.
+- Los archivos son solo texto: no hay entrada de imagen ni vídeo, a diferencia del modelo base.
+- El ajuste está orientado a programación agéntica; el comportamiento en otras tareas no se ha medido.
+- Parte de la ventaja de IQ4_NL en el conjunto de agente puede deberse a la similitud con el dominio de calibración.
+- El texto de calibración de la imatrix no se publica, lo que limita la reproducibilidad de la cuantización.
+- La cuantización Q8_0 está dividida en dos partes y debe descargarse la carpeta completa, apuntando llama.cpp a la primera parte.
+- La plantilla de chat se lee del GGUF; en versiones de Ollama que no la apliquen hay que añadir manualmente la plantilla de Qwen4.
+- No se especifican sesgos conocidos ni idiomas soportados en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/headroomlabs/LeanQwen-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Matriz de importancia publicada: https://huggingface.co/headroomlabs/LeanQwen-35B-A3B-GGUF/blob/main/LeanQwen-35B-A3B.imatrix.gguf
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
+- Packs Basalt (NVFP4 y MXFP8): https://huggingface.co/headroomlabs/LeanQwen-35B-A3B-Basalt
+- Herramienta Basalt: https://github.com/jesdga95/basalt
+- Estadísticas de activación (imatrix): https://huggingface.co/headroomlabs/LeanQwen-35B-A3B-GGUF/blob/main/LeanQwen-35B-A3B.imatrix.gguf

@@ -5,7 +5,7 @@
   "author": "Dr8g0nZ",
   "url": "https://huggingface.co/Dr8g0nZ/Z-Image-Turbo",
   "created_at": "2026-12-14T20:10:37.000Z",
-  "updated_at": "2026-12-14T20:10:37.000Z",
+  "updated_at": "2026-12-14T22:20:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -16,11 +16,9 @@
   "tags": [
     "diffusers",
     "safetensors",
+    "mirror",
     "text-to-image",
     "en",
-    "arxiv:2511.22699",
-    "arxiv:2511.22677",
-    "arxiv:2511.13649",
     "license:apache-2.0",
     "diffusers:ZImagePipeline",
     "region:us"

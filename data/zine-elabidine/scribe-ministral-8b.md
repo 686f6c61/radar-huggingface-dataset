@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Scribe es un ajuste fino de Ministral 3 8B Instruct (Mistral AI) desarrollado por Zine-Elabidine para la competición White Circle Halo, en la categoría de post-entrenamiento `ft-mistral`. El modelo está especializado en un patrón de uso muy concreto: dado un objetivo y una API desconocida, escribe un único script de Python que invoca las herramientas necesarias y reporta el resultado, en lugar de encadenar llamadas nativas turno a turno. Este enfoque reduce drásticamente el consumo de tokens y los fallos en tareas de tool calling de varios pasos.
+Scribe es un ajuste fino (fine-tuning) de Ministral 3 8B Instruct, publicado por Zine-Elabidine dentro de la competición White Circle Halo (pista de post-entrenamiento `ft-mistral`). Su propuesta es específica: en lugar de encadenar una llamada nativa a herramienta por turno, el modelo escribe un único script de Python que invoca las herramientas necesarias y reporta el resultado, pudiendo leer varias páginas de resultados sin solicitar otra generación al modelo.
 
-Con 8.918.026.240 parámetros y una ventana de contexto de 16k tokens (heredada del modelo base), Scribe transforma el paradigma de agente: el script puede leer varias páginas de resultados sin solicitar una nueva llamada al modelo. Sobre 900 tareas retenidas, resuelve 878 frente a las 531 del base, con solo 3 falsas afirmaciones de éxito (frente a 74) y 3 caídas de script (frente a 144).
+El resultado sobre el conjunto de evaluación es notable: en 900 tareas retenidas, el modelo base resolvió 531 y Scribe 878, reduciendo las afirmaciones falsas de éxito de 74 a 3 y los cuelgues del script de 144 a 3. En el benchmark BFCL la diferencia es mínima (88,3 % frente a 89,3 %), lo que indica que la mejora no viene de un mejor tool calling nativo sino de la estrategia de un solo script.
 
-Es relevante porque demuestra que un ajuste fino pequeño con LoRA y RFT sobre un modelo de 8B puede superar ampliamente a su base en fiabilidad de agentes de código, manteniendo licencia Apache 2.0 y despliegue estándar con vLLM.
+La relevancia práctica está en el coste: el modelo base consumía una media de 11.810 tokens por tarea (con 4 de 600 tareas fuera de su contexto de 16k), mientras que Scribe consume 3.072 tokens por tarea. Es un modelo de nicho para agentes de código y uso de herramientas, no un modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral 3) |
-| Parametros totales | 8.918.026.240 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 16.384 tokens (heredada del base, según la model card) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; compatible con cuantizaciones estándar de vLLM/llama.cpp no verificadas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (familia Mistral 3, tag `mistral3`); detalles de capas y atención no disponibles |
+| Parametros totales | 8B (según el nombre del modelo y el modelo base); recuento no verificado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 16k tokens (heredada del modelo base; el autor menciona tareas que no caben en 16k) |
+| Tipos de cuantizacion | No disponible en la información proporcionada; pesos publicados en safetensors en bf16 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Scribe parte de `mistralai/Ministral-3-8B-Instruct-2512-BF16`, un transformer decoder-only denso de Mistral AI. El ajuste se realizó con la herramienta Halo (`sft.py`) en dos etapas, ambas con semilla 0. La primera etapa consistió en supervised fine-tuning con adaptadores LoRA de bajo rango sobre el config `sft` del dataset de entrenamiento; para las tareas más difíciles, Mistral Large 3 generó 831 de los scripts vía API de Mistral. La segunda etapa fue una ronda de rejection-sampling fine-tuning (RFT) con el config `rft`, entrenando únicamente sobre los scripts del modelo de primera etapa que pasaron el checker de Scribe. Los adaptadores se fusionaron en el modelo base en bf16.
+El modelo parte de `mistralai/Ministral-3-8B-Instruct-2512-BF16`, un transformer denso de 8B parámetros. El ajuste se realizó con el framework Halo (`sft.py`) en dos etapas, ambas con semilla 0:
 
-La innovación no está en la arquitectura sino en el formato de salida aprendido: el modelo genera un único script de Python que orquesta las llamadas a herramientas, lee los resultados de varias páginas y reporta el desenlace, en lugar de emitir una llamada nativa por turno. Este patrón reduce el número de tokens por tarea de 11.810 a 3.072 de media y elimina la mayoría de los fallos por contexto agotado.
+1. **SFT con LoRA** sobre la configuración `sft` del conjunto de datos. Mistral Large 3 generó 831 de los scripts a través de la API de Mistral, para las tareas que el modelo de 8B encontraba más difíciles.
+2. **Rejection-sampling fine-tuning (RFT)** sobre la configuración `rft`: se entrenó con los propios scripts de la primera etapa que pasaban el verificador (checker) de Scribe.
+
+Los adaptadores se fusionaron en el modelo base en bf16. El conjunto de datos de entrenamiento está publicado en `Zine-Elabidine/scribe-training-data`. El método (generador de tareas, verificador y receta en dos etapas) es independiente del modelo, aunque solo se ha probado con Ministral 3 8B.
 
 ## Capacidades
 
-- Generación de código Python para orquestación de APIs y herramientas.
-- Tool calling en formato Mistral, compatible con `--tool-call-parser mistral --enable-auto-tool-choice` de vLLM.
-- Ejecución de tareas multi-paso dentro de un único script, con lectura de resultados paginados sin nuevas llamadas al modelo.
-- Reporte fiable del resultado de la tarea (reduce falsas afirmaciones de éxito de 74 a 3 sobre 900 tareas).
-- Agente de código para APIs desconocidas: descubre endpoints, construye llamadas y valida respuestas.
-- Razonamiento y generación de texto general heredados del base Ministral 3 8B Instruct.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de código Python para invocar APIs y herramientas.
+- Uso de herramientas (tool use) y agentes de código, orientado a un único script por petición en lugar de llamadas nativas encadenadas.
+- Lectura de varias páginas de resultados dentro del mismo script sin nuevas generaciones del modelo.
+- Reporte del resultado de la ejecución (con una tasa de afirmaciones falsas de éxito de 3/900 en evaluación).
+- Razonamiento multi-paso implícito en la escritura del script.
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Automatización de integraciones con APIs desconocidas: el modelo recibe la documentación de un endpoint y escribe un script que realiza la secuencia completa de llamadas, reduciendo la latencia y el coste en tokens frente a agentes turno a turno.
-- Agentes de CI/CD: generar scripts de un solo paso que consulten APIs de despliegue, lean logs paginados y reporten el estado, integrándose en pipelines sin bucles de tool calling.
-- Extracción de datos de servicios paginados: el script generado itera sobre varias páginas de resultados dentro de una sola ejecución, aprovechando que no necesita devolver cada página al modelo.
-- Monitorización y alertas: construir scripts que consulten métricas de varias fuentes y emitan un informe consolidado con verificación del resultado real.
-- Pruebas de integración automatizadas: generar scripts que ejerciten una API y comprueben el efecto de las mutaciones, con reporte fiable de éxito o fallo.
-- Asistentes de operaciones: tareas de administración que requieren varias llamadas encadenadas (crear recurso, verificar estado, ajustar configuración) resueltas en un único script verificable.
+- **Agentes de integración con APIs desconocidas**: dada una petición y la documentación de una API que el modelo no conoce, Scribe escribe un script que llama a las herramientas necesarias y reporta lo ocurrido, evitando el coste de múltiples turnos de tool calling.
+- **Paginación de resultados**: el script puede recorrer varias páginas de una respuesta sin devolver el control al modelo, lo que reduce el consumo de tokens de forma directa (3.072 frente a 11.810 por tarea en la evaluación del autor).
+- **Automatización de tareas administrativas sobre servicios internos**: generación de scripts que aplican cambios y verifican el estado final, con menor tasa de cuelgues (3/900 frente a 144/900 del base).
+- **Pipelines de CI/CD con llamadas a herramientas**: el modelo puede producir scripts de un solo uso para consultar o modificar recursos, integrándose en flujos automatizados donde el coste por tarea importa.
+- **Evaluación de agentes de código**: el modelo y su verificador sirven como banco de pruebas para medir estrategias de uso de herramientas (llamada nativa frente a script único).
+- **Despliegue en servidores con vLLM**: el autor indica servir el modelo con vLLM y el parser de herramientas de Mistral (`--tool-call-parser mistral --enable-auto-tool-choice`), lo que facilita su integración en infraestructura existente de Mistral.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 900 tareas retenidas (test300, semillas 21, 22 y 23):
+Datos publicados por el autor en la model card:
 
-| Metrica | Base Ministral | Scribe |
+| Conjunto | Base Ministral | Scribe |
 |---|---:|---:|
-| Tareas resueltas | 531/900 | 878/900 |
-| Falsas afirmaciones de éxito | 74 | 3 |
-| Caídas de script | 144 | 3 |
-| Tokens medios por tarea (600 tareas, semillas 21-22) | 11.810 | 3.072 |
+| Tareas resueltas (900 tareas retenidas) | 531/900 | 878/900 |
+| Afirmaciones falsas de éxito | 74 | 3 |
+| Cuelgues del script | 144 | 3 |
+| Tareas resueltas (600 tareas, semillas 21 y 22) | 88/600 | 587/600 |
+| Tokens medios por tarea (596 tareas que caben en 16k) | 11.810 | 3.072 |
+| BFCL, puntuación global (simple, multiple, irrelevance) | 88,3 % | 89,3 % |
 
-En el Berkeley Function Calling Leaderboard (BFCL), categorías simple, multiple e irrelevance:
-
-| Modelo | Puntuación global |
-|---|---:|
-| Base Ministral | 88,3 % |
-| Scribe | 89,3 % |
+El autor señala que la diferencia en BFCL es demasiado pequeña para ser significativa. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 18 GB solo para pesos, más overhead de KV cache; se recomienda 24 GB o más para contexto completo de 16k.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para producción; RTX 4090 (24 GB) viable en bf16 con contexto reducido.
-- En consumer GPU: cabe en RTX 4090 y, con cuantización a 8 bits o 4 bits, en GPUs de 12-16 GB (no verificado por el autor).
-- Despliegue: vLLM con `--tool-call-parser mistral --enable-auto-tool-choice` (recomendado por el autor); otras opciones como TGI o llama.cpp no están documentadas para este modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible en la información proporcionada. El repositorio ocupa 17,9 GB en safetensors (bf16), lo que da una referencia del tamaño de pesos, pero el autor advierte que el recuento de parámetros no está verificado.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM con `--tool-call-parser mistral --enable-auto-tool-choice` (indicado por el autor). Otras opciones (llama.cpp, Ollama, TGI) no están documentadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tareas resueltas (900) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Scribe (este) | 8,9B | 16k | 878/900 | Apache 2.0 | Hugging Face |
-| Ministral 3 8B Instruct (base) | 8,9B | 16k | 531/900 | Apache 2.0 | Hugging Face |
-| Mistral Large 3 (usado para generar datos) | no disponible | no disponible | no disponible | no disponible | API Mistral |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Scribe (este modelo) | 8B | 16k | 878/900 tareas; 3.072 tokens/tarea; BFCL 89,3 % | Apache 2.0 | Hugging Face |
+| Ministral 3 8B Instruct (base) | 8B | 16k | 531/900 tareas; 11.810 tokens/tarea; BFCL 88,3 % | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste está especializado en el patrón "un script por tarea"; puede degradar el comportamiento en conversaciones generales o tool calling nativo turno a turno.
-- Solo se ha validado con Ministral 3 8B; el método no garantiza los mismos resultados en otros modelos.
-- Ventana de contexto de 16k: tareas que requieran más contexto deben gestionarse dentro del script generado.
-- Riesgo de alucinación inherente a los modelos generativos; aunque las falsas afirmaciones de éxito se reducen drásticamente, no desaparecen (3 sobre 900).
-- Idiomas soportados no documentados; el entrenamiento se centró en tareas de código y APIs, no en cobertura lingüística.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base conserva sus propios términos; verificar la licencia de Ministral 3 8B Instruct.
-- Sin descargas ni likes en el momento de la ficha; modelo muy reciente y sin validación comunitaria independiente.
-- El enlace al writeup completo del benchmark BFCL está pendiente según la model card.
+- El método solo se ha probado con Ministral 3 8B; el autor afirma que es independiente del modelo, pero no hay evidencia de otros modelos.
+- La ventana de contexto es de 16k tokens; en la evaluación del autor, 4 de 600 tareas quedaron fuera y se contaron como fallos.
+- La evaluación se basa en un verificador propio del autor; los resultados no son directamente comparables con benchmarks estándar.
+- En BFCL la mejora sobre el modelo base no es significativa (88,3 % frente a 89,3 %), por lo que el modelo no aporta ventajas en tool calling nativo.
+- Riesgo de alucinación: la model card reporta 3 afirmaciones falsas de éxito sobre 900 tareas; no hay más datos sobre sesgos.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento tienen sus propias condiciones que deben revisarse.
+- El repositorio tiene 41 descargas y 0 likes en el momento de la consulta; es un modelo de competición con poca validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Zine-Elabidine/scribe-ministral-8b
-- Dataset de entrenamiento: https://huggingface.co/datasets/Zine-Elabidine/scribe-training-data
+- Writeup completo (Space): https://huggingface.co/spaces/Zine-Elabidine/scribe
+- Datos de entrenamiento: https://huggingface.co/datasets/Zine-Elabidine/scribe-training-data
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Competición White Circle Halo: no disponible enlace directo en la información proporcionada
-- Writeup BFCL: pendiente según la model card

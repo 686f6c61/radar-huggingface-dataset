@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Dflash2-INT8 es un modelo borrador (draft model) de decodificación especulativa, cuantizado a INT8 en formato W8A8 con compressed-tensors, publicado por el usuario Lumnus. No es un modelo de lenguaje completo: es el componente que propone tokens candidatos dentro de un esquema de decodificación especulativa DFlash2, y el modelo objetivo (target) verifica cada token antes de aceptarlo. Deriva del borrador BF16 de RadixArk, Qwen4-35B-A3B-Dflash2, mediante una cuantización round-to-nearest sin entrenamiento (data-free), manteniendo la arquitectura y los codebooks BF16 intactos.
+Qwen4-35B-A3B-Dflash2-INT8 es un modelo borrador (draft model) cuantizado a INT8 en formato W8A8 que acompaña a Qwen4-35B-A3B y sus cuantizaciones dentro de un esquema de decodificacion especulativa DFlash2. Lo publica el usuario Lumnus como cuantizacion data-free round-to-nearest del modelo RadixArk/Qwen4-35B-A3B-Dflash2, manteniendo intacta la arquitectura y los codebooks BF16 del original. No es un modelo generativo autonomo: su funcion es proponer tokens que el modelo objetivo verifica, acelerando la inferencia.
 
-El modelo está pensado para acompañar a Qwen/Qwen4-35B-A3B y sus cuantizaciones, en particular la variante W4A8-AutoRound del mismo autor. Su utilidad práctica es reducir el tamaño del borrador un 34 % y liberar espacio de caché KV, con una mejora modesta pero medible en la tasa de aceptación y en la velocidad de decodificación de código. El autor lo recomienda para tarjetas Intel Arc Pro B70 con su kit b70-flash-next, aunque también es utilizable en otras GPU con soporte INT8 (Intel, AMD y NVIDIA Ampere en adelante) siempre que el motor soporte DFlash2.
+El modelo se distribuye en formato compressed-tensors y esta pensado para motores que soporten DFlash2 capturando los estados ocultos del objetivo al estilo SGLang. Con 395.158.784 parametros en pesos completos y un repositorio de 0,5 GB, la version INT8 reduce el tamano de fichero un 34 % respecto al borrador BF16 y libera espacio de cache KV, con mejoras ligeras de aceptacion y velocidad de decodificacion en codigo.
 
-El repositorio es pequeño (0,5 GB) y el recuento real de parámetros en safetensors es de 395.158.784, muy por debajo de los 35B que sugiere el nombre del modelo base: se trata del borrador, no del modelo objetivo. La licencia es Apache 2.0, heredada sin cambios de RadixArk.
+Su relevancia actual radica en que permite desplegar decodificacion especulativa con un borrador cuantizado en GPUs con soporte INT8 (Intel, AMD, NVIDIA Ampere o superior) y en motores compatibles, sin atarse a un unico backend. La licencia es Apache 2.0 y el modelo base pertenece a RadixArk, construido sobre el metodo DFlash, con el modelo objetivo desarrollado por el equipo Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador de decodificación especulativa (DFlash2), derivado de Qwen4-35B-A3B |
-| Parametros totales | 395.158.784 (según safetensors) |
-| Parametros activos | no disponible (el nombre del base sugiere MoE A3B, pero no se confirma para el borrador) |
+| Arquitectura | Transformer (borrador DFlash2 para decodificacion especulativa; arquitectura sin cambios respecto al BF16 original) |
+| Parametros totales | 395.158.784 (pesos completos segun metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 W8A8 (compressed-tensors), solo las 46 capas lineales cuantizadas |
+| Tipos de cuantizacion | INT8 W8A8 (round-to-nearest, data-free), formato compressed-tensors; solo se cuantizaron 46 capas lineales |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificación especulativa basado en el método DFlash2. No se ha entrenado desde cero: es una cuantización round-to-nearest, sin entrenamiento (data-free), del borrador BF16 de RadixArk. Solo se cuantizaron las 46 capas lineales y se añadió un bloque quantization_config al config.json; la arquitectura y los codebooks BF16 permanecen sin cambios. El borrador captura los estados ocultos del modelo objetivo al estilo SGLang, configuración que se conserva en el config.json.
+Se trata de un modelo borrador DFlash2 que acompaña a un modelo objetivo mayor (Qwen4-35B-A3B o cualquiera de sus cuantizaciones) en un esquema de decodificacion especulativa. El borrador propone varios tokens por paso y el objetivo los verifica, de modo que la arquitectura del borrador replica la del DFlash2 original de RadixArk sin modificaciones estructurales; unicamente se han cuantizado las 46 capas lineales a INT8 W8A8 mediante round-to-nearest sin entrenamiento adicional (data-free), y se ha anadido un bloque `quantization_config` a `config.json`. Los codebooks BF16 originales se conservan.
 
-En funcionamiento, el borrador genera propuestas de tokens que el modelo objetivo verifica; por tanto, su calidad se mide por la tasa de aceptación y por los tokens generados por paso, no por métricas de comprensión o razonamiento. El autor reporta que la versión INT8 ofrece mejoras pequeñas sobre el BF16: un 34 % menos de tamaño de fichero, más espacio para caché KV y una aceptación ligeramente superior en código.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo original empleo RLHF o DPO. La innovacion tecnica destacable es la propia cuantizacion INT8 del borrador: reduce el fichero un 34 %, deja mas espacio para cache KV (2.533.834 tokens frente a 2.508.107, un +1,0 %) y mantiene o mejora ligeramente la tasa de aceptacion y la decodificacion en codigo. El borrador captura los estados ocultos del objetivo al estilo SGLang, configurado en `config.json`.
 
 ## Capacidades
 
-- Generación de tokens candidatos para decodificación especulativa DFlash2; no es un modelo de propósito general.
-- Aceleración de la decodificación del modelo objetivo Qwen4-35B-A3B y sus cuantizaciones.
-- Mejora de la tasa de aceptación y de la velocidad de decodificación en cargas de código (5,58 tokens por paso frente a 5,55 del BF16).
-- Compatibilidad con motores que soporten DFlash2 y capturen los estados ocultos del objetivo al estilo SGLang.
-- Soporte de tensor paralelo del borrador alineado con el del objetivo (draft_tensor_parallel_size).
-- No dispone de tool calling, agentes, visión, audio ni modo thinking propios; esas capacidades residen en el modelo objetivo.
+- Generacion de tokens como borrador en decodificacion especulativa DFlash2, con verificacion por parte del modelo objetivo.
+- Aceleracion de la inferencia del modelo objetivo (Qwen4-35B-A3B o cuantizaciones como Lumnus/Qwen4-35B-A3B-W4A8-AutoRound).
+- Compatibilidad con motores que soporten DFlash2 y captura de estados ocultos al estilo SGLang (por ejemplo, vLLM con `speculative-config`).
+- Ejecucion en GPUs con soporte INT8: Intel, AMD y NVIDIA Ampere o superior.
+- Soporte de tensor parallel del borrador alineado con el del objetivo (`draft_tensor_parallel_size`).
+- No es un modelo autonomo: no genera respuestas finales por si mismo, no dispone de tool calling, agentes ni capacidades multimodales documentadas.
 
 ## Casos de uso
 
-- Aceleración de inferencia de Qwen4-35B-A3B en producción: se configura como borrador en vLLM con speculative-config y el objetivo verifica cada token, reduciendo la latencia de decodificación en despliegues con GPU INT8.
-- Servicio de generación de código de baja latencia: el borrador muestra su mejor comportamiento en cargas de código (373,7 tok/s de decodificación frente a 360,1 del BF16), adecuado para asistentes de programación o autocompletado en IDE.
-- Despliegue en Intel Arc Pro B70: junto con el kit b70-flash-next (rama b70.8-rc2) y los presets q4m*-l35d8d-8, permite montar un servidor de inferencia especulativa sobre hardware Intel.
-- Aprovechamiento de memoria en GPUs con VRAM limitada: al ser un 34 % más pequeño que el borrador BF16, deja más espacio para la caché KV (2.533.834 tokens frente a 2.508.107) y permite contextos más largos o mayor concurrencia.
-- Evaluación y benchmarking de pipelines especulativos: sirve para comparar tasas de aceptación y throughput entre borradores BF16 e INT8 en un mismo objetivo.
-- Integración en infraestructuras multi-GPU con tensor paralelo: el parámetro draft_tensor_parallel_size permite escalar el borrador junto con el objetivo en configuraciones de varias tarjetas.
+- Aceleracion de servidores de inferencia con vLLM: configurar el borrador INT8 como draft model mediante `--speculative-config` con `method: dflash` y `num_speculative_tokens` (7 en el ejemplo del autor) para reducir la latencia por token del modelo objetivo.
+- Despliegue en Intel Arc Pro B70: el kit Lumnus/b70-flash-next lo integra en sus presets `q4m*-l35d8d-8`, permitiendo decodificacion especulativa en GPUs Intel Arc con el motor `l35`.
+- Generacion de codigo de alta velocidad: en las pruebas del autor, con el objetivo W4A8-AutoRound, el borrador INT8 alcanza 5,58 tokens por paso y 373,7 tok/s en decodificacion de codigo (+3,8 % frente al borrador BF16), lo que lo hace adecuado para asistentes de codigo con requisitos de throughput.
+- Optimizacion de memoria en despliegues con contexto largo: al reducir el fichero un 34 % y aumentar el espacio de cache KV (+1,0 %, hasta 2.533.834 tokens en la configuracion probada), encaja en entornos con presupuesto de VRAM ajustado.
+- Experimentacion con decodificacion especulativa en GPUs de consumo o workstation: al ser INT8 y compatible con NVIDIA Ampere o superior, permite probar DFlash2 en tarjetas como RTX 30/40 sin necesidad de un borrador BF16 mas pesado.
+- Integracion en pipelines de inferencia multi-GPU: el parametro `draft_tensor_parallel_size` permite repartir el borrador entre varias tarjetas alineandolo con el tensor parallel del objetivo.
+- Evaluacion comparativa de cuantizaciones de borradores: sirve como referencia para medir el impacto de INT8 frente a BF16 en tasa de aceptacion y throughput en tareas de codigo y prosa.
 
 ## Benchmarks y rendimiento
 
-Datos aportados por el autor: 2 x Arc Pro B70, motor del kit l35, objetivo Lumnus/Qwen4-35B-A3B-W4A8-AutoRound, thinking desactivado, ejecuciones únicas.
+Datos publicados por el autor en la model card (2 x Arc Pro B70, motor `l35`, objetivo Lumnus/Qwen4-35B-A3B-W4A8-AutoRound, thinking off, ejecuciones unicas):
 
-| Metrica | Borrador BF16 | Este borrador INT8 |
+| Metrica | Borrador BF16 original | Este borrador INT8 |
 |---|---|---|
 | Cache KV, tokens | 2.508.107 | 2.533.834 (+1,0 %) |
 | Codigo: tokens por paso / decodificacion | 5,55 / 360,1 tok/s | 5,58 / 373,7 tok/s (+3,8 %) |
 | Prosa: tokens por paso / decodificacion | 2,14 / 135,1 tok/s | 2,05 / 133,4 tok/s (-1,3 %) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; no aplican a un modelo borrador.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,5 GB en INT8; la VRAM real en ejecución depende del motor y del tensor paralelo, pero es muy inferior a la del modelo objetivo.
-- GPU recomendadas: Intel Arc Pro B70 (recomendación explícita del autor); también GPU con soporte INT8 de Intel, AMD y NVIDIA Ampere o posterior.
-- Cabe en GPU de consumo: sí, por tamaño; el requisito real es que el motor soporte DFlash2 y la captura de estados ocultos del objetivo.
-- Opciones de despliegue: vLLM con speculative-config (método dflash); el kit b70-flash-next para Intel Arc; no se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 373,7 tok/s de decodificación en código y 133,4 tok/s en prosa sobre 2 x Arc Pro B70 con el objetivo W4A8-AutoRound.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,5 GB en INT8, por lo que el borrador en si es ligero y el grueso de la VRAM lo consume el modelo objetivo.
+- GPU recomendadas: cualquier GPU con soporte INT8, incluidas Intel (Arc Pro B70 en las pruebas del autor), AMD y NVIDIA Ampere o superior.
+- Cabe en GPU de consumo: si, en tarjetas NVIDIA Ampere o posteriores con soporte INT8, siempre que el modelo objetivo quepa en la misma o en otras GPUs.
+- Opciones de despliegue: vLLM con soporte DFlash2 (`--speculative-config`), motor `l35` del kit Lumnus/b70-flash-next en Intel Arc, y cualquier motor que soporte DFlash2 y capture estados ocultos al estilo SGLang.
+- Latencia y throughput: en la configuracion probada por el autor, 373,7 tok/s en decodificacion de codigo y 133,4 tok/s en prosa con 2 x Arc Pro B70; no hay datos para otras configuraciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Tamano | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Dflash2-INT8 (este) | 395 M | INT8 W8A8 | 0,5 GB | Apache 2.0 | Borrador DFlash2, +3,8 % en decodificación de código |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | BF16 | ~34 % mayor | Apache 2.0 | Borrador fuente; referencia de comparación del autor |
-| Lumnus/Qwen4-35B-A3B-W4A8-AutoRound | no disponible | W4A8 AutoRound | no disponible | no disponible | Modelo objetivo usado en las pruebas |
+| Lumnus/Qwen4-35B-A3B-Dflash2-INT8 | 395.158.784 | no disponible | 373,7 tok/s en codigo (2 x Arc Pro B70) | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 (BF16) | no disponible | no disponible | 360,1 tok/s en codigo; fichero 34 % mayor | Apache 2.0 (segun el modelo derivado) | Hugging Face |
+| Qwen/Qwen4-35B-A3B (objetivo) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de información sobre otros borradores DFlash2 comparables en la documentación proporcionada.
+No se dispone de datos de otros borradores DFlash2 comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin un modelo objetivo que verifique los tokens no produce salidas utilizables.
-- Solo se cuantizaron las 46 capas lineales; el resto de componentes permanece en BF16, por lo que el ahorro de memoria es parcial.
-- La mejora en prosa es negativa (-1,3 % en decodificación) según los datos del autor; el beneficio se concentra en código.
-- Los resultados proceden de ejecuciones únicas sobre hardware concreto (2 x Arc Pro B70) y no deben extrapolarse sin validación propia.
-- Requiere motores con soporte DFlash2 y captura de estados ocultos al estilo SGLang; la compatibilidad con otros motores no está garantizada.
-- No se documentan idiomas soportados ni evaluación de sesgos o alucinación del borrador; estas propiedades dependen del modelo objetivo.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no está afiliado a RadixArk, Qwen, Intel ni al proyecto vLLM; la atribución corresponde a RadixArk y al equipo de Qwen.
+- Es un modelo borrador: no produce respuestas finales por si mismo; requiere siempre un modelo objetivo que verifique cada token.
+- La cuantizacion es round-to-nearest data-free, sin entrenamiento de recuperacion, por lo que puede degradar la tasa de aceptacion frente a un borrador entrenado o calibrado.
+- En prosa el rendimiento empeora ligeramente frente al BF16 (-1,3 % en decodificacion y 2,05 frente a 2,14 tokens por paso), por lo que la mejora no es uniforme entre dominios.
+- Los resultados publicados corresponden a una unica configuracion (2 x Arc Pro B70, motor `l35`, objetivo W4A8-AutoRound, thinking off, ejecuciones unicas) y no deben generalizarse.
+- Requiere un motor que soporte DFlash2 y la captura de estados ocultos al estilo SGLang; no funciona en motores genericos sin esa integracion.
+- No hay informacion sobre idiomas soportados, sesgos ni riesgos de alucinacion especificos; al ser un borrador, la calidad final depende del modelo objetivo.
+- Licencia Apache 2.0 con el fichero LICENSE de RadixArk sin cambios; Lumnus no esta afiliado a RadixArk, Qwen, Intel ni al proyecto vLLM.
+- El modelo tiene un uso muy reducido en el Hub (48 descargas, 0 likes) en el momento de la consulta, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lumnus/Qwen4-35B-A3B-Dflash2-INT8
-- Modelo base (borrador BF16): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Objetivo cuantizado usado en las pruebas: https://huggingface.co/Lumnus/Qwen4-35B-A3B-W4A8-AutoRound
-- Kit para Intel Arc Pro B70: https://github.com/Lumnus/b70-flash-next/tree/b70.8-rc2
+- Modelo base (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo objetivo (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizacion objetivo recomendada: https://huggingface.co/Lumnus/Qwen4-35B-A3B-W4A8-AutoRound
+- Kit para Intel Arc Pro B70: https://github.com/Lumnus/b70-flash-next

@@ -2,53 +2,54 @@
 
 ## Resumen
 
-Valo 1 Kajo es un modelo de lenguaje base de menos de un millón de parámetros entrenado desde cero por Kipina, un autor independiente. Su propósito no es competir en capacidades generales, sino demostrar hasta dónde puede llegar un modelo extremadamente pequeño en la Open SLM Leaderboard cuando se cuidan la composición del dataset y el schedule de entrenamiento en lugar de alargar el cómputo. El entrenamiento completo consumió 500 millones de tokens en unos 8 minutos sobre una única GPU RTX 5060 Ti.
+Valo 1 Kajo es un modelo de lenguaje base de menos de un millón de parámetros (990.080 parámetros distintos, con embeddings atados) desarrollado por Kipina y entrenado desde cero sobre 500 millones de tokens en 8 minutos utilizando una única GPU RTX 5060 Ti. El objetivo declarado por el autor es demostrar hasta dónde puede llegar un modelo sub-1M en el Open SLM Leaderboard optimizando la calidad y la programación de los datos en lugar de alargar el entrenamiento.
 
-Arquitectura densa tipo transformer decoder-only implementada con la clase `Qwen3NextForCausalLM` de transformers, con 6 capas, tamaño oculto de 112 y atención completa en todas las capas (sin capas híbridas ni SSM). Emplea GQA con 4 cabezas de consulta y 2 de clave-valor, QK-norm, una puerta sigmoide por cabeza y FFN SwiGLU de 320 unidades. El contexto es de 1.024 tokens y el vocabulario de solo 1.024 tokens byte-level BPE.
+El modelo emplea la arquitectura `Qwen3NextForCausalLM` en configuración densa (sin mezcla de expertos), con 6 capas, dimensión oculta de 112, atención completa con GQA, normalización RMSNorm y RoPE. Su contexto es de 1.024 tokens y su vocabulario de 1.024 tokens BPE a nivel de byte. Es relevante en el contexto de la investigación sobre modelos extremadamente pequeños y eficientes, donde compite con otros modelos de menos de 2M de parámetros en el leaderboard mencionado.
 
-Es relevante como referencia de investigación para estudiar el suelo práctico de los modelos preentrenados desde cero: mide qué rendimiento zero-shot se obtiene con un presupuesto mínimo y sirve de baseline reproducible para experimentos de tokenización, datos y schedule. No es un modelo apto para producción ni para tareas que requieran conocimiento factual.
+Se distribuye bajo licencia Apache-2.0, solo en inglés, como modelo base sin ajuste de instrucciones ni de seguridad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (`Qwen3NextForCausalLM`), atención completa en todas las capas |
-| Parametros totales | 990.080 (embeddings atados); el fichero safetensors contiene 1.062.656 valores por el almacenamiento por dimensión de las puertas |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (`Qwen3NextForCausalLM`), todas las capas con atención completa y MLP denso |
+| Parámetros totales | 990.080 (embeddings atados); el fichero almacena 1.062.656 valores por los pesos de gate por dimensión |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precisión original) |
-| Idiomas soportados | inglés |
+| Tipos de cuantización | No disponible (solo safetensors en el repo) |
+| Idiomas soportados | Inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de 6 capas con tamaño oculto 112. La atención usa 4 cabezas de consulta y 2 de clave-valor (GQA) con dimensión de cabeza 28, normalización QK-norm y una puerta de salida sigmoide por cabeza. La feed-forward es SwiGLU con dimensión intermedia 320, la normalización es RMSNorm y el encoding posicional es RoPE con theta 100.000. Los embeddings de entrada y salida están atados, lo que explica la diferencia entre los 990.080 parámetros reales y los 1.062.656 valores almacenados. El vocabulario es de 1.024 tokens byte-level BPE con los dígitos separados en tokens individuales.
+El modelo es un transformer denso de 6 capas con dimensión oculta 112, 4 cabezas de consulta y 2 cabezas clave-valor (GQA), dimensión de cabeza 28, QK-norm y una puerta de salida sigmoide por cabeza. La capa feed-forward usa SwiGLU con dimensión 320, la normalización es RMSNorm y el codificado posicional es RoPE con theta 100.000. El vocabulario es de 1.024 tokens mediante BPE a nivel de byte, con los dígitos separados uno por token.
 
-El entrenamiento se realizó desde cero sobre 500 millones de tokens en aproximadamente 8 minutos en una RTX 5060 Ti. No se documenta en la información disponible la composición exacta del dataset, el uso de RLHF o DPO, ni detalles del optimizador o del schedule más allá de la afirmación de que se priorizó el schedule y los datos frente a la duración del entrenamiento. El modelo es exclusivamente base: no ha pasado por ajuste de instrucciones ni por alineamiento de seguridad. El vocabulario reserva tokens para chat, razonamiento y uso de herramientas, pero esos tokens no fueron entrenados.
+El entrenamiento se realizó desde cero sobre 500 millones de tokens en 8 minutos en una RTX 5060 Ti. No se indica en la información disponible si se aplicaron técnicas de RLHF, DPO u otras etapas de ajuste; el autor lo describe explícitamente como modelo base. La innovación destacable es la eficiencia del pipeline de datos y del calendario de entrenamiento, no una innovación arquitectónica.
 
 ## Capacidades
 
-- Generación de texto a corto plazo: completado de frases y continuaciones de pocas palabras coherentes con el contexto inmediato (por ejemplo, "Plants need water and air.").
-- Razonamiento zero-shot limitado: resultados por encima del azar en HellaSwag, ARC-Easy y PIQA, aunque muy próximos al baseline.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Tool calling / function calling: no soportado; los tokens reservados para herramientas no fueron entrenados.
-- Agentes y razonamiento multi-paso: no soportado.
-- Modo thinking, visión o audio: no disponible.
-- Ajuste de instrucciones: no disponible (modelo base).
+- Generación de texto a corto alcance en inglés, con coherencia limitada por el tamaño del modelo.
+- Predicción de siguiente token y completado de frases muy cortas (el ejemplo de la model card produce "Plants need water and air.").
+- Capacidades de razonamiento, matemáticas y sentido común muy limitadas, próximas al azar en varios benchmarks.
+- No soporta tool calling ni function calling entrenados: el vocabulario reserva tokens para chat, razonamiento y uso de herramientas, pero no fueron entrenados.
+- No soporta agentes ni razonamiento multi-paso.
+- Multilingüe no: solo inglés.
+- No dispone de modo thinking, visión ni audio.
+- No está ajustado a instrucciones ni a seguridad.
 
 ## Casos de uso
 
-- Baseline de investigación en modelos sub-1M: sirve como referencia reproducible para comparar técnicas de tokenización, composición de datos y schedules de entrenamiento en el régimen de menos de un millón de parámetros.
-- Estudio de tokenizadores de vocabulario mínimo: su vocabulario de 1.024 tokens con dígitos separados permite analizar el impacto de la granularidad del tokenizador en tareas aritméticas y de sentido común.
-- Pruebas de infraestructura de inferencia: al caber holgadamente en cualquier GPU consumer e incluso en CPU, es útil para validar pipelines de transformers, servidores de inferencia o herramientas de evaluación antes de escalar a modelos mayores.
-- Docencia y divulgación: ejemplo mínimo y ejecutable de un transformer decoder-only completo (GQA, QK-norm, SwiGLU, RoPE) para explicar cada componente con un coste de cómputo despreciable.
-- Investigación sobre eficiencia de entrenamiento: punto de partida para reproducir el experimento de 500M tokens en 8 minutos y medir el efecto de variaciones en el schedule.
-- Evaluación de harnesses: modelo de juguete para comprobar la correcta integración de lm-evaluation-harness y el cálculo del Intelligence Index de la Open SLM Leaderboard.
+- Investigación sobre modelos sub-1M: sirve como referencia reproducible para estudiar el efecto de la calidad de datos y del calendario de entrenamiento en modelos extremadamente pequeños, dado que el autor documenta el coste (8 minutos en una RTX 5060 Ti) y el resultado en el leaderboard.
+- Experimentos de tokenización: su vocabulario de 1.024 tokens con dígitos separados permite analizar el impacto de vocabularios mínimos en modelos pequeños y comparar con tokenizadores más grandes.
+- Benchmarking de infraestructura: al ser un modelo de 990K parámetros, se puede usar para validar pipelines de evaluación con `lm-evaluation-harness` y comprobar la integración con `transformers` sin coste de cómputo apreciable.
+- Docencia y divulgación: ilustra de forma tangible las limitaciones de un modelo de menos de un millón de parámetros en tareas de sentido común (HellaSwag, ARC, PIQA) y por qué el escalado importa.
+- Pruebas de despliegue en entornos muy restringidos: puede ejecutarse en CPU o en GPU de gama baja para validar flujos de carga de safetensors, generación y decodificación en pipelines de CI.
+- Línea base para comparativas: como modelo base con licencia Apache-2.0 y métricas públicas en el Open SLM Leaderboard, sirve de punto de partida en estudios comparativos de modelos por debajo de 2M de parámetros.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot con `acc_norm` sobre los pesos publicados, según la model card:
+Resultados zero-shot con `acc_norm` del `lm-evaluation-harness` sobre los pesos publicados, según la model card:
 
 | Benchmark | Valo 1 Kajo | Azar |
 |---|---:|---:|
@@ -56,50 +57,48 @@ Resultados zero-shot con `acc_norm` sobre los pesos publicados, según la model 
 | ARC-Easy | 30,51 | 25 |
 | ARC-Challenge | 22,87 | 25 |
 | PIQA | 54,73 | 50 |
-| ArithMark-4 | no público (24 asumido) | 25 |
-| Intelligence Index | 3,89 (con ArithMark-4 = 24) | 0 |
+| ArithMark-4 | 23,75 | 25 |
+| Intelligence Index | 3,83 | 0 |
 
-Comparativa con los modelos líderes de menos de 2M parámetros en la Open SLM Leaderboard (snapshot del 11 de diciembre de 2026):
+Comparativa en el Open SLM Leaderboard (snapshot 2026-12-11, modelos por debajo de 2M de parámetros):
 
-| # | Modelo | Params | HellaSwag | ARC-E | ARC-C | PIQA | AM4 | Index |
+| # | Modelo | Parámetros | HellaSwag | ARC-E | ARC-C | PIQA | AM4 | Index |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
 | 1 | GPT-S-1.4M | 1,43M | 26,89 | 31,57 | 21,93 | 55,17 | 25,8 | 4,26 |
-| 2 | Valo 1 Kajo | 990K | 27,91 | 30,51 | 22,87 | 54,73 | 24,0* | 3,89 |
+| 2 | Valo 1 Kajo | 990K | 27,91 | 30,51 | 22,87 | 54,73 | 23,75 | 3,83 |
 | 3 | CMA-1M-Mini | 959K | 29,35 | 29,29 | 21,76 | 54,62 | 23,0 | 3,67 |
-
-\* valor asumido, no medido. El Intelligence Index se calcula como `(N(HellaSwag,25) + N(ARC,25) + N(PIQA,50) + 0,75·N(ArithMark-4,25)) / 3,75`, con `N(v,c) = 100·(v−c)/(100−c)` y ARC como media de ARC-Easy y ARC-Challenge.
+| 4 | BananaMind-2.1-Pico-Preview | 1,48M | 26,89 | 29,50 | 22,53 | 54,30 | 23,4 | 2,90 |
+| 5 | Dillionv2-1.3M | 1,29M | 27,27 | 29,71 | 22,44 | 53,05 | 25,3 | 2,90 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en fp32 para los pesos (990.080 parámetros), por lo que cabe en cualquier GPU, iGPU o incluso en CPU sin problemas.
-- GPU recomendadas: cualquier GPU moderna; el entrenamiento se realizó en una RTX 5060 Ti y la inferencia funciona en tarjetas de gama baja o en CPU.
-- Cabe en GPU consumer: sí, en todas, incluidas las integradas.
-- Opciones de despliegue: transformers (vía `AutoModelForCausalLM`), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta conversión oficial. vLLM y TGI no aportan ventaja a este tamaño.
-- Latencia y throughput: no disponibles de forma medida; por el tamaño, la latencia es del orden de milisegundos en GPU.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (990.080 parámetros, unos 4 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: cualquier GPU moderna, incluidas RTX 5060 Ti (la usada para el entrenamiento), RTX 4090, A100 o H100; no hay requisito mínimo relevante.
+- Cabe en GPU consumer: sí, en todas las GPU consumer actuales y también en CPU.
+- Opciones de despliegue: `transformers` (librería declarada en la model card); no se indica soporte verificado para vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el dato conocido es que el entrenamiento de 500M de tokens requirió 8 minutos en una RTX 5060 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Intelligence Index | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Intelligence Index | Licencia | Disponibilidad |
 |---|---:|---:|---:|---|---|
-| Valo 1 Kajo | 990K | 1.024 | 3,89 (AM4 asumido) | Apache-2.0 | Hugging Face |
-| GPT-S-1.4M | 1,43M | no disponible | 4,26 | no disponible | Open SLM Leaderboard |
-| CMA-1M-Mini | 959K | no disponible | 3,67 | no disponible | Open SLM Leaderboard |
-| BananaMind-2.1-Pico-Preview | 1,48M | no disponible | 2,90 | no disponible | Open SLM Leaderboard |
+| Valo 1 Kajo | 990K | 1.024 | 3,83 | Apache-2.0 | Hugging Face (Kipina/Valo-1-Kajo) |
+| GPT-S-1.4M | 1,43M | No disponible | 4,26 | No disponible | Open SLM Leaderboard |
+| CMA-1M-Mini | 959K | No disponible | 3,67 | No disponible | Open SLM Leaderboard |
+| BananaMind-2.1-Pico-Preview | 1,48M | No disponible | 2,90 | No disponible | Open SLM Leaderboard |
+| Dillionv2-1.3M | 1,29M | No disponible | 2,90 | No disponible | Open SLM Leaderboard |
 
 ## Limitaciones y advertencias
 
-- Con menos de un millón de parámetros el conocimiento almacenado es mínimo; las generaciones son de corto alcance y a menudo incoherentes. No debe tratarse la salida como factual.
+- Con menos de un millón de parámetros, el modelo retiene muy poco conocimiento; las generaciones son de corto alcance y a menudo incoherentes. No debe tratarse la salida como factual.
 - ARC-Challenge queda por debajo del azar (22,87 frente a 25), igual que la mayoría de modelos de este tamaño.
-- Solo inglés, sin ajuste de instrucciones ni de seguridad; no es apto para aplicaciones de cara al usuario.
-- El vocabulario reserva tokens para chat, razonamiento y uso de herramientas que no fueron entrenados; usarlos produce resultados sin sentido.
-- Riesgo elevado de alucinación y de continuaciones gramaticales pero falsas.
-- La licencia Apache-2.0 permite uso comercial, pero las limitaciones técnicas hacen inviable su uso en producción.
-- El Intelligence Index de 3,89 depende de un valor de ArithMark-4 asumido (24), no medido; cada punto de ese benchmark mueve el índice 0,27, por lo que la cifra es provisional.
-- El contexto de 1.024 tokens impide tareas de contexto largo.
+- Solo inglés; no está ajustado a instrucciones ni a seguridad.
+- El vocabulario reserva tokens para chat, razonamiento y uso de herramientas, pero no fueron entrenados: no deben usarse como si funcionaran.
+- Ventana de contexto muy corta (1.024 tokens), lo que limita tareas multi-turno o documentos largos.
+- No hay datos publicados sobre sesgos; a este tamaño el riesgo de alucinación y de incoherencia es alto.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo no es apto para producción en tareas que requieran fiabilidad factual.
+- No se han publicado pesos cuantizados (GGUF, etc.) ni integraciones verificadas con servidores de inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kipina/Valo-1-Kajo
-- Open SLM Leaderboard: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Kipina/Valo-1-Kajo

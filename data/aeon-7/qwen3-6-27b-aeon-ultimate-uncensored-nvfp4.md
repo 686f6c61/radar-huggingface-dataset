@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Qwen3.6-27B-AEON-Ultimate-Uncensored-NVFP4 es una cuantizacion de hardware en formato NVFP4 del modelo AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored, un fine-tune "abliterated" y sin censura sobre la arquitectura Qwen3.5. Lo publica el usuario AEON-7 y esta pensado para exprimir el rendimiento nativo de tensor cores FP4 en hardware Blackwell (DGX Spark / GB10, B100/B200, RTX PRO 6000 Blackwell), reduciendo el peso en disco de 51 GB en BF16 a 26 GB.
+Qwen3.6-27B-AEON-Ultimate-Uncensored-NVFP4 es una cuantización NVFP4 (4 bits en formato FP4) del modelo AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16, un derivado abliterado y sin censura de la familia Qwen3.6 con 27.000 millones de parámetros. Lo publica el usuario AEON-7 y está pensado para su despliegue en hardware Blackwell con soporte nativo de FP4, en particular DGX Spark (GB10 / sm_121a), B100/B200 y RTX PRO 6000 Blackwell.
 
-El modelo conserva la torre de vision en BF16 y mantiene intactas las 48 capas de atencion lineal (GatedDeltaNet/Mamba) del stack hibrido, aplicando la cuantizacion FP4 unicamente a las proyecciones de salida de las 16 capas de atencion completa y a las MLP. Con 27.356 millones de parametros y licencia Apache 2.0, es relevante para quienes despliegan inferencia multimodal de gran tamano en hardware Blackwell con vLLM y decodificacion especulativa.
+El modelo emplea una arquitectura híbrida que combina 16 capas de atención completa con 48 capas de atención lineal basadas en Gated DeltaNet (SSM/Mamba), además de un componente multimodal de visión que se mantiene en BF16. La cuantización reduce el tamaño en disco de 51 GB a 26 GB (un 49 %) y preserva tanto la torre de visión como las capas lineales en BF16, ya que el estado de Mamba colapsa bajo FP4.
 
-La model card marca esta version como "superseded" por una release posterior (Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED); esta ficha se mantiene en linea para descargas existentes y uso historico.
+Es relevante ahora porque permite ejecutar un modelo de 27B multimodal y con razonamiento en GPUs Blackwell de consumo profesional o en estaciones DGX Spark con aceleración FP4 nativa, manteniendo las capacidades del modelo original y un supuesto 0/50 de tasa de rechazo. La model card indica que esta versión ha sido superada por Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED y se mantiene solo por compatibilidad con descargas existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (atencion completa + atencion lineal GatedDeltaNet/Mamba), multimodal image-text-to-text (Qwen3_5ForConditionalGeneration) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 (E2M1, block_size=16, escalas FP8 E4M3 por bloque, escala FP32 por tensor, simetrica con signo); pesos BF16 preservados en vision, linear_attn, normas, lm_head y embed_tokens |
-| Idiomas soportados | en, zh, multilingual |
+| Arquitectura | Híbrida transformer + SSM: 16 capas de atención completa y 48 capas de atención lineal Gated DeltaNet (Mamba), multimodal con torre de visión |
+| Parametros totales | 27B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato E2M1, block_size=16, escalas FP8 E4M3 por bloque, escala FP32 por tensor, simétrico con signo); capas de visión, atención lineal, normas, embeddings y lm_head en BF16 |
+| Idiomas soportados | en, zh, multilingüe |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), 27.7 GB de repo |
+| Formato de pesos | safetensors (compressed-tensors / llmcompressor), 1 shard, 1952 claves |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido con 16 capas de atencion completa y 48 capas de atencion lineal basadas en GatedDeltaNet (familia Mamba/SSM), con una torre de vision que lo convierte en un modelo image-text-to-text. La cuantizacion se realizo con llm-compressor 0.10.1.dev107 mediante `QuantizationModifier(scheme="NVFP4")` en modo post-training, con pipeline `sequential` y `sequential_targets=["Qwen3_5DecoderLayer"]` para no saltarse capas del stack hibrido. La calibracion uso open-platypus, 512 muestras de 4096 tokens.
+El modelo base es un derivado de Qwen3.6 con arquitectura híbrida: 16 capas de atención completa más 48 capas de atención lineal Gated DeltaNet (SSM/Mamba), lo que da un total de 64 capas. Incluye además un componente multimodal de visión (clase `Qwen3_5ForConditionalGeneration`) que permite entrada de texto e imagen. El modelo original ha sido sometido a un proceso de abliteración (eliminación de mecanismos de rechazo) por parte del autor AEON-7, lo que da lugar a la variante "Uncensored" con una tasa de rechazo declarada de 0/50.
 
-El proceso preserva en BF16 la torre de vision (333 claves `visual.*`), las 432 claves `linear_attn.*` (48 capas x 9 modulos), las 319 claves de normas, `lm_head` y `embed_tokens`, y cuantiza 64 proyecciones de atencion completa (16 capas x 4 q/k/v/o). La verificacion reporta 1952 claves en un shard, pesos NVFP4 empaquetados presentes y magnitudes de `input_global_scale` entre 142 y 346. El tiempo de cuantizacion fue de aproximadamente 57 minutos en una RTX PRO 6000 Blackwell de 96 GB. No se detallan en la informacion disponible el volumen de tokens de preentrenamiento del modelo base ni las etapas de RLHF/DPO.
+La cuantización se realizó con `llm-compressor 0.10.1.dev107` mediante `QuantizationModifier(scheme="NVFP4")` en modo post-entrenamiento. Se excluyeron explícitamente de la cuantización `lm_head`, `embed_tokens`, la torre de visión (`visual.*`), todas las capas `linear_attn.*` (SSM/Gated DeltaNet), las normas (`norm`, `q_norm`, `k_norm`). La calibración usó el dataset open-platypus con 512 muestras de 4096 tokens. El pipeline fue secuencial con `sequential_targets=["Qwen3_5DecoderLayer"]`, necesario para pila híbridas. El tiempo de cuantización fue de aproximadamente 57 minutos en 1× RTX PRO 6000 Blackwell (96 GB). La verificación confirma 64 proyecciones de atención completa cuantizadas, 432 claves `linear_attn.*` en BF16, 333 claves `visual.*` en BF16, 319 claves de normas en BF16, y `lm_head`/`embed_tokens` en BF16. La divergencia KL esperada frente al BF16 es ≤0,001.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en ingles, chino y otros idiomas (etiqueta multilingual).
-- Procesamiento multimodal image-text-to-text con torre de vision preservada en BF16.
-- Modelo "abliterated" y "uncensored": la model card declara una tasa de rechazo de 0/50.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
-- Compatibilidad con decodificacion especulativa mediante el drafter externo z-lab/Qwen3.6-27B-DFlash (`num_speculative_tokens: 10`).
-- Inferencia con kernels nativos FP4 (CUTLASS) en sm_121a y fallback Marlin en builds estandar de vLLM.
+- Generación de texto conversacional en inglés, chino y multilingüe.
+- Razonamiento (etiquetas think) y modo de razonamiento multi-paso.
+- Capacidades multimodales: entrada de imagen y texto (image-text-to-text) con torre de visión preservada en BF16.
+- Soporte de tool calling / function calling.
+- Soporte de agentes y razonamiento multi-paso.
+- Modelo abliterado: rechazo eliminado (tasa declarada 0/50 en el BF16 de origen).
+- Atención híbrida con capas SSM/Gated DeltaNet para eficiencia en contextos largos.
+- Compatible con decodificación especulativa mediante el drafter z-lab/Qwen3.6-27B-DFlash (num_speculative_tokens=10 validado).
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Despliegue multimodal en DGX Spark / GB10: el modelo permite servir texto e imagen en un unico nodo Blackwell con 26 GB de pesos NVFP4, aprovechando los tensor cores FP4 nativos mediante el contenedor `ghcr.io/aeon-7/aeon-vllm-ultimate`.
-- Asistentes conversacionales sin filtros editoriales: la tasa de rechazo declarada de 0/50 lo hace adecuado para entornos de investigacion que necesitan respuestas sin bloqueos de seguridad, siempre con las cautelas legales correspondientes.
-- Procesamiento de documentos con imagen y texto: al conservar la torre de vision en BF16, puede emplearse en tareas de extraccion y descripcion de contenido visual combinado con texto largo.
-- Investigacion sobre cuantizacion hibrida: sirve como referencia reproducible de receta NVFP4 con preservacion selectiva de capas SSM y vision, util para estudiar el impacto de FP4 en arquitecturas Mamba.
-- Inferencia de baja latencia con decodificacion especulativa: integrado con el drafter DFlash y vLLM, reduce el coste por token en cargas interactivas.
-- Evaluacion comparativa de modelos abliterated: permite medir capacidades preservadas tras cuantizacion frente al original BF16, con una divergencia KL esperada inferior a 0.001 segun la model card.
-- Servicio multi-modelo en produccion: el contenedor admite nombres servidos multiples (`aeon-ultimate`, `qwen36-ultimate`, `aeon-fas...`) para enrutar peticiones en un mismo endpoint compatible con la API de vLLM.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con razonamiento y tool calling, y puede desplegarse en DGX Spark o GPUs Blackwell con FP4 nativo para reducir coste de inferencia.
+- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletado, revisión y generación de pruebas, con la ventaja de la ventana de contexto híbrida SSM.
+- Análisis de documentos con imágenes: la torre de visión en BF16 permite extraer información de capturas, diagramas o documentos escaneados junto con texto.
+- Asistentes de investigación sin filtros: la abliteración lo hace adecuado para entornos de investigación donde se necesita explorar temas sensibles sin rechazos del modelo, siempre con las salvaguardas del operador.
+- Despliegue en estaciones DGX Spark: el formato NVFP4 con kernels CUTLASS nativos en sm_121a permite servir el modelo en un único GB10 con decodificación especulativa DFlash.
+- Agentes autónomos multi-paso: el razonamiento con etiquetas think y el soporte de herramientas permiten construir agentes que planifican y ejecutan tareas encadenadas.
+- Traducción y generación multilingüe (en/zh): útil para equipos que trabajan con contenido bilingüe inglés-chino.
+- Prototipado de modelos multimodales en RTX PRO 6000 Blackwell: el formato comprimido permite iterar más rápido con menor huella de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta la divergencia KL esperada frente al modelo BF16 (≤0.001) y la tasa de rechazo heredada (0/50, pendiente de verificar tras el despliegue).
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de cuantización (tamaño en disco, número de claves cuantizadas y preservadas, divergencia KL esperada ≤0,001 frente al BF16) y la tasa de rechazo declarada de 0/50 heredada del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 26 GB de pesos NVFP4, mas overhead de KV cache y activaciones; el presupuesto real depende de la longitud de contexto, que no se especifica.
-- GPU objetivo: DGX Spark (GB10, sm_121a), B100/B200 y RTX PRO 6000 Blackwell con soporte nativo FP4.
-- La cuantizacion se genero en una RTX PRO 6000 Blackwell de 96 GB; no se confirma que quepa en GPU de consumo con FP4 nativo (por ejemplo, RTX 50xx) en la informacion disponible.
-- Despliegue recomendado: vLLM con el contenedor `ghcr.io/aeon-7/aeon-vllm-ultimate:latest` (Spark/GB10) o `ghcr.io/aeon-7/aeon-vllm-ultimate-rtx:latest` (RTX discreta), con drafter z-lab/Qwen3.6-27B-DFlash.
-- Variables de entorno indicadas: `TORCH_CUDA_ARCH_LIST=12.1a`, `ENABLE_NVFP4_SM100=0`, `VLLM_USE_FLASHINFER_MOE_FP4=0`, `VLLM_USE_FLASHINFER_SAMPLER=1`, `VLLM_ALLOW_LONG_MAX_MODEL_LEN=1`, `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
-- No se debe forzar `VLLM_NVFP4_GEMM_BACKEND=marlin` con el contenedor parcheado: la ruta CUTLASS nativa rinde mejor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el repo ocupa 27,7 GB en disco; el modelo cuantizado son 26 GB, por lo que se necesita al menos ~28-30 GB de VRAM para cargar pesos en FP4 (más overhead de KV cache y activaciones).
+- GPU recomendadas: DGX Spark (GB10 / sm_121a), B100/B200, RTX PRO 6000 Blackwell (96 GB), con soporte nativo de FP4. El modelo base BF16 se orienta a A100/H100/RTX PRO 6000 BF16.
+- Cabe en consumer GPU: en GPUs Blackwell con al menos 32 GB (por ejemplo RTX PRO 6000 Blackwell); no cabe en GPUs consumer de 24 GB sin cuantización adicional.
+- Opciones de despliegue: vLLM con el contenedor `ghcr.io/aeon-7/aeon-vllm-ultimate:latest` (Spark/GB10) o `ghcr.io/aeon-7/aeon-vllm-ultimate-rtx:latest` (RTX discreta). No se recomienda forzar `VLLM_NVFP4_GEMM_BACKEND=marlin` en builds con CUTLASS funcional. La decodificación especulativa usa el drafter `z-lab/Qwen3.6-27B-DFlash` con `num_speculative_tokens: 10`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-27B-AEON-Ultimate-Uncensored-NVFP4 | 27,36 B | no disponible | NVFP4 (26 GB) | Apache 2.0 | Version de esta ficha, objetivo Blackwell |
-| AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored (BF16) | 27,36 B | no disponible | BF16 (51 GB) | Apache 2.0 | Modelo base sin cuantizar, objetivo A100/H100 |
-| AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED | 27 B (aproximado) | no disponible | NVFP4 + FP8 mixta | Apache 2.0 | Release sucesora recomendada por el autor |
+| AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-NVFP4 | 27B (no verificado) | no disponible | NVFP4 (4 bits) | apache-2.0 | Hugging Face (este repo) |
+| AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16 | 27B (no verificado) | no disponible | BF16 | apache-2.0 | Hugging Face (modelo base) |
+| AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED | 27B (no verificado) | no disponible | NVFP4 + FP8 mixta | no disponible | Hugging Face (sucesor recomendado) |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
+La model card indica que el sucesor Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED es superior en capacidades y usa una metodología de cuantización mixta más refinada (NVFP4 + FP8 lattice). No se han encontrado en la información proporcionada comparativas con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y "abliterated": no incorpora los filtros de seguridad habituales, lo que implica riesgo de generar contenido danino, ilegal o sesgado; el despliegue en produccion exige moderacion externa.
-- Riesgo de alucinacion inherente al modelo base; la cuantizacion FP4 puede introducir degradaciones adicionales no medidas publicamente.
-- La tasa de rechazo 0/50 es un dato declarado por el autor y pendiente de verificacion tras el despliegue.
-- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas de contexto largo con precision.
-- La cuantizacion depende de hardware Blackwell con FP4 nativo; en GPUs sin esa capacidad el rendimiento puede degradarse al fallback Marlin.
-- El autor marca esta release como obsoleta frente a Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED, por lo que no recibira mejoras.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin filtros recae en el desplegador.
-- Los resultados de busqueda web disponibles no aportan informacion tecnica adicional sobre el modelo.
+- La model card declara que esta versión está superada por Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED; se mantiene solo por historial y descargas existentes. Para trabajo nuevo se recomienda el sucesor.
+- La tasa de rechazo 0/50 se hereda del BF16 y está pendiente de verificación tras el despliegue, según la propia model card.
+- El modelo está abliterado (sin censura): puede producir contenido sensible o inapropiado. El operador debe implementar sus propias salvaguardas en producción.
+- La cuantización NVFP4 requiere hardware Blackwell con kernels CUTLASS funcionales; en builds de vLLM con CUTLASS roto en SM121 hay que usar el fallback Marlin, con posible impacto en rendimiento.
+- Las capas SSM/Gated DeltaNet deben permanecer en BF16 porque el estado de Mamba colapsa bajo FP4; intentar cuantizarlas degradaría el modelo.
+- No se han publicado benchmarks de rendimiento (MMLU, HumanEval, GSM8K, etc.) en la información disponible, lo que impide validar empíricamente la calidad frente a alternativas.
+- Longitud de contexto no disponible; no se puede garantizar el comportamiento en contextos muy largos sin verificación.
+- Idiomas soportados limitados a inglés, chino y multilingüe genérico; no hay garantía de calidad en otros idiomas.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base y el proceso de abliteración pueden conllevar obligaciones adicionales del modelo Qwen3.6 original que deben verificarse.
+- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-NVFP4
-- Modelo base BF16: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored
-- Release sucesora: https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED
-- Repositorio de recetas: https://github.com/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED
-- Drafter especulativo: https://huggingface.co/z-lab/Qwen3.6-27B-DFlash
+- Hugging Face (este modelo): https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-NVFP4
+- Modelo base BF16: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16
+- Sucesor recomendado NVFP4-MIXED: https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED
+- Repositorio de recetas del sucesor: https://github.com/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED
 - Contenedor vLLM (Spark/GB10): ghcr.io/aeon-7/aeon-vllm-ultimate:latest
-- Contenedor vLLM (RTX): ghcr.io/aeon-7/aeon-vllm-ultimate-rtx:latest
+- Contenedor vLLM (RTX discreta): ghcr.io/aeon-7/aeon-vllm-ultimate-rtx:latest
+- Drafter DFlash: https://huggingface.co/z-lab/Qwen3.6-27B-DFlash
+- Los resultados de búsqueda web sobre "Aeon" corresponden a la revista Aeon (aeon.co) y a Aeon Athletics, sin relación con este modelo.

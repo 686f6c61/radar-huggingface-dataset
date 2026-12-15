@@ -2,96 +2,93 @@
 
 ## Resumen
 
-vits-ar es un modelo de síntesis de voz (text-to-speech) para árabe construido sobre la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech). El repositorio analizado, publicado por ExclusiveMoviesOfficial, es una copia byte a byte de los pesos de wasmdashai/vits-ar en la revisión 74bb657, según declara el propio autor de la copia; no se ha entrenado, ajustado ni evaluado nada en este repositorio. El modelo original parte de los pesos preentrenados de facebook/mms-tts-ara y añade datos de Common Voice 17.0 y del corpus wasmdashai/db-arabic-f1-nn.
+`ExclusiveMoviesOfficial/vits-ar` es una réplica del modelo de síntesis de voz árabe `wasmdashai/vits-ar`, publicada por EXCLUSIVE MOVIES LTD. Se trata de un sistema text-to-speech (TTS) basado en la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que convierte texto en forma de onda de audio. El repositorio no ha sido entrenado, ajustado ni evaluado por la organización que lo publica: los archivos de pesos son idénticos byte a byte a los del repositorio original, según la propia model card.
 
-VITS es un modelo generativo end-to-end que combina un codificador de texto basado en Transformer, un módulo de flujo normalizador, un predictor estocástico de duración y un decodificador convolucional inspirado en HiFi-GAN. Con 36,3 millones de parámetros y un peso de repositorio de 0,1 GB, es un modelo muy ligero orientado a inferencia en CPU o GPU de gama baja. Su relevancia es la de un TTS árabe de bajo coste computacional, aunque con calidad declarada como media por el propio autor.
+El modelo emplea pesos preentrenados de `facebook/mms-tts-ara` y está orientado exclusivamente al idioma árabe, incluyendo la capacidad declarada de procesar texto coloquial y distintas variantes dialectales. Con 36.284.784 parámetros y un tamaño de repositorio de 0,1 GB, es un modelo ligero pensado para inferencia en CPU o GPU de gama baja.
 
-El interés práctico de esta ficha está limitado por dos factores: la licencia declarada en el frontmatter (afl-3.0) choca con la licencia de los pesos base de Facebook (cc-by-nc-4.0), lo que introduce incertidumbre legal para uso comercial, y el modelo no publica resultados de benchmarks objetivos. Se debe tratar como un checkpoint de TTS árabe ligero para prototipado, no como un sistema de producción validado.
+Su relevancia radica en que ofrece una alternativa abierta para TTS en árabe dentro del ecosistema Hugging Face Transformers (a partir de la versión 4.33), aunque con una advertencia importante: la licencia declarada en el frontmatter es `afl-3.0`, mientras que los pesos originales de Facebook se distribuyen bajo `cc-by-nc-4.0`, lo que introduce una ambigüedad legal relevante para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (VAE condicional con codificador Transformer, flujo normalizador, predictor estocástico de duración y decodificador convolucional tipo HiFi-GAN) |
+| Arquitectura | VITS (VAE condicional con encoder posterior, decoder, prior condicional, módulo de flujo con encoder de texto Transformer y capas de acoplamiento, y predictor de duración estocástico) |
 | Parametros totales | 36.284.784 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (TTS por secuencia de texto; sin ventana de contexto declarada) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF, ONNX ni cuantizaciones) |
-| Idiomas soportados | Árabe (ar), incluyendo dialectos según la model card |
-| Licencia | afl-3.0 declarada en el frontmatter; los pesos base de facebook/mms-tts-ara son cc-by-nc-4.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Árabe (`ar`) |
+| Licencia | `afl-3.0` declarada en el frontmatter; los pesos base de `facebook/mms-tts-ara` figuran como `cc-by-nc-4.0` |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-VITS es un modelo condicional de tipo VAE que predice la forma de onda directamente a partir de la secuencia de texto. El codificador de texto es un Transformer; el prior condicional y el posterior se conectan mediante un módulo de flujo con capas de acoplamiento; un predictor estocástico de duración permite generar ritmos distintos para el mismo texto; y el decodificador usa capas convolucionales transpuestas al estilo de HiFi-GAN. El entrenamiento original de VITS combina pérdida adversarial, pérdida de reconstrucción espectral y una pérdida de alineamiento monotónico (MAS) para aprender la alineación texto-audio sin supervisión explícita.
+VITS es un modelo de síntesis de voz end-to-end que predice una forma de onda condicionada por una secuencia de texto. Internamente es un autoencoder variacional condicional (VAE) compuesto por un encoder posterior, un decoder y un prior condicional. Un módulo basado en flujo —formado por un encoder de texto de tipo Transformer y varias capas de acoplamiento— predice características acústicas basadas en espectrogramas. El espectrograma se decodifica mediante una pila de capas convolucionales transpuestas, al estilo del vocoder HiFi-GAN. Además, incorpora un predictor de duración estocástico que permite generar distintos ritmos para un mismo texto de entrada, reflejando la naturaleza uno-a-muchos del problema TTS.
 
-Según la model card, el modelo parte de los pesos preentrenados de facebook/mms-tts-ara y se entrena con los datasets mozilla-foundation/common_voice_17_0 y wasmdashai/db-arabic-f1-nn. No se especifican el número de tokens de audio, las horas de entrenamiento, la composición exacta del dataset, ni si hubo ajuste fino adicional, RLHF o DPO. Tampoco se documenta ninguna innovación técnica más allá de la propia arquitectura VITS. La model card original menciona el procesamiento de dialectos árabes y expresiones coloquiales, pero no aporta métricas que lo respalden.
+El modelo parte de los pesos preentrenados de `facebook/mms-tts-ara`. La model card cita como datasets `mozilla-foundation/common_voice_17_0` y `wasmdashai/db-arabic-f1-nn`, pero no se proporcionan detalles sobre el número de tokens, la composición exacta del dataset, ni si hubo etapas de ajuste fino, RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de las propias de la arquitectura VITS.
 
 ## Capacidades
 
-- Síntesis de voz en árabe a partir de texto, generando forma de onda directamente (end-to-end).
-- Procesamiento de texto coloquial y de distintos dialectos árabes, según declara la model card del autor original.
-- Variación de ritmo y entonación mediante el predictor estocástico de duración, que permite múltiples realizaciones para la misma entrada.
-- Integración con la librería Transformers desde la versión 4.33 mediante las clases VitsModel y AutoTokenizer.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes ni generación de código: es exclusivamente un modelo TTS.
-- No tiene capacidades de visión, audio de entrada ni modo thinking.
-- Capacidad multilingüe limitada al árabe; no se documentan otros idiomas.
+- Generación de voz árabe natural a partir de texto, preservando entonación y matices lingüísticos según la model card.
+- Procesamiento de texto coloquial y expresiones idiomáticas en distintas variantes del árabe.
+- Generación de distintos ritmos y prosodias para un mismo texto gracias al predictor de duración estocástico.
+- Integración con la librería `transformers` de Hugging Face mediante `VitsModel` y `AutoTokenizer`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modos de pensamiento.
+- No se documentan capacidades multimodales (visión, audio de entrada, etc.).
 
 ## Casos de uso
 
-- Prototipado de asistentes de voz en árabe: el modelo puede convertir respuestas de texto en audio en tiempo casi real gracias a sus 36 millones de parámetros, adecuado para validar flujos de conversación antes de invertir en un TTS de mayor calidad.
-- Lectura de contenidos en árabe para accesibilidad: conversión de artículos, notificaciones o documentos a voz para usuarios con discapacidad visual, con la ventaja de que el modelo cabe en CPU y no requiere GPU dedicada.
-- Generación de avisos y locuciones para aplicaciones móviles: integración en apps Android o iOS mediante Transformers o exportación a ONNX, con un peso de modelo de unos 0,1 GB que no penaliza el tamaño del binario.
-- Do-blaje de bajo coste para vídeos cortos o contenido educativo: el modelo permite generar pistas de voz en árabe para material formativo, aunque la calidad declarada como media limita su uso a entornos no críticos.
-- Investigación en TTS árabe y dialectología: sirve como línea base ligera para comparar con modelos más grandes y para estudiar el comportamiento del predictor de duración en distintos dialectos.
-- Pruebas de integración en pipelines de Transformers: útil para validar el flujo VitsModel + AutoTokenizer en entornos de CI antes de desplegar checkpoints más pesados.
-- Generación de audio para pruebas automatizadas de sistemas de reconocimiento de voz en árabe: permite crear corpus sintéticos de voz para evaluar ASR sin depender de grabaciones humanas.
+- Audiolibros y narración en árabe: el modelo puede convertir texto literario o divulgativo en audio con entonación natural, aprovechando su capacidad declarada para preservar matices lingüísticos. Su tamaño reducido (36M de parámetros) permite generar capítulos completos en equipos sin GPU dedicada.
+- Asistentes de voz para atención al cliente en árabe: integrado en un pipeline de diálogo, el modelo sintetiza respuestas habladas en tiempo casi real en CPU, lo que reduce costes de infraestructura frente a soluciones TTS comerciales.
+- Accesibilidad y lectura de contenidos: conversión de artículos, noticias o documentación a audio para usuarios con discapacidad visual o para consumo en movilidad, dado el soporte de árabe estándar y coloquial.
+- Sistemas de navegación y avisos hablados: generación de indicaciones de voz en aplicaciones de transporte o GPS con vocabulario local, aprovechando la capacidad de procesar expresiones idiomáticas.
+- Prototipado de productos de voz: gracias a la integración directa con `transformers` y a su ligereza, es adecuado para validar experiencias de voz en fase de prueba de concepto antes de invertir en modelos comerciales.
+- Generación de contenido educativo y e-learning: síntesis de lecciones o ejercicios en árabe para plataformas formativas, con la ventaja de poder ejecutarse en servidores modestos.
+- Investigación en TTS árabe: como punto de partida o línea base para experimentos de ajuste fino o comparación de arquitecturas, dado que los pesos son abiertos y reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card original no incluye métricas objetivas como MOS, MCD, WER ni comparaciones con otros sistemas TTS. El autor clasifica la calidad de audio como "media" en la tabla de dialectos, pero sin respaldo numérico.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32, dado que el modelo tiene 36,3 millones de parámetros (unos 145 MB en FP32) y el repositorio pesa 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen de sobra. También funciona en A100 o H100, aunque está muy infrautilizado en ellas.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en GPUs integradas con suficiente memoria compartida.
-- Ejecución en CPU: viable para inferencia por lotes pequeños o en tiempo casi real, dado el reducido tamaño del modelo.
-- Opciones de despliegue: Transformers (VitsModel + AutoTokenizer), exportación a ONNX Runtime, TorchScript y potencialmente contenedores ligeros con FastAPI. No se documentan soportes oficiales de vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: al tratarse de un modelo de 36,3 millones de parámetros en safetensors, la inferencia en precisión completa (fp32) requiere aproximadamente 145 MB de pesos; en fp16 rondaría los 73 MB. La memoria adicional para activaciones y buffers de audio es reducida.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso una GTX 1660 pueden ejecutar el modelo con holgura.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer con más de 1 GB de VRAM, y también en CPU.
+- Opciones de despliegue: `transformers` (VitsModel + AutoTokenizer) es la vía documentada oficialmente. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no están orientadas a modelos TTS de este tipo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / tipo | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ExclusiveMoviesOfficial/vits-ar | 36,3 M | TTS árabe, VITS | afl-3.0 declarada (base cc-by-nc-4.0) | Hugging Face | Copia de wasmdashai/vits-ar; calidad declarada media |
-| facebook/mms-tts-ara | No disponible | TTS árabe, VITS | cc-by-nc-4.0 | Hugging Face | Modelo base del que parten los pesos; licencia no comercial |
-| wasmdashai/vits-ar | 36,3 M | TTS árabe, VITS | afl-3.0 declarada | Hugging Face | Fuente original de esta copia; incluye tabla de dialectos |
-| wasmdashai/vits-ar-sa-huba | No disponible | TTS dialecto saudí, VITS | No disponible | Hugging Face | Variante dialectal del mismo autor, calidad declarada media |
+| `ExclusiveMoviesOfficial/vits-ar` | 36,3 M | no disponible | Árabe | `afl-3.0` declarada (pesos base `cc-by-nc-4.0`) | Hugging Face |
+| `wasmdashai/vits-ar` | 36,3 M (idéntico) | no disponible | Árabe | `afl-3.0` declarada | Hugging Face |
+| `facebook/mms-tts-ara` | no disponible | no disponible | Árabe | `cc-by-nc-4.0` | Hugging Face |
+| `wasmdashai/vits-ar-sa-huba` | no disponible | no disponible | Árabe (dialecto saudí) | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ambigüedad de licencia: el frontmatter declara afl-3.0, pero los pesos base de facebook/mms-tts-ara son cc-by-nc-4.0, lo que impide el uso comercial sin aclaración legal previa.
-- El repositorio es una copia sin modificaciones: no se ha entrenado, ajustado ni evaluado por parte del publicador, por lo que cualquier reclamación de rendimiento corresponde al autor original.
-- Calidad de audio declarada como media por el propio autor; no apta para producción de doblaje profesional sin evaluación previa.
-- Sin benchmarks publicados: no hay métricas de MOS, inteligibilidad ni comparación objetiva con otros TTS árabes.
-- Riesgo de alucinación acústica: como todo TTS generativo, puede producir artefactos, prosodia incorrecta o pronunciaciones erróneas en textos con diacríticos ausentes o vocabulario poco frecuente.
-- Cobertura dialectal no verificada: la model card menciona dialectos, pero no se documenta el volumen de datos por dialecto ni la calidad real en cada uno.
-- Limitación de idioma: solo árabe; no se ha validado para texto mixto árabe-inglés ni para otras lenguas.
-- Sin soporte documentado de cuantización: no hay versiones GGUF u ONNX oficiales, lo que limita el despliegue en entornos sin PyTorch.
-- Fecha de creación futura (2026-12-06) en los metadatos de Hugging Face, lo que puede indicar un error de registro o una republicación con fecha artificial; conviene verificar la procedencia antes de usarlo en producción.
+- Ambigüedad de licencia: el frontmatter declara `afl-3.0`, pero los pesos base de `facebook/mms-tts-ara` están bajo `cc-by-nc-4.0`, que prohíbe el uso comercial. Cualquier despliegue comercial debe resolverse legalmente antes de producir.
+- El repositorio es una réplica sin entrenamiento ni evaluación propios; las afirmaciones de calidad son responsabilidad de los autores originales de `wasmdashai/vits-ar`.
+- No se han publicado benchmarks objetivos de calidad (MOS, WER, etc.) en la información disponible.
+- El modelo está restringido al árabe; no se documenta soporte para otros idiomas.
+- Riesgo de artefactos de audio y pronunciación incorrecta en texto fuera del dominio de entrenamiento o con dialectos no cubiertos.
+- No se documentan sesgos específicos, pero al derivar de Common Voice y de un dataset adicional, puede heredar sesgos de representación de hablantes y acentos.
+- La model card original menciona una colección de modelos dialectales en preparación; la disponibilidad y calidad de esos modelos no está verificada en la información proporcionada.
+- No se documentan limitaciones de longitud de texto ni de contexto; conviene validar empíricamente el comportamiento con entradas largas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/vits-ar
-- Repositorio fuente original: https://huggingface.co/wasmdashai/vits-ar
+- Repositorio original: https://huggingface.co/wasmdashai/vits-ar
 - Modelo base de Facebook: https://huggingface.co/facebook/mms-tts-ara
-- Variante dialectal saudí: https://huggingface.co/wasmdashai/vits-ar-sa-huba
-- Variante dialectal yemení: https://huggingface.co/wasmdashai/vits-ar-ye
-- Variante dialectal egipcia: https://huggingface.co/wasmdashai/vits-ar-eg
-- Variante dialectal libanesa: https://huggingface.co/wasmdashai/vits-ar-lb
-- Variante dialectal marroquí: https://huggingface.co/wasmdashai/vits-ar-ma
-- Variante dialectal emiratí: https://huggingface.co/wasmdashai/vits-ar-ae
+- Provenance file-by-file: https://huggingface.co/ExclusiveMoviesOfficial/vits-ar/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
 - Dataset Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
 - Dataset db-arabic-f1-nn: https://huggingface.co/datasets/wasmdashai/db-arabic-f1-nn
-- Documento de procedencia de la copia: https://huggingface.co/ExclusiveMoviesOfficial/vits-ar/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Modelo dialectal saudí: https://huggingface.co/wasmdashai/vits-ar-sa-huba
+- Modelo dialectal yemení: https://huggingface.co/wasmdashai/vits-ar-ye
+- Modelo dialectal egipcio: https://huggingface.co/wasmdashai/vits-ar-eg
+- Modelo dialectal libanés: https://huggingface.co/wasmdashai/vits-ar-lb
+- Modelo dialectal marroquí: https://huggingface.co/wasmdashai/vits-ar-ma
+- Modelo dialectal emiratí: https://huggingface.co/wasmdashai/vits-ar-ae

@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF es una cuantizacion GGUF del modelo Qwen/Qwen4-35B-A3B publicada por FreedomAISVR para su uso con llama.cpp. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer disperso de tipo mixture-of-experts (MoE) con 35B parametros y 3B activos, mas 20B adicionales de embedding n-gram por capa (PLE) y 2B de cabecera MTP (multi-token prediction), lo que eleva el total residente a unos 57B parametros. Esta cuantizacion reduce el peso original en bf16 (113,6 GB) a 42,44 GB.
+Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF es una cuantización en formato GGUF del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario FreedomAISVR para su uso con llama.cpp. El modelo base es un transformer híbrido con arquitectura `qwen4exp` que combina 30 capas Gated DeltaNet y 10 capas QSA (atención lineal selectiva), con 256 expertos y 8 activos por token. El modelo incluye además una tabla de embeddings n-gram por capa (PLE) de 20.480 millones de parámetros y una cabeza MTP (multi-token prediction), lo que eleva el total residente a unos 56.380 millones de parámetros según los metadatos del Hub.
 
-La relevancia de esta ficha radica en que demuestra que un modelo MoE de gran tamano puede ejecutarse en GPUs de consumo con 16 GB de VRAM mediante offload selectivo de expertos a RAM del sistema, a costa de una latencia ligada al ancho de banda PCIe. El autor documenta mediciones reales en una RTX 5060 Ti con 16 GB, incluyendo barridos de `-ncmoe` y comparativas entre builds de llama.cpp, lo que la convierte en una referencia practica para despliegues en hardware modesto.
-
-La arquitectura subyacente, identificada como `qwen4exp`, combina 30 capas Gated DeltaNet con 10 capas QSA (atención con seleccion), con 256 expertos por capa de los que 8 estan activos, e incluye vision mediante un proyector separado. La licencia Apache-2.0 facilita su uso comercial, aunque el modelo solo declara soporte para ingles y chino.
+La cuantización emplea el esquema mixto `MXFP4_MOE` de llama.cpp: los 123 tensores de expertos enrutables se cuantizan a MXFP4 (valores E2M1 de 4 bits con escalado E8M0 por cada 32 valores), el resto de pesos quedan en Q8_0 y las normas y sesgos en F32. El resultado es un archivo de 42,44 GB (6,0207 bits por peso) que, junto con un proyector de visión F16 de 0,90 GB, permite ejecutar el modelo en GPUs de consumo mediante descarga parcial de expertos a RAM del sistema. Es relevante porque demuestra que un modelo MoE de ~57B con visión y contexto de 128K puede servirse en una GPU de 16 GB con rendimientos de decodificación de hasta 42 t/s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp`: 30 capas Gated DeltaNet + 10 capas QSA, `full_attention_interval = 4`, 256 expertos / 8 activos |
-| Parametros totales | 56.376.690.560 (~56,4B; ~57B residentes segun model card: 35B + 20B PLE + 2B MTP) |
-| Parametros activos | 3B (mas PLE y MTP segun capa) |
-| Longitud de contexto | Hasta 128K documentado en las mediciones (131.072 tokens) |
-| Tipos de cuantizacion | MXFP4_MOE (expertos en MXFP4, resto Q8_0, normas/biases F32); 6,0207 BPW |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo de texto 42,44 GB + proyector vision F16 0,90 GB |
+| Arquitectura | `qwen4exp`: 30 capas Gated DeltaNet + 10 capas QSA, `full_attention_interval = 4`, MoE con 256 expertos y 8 activos |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub); el modelo base declara 35B + 20B de embedding n-gram (PLE) + 2B de MTP |
+| Parametros activos | 3B (según la model card del modelo base) |
+| Longitud de contexto | 128K (medido en los benchmarks del autor) |
+| Tipos de cuantizacion | MXFP4_MOE (expertos en MXFP4, resto Q8_0, normas/sesgos F32, 1 tensor F16); 6,0207 BPW |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión separado en F16 (`mmproj-qwen4-35b-a3b-f16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida denominada `qwen4exp` en llama.cpp: 40 capas en total, de las cuales 30 son Gated DeltaNet (un tipo de atencion lineal con estado recurrente) y 10 son capas QSA con atencion completa cada cuatro capas (`full_attention_interval = 4`). La capa MoE contiene 256 expertos por capa con 8 activos por token, lo que explica la relacion 35B/3B. Ademas, incorpora una tabla de embedding por capa (PLE, `per_layer_token_embd.weight`) de 20,48B parametros almacenada a Q8_0, que constituye el 51% del tamano del archivo cuantizado, y una cabecera MTP (multi-token prediction) de 2B con 6 tensores `blk.40.nextn.*` para decodificacion especulativa.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida denominada `qwen4exp`, con 30 capas Gated DeltaNet y 10 capas QSA (atención lineal selectiva), con una cadencia de atención completa cada 4 capas (`full_attention_interval = 4`). El bloque MoE dispone de 256 expertos con 8 activos por token, lo que explica la relación entre los 35B de parámetros y los 3B activos. Además de los pesos del transformer, el modelo incorpora una tabla de embeddings n-gram por capa (`per_layer_token_embd.weight`) de 20.480 millones de parámetros, almacenada en Q8_0, que ocupa 21,8 GB del archivo (51 % del total), y una cabeza MTP (multi-token prediction) con 6 tensores `blk.40.nextn.*` para decodificación especulativa.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. La cuantizacion se genero en un solo paso a partir de un intermedio Q8_0, con 912 tensores en total: 123 en MXFP4 (los tres tensores de expertos `ffn_{up,gate,down}_exps` en cada una de las 41 capas), 453 en Q8_0, 335 en F32 y 1 en F16, mas un tensor de fallback requerido por el cuantizador. La innovacion destacable es la inclusion de la cabecera MTP para decodificacion especulativa, aunque el autor advierte que los pesos MTP incluidos son anteriores al 7 de diciembre y pueden no coincidir con la version mas reciente del modelo base.
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron fases de RLHF o DPO. La cuantización se generó a partir de un intermedio en Q8_0 (una sola generación), y el autor advierte que los pesos MTP incluidos son anteriores al 7 de diciembre de 2026. El proyector de visión es un `clip` con 27 bloques y un merger `qwen3vl_merger`. Los benchmarks del autor indican que el rendimiento es muy sensible a la versión de llama.cpp y a la presión de RAM del host: las mejoras de decodificación entre compilaciones de diciembre de 2026 llegan al 40 % (de 30,50 a 42,71 t/s a 128K).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento y respuesta a instrucciones en formato chat.
-- Procesamiento de imagenes mediante el proyector de vision separado (`mmproj-qwen4-35b-a3b-f16.gguf`, arquitectura `clip`, proyector `qwen3vl_merger`, 27 bloques de vision); pipeline `image-text-to-text`.
-- Decodificacion especulativa mediante la cabecera MTP incluida (6 tensores `nextn`), que permite generar varios tokens por paso.
-- Capacidad MoE con 256 expertos y 8 activos, orientada a eficiencia computacional en inferencia.
-- Soporte de contexto largo de hasta 128K tokens documentado en las pruebas.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modo thinking.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento y matemáticas (capacidad implícita del modelo base, sin benchmarks publicados en la información disponible).
+- Generación de código (capacidad implícita del modelo base, sin benchmarks publicados).
+- Comprensión de imágenes mediante el proyector de visión `mmproj-qwen4-35b-a3b-f16.gguf` (pipeline `image-text-to-text`).
+- Decodificación especulativa mediante la cabeza MTP incluida (6 tensores `blk.40.nextn.*`).
+- Contexto largo de hasta 128K tokens.
+- Compatible con endpoints de llama.cpp (`endpoints_compatible`).
+- No se menciona soporte explícito de tool calling, function calling ni modo agente en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: con 16 GB de VRAM (RTX 5060 Ti) y `-ncmoe 20` se obtienen 42,71 t/s de decodificacion a 128K de contexto en builds recientes de llama.cpp, lo que permite servir un asistente conversacional local sin depender de la nube.
-- Procesamiento de documentos con imagenes: el proyector de vision permite extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados en flujos de image-text-to-text.
-- Analisis de contexto largo: la ventana de 128K tokens posibilita resumir o consultar repositorios de documentacion, actas o historiales de conversacion extensos en una sola pasada.
-- Generacion de contenido bilingue: el soporte nativo de ingles y chino lo hace adecuado para traduccion, redaccion y atencion al cliente en entornos con esos dos idiomas.
-- Prototipado e investigacion en MoE: la cuantizacion MXFP4_MOE con mezcla de precisiones (expertos a 4 bits, resto a 8 bits) sirve para estudiar el equilibrio entre calidad y huella de memoria en modelos dispersos.
-- Inferencia por lotes en estaciones de trabajo: con 48 GB o memoria unificada el modelo cabe completamente en GPU, lo que reduce la latencia ligada a PCIe y permite procesar lotes mayores con `-np` ajustado.
+- Asistente conversacional multilingüe (inglés y chino): el modelo gestiona diálogos multi-turno con hasta 128K tokens de contexto, adecuado para atención al cliente o asistentes de soporte en entornos donde se requiera contexto largo sin reentrenamiento.
+- Análisis de documentos extensos: con 128K de contexto, puede procesar informes, contratos o bases de código completas en una sola pasada, aunque el rendimiento decae a medida que crece el contexto (de 42,71 t/s a 128K frente a valores mayores en contextos cortos).
+- Procesamiento de imágenes con texto asociado: el proyector de visión F16 permite describir imágenes, extraer texto de capturas o responder preguntas sobre diagramas, integrándose en pipelines de documentación técnica.
+- Despliegue en estaciones de trabajo con GPU de consumo: con una RTX 5060 Ti de 16 GB y `-ncmoe 20`, el modelo sirve a 30,50 t/s en decodificación (build antiguo) o 42,71 t/s (build nuevo), lo que lo hace viable para prototipos y uso personal con presupuesto de VRAM limitado.
+- Servicio de inferencia en servidor con 48 GB o más: con todos los expertos residentes en GPU o memoria unificada, se obtiene la configuración más rápida y se elimina la penalización de lectura de expertos por PCIe.
+- Generación asistida con decodificación especulativa: la cabeza MTP incluida permite acelerar la generación en llama.cpp, útil en aplicaciones interactivas donde la latencia de decodificación es crítica.
+- Experimentación e investigación en cuantización MoE: el archivo sirve como referencia para estudiar el impacto de MXFP4 en expertos frente a Q8_0 en el resto de tensores, con métricas de BPW y tamaño por componente publicadas.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de throughput (no de calidad) en una RTX 5060 Ti 16 GB, Ryzen 7 5700X y 64 GB DDR4-3800, con `-fa on`, KV cache q8_0 y `-np 1`:
+El autor publica mediciones de rendimiento (no de calidad) en llama.cpp con RTX 5060 Ti 16 GB, Ryzen 7 5700X y 64 GB DDR4-3800, con `-fa on`, KV cache q8_0 y `-np 1`:
 
-| Configuracion (128K, `-ncmoe 20`) | Build antiguo `c3e91d61` (4 dic) | Build nuevo `279ba5e9` (9 dic) |
+| Configuración (128K, `-ncmoe 20`) | Build antiguo `c3e91d61` (4 dic) | Build nuevo `279ba5e9` (9 dic) |
 |---|---|---|
 | Prefill pp512 | 697,83 t/s | 603,21 ± 7,1 t/s |
-| Decodificacion tg128 | 30,50 t/s | 42,71 ± 0,08 t/s (+40%) |
-| Hermano NVFP4, decodificacion | 29,10 t/s | 42,31 ± 0,03 t/s |
+| Decode tg128 | 30,50 t/s | 42,71 ± 0,08 t/s (+40 %) |
+| Hermano NVFP4, decode | 29,10 t/s | 42,31 ± 0,03 t/s |
 
-Barrido de `-ncmoe` a 128K (build antiguo, `-p 512 -n 128 -d 131072`):
+Barrido de `-ncmoe` a 128K (build antiguo `c3e91d61`):
 
-| `-ncmoe` | Prefill pp512 | Decodificacion tg128 | VRAM usada | Libre |
+| `-ncmoe` | Prefill pp512 | Decode tg128 | VRAM usada | Libre |
 |---|---|---|---|---|
-| 36 | 392,71 t/s | 18,40 t/s | no disponible | no disponible |
-| 30 | 533,30 t/s | 24,55 t/s | no disponible | no disponible |
-| 26 | 623,04 t/s | 28,16 t/s | no disponible | no disponible |
-| 24 | 647,83 t/s | 28,96 t/s | no disponible | no disponible |
+| 36 | 392,71 t/s | 18,40 t/s | — | — |
+| 30 | 533,30 t/s | 24,55 t/s | — | — |
+| 26 | 623,04 t/s | 28,16 t/s | — | — |
+| 24 | 647,83 t/s | 28,96 t/s | — | — |
 | 20 | 697,83 t/s | 30,50 t/s | 15.225 MiB | 1.086 MiB |
-| 16 | 750,86 t/s | 32,38 t/s | 16.013 MiB | 298 MiB (insuficiente) |
+| 16 | 750,86 t/s | 32,38 t/s | 16.013 MiB | 298 MiB (demasiado ajustado) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo de texto ocupa 42,44 GB, por lo que una residencia completa requiere 48 GB o memoria unificada. Con 16 GB funciona mediante offload de expertos (`-ncmoe`), y con 24 GB o mas se obtiene un mejor equilibrio entre expertos en GPU y ancho de banda de RAM.
-- GPU recomendadas: RTX 5060 Ti 16 GB (medida por el autor), RTX 4090 24 GB, A100 40/80 GB, H100 80 GB para residencia completa.
-- Cabe en GPU de consumo: si, en 16 GB con `-ncmoe 20` (sin MTP) o `-ncmoe 24` con la cabecera MTP a 128K; con `-ncmoe 16` la VRAM queda demasiado justa (298 MiB libres).
-- Opciones de despliegue: llama.cpp (libreria declarada), con soporte de `llama-bench` y `llama-server`; no se documentan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: 42,71 t/s de decodificacion y 603,21 t/s de prefill a 128K en build `279ba5e9` con `-ncmoe 20` en RTX 5060 Ti. El rendimiento es muy sensible a la presion de RAM del host; el autor advierte ejecutar un solo benchmark a la vez y usar builds de llama.cpp del 11 de diciembre de 2026 o posteriores.
+- VRAM mínima viable: 16 GB con descarga de expertos a RAM (`-ncmoe 20` sin MTP; `-ncmoe 24` con cabeza MTP separada a 128K; `-ncmoe 22` si se aceptan 711 MiB libres).
+- GPU recomendadas: RTX 5060 Ti 16 GB (medida por el autor); 24 GB o más para mejor equilibrio entre expertos residentes y ancho de banda de RAM; 48 GB o memoria unificada para tener todo residente.
+- No es un archivo nativo para 16 GB: solo los 123 tensores de expertos son de 4 bits; los 453 tensores Q8_0 concentran la mayor parte del tamaño restante.
+- Opciones de despliegue: llama.cpp (compilación de 2026-12-11 o posterior recomendada); compatible con endpoints; no se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Rendimiento medido: prefill de 603-698 t/s y decode de 30,50-42,71 t/s a 128K en RTX 5060 Ti 16 GB según build; el rendimiento es sensible a la presión de RAM del host (ejecutar un benchmark a la vez).
+- Commits relevantes verificados: `d521ac52` (atención a la selección QSA mediante listas de filas K/V), `d820375b` (convolución PLE con `ggml_conv_2d_dw_direct`), ambos en `e43fe3ba` (build 4017); `218c576c` (soporte QKV fusionado) no aplica a este archivo porque usa tensores `attn_q`/`attn_k`/`attn_v` separados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF (esta ficha) | ~56,4B totales / 3B activos | 128K | MXFP4_MOE, 6,02 BPW | Apache-2.0 | 42,44 GB; vision + MTP incluidos |
-| Hermano NVFP4 (mismo base) | ~56,4B / 3B activos | 128K | NVFP4 | Apache-2.0 | 42,31 t/s de decodificacion en build nuevo, similar a esta cuantizacion |
-| Qwen/Qwen4-35B-A3B (base bf16) | ~56,4B / 3B activos | no disponible | bf16 | Apache-2.0 | 113,6 GB, requiere hardware de gama alta |
+| Qwen4-35B-A3B-MTP-MXFP4-MOE-GGUF | 56,38B totales (3B activos) | 128K | apache-2.0 | GGUF en Hugging Face | Cuantización MXFP4_MOE de 42,44 GB + mmproj F16 de 0,90 GB |
+| Qwen/Qwen4-35B-A3B (base) | 35B + 20B PLE + 2B MTP | no disponible en la información | apache-2.0 | Pesos originales en Hugging Face | Fuente bf16 de 113,6 GB |
+| Hermano NVFP4 de Qwen4-35B-A3B | no disponible | 128K (medido) | no disponible | no disponible | Decode de 42,31 t/s en build nuevo, similar al MXFP4_MOE |
 
-No se dispone de datos de benchmarks de calidad para comparar con modelos alternativos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles y chino; el rendimiento en castellano no esta verificado.
-- La cuantizacion MXFP4 de los expertos puede degradar la calidad respecto al modelo en bf16; no se aportan evaluaciones de calidad que lo cuantifiquen.
-- Los pesos MTP incluidos son anteriores al 7 de diciembre de 2026 y pueden no coincidir con la version mas reciente del modelo base, lo que afecta a la decodificacion especulativa.
-- El archivo no es nativo para 16 GB: solo los 123 tensores de expertos estan a 4 bits; los 453 tensores Q8_0 y la tabla PLE de 21,8 GB dominan el tamano.
-- El rendimiento depende criticamente de la presion de RAM del host y de la version de llama.cpp; builds antiguos miden hasta un 40% menos de decodificacion. Se requiere build del 11 de diciembre de 2026 o posterior.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo modelo generativo, puede producir contenido incorrecto.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el modelo cuantizado.
-- Con `-ncmoe 12` el autor reporta un crash; con `-ncmoe 16` la VRAM libre es insuficiente para servir de forma estable.
-- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines automatizados complejos.
+- El archivo no es un modelo de 35B en sentido estricto: los ~57B residentes incluyen 20,48B de tabla PLE y 2B de MTP, lo que duplica el tamaño frente a una cuantización convencional de un 35B-A3B.
+- La tabla PLE ocupa el 51 % del archivo (21,8 GB) y se almacena en Q8_0; no es posible reducirla sin cambiar el esquema de cuantización.
+- Los pesos MTP incluidos son anteriores al 7 de diciembre de 2026; pueden no reflejar las versiones más recientes del modelo base.
+- La cuantización se generó en una sola pasada desde un intermedio Q8_0, lo que puede introducir pérdida de calidad adicional frente a una cuantización directa desde bf16.
+- El rendimiento es extremadamente sensible a la versión de llama.cpp y a la presión de RAM del host; con menos de 10 GB de RAM libre las mediciones caen de 42,71 a 30,50 t/s.
+- `-ncmoe 12` provocó un cierre inesperado en las pruebas del autor; `-ncmoe 16` deja solo 298 MiB libres, insuficiente para servir.
+- El modelo solo declara soporte para inglés y chino; no se garantiza un rendimiento adecuado en castellano.
+- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) que permitan evaluar la degradación introducida por la cuantización.
+- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones de atribución del modelo base Qwen/Qwen4-35B-A3B.
+- No se menciona soporte de tool calling ni de modo agente en la información disponible; no asumir su disponibilidad en producción.
 
 ## Enlaces
 

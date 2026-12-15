@@ -2,119 +2,117 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-AX8860-llama.cpp es una distribución lista para ejecutar el modelo Qwen3.6-35B-A3B (un transformer de tipo Mixture-of-Experts con 35.505.528.224 parámetros totales y unos 3.000 millones activos por token) sobre la NPU Axera AX8860 mediante un fork propio de llama.cpp con kernels ggml-axera. Lo publica AXERA-TECH, el fabricante del silicio, y el repositorio incluye tanto los pesos cuantizados en NVFP4 como los binarios estáticos, los kernels de NPU y los scripts de ejecución, de modo que el modelo puede servirse en placa sin compilar nada.
+AXERA-TECH/Qwen3.6-35B-A3B-AX8860-llama.cpp es una distribución cuantizada en formato GGUF (NVFP4) del modelo Qwen/Qwen3.6-35B-A3B, preparada por AXERA-TECH para ejecutarse sobre la NPU AX8860 mediante llama.cpp con el backend ggml-axera. El modelo base es un transformer de arquitectura MoE con 35B parámetros totales y 3B activos por token, con soporte de entrada de texto e imagen y una ventana de contexto de hasta 262.144 tokens.
 
-El problema que resuelve es concreto: llevar un modelo MoE de 35B con entrada de texto e imagen y hasta 262.144 tokens de contexto a un acelerador de borde, con decodificación especulativa MTP y un servidor compatible con la API de OpenAI. Frente a la alternativa de servir el modelo en GPU, esta distribución prioriza el consumo y el coste por unidad, a cambio de atarse al hardware AX8860 y a un fork de llama.cpp que no es compatible con el upstream.
+La relevancia de esta ficha reside en que demuestra la viabilidad de servir un modelo MoE de 35B en hardware de borde (edge) con memoria LPDDR5X-7500 y un ancho de banda teórico de 240 GB/s, alcanzando 75–76 tokens/s en decodificación simple y hasta 164,8 tokens/s agregados con concurrencia y decodificación especulativa DFlash2. Incluye además MTP adaptativo, servidor compatible con la API de OpenAI y soporte multimodal de imagen.
 
-Es relevante ahora porque demuestra que un MoE de 35B con visión y contexto largo puede correr a 76,4 tokens/s de decodificación (hasta 86,8 con MTP adaptativo) y 5.276 tokens/s de prefill en una NPU de 4 núcleos, con pérdida de perplejidad medida y acotada frente a la misma cuantización en CPU. El repo ocupa 22,2 GB e incluye pesos, codificador visual y utilidades de benchmark reproducibles.
+El repositorio ocupa 23,5 GB y acumula 3.460 descargas. La licencia y los idiomas no están declarados en los metadatos de Hugging Face, por lo que deben verificarse en el modelo base antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atención estándar, codificador visual y decodificación especulativa MTP |
-| Parametros totales | 35.505.528.224 |
-| Parametros activos | Aproximadamente 3.000 millones (3B activos, según el autor) |
-| Longitud de contexto | Hasta 262.144 tokens (por defecto 16.384 en el servidor; configurable con `CTX`) |
-| Tipos de cuantizacion | NVFP4 (bloques NVFP4 con tensores acompañantes `.scale` en F32) para los pesos; KV cache en FP8 (E4M3); codificador visual en BF16 |
-| Idiomas soportados | No disponible (la model card solo aporta ejemplos en chino e inglés) |
+| Arquitectura | Transformer MoE (Mixture of Experts), con codificador de visión para entrada de imagen |
+| Parametros totales | 35B (según el nombre del modelo; no verificado en el repositorio) |
+| Parametros activos | 3B (MoE) |
+| Longitud de contexto | Hasta 262.144 tokens |
+| Tipos de cuantizacion | NVFP4 (formato GGUF cuantizado) |
+| Idiomas soportados | No disponible (la model card incluye ejemplos en chino e inglés) |
 | Licencia | No disponible |
-| Formato de pesos | GGUF (NVFP4 para el modelo, BF16 para el `mmproj` visual) |
+| Formato de pesos | GGUF (llama.cpp / ggml-axera) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta el entrenamiento del modelo base: no hay número de tokens, composición del dataset ni detalles sobre RLHF o DPO. Lo que sí describe es la arquitectura de despliegue. El modelo es un MoE con 35,5B parámetros totales y unos 3B activos por token, lo que explica que un GGUF de 20,5 GB pueda decodificar a decenas de tokens por segundo en una NPU de borde. Incluye un codificador visual separado (`mmproj-qwen3.6-35b-a3b-bf16.gguf`, 903 MB) que habilita entrada de imágenes, y soporta decodificación especulativa MTP (multi-token prediction) con hasta 3 borradores por ronda.
+El modelo base Qwen3.6-35B-A3B emplea una arquitectura Mixture of Experts con 35B parámetros totales y 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. La distribución de AXERA-TECH mantiene esta arquitectura y añade un codificador de visión para entrada de imagen, con resolución configurable (por ejemplo, 640×480 mediante la variable `VIT`).
 
-La innovación técnica principal está en la pila de inferencia, no en el modelo: los pesos se almacenan en NVFP4 con escalas F32 por bloque, un formato que solo carga correctamente el fork de llama.cpp de AXERA-TECH (el upstream no lo soporta). Los kernels de NPU se distribuyen compilados con un `manifest.json`, hay un conjunto opcional de kernels para codificar imágenes a 640×480 (que reduce el tiempo de codificación de 277 ms a 116 ms por imagen) y el servidor mantiene 8 checkpoints de contexto en caché para reutilización en conversaciones largas. El prompt cache reside en 4 GB de memoria del host y el runtime ocupa los 4 núcleos de la NPU en exclusiva.
+La model card no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Las innovaciones técnicas destacadas en esta distribución son de inferencia, no de entrenamiento: decodificación especulativa por difusión de bloques DFlash2, MTP (multi-token prediction) adaptativo según el contenido, decodificación especulativa con borrador (draft) y servicio multi-concurrencia con hasta 8 slots (`-np 1..8`) y KV cache unificada (`--kv-unified`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat derivada de la original de Qwen3.6.
-- Entrada de imágenes: descripción y razonamiento sobre imágenes mediante el codificador visual incluido.
-- Contexto largo de hasta 262.144 tokens, con checkpoints de contexto rodantes para conversaciones extensas.
-- Decodificación especulativa MTP adaptativa por petición, con modo forzado (`MTP_FORCE=1`) y control del número de borradores (`MTP_NMAX`).
-- Servidor compatible con la API de OpenAI (`endpoints_compatible`), apto para clientes que hablan ese protocolo.
-- Acepta mensajes `system` en medio de la conversación, lo que permite integrarlo con clientes de agentes como Codex.
-- Modo de razonamiento desactivable: el servidor arranca con `--reasoning off` por defecto.
-- Soporte de `llama-bench` para medición de rendimiento en placa.
+- Generación de texto en chino e inglés, con ejemplos de razonamiento matemático, código Python y C++, JSON estructurado y conversación.
+- Entrada multimodal de imagen: descripción de imágenes mediante el codificador de visión integrado.
+- Decodificación especulativa DFlash2 con retroceso automático a decodificación simple cuando la aceptación es baja (por ejemplo, en preguntas y respuestas en chino).
+- MTP adaptativo que ajusta la especulación según el tipo de contenido (código, matemáticas, tablas, traducción).
+- Servicio compatible con la API de OpenAI mediante `run.sh -s <puerto>`.
+- Multi-concurrencia de hasta 8 peticiones simultáneas con KV cache unificada.
+- Contexto largo de hasta 256K tokens con prefill y decodificación medidos.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Asistente conversacional en el borde: con 262.144 tokens de contexto y checkpoints rodantes, puede mantener sesiones largas sin salir del dispositivo, útil en entornos con conectividad limitada o requisitos de privacidad.
-- Descripción y análisis de imágenes en local: el codificador visual integrado permite procesar imágenes en la propia placa; con los kernels de 640×480 la codificación baja a 116 ms, adecuado para inspección visual en tiempo casi real.
-- Generación de código asistida: los benchmarks del autor muestran 86,8 tokens/s en contenido de código con MTP adaptativo (96,9 forzado), suficiente para autocompletado interactivo en un IDE conectado al servidor OpenAI-compatible.
-- Backend de agentes multi-paso: la aceptación de mensajes `system` intermedios y el contexto largo permiten usarlo como motor de agentes que inyectan instrucciones durante la ejecución.
-- Procesamiento de documentos largos: resúmenes, extracción y preguntas sobre contratos o informes de decenas de miles de tokens, con prefill de 5.276 tokens/s para prompts de 4k.
-- Servicio de traducción y redacción en inglés y chino: la model card reporta decodificación estable en torno a 76 tokens/s en traducción chino-inglés y redacción de ensayos, con MTP adaptativo que no penaliza en esos casos.
-- Despliegue en entornos sin GPU: al ejecutarse sobre NPU AX8860 con 4 GB de prompt cache en host, encaja en equipos de borde con restricciones térmicas o de consumo.
+- Atención al cliente automatizada en dispositivo: el modelo puede gestionar conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite mantener historiales largos y documentación de producto en la misma ventana sin truncar.
+- Generación de código en pipelines de integración: con 120 tokens/s en decodificación DFlash2 para código Python y 112 tokens/s para C++, es adecuado para autocompletado y generación de fragmentos en herramientas de desarrollo locales sobre NPU.
+- Procesamiento de documentos largos en el borde: la ventana de 256K tokens y un prefill de 1.152 tokens/s a 254.851 tokens permiten resumir o extraer información de contratos, informes o expedientes sin enviar datos a la nube.
+- Descripción y análisis de imágenes: el codificador de visión integrado permite generar descripciones de imágenes en dispositivos con NPU AX8860, útil en inspección visual o accesibilidad.
+- Servicio multi-usuario en hardware embebido: con `-np 8` y DFlash2 se obtienen 164,8 tokens/s agregados con 4 usuarios y 162,3 tokens/s con 8, suficiente para un asistente interno compartido en una oficina o planta.
+- Generación de JSON estructurado para integración con sistemas: DFlash2 alcanza 150 tokens/s en salida JSON, el mejor caso medido, lo que lo hace adecuado para extracción de campos y respuesta a APIs internas.
+- Razonamiento matemático asistido: 140,9 tokens/s en matemáticas en chino y 123,3 tokens/s en matemáticas en inglés con DFlash2, útil para tutores o calculadoras razonadas locales.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en placa AX8860 (tokens/s, hasta 256 tokens por prueba, decodificación greedy salvo indicación):
+Los datos siguientes son mediciones de inferencia publicadas por el autor en la model card, sobre AX8860 con LPDDR5X-7500 (240 GB/s), decodificación greedy y media de 3 rondas. No son benchmarks de calidad (MMLU, HumanEval, GSM8K), sino de rendimiento.
 
-| Escenario | Sin MTP | MTP adaptativo | MTP forzado | Aceleración | Tasa de aceptación |
+| Escenario (N = 1, n_predict = 256) | Plain decode (tok/s) | DFlash2 decode (tok/s) | Aceleración | TTFT (ms) |
+|---|---:|---:|---:|---:|
+| Matemáticas en chino | 75,5 | 140,9 | 1,87× | 275,6 |
+| Razonamiento matemático en inglés | 75,6 | 123,3 | 1,63× | 267,2 |
+| JSON estructurado | 75,5 | 150,0 | 1,99× | 281,9 |
+| Código Python | 75,6 | 120,0 | 1,59× | 274,3 |
+| Algoritmo C++ | 75,5 | 112,1 | 1,48× | 264,6 |
+| Preguntas y respuestas en chino | 75,6 | 66,6 (retroceso automático) | 0,88× | 265,5 |
+| Media de 6 categorías | 75,5 | 118,8 | 1,57× | 274,8 |
+
+| Concurrencia (`-np 8`) | TTFT Plain → Opt (ms) | Decode por usuario (tok/s) | Decode agregado (tok/s) | E2E (tok/s) |
+|---|---:|---:|---:|---:|
+| N = 1 (DFlash2 1×8) | 211 → 200 | 113,1 | 113,8 | 80,4 |
+| N = 2 (DFlash2 2×8) | 438 → 269 (1,63×) | 65,8 | 121,9 | 98,2 |
+| N = 4 (DFlash2 4×8) | 896 → 355 (2,53×) | 47,2 | 164,8 | 138,6 |
+| N = 8 (Auto-Plain b8) | 1799 → 685 (2,63×) | 23,4 | 162,3 | 138,0 |
+
+| Contexto (N = 1) | Prefill Plain (tok/s) | Prefill DFlash2 (tok/s) | Decode Plain (tok/s) | Decode DFlash2 (tok/s) | Aceleración decode |
 |---|---:|---:|---:|---:|---:|
-| Código | 76,9 | 86,8 | 96,9 | 1,13x | 0,752 |
-| Traducción chino-inglés | 76,0 | 75,9 | 80,2 | 1,00x | 0,598 |
-| Tabla Markdown | 76,8 | 83,1 | 87,9 | 1,08x | 0,646 |
-| Matemáticas | 76,8 | 84,1 | 86,2 | 1,09x | 0,699 |
-| Ensayo en chino | 77,5 | 77,8 | 61,0 | 1,00x | 0,320 |
-| Relato en inglés | 76,3 | 76,7 | 60,4 | 1,00x | 0,365 |
-| Código, muestreo | 46,6 | 45,0 | 50,8 | 0,97x | 0,556 |
-| Ensayo, muestreo | 44,1 | 47,1 | 39,4 | 1,07x | 0,357 |
+| 4K (3.942 tok) | 4801,9 | 4292,8 | 69,8 | 104,0 | 1,49× |
+| 8K (7.843 tok) | 4332,9 | 3909,6 | 67,3 | 95,0 | 1,41× |
+| 16K (15.645 tok) | 4148,1 | 3830,9 | 61,2 | 93,0 | 1,52× |
+| 128K (129.936 tok) | 1880,0 | 1847,7 | 26,3 | 65,7 | 2,50× |
+| 256K (254.851 tok) | 1162,0 | 1152,0 | 16,1 | 43,2 | 2,68× |
 
-Otras métricas reportadas:
+MTP adaptativo (`DFLASH=0`): 86,8 tok/s en código (aceptación 0,752), 84,1 en matemáticas (0,699), 83,1 en tablas Markdown (0,646); en traducción y textos en prosa la aceleración es 1,00×. Forzando MTP se alcanzan 96,9 tok/s en código, con caídas en prosa (61,0 y 60,4 tok/s).
 
-| Métrica | Valor |
-|---|---|
-| Decodificación global | 76,4 tokens/s (hasta 86,8 con MTP adaptativo) |
-| Prefill de prompt de 4k | 5.276 tokens/s (3.908 tokens en 0,74 s) |
-| Decodificación con `-c 8192`, prompt 3.908 | 74,0 tokens/s |
-| Decodificación con `-c 262144`, prompt 3.908 | 73,8 tokens/s |
-| Perplejidad en chino, `-ub 1` | 17,1751 ± 0,73694 |
-| Perplejidad en chino, `-ub 4` | 17,1148 ± 0,73427 |
-| Perplejidad misma placa, Qwen3.5-35B-A3B | 18,6744 / 18,6075 |
-| Coste de cuantización NVFP4 | +5,3 % (CPU bf16 15,94 → NVFP4 en CPU 16,78) |
-| Coste placa vs CPU con los mismos pesos | +2,4 % (17,18 frente a 16,78) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: NPU Axera AX8860 con SDK V0.5.1 o superior; el runtime ocupa los 4 núcleos de la NPU en exclusiva.
-- VRAM/almacenamiento: pesos de 20,5 GB (NVFP4) más 903 MB del codificador visual; el repo completo ocupa 22,2 GB.
-- Memoria del host: 4 GB reservados para el prompt cache, además del espacio para el contexto KV en FP8 según la longitud configurada.
-- GPU: no aplica; esta distribución no está pensada para GPU. Los binarios de `bin/` son estáticos para la placa.
-- Opciones de despliegue: `run.sh` para CLI, chat interactivo y servidor OpenAI-compatible (`-s 8080`); `bench.sh` para reproducir el rendimiento; `llama-bench` disponible con `-b 4096 -ub 4096`.
-- Latencia y throughput: prefill de 3.908 tokens en 0,74 s; decodificación de 73,8 a 76,4 tokens/s según contexto; codificación de imagen en 116 ms con kernels 640×480 o 277 ms con los por defecto.
-- Configuración del servidor: `-np 1`, MTP activo por defecto con hasta 3 borradores, `-ctxcp 8` para checkpoints de contexto.
+- Hardware obligatorio: NPU AXERA AX8860 con SDK V0.5.1 o superior. El modelo no está pensado para GPU convencional; requiere el backend ggml-axera.
+- Memoria: el repositorio ocupa 23,5 GB; la NPU AX8860 usa LPDDR5X-7500 con 240 GB/s de ancho de banda teórico. No se detalla la VRAM o memoria mínima exacta, pero el tamaño del repo y la ventana de 256K con KV cache unificada implican varios GB adicionales de memoria para el contexto.
+- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) mediante esta distribución, ya que depende del backend ggml-axera para AX8860.
+- Opciones de despliegue: llama.cpp con ggml-axera, servidor compatible con OpenAI (`run.sh -s <puerto>`), modo chat por línea de comandos (`run.sh -c`) y scripts `run.sh` / `bench.sh` incluidos.
+- Latencia y throughput medidos: TTFT de 200–282 ms con DFlash2 en N = 1; hasta 685 ms con 8 usuarios; 75,5 tok/s en decodificación simple y 164,8 tok/s agregados con 4 usuarios.
+- Nota: los ficheros descargados de Hugging Face no tienen permisos de ejecución; deben invocarse con `sh`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Visión | Licencia | Despliegue |
-|---|---|---|---|---|---|---|
-| Qwen3.6-35B-A3B (AX8860, este repo) | 35,5B | ~3B | 262.144 | Sí | No disponible | NPU AX8860, fork llama.cpp |
-| Qwen3.5-35B-A3B (referencia del autor) | No disponible | No disponible | No disponible | No disponible | No disponible | Misma placa; PPL 18,67 frente a 17,17 |
-| Qwen3.6-35B-A3B (base, sin cuantizar) | 35,5B | ~3B | No disponible | Sí | No disponible | Pesos originales en Hugging Face |
+No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos comparables en la información proporcionada. La comparación cuantitativa con alternativas de la misma categoría (otros MoE de ~35B con 3B activos o distribuciones GGUF para NPU) queda como no disponible.
 
-La comparativa con alternativas de otros fabricantes en el mismo rango de tamaño no está disponible en la información proporcionada. El único punto de comparación medido es Qwen3.5-35B-A3B, que en la misma placa y fichero de prueba obtiene una perplejidad en chino de 18,67 frente a 17,17 del modelo aquí descrito, con un coste de cuantización ligeramente menor (+2,6 % frente a +5,3 %).
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AXERA-TECH/Qwen3.6-35B-A3B-AX8860-llama.cpp | 35B totales / 3B activos | 262.144 | No disponible | GGUF para AX8860 |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | No disponible en la información | No disponible | Hugging Face |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: requiere una NPU Axera AX8860 y SDK V0.5.1 o superior; no es ejecutable en GPU ni en CPU convencional con estos binarios.
-- Compatibilidad rota con llama.cpp upstream: los GGUF en NVFP4 con escalas F32 solo los carga el fork de AXERA-TECH; el llama.cpp estándar no puede leerlos.
-- Licencia no declarada: no se especifica licencia en la información disponible, por lo que el uso comercial queda sin garantías jurídicas hasta consultar el modelo base Qwen/Qwen3.6-35B-A3B.
-- Idiomas no declarados: la model card solo aporta evidencias en chino e inglés; el rendimiento en castellano no está medido.
-- Estabilidad: el autor reconoce fallos intermitentes `ret = -3` en peticiones consecutivas que requieren reintento, un caveat relevante para producción.
-- MTP no siempre ayuda: en ensayos y relatos el modo forzado degrada el rendimiento (61,0 y 60,4 tokens/s frente a ~77 sin MTP), con tasas de aceptación de 0,32 y 0,36; el modo adaptativo es el recomendado.
-- Decodificación greedy: para que el MTP adaptativo funcione hay que enviar `presence_penalty: 0` explícito; de lo contrario se desactiva el greedy fusionado.
-- Calidad de imagen reducida con kernels 640×480: las imágenes grandes se reescalan y pierden detalle fino frente a los kernels por defecto.
-- Riesgo de alucinación y sesgos: no hay evaluación publicada al respecto en la información disponible; debe asumirse el comportamiento del modelo base sin garantías adicionales.
-- Contexto por defecto corto: el servidor arranca con 16.384 tokens; usar los 262.144 requiere configurar `CTX` y consume más memoria para el KV cache.
-- Sin benchmarks estándar: no hay datos de MMLU, HumanEval ni GSM8K que permitan comparar calidad frente a otros modelos.
+- Dependencia de hardware propietario: solo funciona en NPU AX8860 con SDK V0.5.1+; no es portable a GPU o CPU sin otra distribución.
+- La decodificación DFlash2 puede degradar el rendimiento (0,88× en preguntas y respuestas en chino) y depende de un retroceso automático que no siempre es óptimo.
+- MTP forzado reduce el rendimiento en prosa y textos largos (hasta 60,4 tok/s frente a 76,3 en decodificación simple).
+- Licencia no declarada en el repositorio: debe verificarse en Qwen/Qwen3.6-35B-A3B antes de uso comercial.
+- Idiomas no declarados oficialmente; los ejemplos y mediciones se centran en chino e inglés.
+- Riesgo de alucinación no evaluado: no hay benchmarks de calidad publicados en la información disponible.
+- El contexto de 256K con 8 usuarios simultáneos reduce el contexto por slot a 32K (`NP=8 CTX=262144`).
+- Los parámetros del modelo base no están verificados en el repositorio (el recuento aparece sin verificar en los metadatos).
+- El tamaño del repo (23,5 GB) y la KV cache para 256K exigen planificar la memoria de la NPU con margen.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.6-35B-A3B-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.

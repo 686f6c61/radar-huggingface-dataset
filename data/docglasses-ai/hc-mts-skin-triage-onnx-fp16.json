@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gowtham-Docglasses-AI/hc-mts-skin-triage-onnx-fp16",
+  "renamed_at": "2026-12-15T04:00:45.101Z",
   "benchmarks": [],
   "sources": []
 }

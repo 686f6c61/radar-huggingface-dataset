@@ -2,87 +2,85 @@
 
 ## Resumen
 
-FableDistill-Bilge-9B-Reasoning-Max-v1.0-LoRA es un adaptador LoRA publicado por el usuario uzeresearch sobre el modelo base BILGEM-AI/Bilge-9B-base. El nombre sugiere un proceso de destilacion (distill) orientado a reforzar capacidades de razonamiento, pero la model card no documenta ni el procedimiento de entrenamiento, ni los datos utilizados, ni los objetivos concretos del ajuste. El repositorio contiene unicamente los pesos del adaptador en formato safetensors con la libreria PEFT, con un tamano total de 0,2 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo.
+FableDistill-Bilge-9B-Reasoning-Max-v1.0-LoRA es un adaptador LoRA experimental desarrollado por Uze Research sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo de 9.000 millones de parametros de la familia Bilge impulsada por TUBITAK BILGEM. El adaptador se orienta a razonamiento avanzado, resolucion de problemas matematicos, generacion y depuracion de codigo y seguimiento estructurado de instrucciones.
 
-El modelo base, Bilge-9B-base, pertenece a BILGEM-AI y, por su nombre, se presenta como una variante base (no instruida) de aproximadamente 9.000 millones de parametros. No se dispone de informacion publica en la documentacion proporcionada sobre su arquitectura exacta, longitud de contexto, composicion del corpus de entrenamiento ni licencia. La relevancia de este adaptador es, por tanto, limitada y experimental: se publica con cero descargas y cero likes, la model card es la plantilla por defecto de Hugging Face sin rellenar, y no se aportan resultados de evaluacion.
+El repositorio contiene unicamente los pesos del adaptador LoRA (rango 16, alpha 32, dropout 0,05) en formato safetensors, con un tamano aproximado de 0,2 GB. Para la inferencia es imprescindible cargar el modelo base Bilge-9B y aplicar el adaptador mediante la libreria PEFT. El autor indica que el ajuste fino se realizo sobre datos atribuidos a Claude Fable 5.1 Max, aunque la procedencia del dataset y los permisos de redistribucion no estan verificados.
 
-Para un desarrollador o investigador que evalue el modelo, la conclusion practica es que se trata de un artefacto de investigacion sin garantias documentales. Cualquier uso en produccion requeriria auditoria propia del adaptador, verificacion de la licencia del modelo base y evaluacion empirica de las capacidades de razonamiento que el nombre promete.
+Su relevancia es limitada pero informativa: se trata de un checkpoint experimental con muy poca traccion (28 descargas, 2 likes en el momento de la consulta), sin benchmarks publicados y con advertencias explicitas del propio autor sobre la procedencia de los datos de entrenamiento. Resulta util como ejemplo de adaptacion LoRA sobre un modelo soberano turco, pero no como opcion de produccion sin evaluacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre un transformer base de ~9B) |
-| Parametros totales | no disponible (modelo base de ~9B segun denominacion; adaptador de bajo rango) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer (adaptador LoRA sobre BILGEM-AI/Bilge-9B-base) |
+| Parametros totales | No disponible (modelo base de clase 9B; el adaptador LoRA ocupa ~0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | bilge-community-1.0 (TUBITAK Bilge Community License Agreement v1.0) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+
+Datos adicionales del adaptador: rango LoRA 16, alpha 32, dropout 0,05, version 1.0.
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) empaquetado con PEFT 0.19.1 y pensado para cargarse sobre BILGEM-AI/Bilge-9B-base mediante transformers. Un adaptador LoRA congela los pesos del modelo base e inyecta matrices de bajo rango en determinadas capas, de modo que el coste de almacenamiento es minimo (0,2 GB en este caso) y el entrenamiento resulta mucho mas economico que un ajuste completo. No se especifica sobre que modulos se aplica el adaptador, ni el rango, ni el alpha, ni la tasa de aprendizaje.
+El repositorio no contiene un modelo completo, sino un adaptador LoRA de bajo rango (r=16, alpha=32, dropout=0,05) disenado para aplicarse sobre el modelo base Bilge-9B. La arquitectura subyacente corresponde al transformer del modelo Bilge-9B-base, cuyos detalles internos (numero de capas, dimensiones, mecanismo de atencion, contexto maximo) no se documentan en la informacion disponible.
 
-La model card no documenta el proceso de entrenamiento: no hay numero de tokens, composicion del dataset, uso de RLHF/DPO, ni detalles sobre el pipeline de destilacion que sugiere el nombre "FableDistill". Tampoco se indica si el adaptador fue entrenado para un formato concreto de razonamiento (por ejemplo, cadenas de pensamiento con etiquetas think) ni si se validó en tareas especificas. Toda la informacion tecnica sobre el ajuste esta marcada como "More Information Needed" en la documentacion original.
+El autor declara que el ajuste fino se realizo sobre datos atribuidos a Claude Fable 5.1 Max, sin especificar numero de tokens, composicion del dataset, ni si hubo fases de RLHF o DPO. No se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). El propio autor advierte que la procedencia del dataset y los permisos de redistribucion no estan verificados, y que no se reclama equivalencia con Claude ni con otros modelos propietarios.
 
 ## Capacidades
 
-- Generacion de texto: el adaptador hereda la capacidad generativa del modelo base Bilge-9B, aunque no se documenta su calidad.
-- Razonamiento: el nombre del adaptador ("Reasoning-Max") sugiere un enfasis en tareas de razonamiento, pero no hay evidencia publicada que lo respalde.
-- Codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el modelo base parece orientado al turco por su denominacion, pero no se confirma.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en el marco del modelo base Bilge-9B.
+- Razonamiento analitico avanzado (objetivo declarado del adaptador).
+- Resolucion de problemas matematicos.
+- Generacion y depuracion de codigo.
+- Seguimiento estructurado de instrucciones.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre adaptadores LoRA: el artefacto sirve como ejemplo practico de carga de un adaptador PEFT sobre un modelo base de ~9B para estudiar el efecto del ajuste de bajo rango en tareas de razonamiento.
-- Experimentacion academica con destilacion: el nombre sugiere un pipeline de destilacion; un grupo de investigacion podria reproducir o auditar el proceso comparando el adaptador con el modelo base.
-- Prototipado interno de asistentes conversacionales: cargando el adaptador sobre Bilge-9B-base en un entorno controlado, se podria evaluar si mejora la coherencia en diálogos multi-turno antes de invertir en un ajuste propio.
-- Evaluacion comparativa de modelos turcos: dado el posible origen turco del modelo base, el adaptador podria emplearse en pruebas de generacion de texto en turco, siempre que se verifique empiricamente el soporte idiomatico.
-- Base para un ajuste posterior: al ser un adaptador ligero, puede combinarse o continuar entrenandose con datos propios para tareas especificas, reduciendo el coste frente a un fine-tuning completo.
-- Docencia y formacion tecnica: util como material didactico para explicar como se publica y se carga un adaptador LoRA con PEFT y transformers.
+- Prototipado de razonamiento matematico: el adaptador puede aplicarse sobre Bilge-9B para experimentar con resolucion de problemas matematicos en entornos de investigacion, siempre que se valide la calidad de las respuestas frente a un modelo de referencia.
+- Generacion de codigo en entornos de desarrollo internos: puede integrarse en un pipeline de PEFT + transformers para asistir en tareas de generacion y depuracion de codigo, aunque requiere evaluacion previa por la ausencia de benchmarks.
+- Investigacion sobre adaptadores LoRA de bajo rango: sirve como caso de estudio reproducible de ajuste fino con r=16 y alpha=32 sobre un modelo soberano de 9B.
+- Evaluacion comparativa de modelos soberanos: util para equipos que quieran medir el impacto de un adaptador de razonamiento sobre Bilge-9B frente al modelo base sin ajustar.
+- Educacion y experimentacion academica: adecuado para cursos o talleres sobre PEFT, ya que el codigo de carga es minimo y el adaptador pesa ~0,2 GB.
+- Base para futuros ajustes: el adaptador puede servir como punto de partida para experimentos adicionales de fine-tuning sobre la misma familia Bilge, siempre respetando la licencia comunitaria.
+
+No se recomienda su uso en produccion sin una evaluacion independiente de calidad, seguridad y cumplimiento de la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no hay resultados independientes y que no se reclama equivalencia con Claude ni con otros modelos propietarios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base de ~9B. En fp16 se requieren aproximadamente 18 GB solo para los pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, unos 9-10 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones genericas para un modelo de 9B, no datos publicados para este adaptador.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 6000 Ada para fp16 sin cuantizar; RTX 4090 (24 GB) para fp16 con contexto moderado o cuantizacion 8 bits.
-- GPU consumer: es plausible en RTX 3090/4090 (24 GB) con cuantizacion de 8 o 4 bits, y en GPUs de 16 GB con cuantizacion agresiva, aunque no hay confirmacion oficial.
-- Opciones de despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA en algunos casos, pero requeririan verificacion; llama.cpp y Ollama requieren convertir el modelo base y fusionar el adaptador previamente.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo de clase 9B, el requisito dominante es el del modelo base (tipicamente 18-20 GB en fp16, o menos con cuantizacion de 8 o 4 bits, aunque estos valores no estan confirmados en la informacion proporcionada).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base Bilge-9B y de la cuantizacion aplicada.
+- Opciones de despliegue: transformers + PEFT (unico flujo documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| FableDistill-Bilge-9B-Reasoning-Max-v1.0-LoRA | ~9B (base) + adaptador | no disponible | no disponible | safetensors (LoRA) | Hugging Face, 0 descargas |
-| BILGEM-AI/Bilge-9B-base | ~9B | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Alternativas de ~9B (p. ej. Llama 3.1 8B, Qwen2.5 7B, Gemma 2 9B) | 7-9B | 8K-128K segun modelo | licencias abiertas con condiciones | safetensors, GGUF | ampliamente disponibles |
-
-La comparacion con alternativas consolidadas es desfavorable en trazabilidad: los modelos citados cuentan con model cards detalladas, benchmarks publicados y comunidades activas, mientras que este adaptador carece de toda esa documentacion. No se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card esta sin rellenar: no hay informacion sobre sesgos, datos de entrenamiento ni evaluacion.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no documentarse el ajuste.
-- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion; ademas, la licencia del modelo base Bilge-9B debe verificarse por separado.
-- Idiomas soportados no confirmados; el uso en castellano no esta validado.
-- Longitud de contexto desconocida, lo que impide planificar cargas de contexto largo.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- El adaptador requiere el modelo base para funcionar; no es un modelo autonomo.
-- Fecha de creacion futura (2026-12-11) en los metadatos, lo que sugiere posibles inconsistencias en el registro del repositorio.
-- No apto para produccion sin una auditoria tecnica y legal previa.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: el autor advierte que el modelo puede generar informacion incorrecta o poco fiable y recomienda verificacion humana.
+- Limitaciones de contexto o idioma: no disponibles; los idiomas soportados no estan especificados.
+- Restricciones de licencia: el modelo base esta sujeto a la TUBITAK Bilge Community License Agreement v1.0; los derechos de autor del modelo Bilge original permanecen en TUBITAK. Es necesario revisar los archivos LICENSE y NOTICE del repositorio antes de cualquier uso comercial o redistribucion.
+- Procedencia de datos: el autor reconoce que la procedencia del dataset de ajuste fino y los permisos de redistribucion no estan verificados, y que deben confirmarse antes de una redistribucion publica.
+- Ausencia de benchmarks: no hay resultados independientes que respalden las capacidades declaradas.
+- Estado experimental: el propio autor lo describe como experimental y sin afiliacion con TUBITAK, TUBITAK BILGEM ni Anthropic.
+- Requiere el modelo base: el adaptador no es autonomo; sin BILGEM-AI/Bilge-9B-base no puede ejecutarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/uzeresearch/FableDistill-Bilge-9B-Reasoning-Max-v1.0-LoRA
+- Repositorio Hugging Face: https://huggingface.co/uzeresearch/FableDistill-Bilge-9B-Reasoning-Max-v1.0-LoRA
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Paper de referencia PEFT/LoRA citado en los tags: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Licencia oficial Bilge: https://bilge.gov.tr/license

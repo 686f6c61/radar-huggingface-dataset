@@ -2,48 +2,61 @@
 
 ## Resumen
 
-Nemotron-3.5-Bolt-E2B-Q4_0-GGUF es una cuantizacion en formato GGUF del modelo NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 desarrollado por NVIDIA. El trabajo de cuantizacion lo firma el usuario zelusmeetai y su particularidad es que mantiene todos los pesos de bloque en Q4_0 puro, sin mezclar tipos de cuantizacion. Esto es relevante porque el backend Qualcomm Hexagon (NPU) de llama.cpp y las pruebas de auto-verificacion en GPU exigen bloques Q4_0 homogeneos, y los GGUF publicados hasta ahora mezclaban otros tipos.
+Nemotron-3.5-Bolt-E2B-Q4_0-GGUF es una cuantizacion pura en Q4_0 del modelo NVIDIA-Nemotron-3.5-Bolt-E2B-BF16, publicada por el usuario zelusmeetai en Hugging Face. El objetivo declarado es proporcionar pesos en formato GGUF cuyo bloque de pesos se mantenga integramente en Q4_0, ya que el backend Qualcomm Hexagon (NPU) de llama.cpp y el autotest de GPU del autor requieren ese tipo de bloque, y los GGUF publicados oficialmente mezclaban otros tipos de cuantizacion.
 
-El modelo base es un transformer multimodal (incluye proyector de vision en f16) de 4.647.450.147 parametros totales, derivado a su vez de Gemma 4. El repositorio ocupa 3,6 GB y contiene dos ficheros: el GGUF cuantizado de 2,65 GB y el proyector de vision de 986 MB. La licencia es OpenMDW-1.1, con avisos de origen de Apache-2.0 por la ascendencia Gemma.
+El modelo base es un modelo multimodal (incluye un proyector de vision `mmproj` en f16 y Q8_0) de aproximadamente 4.647.450.147 parametros de pesos completos, derivado a su vez de Gemma 4 (Apache-2.0). La cuantizacion ocupa 2.650.803.008 bytes para el modelo principal, lo que lo hace apto para despliegue en dispositivo (on-device) y en telefonos, con soporte de llama.cpp y de la NPU Hexagon.
 
-Su interes practico esta en el despliegue on-device: al ser una cuantizacion Q4_0 pura de un modelo de ~4,6B parametros con capacidad de vision, encaja en escenarios de inferencia local en hardware movil o en NPU Qualcomm mediante llama.cpp. El modelo no registra descargas ni likes en el momento de la consulta y no publica benchmarks propios.
+Su relevancia actual reside en que facilita la ejecucion de un modelo de ~4,6B parametros con capacidad de vision en hardware de consumo y en NPU Qualcomm, con una licencia OpenMDW-1.1 y una cadena de derivacion documentada (Gemma 4 -> Nemotron-3.5-Bolt-E2B -> Q8_0 -> Q4_0 puro).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo base Nemotron-3.5-Bolt-E2B; ascendencia Gemma 4), con proyector de vision |
-| Parametros totales | 4.647.450.147 |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base transformer multimodal con proyector de vision; detalles no especificados en la informacion proporcionada) |
+| Parametros totales | 4.647.450.147 (metadatos del Hub, pesos completos) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0 puro (pesos de bloque); proyector de vision en f16 |
+| Tipos de cuantizacion | Q4_0 (modelo principal, puro); proyector de vision en F16 y Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (con avisos de origen Apache-2.0 de Gemma 4) |
-| Formato de pesos | GGUF (llama.cpp); fichero principal de 2.650.803.008 B y mmproj de 985.655.040 B |
+| Licencia | OpenMDW-1.1 (etiqueta `other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Datos adicionales del repositorio: tamano total del repo 4.2 GB; descargas 777; likes 0; creado el 2026-12-11 y actualizado el 2026-12-12; pipeline no disponible; libreria `gguf`; tags `gguf`, `q4_0`, `llama.cpp`, `hexagon`, `on-device`, `endpoints_compatible`, `conversational`.
+
+Ficheros incluidos:
+
+| Fichero | Tamano (bytes) | SHA-256 |
+|---|---|---|
+| `Nemotron-3.5-Bolt-E2B-Q4_0.gguf` | 2.650.803.008 | `d134dc21426cc1090f1416b9e27a3392473799e5f6f5f7f4a1ecbbe3fe8054ef` |
+| `mmproj-Nemotron-3.5-Bolt-E2B-f16.gguf` | 985.655.040 | `c3ec8e49a039957476d4dac00ff550d3d34a1454e0d90842dfd45f3984b2a87c` |
+| `mmproj-Nemotron-3.5-Bolt-E2B-Q8_0.gguf` | 553.109.248 | `cefd9357a1446f2601363593672672e0c2dccb5920b12f05f3b8f86d4bcae7f1` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 4,647 mil millones de parametros con capacidad multimodal, ya que el repositorio incluye un proyector de vision (`mmproj-Nemotron-3.5-Bolt-E2B-f16.gguf`) copiado sin cambios del repositorio de origen. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo original de NVIDIA y no se reproducen en esta ficha.
+La informacion disponible no detalla la arquitectura interna del modelo base (tipo de atencion, numero de capas, dimensiones, uso de MoE o SSM). Lo que si se documenta es que el modelo es multimodal: el repositorio incluye un proyector de vision (`mmproj`) que se distribuye en dos precisiones, F16 (985.655.040 bytes) y Q8_0 (553.109.248 bytes), lo que confirma capacidad de procesamiento de imagenes junto con texto.
 
-La innovacion tecnica de esta publicacion es el proceso de cuantizacion: se parte del GGUF Q8_0 de mradermacher y se re-cuantiza a Q4_0 con `llama-quantize --allow-requantize --pure` de llama.cpp release b13042. El flag `--pure` garantiza que todos los pesos de bloque queden en Q4_0, condicion necesaria para el backend Hexagon NPU de llama.cpp y para las pruebas de auto-verificacion en GPU del autor. El SHA-256 del fichero principal es `d134dc21426cc1090f1416b9e27a3392473799e5f6f5f7f4a1ecbbe3fe8054ef`.
+El proceso de cuantizacion esta documentado con precision: el modelo se deriva de `NVIDIA-Nemotron-3.5-Bolt-E2B-BF16.Q8_0.gguf` del repositorio `mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF` (commit `97ac11af5611b2887ff5cb69b725bd2f241eb252`, SHA-256 `629d1185492b62d855d833cc7c6eaa30071b6d871e419abe4b27f86dbe95da5e`), y se genera con `llama-quantize` de la release b13042 de llama.cpp mediante el comando `llama-quantize --allow-requantize --pure NVIDIA-Nemotron-3.5-Bolt-E2B-BF16.Q8_0.gguf Nemotron-3.5-Bolt-E2B-Q4_0.gguf Q4_0`. El proyector F16 se copia sin cambios del repositorio fuente y el Q8_0 se obtiene con `llama-quantize --allow-requantize`. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Procesamiento de imagenes mediante el proyector de vision incluido (mmproj en f16).
-- Inferencia on-device en llama.cpp, con soporte del backend Qualcomm Hexagon NPU.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible.
+- Generacion de texto conversacional (tag `conversational` en el Hub).
+- Procesamiento multimodal de imagenes mediante el proyector de vision incluido (`mmproj` en F16 o Q8_0).
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
+- Ejecucion en dispositivo (on-device) y en NPU Qualcomm Hexagon a traves del backend de llama.cpp.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en dispositivos moviles con NPU Qualcomm: el formato Q4_0 puro permite ejecutar el modelo en el backend Hexagon de llama.cpp, lo que habilita asistentes conversacionales sin conexion en telefonos y tablets de gama alta.
-- Asistente multimodal en el borde: combinando el GGUF principal con el proyector de vision f16, se pueden construir aplicaciones de descripcion de imagenes o respuesta a preguntas visuales que corren integramente en el dispositivo.
-- Prototipado de aplicaciones conversacionales: el modelo, de ~4,6B parametros y 2,65 GB en disco, se puede cargar en un portatil con GPU consumer para iterar rapidamente sobre prompts y flujos de dialogo.
-- Verificacion de pipelines de cuantizacion: al ser una cuantizacion Q4_0 pura y reproducible (comando y SHA-256 documentados), sirve como referencia para validar herramientas de cuantizacion y comparar calidad frente a GGUF mixtos.
-- Despliegue en entornos con restricciones de memoria: los 2,65 GB del fichero permiten ejecutar el modelo en sistemas embebidos o contenedores con poca RAM, algo inviable con el BF16 original.
-- Evaluacion de la cadena Nemotron/Gemma en local: util para investigadores que quieran medir el comportamiento de un derivado de Gemma 4 cuantizado sin depender de infraestructura cloud.
+- Asistente conversacional en movil: el modelo Q4_0 ocupa unos 2,65 GB, lo que permite ejecutarlo en telefonos con NPU Qualcomm Hexagon mediante llama.cpp, ofreciendo un asistente local sin conexion a la nube.
+- Descripcion y analisis de imagenes en dispositivo: usando el proyector `mmproj-Q8_0.gguf` (553 MB) junto al modelo Q4_0, se pueden procesar fotos capturadas por la camara del telefono para tareas de accesibilidad, clasificacion o extraccion de texto.
+- Autotest de GPU y validacion de backends: el autor indica que su autotest de GPU necesita bloques Q4_0 puros; este repositorio sirve como referencia para validar el correcto funcionamiento de kernels de cuantizacion Q4_0 en llama.cpp.
+- Desarrollo de aplicaciones on-device con llama.cpp: al ser un GGUF `endpoints_compatible`, puede integrarse en servidores locales compatibles con la API de endpoints para prototipar aplicaciones de escritorio o movil.
+- Evaluacion comparativa de cuantizaciones: al existir la variante Q8_0 en mradermacher y esta Q4_0 pura, permite medir la perdida de calidad y la ganancia de velocidad/memoria entre precisiones en un modelo de ~4,6B parametros.
+- Despliegue en entornos con memoria limitada: con 2,65 GB de pesos, cabe en dispositivos con 4-8 GB de RAM/VRAM, habilitando inferencia local en portatiles modestos o Raspberry Pi con aceleracion adecuada.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +64,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB con Q4_0 (2,65 GB de pesos mas overhead de contexto y cache KV); el proyector de vision anade ~1 GB adicional si se usa el modo multimodal.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090); en el extremo profesional, A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas con 6 GB o mas; tambien en NPU Qualcomm Hexagon via llama.cpp.
-- Opciones de despliegue: llama.cpp (incluido el backend Hexagon), Ollama (previa importacion del GGUF), y cualquier runtime compatible con GGUF.
+- VRAM/RAM estimada para inferencia: aproximadamente 2,65 GB para los pesos Q4_0, mas overhead de contexto y KV cache; el proyector de vision anade 553 MB (Q8_0) o 986 MB (F16).
+- GPU recomendadas: no disponible en la informacion proporcionada; el autor menciona el backend Qualcomm Hexagon (NPU) de llama.cpp y un autotest de GPU, sin especificar modelos concretos.
+- Cabe en GPU de consumo: si, por el tamano de los pesos (2,65 GB) es compatible con GPUs consumer con 4 GB o mas de VRAM, aunque la informacion no confirma modelos concretos.
+- Opciones de despliegue: llama.cpp (release b13042 o posterior), backend Qualcomm Hexagon (NPU), y cualquier runtime compatible con GGUF; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Bolt-E2B-Q4_0 (este) | 4.647.450.147 | no disponible | GGUF Q4_0 puro | OpenMDW-1.1 | Vision via mmproj; orientado a NPU Hexagon |
-| NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 (base) | 4.647.450.147 | no disponible | BF16 | OpenMDW-1.1 | Mayor precision, mayor huella de memoria |
-| mradermacher NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF | 4.647.450.147 | no disponible | GGUF Q8_0 y mixtos | OpenMDW-1.1 | Origen de esta cuantizacion; mezcla tipos de bloque |
+| Nemotron-3.5-Bolt-E2B-Q4_0-GGUF (este) | 4.647.450.147 (pesos completos) | no disponible | GGUF Q4_0 puro | OpenMDW-1.1 | Incluye proyector de vision; orientado a Hexagon/on-device |
+| NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 (base) | 4.647.450.147 | no disponible | BF16 | OpenMDW-1.1 | Modelo original de NVIDIA; mayor precision y tamano |
+| mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF (Q8_0) | 4.647.450.147 | no disponible | GGUF Q8_0 mixto | OpenMDW-1.1 | Fuente de esta cuantizacion; bloques mixtos, no puro Q4_0 |
+| Gemma 4 (origen declarado) | no disponible | no disponible | no disponible | Apache-2.0 | Modelo del que deriva la cadena; detalles no disponibles |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de contexto para una comparativa de rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q4_0 introduce perdida de precision frente al BF16 original; no se han publicado evaluaciones de la degradacion resultante.
-- El modelo no registra descargas ni likes, y la model card no documenta sesgos, tasas de alucinacion ni evaluaciones de seguridad.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que limita la planificacion de despliegues multilingues o de contexto largo.
-- La licencia OpenMDW-1.1 incluye avisos de origen de Gemma 4 (Apache-2.0); es necesario revisar el fichero LICENSE y NOTICE antes de un uso comercial.
-- Al ser una cuantizacion pura Q4_0, puede no ser compatible con todos los runtimes GGUF; esta pensada especificamente para llama.cpp y su backend Hexagon.
-- El autor no publica resultados de benchmarks ni pruebas de calidad; conviene validar el modelo en el caso de uso concreto antes de produccion.
+- La cuantizacion Q4_0 introduce perdida de precision respecto al BF16 original; no hay evaluaciones publicadas que cuantifiquen esa degradacion.
+- El modelo base es una derivacion de Gemma 4, por lo que hereda las condiciones de la licencia Apache-2.0 de Gemma ademas de OpenMDW-1.1; deben revisarse `LICENSE`, `LICENSE-Apache-2.0-Gemma` y `NOTICE` antes de uso comercial.
+- No se especifican los idiomas soportados, por lo que el rendimiento en castellano no esta garantizado ni documentado.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni comportamiento en produccion del modelo base.
+- El repositorio tiene 0 likes y 777 descargas, con una comunidad muy reducida; no hay evidencia de validacion independiente de la cuantizacion.
+- El proyector de vision en F16 ocupa casi 1 GB; en dispositivos con memoria ajustada conviene usar la variante Q8_0 (553 MB).
+- No se indica la longitud de contexto soportada; planificar despliegues con contextos largos requiere verificacion empirica.
+- El modelo esta pensado para on-device y NPU Hexagon; el rendimiento en otras plataformas (GPU de escritorio, CPU) no esta documentado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/zelusmeetai/Nemotron-3.5-Bolt-E2B-Q4_0-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16
-- GGUF de origen (mradermacher): https://huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF
-- llama.cpp (release b13042): https://github.com/ggml-org/llama.cpp
+- Repositorio fuente de la cuantizacion Q8_0: https://huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-GGUF
+- Licencia OpenMDW-1.1: fichero `LICENSE` en el repositorio
+- Licencia Apache-2.0 de Gemma: fichero `LICENSE-Apache-2.0-Gemma` en el repositorio
+- Avisos de origen: fichero `NOTICE` en el repositorio

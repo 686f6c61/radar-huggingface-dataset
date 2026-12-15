@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MXFP4xFP8 es una versión cuantizada del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por RedHatAI el 10 de diciembre de 2026. Se trata de un transformer MoE (mixture of experts) con capacidad de entrada de texto e imagen y salida de texto, pensado para servir en producción con una huella de memoria notablemente reducida respecto al original en BF16. La cuantización combina pesos MXFP4 en el backbone del lenguaje y en los expertos enrutados del módulo MTP, con activaciones FP8 dinámicas por grupo, mientras el resto de parámetros permanece en BF16.
+Qwen4-35B-A3B-MXFP4xFP8 es una version cuantizada del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por RedHatAI el 11 de diciembre de 2026. Se trata de un checkpoint de tipo MoE (Mixture of Experts) con arquitectura `Qwen4MoeForConditionalGeneration`, que acepta entradas de texto e imagen y produce texto, orientado a inferencia optimizada en GPUs Hopper.
 
-El checkpoint ocupa 63,1 GB frente a los 113,7 GB del snapshot BF16 de origen, lo que supone una reducción del 44,5% en disco. Según la model card, la recuperación media de precisión en tres benchmarks (GPQA Diamond, MMLU y SWE-bench Verified) es del 99,91%, con un rendimiento prácticamente idéntico al modelo base. Está optimizado para vLLM e incluye receta de despliegue con decodificación especulativa MTP y caché KV en NVFP4.
+La cuantizacion aplica MXFP4 a los pesos lineales del backbone del lenguaje y a los expertos enrutados del modulo MTP (Multi-Token Prediction), con activaciones dinamicas en FP8 por grupos. El resultado es un checkpoint de 63,1 GB frente a los 113,7 GB del snapshot BF16 original, lo que supone una reduccion del 44,5% en tamano en disco. Segun la model card, la recuperacion media de rendimiento frente al modelo BF16 es del 99,91% en los tres benchmarks evaluados (GPQA Diamond, MMLU y SWE-bench Verified).
 
-Es relevante ahora porque permite desplegar un modelo multimodal de gran tamaño con licencia Apache 2.0 en infraestructura más modesta, manteniendo capacidades de razonamiento, conocimiento y código muy cercanas al original. El pipeline declarado es image-text-to-text y la librería es transformers.
+Es relevante porque demuestra que la cuantizacion MXFP4xFP8 permite servir un modelo MoE multimodal de gran tamano en hardware Hopper con perdida de precision practicamente nula, manteniendo ademas la decodificacion especulativa mediante MTP.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (transformer MoE multimodal) |
-| Parámetros totales | 56.823.261.843 (~56,8 mil millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | MXFP4 (pesos) + FP8 dinámico (activaciones); resto en BF16 |
+| Arquitectura | Qwen4MoeForConditionalGeneration (MoE multimodal, transformer) |
+| Parametros totales | 35B (segun nomenclatura del modelo base; recuento no verificado) |
+| Parametros activos | 3B (segun nomenclatura del modelo base; recuento no verificado) |
+| Longitud de contexto | no disponible (la receta de vLLM usa `--max-model-len auto`) |
+| Tipos de cuantizacion | MXFP4 (pesos del backbone y expertos MTP enrutados), FP8 dinamico por grupos (activaciones), BF16 (resto de parametros) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo MoE con arquitectura Qwen4MoeForConditionalGeneration, que procesa entradas de texto e imagen y genera texto. La versión cuantizada mantiene la estructura del original, pero aplica GPTQ con iMatrix sobre el backbone del lenguaje y un QuantizationModifier sobre los expertos enrutados del módulo MTP (multi-token prediction) en una única llamada oneshot de LLM Compressor. Los pesos elegibles del backbone y los expertos enrutados MTP se almacenan en MXFP4 con inputs FP8 dinámicos por grupo; el resto de proyecciones MTP y demás parámetros permanecen en BF16.
+El modelo base es un MoE multimodal de Qwen con arquitectura `Qwen4MoeForConditionalGeneration`, que procesa texto e imagen y genera texto. Incluye un modulo MTP (Multi-Token Prediction) que se utiliza para decodificacion especulativa en vLLM. La cuantizacion de RedHatAI se genero con LLM Compressor y compressed-tensors en una sola llamada `oneshot`: se aplico GPTQ+iMatrix a los pesos lineales elegibles del backbone del lenguaje y un `QuantizationModifier` con `memoryless_mse` a los expertos enrutados del modulo MTP, usando MXFP4 para los pesos y FP8 dinamico por grupos para las entradas de esos operadores. El resto de proyecciones del MTP permanecen en BF16.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovación técnica destacable de esta versión es la receta de cuantización combinada (GPTQ + iMatrix + MXFP4 + FP8 dinámico) y el soporte de decodificación especulativa mediante MTP con tres tokens especulativos, además de la integración con vLLM para servir con caché KV en NVFP4.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card indica que la cuantizacion no fija `max_seq_length` y que el checkpoint se creo a partir de la revision `e45bb9529f2e6c3f4c2c91984926a3e1619f296d` de `Qwen/Qwen4-35B-A3B`. La innovacion tecnica destacable es la combinacion de MXFP4 para pesos con FP8 dinamico para activaciones, mas la preservacion de los expertos MTP en MXFP4 para mantener operativa la decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento configurable mediante etiquetas think y parser de razonamiento en vLLM.
-- Procesamiento de imágenes como entrada (pipeline image-text-to-text), con salida de texto.
-- Generación de código y resolución de tareas de ingeniería de software, evaluado en SWE-bench Verified.
-- Conocimiento general y respuesta a preguntas de dominio amplio, evaluado en MMLU.
-- Razonamiento científico y de nivel experto, evaluado en GPQA Diamond.
-- Soporte de tool calling y function calling, con parser de herramientas qwen4 en vLLM.
-- Capacidades de agente y razonamiento multi-paso, con decodificación especulativa MTP.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento de multiples pasos, con modo de razonamiento configurable mediante el parser `qwen4` de vLLM.
+- Procesamiento de imagenes como entrada (pipeline `image-text-to-text`), con salida en texto.
+- Generacion de codigo y resolucion de tareas de ingenieria de software (evaluado en SWE-bench Verified con 379/500 casos resueltos).
+- Conocimiento general y razonamiento cientifico (MMLU 5-shot CoT y GPQA Diamond 0-shot).
+- Soporte de tool calling y function calling nativo en vLLM (`--enable-auto-tool-choice`, `--tool-call-parser qwen4`).
+- Decodificacion especulativa mediante MTP con 3 tokens especulativos (`num_speculative_tokens: 3`) e `index_share_for_mtp_iteration`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento con etiquetas think gestionado por el parser `qwen4` de vLLM.
 
 ## Casos de uso
 
-- Asistencia en ingeniería de software: el modelo resuelve tareas de SWE-bench Verified con un 75,8% de acierto, por lo que puede integrarse en pipelines de revisión y parcheo de código con contexto de repositorio.
-- Agentes autónomos con tool calling: el soporte de function calling y el parser qwen4 en vLLM permiten construir agentes que invocan APIs y ejecutan pasos encadenados.
-- Razonamiento científico y análisis técnico: con un 82,83% en GPQA Diamond, es adecuado para responder preguntas de nivel experto en dominios científicos.
-- Procesamiento de documentos con imagen: al aceptar entrada image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados y generar respuestas textuales.
-- Atención al cliente automatizada: la ventana de contexto (no disponible en la ficha) y el modo de razonamiento permiten gestionar conversaciones multi-turno con historial extenso.
-- Despliegue en infraestructura con memoria limitada: la reducción del 44,5% en disco frente a BF16 facilita servir el modelo en nodos con menos VRAM, usando vLLM con caché KV en NVFP4.
-- Evaluación y benchmarking interno: al conservar el 99,91% de recuperación media, sirve como sustituto del modelo BF16 en entornos de test con menor coste de almacenamiento.
+- Atencion al cliente multimodal: el modelo acepta imagenes junto con texto, lo que permite gestionar consultas con capturas de pantalla o documentos escaneados en conversaciones multi-turno. La cuantizacion MXFP4xFP8 reduce el coste de servir el modelo en GPUs Hopper sin perdida apreciable de calidad (99,6% de recuperacion en MMLU).
+- Agentes de ingenieria de software: con 379/500 casos resueltos en SWE-bench Verified y soporte de tool calling en vLLM, puede integrarse en pipelines que resuelven issues de repositorios, ejecutan pruebas y aplican parches de forma autonoma.
+- Razonamiento cientifico asistido: GPQA Diamond con 82,83% de acierto y una media de 6.003,5 tokens generados por pregunta lo hacen adecuado para asistencia en investigacion tecnica donde se requiere razonamiento extendido con etiquetas think.
+- Despliegue de alto rendimiento en produccion: la combinacion de MXFP4 en pesos, FP8 en activaciones y decodificacion especulativa MTP con 3 tokens permite servir el modelo con `tensor-parallel-size 1` en una sola GPU Hopper, reduciendo el coste de infraestructura.
+- Procesamiento de documentos con imagenes: al soportar entradas de imagen y texto, puede usarse para extraer y razonar sobre informacion de documentos escaneados, graficos o capturas en flujos de automatizacion.
+- Evaluacion y benchmarking de cuantizacion: el checkpoint incluye recetas reproducibles de LLM Compressor y resultados comparativos frente al BF16, por lo que sirve como referencia para validar pipelines de cuantizacion MXFP4xFP8 en modelos MoE multimodales.
+- Generacion de codigo asistida en IDE: con 75,8% en SWE-bench Verified y soporte de tool calling, puede integrarse en asistentes de programacion que requieren invocar herramientas externas y mantener contexto largo.
 
 ## Benchmarks y rendimiento
 
-| Categoría | Benchmark | Qwen4-35B-A3B (BF16) | MXFP4xFP8 | Recuperación |
+| Categoria | Benchmark | Qwen/Qwen4-35B-A3B (BF16) | RedHatAI/Qwen4-35B-A3B-MXFP4xFP8 | Recuperacion |
 |---|---|---|---|---|
 | Razonamiento | GPQA Diamond (0-shot, 198 preguntas) | 83,84% | 82,83% | 98,80% |
 | Conocimiento | MMLU (5-shot CoT, 14.015 preguntas) | 90,47% | 90,11% | 99,60% |
-| Código | SWE-bench Verified (500 casos) | 374/500 (74,8%) | 379/500 (75,8%) | 101,34% |
+| Codigo | SWE-bench Verified (500 casos) | 374/500 (74,8%) | 379/500 (75,8%) | 101,34% |
 
-La media no ponderada de las tres ratios de recuperación es del 99,91%. En cuanto al uso de tokens generados, la media en GPQA pasa de 6.171,4 a 6.003,5 y en SWE-bench de 40.351,8 a 37.623,9; el P95 se mantiene en 32.768,0 para GPQA y sube ligeramente a 83.655,0 en SWE-bench. La model card incluye además un gráfico cualitativo de throughput frente a latencia media (SPEED-Bench) para concurrencias de 1 a 64, sin valores numéricos en el texto.
+La media no ponderada de las tres ratios de recuperacion es del 99,91%.
+
+Uso de tokens generados por pregunta o caso (media y P95, sin contar tokens de entrada):
+
+| Artefacto de evaluacion | GPQA media | GPQA P95 | MMLU media | MMLU P95 | SWE-bench media | SWE-bench P95 |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B BF16 baseline | 6.171,4 | 32.768,0 | 431,0 | 1.361,6 | 40.351,8 | 83.279,8 |
+| Qwen4-35B-A3B MXFP4xFP8 | 6.003,5 | 32.768,0 | 427,3 | 1.284,0 | 37.623,9 | 83.655,0 |
+
+La model card incluye ademas un grafico de throughput cualitativo frente a latencia media de peticion con concurrencia de 1 a 64 (SPEED-Bench), sin valores numericos en texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 63,1 GB en disco; con overhead de activaciones y caché KV, se recomienda al menos 80 GB de VRAM para servir en una sola GPU.
-- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para despliegue en una sola tarjeta; configuraciones multi-GPU con tensor parallelism para mayor concurrencia.
-- Cabe en GPU consumer: no de forma holgada; una RTX 4090 (24 GB) no es suficiente para el checkpoint completo sin cuantización adicional u offloading.
-- Opciones de despliegue: vLLM con los flags de la receta Qwen4 (trust-remote-code, prefix caching, kv-cache-dtype nvfp4, attention-config.indexer_kv_dtype fp8, tool-call-parser qwen4, reasoning-parser qwen4, speculative-config con método mtp y 3 tokens especulativos). También es compatible con transformers y compressed-tensors.
-- Latencia y throughput: la model card incluye un gráfico cualitativo de throughput frente a latencia para concurrencias de 1 a 64, pero no se proporcionan cifras numéricas concretas.
+- VRAM estimada para inferencia: no disponible de forma explicita. El checkpoint ocupa 63,1 GB en disco (frente a 113,7 GB del BF16); con KV cache en nvfp4 y atencion en fp8, el consumo en GPU depende de la longitud de contexto y del batch.
+- GPU recomendadas: GPUs Hopper (la model card indica que la cuantizacion esta optimizada para inferencia en Hopper). No se especifican modelos concretos como H100 o H200.
+- Cabe en consumer GPU: no disponible. El tamano del checkpoint (63,1 GB) supera la VRAM de las GPUs de consumo habituales, aunque la model card no lo afirma explicitamente.
+- Opciones de despliegue: vLLM con los flags de la receta Qwen4 (`--trust-remote-code`, `--enable-prefix-caching`, `--tensor-parallel-size 1`, `--max-model-len auto`, `--disable-flashinfer-autotune`, `--kv-cache-dtype nvfp4`, `--attention-config.indexer_kv_dtype fp8`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`, `--speculative-config` con MTP y 3 tokens especulativos). Tambien es compatible con transformers y con el ecosistema compressed-tensors.
+- Latencia y throughput estimados: no disponibles en texto; solo se incluye el grafico SPEED-Bench de throughput frente a latencia con concurrencia 1-64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RedHatAI/Qwen4-35B-A3B-MXFP4xFP8 | ~56,8 mil millones | no disponible | apache-2.0 | safetensors (MXFP4/FP8) | Cuantizado, 63,1 GB, recuperación 99,91% |
-| Qwen/Qwen4-35B-A3B (BF16) | ~56,8 mil millones | no disponible | apache-2.0 | safetensors (BF16) | Modelo base, 113,7 GB |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
+| RedHatAI/Qwen4-35B-A3B-MXFP4xFP8 | 35B totales / 3B activos (no verificado) | no disponible | GPQA 82,83%, MMLU 90,11%, SWE-bench 75,8% | Apache 2.0 | Hugging Face (310 descargas, 1 like) |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos (no verificado) | no disponible | GPQA 83,84%, MMLU 90,47%, SWE-bench 74,8% | Apache 2.0 | Hugging Face |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparativa documentada en la informacion proporcionada es frente al modelo base BF16, con una recuperacion media del 99,91% y una reduccion del 44,5% en tamano en disco.
 
 ## Limitaciones y advertencias
 
-- La cuantización MXFP4/FP8 introduce una pérdida de precisión pequeña pero medible: la recuperación media es del 99,91%, con GPQA Diamond al 98,80%.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran tamaño; no se documentan medidas específicas de mitigación en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingüe homogéneo.
-- Longitud de contexto: no disponible, lo que limita la planificación de cargas con historiales largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen4-35B-A3B y de las dependencias (vLLM, llm-compressor, compressed-tensors).
-- Requiere trust-remote-code y flags específicos de vLLM; el despliegue con otras herramientas puede no reproducir el rendimiento reportado.
-- El uso de decodificación especulativa MTP y caché KV en NVFP4 son ajustes de serving que deben validarse en el hardware objetivo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se documenta de forma especifica; como cualquier modelo de lenguaje, puede generar contenido incorrecto, especialmente en tareas de conocimiento abierto.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- Caveats para produccion: la cuantizacion esta optimizada para GPUs Hopper; el rendimiento en otras arquitecturas no esta documentado. Los flags `--kv-cache-dtype nvfp4` y `--attention-config.indexer_kv_dtype fp8` son ajustes de serving de vLLM y son independientes de la receta de pesos MXFP4 del checkpoint. El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM. El modelo requiere `--trust-remote-code` en vLLM. La model card no proporciona datos de sesgo, toxicidad ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RedHatAI/Qwen4-35B-A3B-MXFP4xFP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Receta de serving vLLM para Qwen4: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
+- Receta de vLLM para Qwen4: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B

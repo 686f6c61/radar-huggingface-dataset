@@ -2,98 +2,98 @@
 
 ## Resumen
 
-jina-clip-v1-ONNX es una redistribución en formato ONNX del modelo multimodal jinaai/jina-clip-v1, desarrollado originalmente por Jina AI y republicado por el usuario Younicorn. Se trata de un modelo CLIP que proyecta imágenes y texto a un espacio latente compartido, lo que permite tareas de recuperación cruzada entre modalidades (búsqueda de imágenes por texto y viceversa), clasificación zero-shot y generación de embeddings multimodales.
+Younicorn/jina-clip-v1-ONNX es una conversion a formato ONNX del modelo jinaai/jina-clip-v1, un modelo de vision-lenguaje de tipo CLIP desarrollado originalmente por Jina AI y empaquetado en ONNX por el usuario Younicorn. El modelo original combina un codificador de imagen y un codificador de texto en un espacio latente compartido, lo que permite tareas de recuperacion multimodal (texto a imagen, imagen a texto), clasificacion zero-shot y similitud entre imagenes y descripciones textuales.
 
-El valor anadido de esta publicación no está en el modelo en sí, sino en el empaquetado: ofrece los grafos ONNX del encoder visual y del encoder de texto en cinco precisiones distintas (fp16, fp8, int16, q8f16 y yd-q4sf16), con pesos externos adjuntos, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente sin necesidad de conversión. Esto facilita el despliegue en entornos heterogéneos, desde GPUs de consumo hasta CPU, WebGPU y NPU.
+Este repositorio destaca porque ofrece las mismas graficas ONNX en multiples precisiones (fp16, fp8, int16, q8f16 y yd-q4sf16) en un solo lugar, con pesos externos en archivos `.onnx_data` que cualquier runtime de ONNX puede cargar directamente (Python, C++, C#, transformers.js, etc.). El objetivo es facilitar el despliegue en produccion en GPU, CPU, NPU, WebGPU y WASM sin necesidad de reexportar el modelo.
 
-La relevancia actual es práctica: permite integrar un CLIP multilingüe (el modelo base de Jina soporta texto en varios idiomas, incluido el castellano) en aplicaciones de búsqueda multimodal con un coste de VRAM que va desde los 585 MB de la variante de 4,5 bits hasta los 1.235 MB de fp16, medidos sobre una RTX 4070 Ti. El repositorio ocupa 1,4 GB en total por incluir todas las precisiones.
+El modelo base tiene una licencia Apache 2.0 y el repositorio ocupa 1.6 GB en total, con variantes individuales que van desde 140 MB (yd-q4sf16) hasta 446 MB (fp16). Es relevante para desarrolladores que necesitan inferencia multimodal ligera y portable en entornos donde no se dispone de PyTorch o donde se requiere un runtime unico para multiples plataformas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP (encoder visual + encoder de texto, transformer de doble torre); grafos exportados a ONNX |
-| Parametros totales | no disponible (el modelo base jinaai/jina-clip-v1 no declara el recuento en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | CLIP (vision-language, doble codificador imagen-texto) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8f16 (pesos 8 bits, computo fp16), yd-q4sf16 (Youni Dynamic, 4,5 bits de media, computo fp16) |
-| Idiomas soportados | no disponible en la model card de esta republicacion; el modelo base de Jina esta orientado a uso multilingue |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), q8f16 (8-bit weights + fp16 compute), yd-q4sf16 (Youni Dynamic, ~4.5 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX con pesos externos (.onnx_data) |
+| Tamano del repositorio | 1.6 GB |
+| Libreria | onnx |
+| Modelo base | jinaai/jina-clip-v1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es jinaai/jina-clip-v1, un CLIP de doble torre que alinea representaciones de imagen y texto mediante un objetivo contrastivo. Esta republicacion no entrena nada: exporta los grafos del modelo base a ONNX en varias precisiones y los publica junto con sus pesos externos. Los grafos float32 de referencia no se publican; las variantes cuantizadas se construyen a partir de ellos y las que perdian calidad fueron descartadas segun indica el autor.
+El modelo base jinaai/jina-clip-v1 es un CLIP de doble torre: un codificador de imagen y un codificador de texto entrenados de forma contrastiva para alinear representaciones de imagenes y textos en un espacio comun. La model card del repositorio ONNX no detalla la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al modelo original de Jina AI y no estan disponibles en la informacion proporcionada.
 
-Las precisiones disponibles difieren en el esquema de cuantizacion: fp16 usa pesos y computo en float16; fp8 emplea pesos y activaciones FP8 E4M3 (W8A8); int16 combina activaciones int16 con pesos int8 (A16W8), orientado a NPU; q8f16 mantiene pesos de 8 bits con computo float16; y yd-q4sf16 es un esquema propietario del autor ("Youni Dynamic") de 4,5 bits de media con computo float16. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+La innovacion tecnica de este repositorio es el empaquetado multi-precision en ONNX. Cada componente se exporta en archivos `onnx/{component}_{precision}.onnx` con pesos externos adyacentes, de modo que un mismo programa ONNX Runtime puede cargar distintas precisiones sin cambios de codigo. Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas. Los grafos en float32 son la referencia a partir de la cual se generan las demas precisiones, pero no se publican.
 
 ## Capacidades
 
-- Generacion de embeddings de imagen y de texto en un espacio latente compartido.
-- Recuperacion cruzada texto-imagen e imagen-texto (zero-shot retrieval).
-- Clasificacion zero-shot de imagenes mediante prompts textuales.
-- Extraccion de caracteristicas visuales y textuales para pipelines de similitud.
-- Ejecucion en multiples backends via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, wasm y NPU.
-- Seleccion de precision segun el hardware objetivo (GPU, CPU, NPU, navegador).
-- No es un modelo generativo de texto: no produce lenguaje, solo representaciones vectoriales.
+- Recuperacion multimodal texto-imagen e imagen-texto mediante similitud en espacio latente compartido.
+- Clasificacion zero-shot de imagenes (se reportan resultados en CIFAR-10 y STL-10).
+- Generacion de embeddings de imagen y de texto para busqueda semantica y sistemas de recomendacion.
+- Inferencia portable en multiples backends: GPU (CUDA, TensorRT), CPU, NPU, WebGPU y WASM.
+- Carga directa desde Python, C++, C#, transformers.js y cualquier runtime compatible con ONNX Runtime.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni modo thinking; el modelo es un codificador multimodal, no un modelo generativo de lenguaje.
 
 ## Casos de uso
 
-- Busqueda de imagenes por descripcion textual: se indexan los embeddings de un catalogo de imagenes con el grafo visual y se consulta con el embedding del texto de busqueda; la variante q8f16 (839 MB de VRAM) es adecuada para servidores modestos.
-- Moderacion y etiquetado automatico de contenido visual: clasificacion zero-shot contra un conjunto de categorias definidas como prompts, sin reentrenamiento, usando fp16 cuando se prioriza la precision (top1 92,80 % en cifar10).
-- Sistemas de recomendacion visual: calculo de similitud entre imagenes de producto y descripciones o consultas de usuario en tiempo real, aprovechando el throughput medido de hasta 295 items/s en yd-q4sf16 sobre una RTX 4070 Ti.
-- Despliegue en navegador: la variante q8f16 soporta wasm y WebGPU, lo que permite busqueda multimodal local en el cliente sin enviar imagenes al servidor.
-- Procesamiento en dispositivos con NPU: la variante int16 (A16W8) esta pensada para aceleradores de inference en el borde, con calidad casi identica a fp16 (top1 92,40 % en cifar10).
-- Deduplicacion y organizacion de fototecas: generacion de embeddings de imagen para agrupar o detectar duplicados por similitud coseno, con la variante de menor huella (yd-q4sf16, 585 MB de VRAM) si el volumen es alto.
-- Filtrado semantico en pipelines de datos: seleccion de imagenes que casan con criterios textuales antes de un entrenamiento o anotacion, integrable en cualquier programa ONNX Runtime.
+- Busqueda semantica de imagenes: indexar un catalogo de imagenes con embeddings del codificador visual y consultar en lenguaje natural usando el codificador de texto; la variante fp16 (446 MB) ofrece un equilibrio adecuado entre calidad y velocidad (170.1 imagenes/s en GPU).
+- Moderacion y clasificacion zero-shot de contenido visual: clasificar imagenes en categorias definidas en tiempo de inferencia sin reentrenamiento, usando la variante q8f16 (260 MB) para despliegues en CPU o WASM.
+- Sistemas de recomendacion multimodal: generar embeddings de productos (imagen + descripcion) y calcular similitud para sugerir articulos relacionados, con la variante yd-q4sf16 (140 MB) para entornos con memoria limitada.
+- Procesamiento en navegador: usar la variante fp16 o q8f16 con WebGPU/WASM via transformers.js para busqueda visual local sin servidor.
+- Despliegue en dispositivos edge con NPU: la variante int16 (A16W8, 298 MB) esta pensada para NPU, CPU, WebNN y WASM, adecuada para inferencia en dispositivos sin GPU dedicada.
+- Pipelines de vision en produccion con TensorRT: la variante fp8 (225 MB, 218.3 imagenes/s) maximiza el throughput en GPU cuando se dispone de TensorRT y CUDA.
+- Deduplicacion y agrupacion de imagenes: calcular embeddings y agrupar por similitud coseno para detectar duplicados o near-duplicates en grandes conjuntos de datos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA salvo indicacion. La calidad se expresa como top1 en clasificacion zero-shot.
+Los datos de calidad y rendimiento publicados en la model card corresponden a evaluaciones zero-shot en CIFAR-10 y STL-10, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad se mide como similitud coseno respecto al grafo float32.
 
-| Precision | Tamano | Calidad (cifar10 / stl10, top1) | Velocidad | VRAM |
-|---|---|---|---|---|
-| fp16 | 446 MB | 92,80 % / 97,40 % | 293,6 items/s | 1.235 MB |
-| fp8 | 225 MB | 92,20 % / 97,00 % | no disponible | no disponible |
-| int16 | 298 MB | 92,40 % / 97,40 % | no disponible | no disponible |
-| q8f16 | 260 MB | 92,60 % / 97,40 % | 278,5 items/s | 839 MB |
-| yd-q4sf16 | 140 MB | 91,00 % / 97,00 % | 295,0 items/s | 585 MB |
+| Precision | Tamano | Calidad (CIFAR-10 top1) | Calidad (STL-10 top1) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 446 MB | 92.80 % | 97.40 % | 170.1 img/s (GPU) | 809 MB |
+| fp8 | 225 MB | 92.20 % | 97.00 % | 218.3 img/s (GPU) | 539 MB |
+| int16 | 298 MB | 92.40 % | 97.40 % | no disponible | no disponible |
+| q8f16 | 260 MB | 92.60 % | 97.40 % | 199.7 img/s (GPU) | 587 MB |
+| yd-q4sf16 | 140 MB | 91.00 % | 97.00 % | 206.4 img/s (GPU) | 437 MB |
 
-No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con modelos similares por parte del autor.
+Notas: la velocidad y memoria de fp8 son la ganancia sobre fp16 en TensorRT aplicada a la fila de fp16. Las celdas vacias de int16 indican que no se midieron en sus propias condiciones.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: entre 585 MB (yd-q4sf16) y 1.235 MB (fp16) medidos en la RTX 4070 Ti; fp8, int16 y q8f16 no tienen cifra de VRAM publicada salvo q8f16 (839 MB).
-- GPU recomendadas: cualquier GPU con soporte CUDA; el autor valida sobre RTX 4070 Ti. Para fp8 se requiere hardware FP8 (CUDA o TensorRT con soporte correspondiente).
-- GPU de consumo: si, cabe holgadamente en cualquier GPU consumer moderna; el modelo completo en fp16 ocupa menos de 1,3 GB de VRAM.
-- CPU: las variantes q8f16 y yd-q4sf16 incluyen rutas CPU y wasm; int16 esta orientada a NPU.
-- Despliegue: cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js), WebGPU para navegador, TensorRT para fp8.
-- Throughput: 278,5 a 295,0 items/s en las variantes con medicion; la diferencia entre precisiones es pequena, por lo que la eleccion puede basarse en VRAM y calidad mas que en velocidad.
+- VRAM estimada para inferencia: entre 437 MB (yd-q4sf16) y 809 MB (fp16) en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime incrementa el consumo.
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) fue el hardware de referencia para las mediciones; cualquier GPU con CUDA es compatible con fp16, q8f16 y yd-q4sf16; fp8 requiere TensorRT y CUDA.
+- Cabe en GPU consumer: si, todas las variantes caben holgadamente en GPUs consumer con 4 GB o mas de VRAM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), CUDA, TensorRT, WebGPU, WASM, WebNN y NPU.
+- Latencia y throughput estimados: 170.1 img/s (fp16), 199.7 img/s (q8f16), 206.4 img/s (yd-q4sf16) y 218.3 img/s (fp8) en GPU; no se reportan cifras para CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| jina-clip-v1-ONNX (esta ficha) | no disponible | no disponible | ONNX multi-precision | apache-2.0 | Republicacion cuantizada del modelo de Jina |
-| jinaai/jina-clip-v1 | no disponible | no disponible | safetensors (formato original) | apache-2.0 | Modelo base; requiere conversion a ONNX para despliegue ligero |
-| CLIP de OpenAI (familia) | no disponible | 77 tokens de texto (tipico en CLIP) | PyTorch / ONNX | MIT | Referencia historica de la arquitectura; menos orientado a multilingue |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Younicorn/jina-clip-v1-ONNX | CLIP ONNX multi-precision | no disponible | no disponible | Apache 2.0 | ONNX | Hugging Face |
+| jinaai/jina-clip-v1 | CLIP original | no disponible | no disponible | Apache 2.0 | PyTorch | Hugging Face |
+| CLIP de OpenAI (ViT-B/32) | CLIP | no disponible | no disponible | MIT (segun version) | PyTorch/ONNX | Hugging Face |
+| SigLIP | CLIP variante | no disponible | no disponible | Apache 2.0 (segun version) | PyTorch/ONNX | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estas alternativas en la informacion proporcionada; la comparacion se limita a formato, licencia y disponibilidad.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada; la comparativa se limita a aspectos de formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto ni respuestas; solo embeddings. No debe evaluarse con benchmarks de generacion.
-- La model card no detalla sesgos del modelo base ni del proceso de cuantizacion; se desconoce el impacto de cada precision en dominios distintos de cifar10 y stl10.
-- La variante yd-q4sf16 pierde calidad de forma apreciable frente a fp16 (91,00 % frente a 92,80 % en cifar10); para tareas sensibles conviene validar con datos propios.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir la conversion o auditar la cuantizacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y lo mantiene un usuario individual, no Jina AI; no hay garantia de mantenimiento ni de soporte.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base jinaai/jina-clip-v1, ya que esta republicacion hereda su licencia.
-- No se declaran idiomas soportados en esta model card; el comportamiento multilingue depende del modelo base y no esta verificado aqui.
-- El tamano del repositorio (1,4 GB) incluye todas las precisiones; descargar solo los ficheros de la variante necesaria para ahorrar espacio y ancho de banda.
+- El modelo es un codificador multimodal, no un modelo generativo: no produce texto ni responde preguntas; solo genera embeddings y puntuaciones de similitud.
+- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma; al ser un CLIP, la calidad multilingue depende del modelo base y no esta verificada aqui.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base jinaai/jina-clip-v1.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad coseno desde este repositorio.
+- Las mediciones de velocidad y memoria se realizaron en un hardware concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29); el rendimiento en otros entornos puede variar.
+- La variante fp8 requiere TensorRT y CUDA, lo que restringe su uso a entornos NVIDIA.
+- El repositorio tiene pocas descargas (34) y likes (1), lo que sugiere una validacion comunitaria limitada.
+- No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni los idiomas soportados del modelo base en la informacion proporcionada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/jina-clip-v1-ONNX
 - Modelo base: https://huggingface.co/jinaai/jina-clip-v1
-- ONNX Runtime: https://onnxruntime.ai/
-- transformers.js: https://github.com/huggingface/transformers.js

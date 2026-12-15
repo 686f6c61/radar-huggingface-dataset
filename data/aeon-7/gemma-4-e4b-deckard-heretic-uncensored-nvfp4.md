@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Gemma-4-E4B-DECKARD-HERETIC-Uncensored-NVFP4 es un modelo *drafter* de decodificación especulativa EAGLE, destilado del modelo Gemma 4 31B DECKARD HERETIC Uncensored y cuantizado a NVFP4 AWQ con NVIDIA ModelOpt 0.42.0. Lo publica el usuario AEON-7 en Hugging Face y su función no es responder peticiones de forma autónoma, sino proponer tokens candidatos que el modelo objetivo de 31B verifica en cada paso de generación. Con 7.941.798.218 parámetros reales según los pesos safetensors y un repositorio de 10,2 GB, actúa como acelerador de inferencia en hardware Blackwell.
+Gemma-4-E4B-DECKARD-HERETIC-Uncensored-NVFP4 es un modelo borrador (*drafter*) de decodificación especulativa EAGLE, derivado de Gemma 4 E4B y cuantizado a NVFP4 AWQ con NVIDIA ModelOpt 0.42.0 por el usuario AEON-7. No es un modelo generativo autónomo: su función es acelerar la inferencia del modelo objetivo Gemma-4-31B-it-DECKARD-HERETIC-Uncensored-NVFP4 mediante decodificación especulativa de 5 tokens por paso.
 
-El modelo hereda la arquitectura Gemma 4 con 42 capas (35 de ventana deslizante y 7 de atención completa), tamaño oculto de 2560, 8 cabezas de atención con 2 cabezas KV, `head_dim` de 256 y `global_head_dim` de 512. La ventana deslizante es de 512 tokens y el contexto máximo declarado alcanza los 131.072 tokens, con un vocabulario de 262.144 entradas. La cuantización NVFP4 AWQ reduce el peso a 9,6 GB, lo que permite ejecutarlo junto al objetivo de 31B en la memoria unificada de una DGX Spark (GB10, SM 12.1) de 128 GB.
+El modelo se apoya en la arquitectura Gemma 4 con 42 capas (35 de ventana deslizante y 7 de atención completa), tamaño oculto de 2560, 8 cabezas de atención (2 cabezas KV), vocabulario de 262.144 tokens y una ventana máxima de 131.072 tokens. El checkpoint ocupa 9,6 GB en disco y está optimizado específicamente para GPUs NVIDIA Blackwell (SM 12.1), en particular la DGX Spark (GB10) con 128 GB de memoria unificada.
 
-Su relevancia es doble: por un lado, demuestra un flujo completo de decodificación especulativa EAGLE con cuantización FP4 nativa en GPUs Blackwell y ARM64; por otro, arrastra la modificación "abliterated" o *refusal-removed* del modelo base, de modo que la política de rechazo del modelo original queda alterada. Está pensado para despliegues con vLLM 0.19.1 parcheado, caché KV en FP8, *chunked prefill* y *prefix caching*.
+Su relevancia actual radica en que permite acelerar modelos de 31B en hardware de escritorio o estaciones compactas Blackwell, un escenario donde la latencia de decodificación autoregresiva es el cuello de botella principal. El modelo base del que deriva ha sido sometido a un proceso de eliminación de rechazos (*abliteration*) y conserva capacidad de razonamiento con modo *thinking*, visión y *tool calling*.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (E4B, drafter EAGLE para decodificacion especulativa) |
-| Parametros totales | 7.941.798.218 |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Gemma 4 (E4B EAGLE Drafter), transformer con atención híbrida ventana deslizante / atención completa |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | NVFP4 AWQ (ModelOpt 0.42.0); pesos de 4 bits; cache KV en FP8 en el despliegue de referencia |
-| Idiomas soportados | en (ingles) |
-| Licencia | gemma |
-| Formato de pesos | safetensors (cuantizacion nvfp4, libreria transformers) |
+| Tipos de cuantizacion | NVFP4 AWQ (NVIDIA ModelOpt 0.42.0), FP8 KV cache |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Capas | 42 (35 sliding-window + 7 full-attention) |
+| Tamano oculto | 2560 |
+| Cabezas de atencion | 8 (2 KV heads), head_dim=256, global_head_dim=512 |
+| Ventana deslizante | 512 tokens |
+| Vocabulario | 262.144 tokens |
+| Tamano del checkpoint | 9,6 GB |
+| Modelo objetivo | AEON-7/Gemma-4-31B-it-DECKARD-HERETIC-Uncensored-NVFP4 |
+| Modelo base | DavidAU/gemma-4-E4B-it-The-DECKARD-Expresso-Universe-HERETIC-UNCENSORED-Thinking |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *drafter* EAGLE construido sobre la arquitectura Gemma 4: 42 capas, de las cuales 35 usan atención de ventana deslizante de 512 tokens y 7 emplean atención completa, con tamaño oculto de 2560, 8 cabezas de atención y 2 cabezas KV (`head_dim` de 256, `global_head_dim` de 512). El vocabulario es de 262.144 tokens. La cuantizacion se realizo con NVIDIA ModelOpt 0.42.0 en formato NVFP4 AWQ, orientada a las unidades tensor de cuarta generacion de Blackwell (SM 12.1, arquitectura GB10 de la DGX Spark), con soporte declarado para kernels FlashInfer-CUTLASS y cache KV en FP8.
+El modelo es un *drafter* EAGLE (EAGLE for Blackwell) construido sobre Gemma 4 E4B. La arquitectura combina 35 capas con atención de ventana deslizante de 512 tokens y 7 capas con atención global completa, lo que reduce el coste computacional en secuencias largas manteniendo acceso a contexto global en puntos clave. El tamaño oculto es de 2560, con 8 cabezas de atención y 2 cabezas KV, y un `head_dim` de 256 (512 en las capas globales).
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en la informacion proporcionada. El modelo base es DavidAU/gemma-4-31B-it-The-DECKARD-HERETIC-UNCENSORED-Thinking, una variante del Gemma 4 31B instruct con el comportamiento de rechazo suprimido (*abliterated*) y modo de razonamiento. La innovacion tecnica principal es el uso de decodificacion especulativa EAGLE con 5 tokens candidatos por paso, combinada con cuantizacion FP4 nativa y un conjunto de tres parches sobre vLLM 0.19.1 para habilitar el pipeline en Gemma 4.
+La cuantización se realizó con NVIDIA ModelOpt 0.42.0 en formato NVFP4 AWQ, un esquema de 4 bits nativo para GPUs Blackwell (SM 12.1) que reduce el peso del checkpoint a 9,6 GB. El modelo deriva de una variante *abliterated* del Gemma 4 E4B original, en la que se han eliminado los mecanismos de rechazo (*refusal removal*) y que conserva el modo de razonamiento con etiquetas think. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa EAGLE sobre el modelo objetivo de 31B.
-- Razonamiento y modo *thinking* heredados del modelo base DECKARD HERETIC.
-- Generacion de codigo y tareas de instruccion en ingles.
-- Soporte de *tool calling* y *function calling* a traves del parser `gemma4` de vLLM.
-- Capacidades multimodales (vision-lenguaje) heredadas de la familia Gemma 4, etiquetadas como `image-text-to-text` y `vision-language`.
-- Contexto largo de hasta 131.072 tokens con ventana deslizante de 512 tokens.
-- Compatibilidad con *chunked prefill*, *prefix caching* y API compatible con OpenAI.
-- Comportamiento sin rechazo (*refusal-removed*) por la modificacion abliterated del modelo base.
-- Idiomas: unicamente ingles segun la model card.
+- Decodificación especulativa EAGLE: genera hasta 5 tokens candidatos por paso para que el modelo objetivo los verifique, acelerando la inferencia.
+- Generación de texto y razonamiento, heredados del modelo base Gemma 4 E4B con modo *thinking*.
+- Capacidad multimodal de visión (image-text-to-text), según las etiquetas del repositorio.
+- Soporte de *tool calling* y *function calling* (parser `gemma4` en vLLM).
+- Soporte de agentes y razonamiento multi-paso.
+- Capacidades de programación y matemáticas (etiquetas `coding`, `reasoning`).
+- Contexto largo de hasta 131.072 tokens con *chunked prefill* y *prefix caching*.
+- Modelo sin censura (*uncensored*, *refusal-removed*): no aplica filtros de rechazo en las respuestas.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: se despliega junto al Gemma 4 31B DECKARD HERETIC NVFP4 en vLLM y propone 5 tokens por paso, reduciendo la latencia por token del modelo objetivo en hardware Blackwell.
-- Despliegue en estaciones DGX Spark: con 9,6 GB de pesos, cabe holgadamente en los 128 GB de memoria unificada junto al objetivo de 31B, permitiendo servir un modelo de 31B en un equipo de sobremesa.
-- Servicio de chat compatible con OpenAI: el stack parcheado expone `/v1/chat/completions` con `--enable-auto-tool-choice` y `--tool-call-parser gemma4`, lo que permite integrarlo en aplicaciones existentes sin cambiar el cliente.
-- Agentes con llamadas a herramientas: el soporte de *function calling* y el razonamiento multi-paso del modelo base permiten construir agentes que consultan APIs externas en flujos de varias etapas.
-- Procesamiento de documentos largos en ingles: el contexto de 131.072 tokens con *prefix caching* resulta adecuado para resumir o extraer informacion de contratos, informes o bases de codigo extensas.
-- Generacion de codigo asistida: el modelo base esta orientado a tareas de *coding* y el drafter acelera la generacion en entornos de autocompletado o revision de codigo.
-- Investigacion sobre decodificacion especulativa: sirve como referencia reproducible para medir el impacto de EAGLE con cuantizacion FP4 en GPUs SM 12.1 y en ARM64.
-- Experimentacion con modelos sin rechazo: para equipos que investigan el comportamiento de modelos abliterated en tareas de red teaming controlado.
+- Aceleración de inferencia de modelos 31B en DGX Spark: el drafter se combina con el modelo objetivo Gemma-4-31B-DECKARD en vLLM para reducir la latencia de decodificación en hardware Blackwell de memoria unificada, donde la decodificación autoregresiva es el cuello de botella.
+- Servicio de chat de producción con API compatible con OpenAI: el despliegue mediante vLLM expone un endpoint `/v1/chat/completions` con *tool calling* y *reasoning parser* activados, adecuado para integrar en aplicaciones existentes sin cambios de cliente.
+- Asistentes de código en pipelines de CI/CD: el modelo objetivo asistido por el drafter puede generar y revisar código con *tool calling*, integrándose en flujos de revisión automática de *pull requests*.
+- Atención al cliente multi-turno con contexto largo: la ventana de 131.072 tokens permite mantener conversaciones extensas con historial completo y documentos de referencia sin truncar.
+- Análisis de documentos e imágenes: la capacidad de visión del modelo base permite procesar capturas, diagramas o documentos escaneados junto con texto en un mismo flujo.
+- Agentes autónomos multi-paso: el soporte de *function calling* y razonamiento con etiquetas think permite encadenar llamadas a herramientas en tareas de planificación y ejecución.
+- Evaluación de modelos sin censura en investigación: útil para estudiar comportamientos de modelos *abliterated* y comparar tasas de rechazo frente a variantes alineadas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son mediciones de *throughput* en DGX Spark (GB10, SM 12.1, 128 GB de memoria unificada) con el objetivo 31B DECKARD AWQ_FULL, 5 tokens especulativos y 300 tokens maximos por peticion:
+Rendimiento medido en NVIDIA DGX Spark (GB10, SM 12.1, 128 GB memoria unificada) con el modelo objetivo 31B DECKARD AWQ_FULL y este drafter E4B, 5 tokens especulativos y 300 tokens máximos por petición:
 
-| Concurrencia | tok/s agregados | tok/s por peticion | Latencia media (300 tok) |
+| Concurrencia | Tok/s agregado | Tok/s por petición | Latencia media (300 tok) |
 |---:|---:|---:|---:|
 | 1 | 7,6 | 8,9 | 39,4 s |
 | 2 | 21,7 | 10,8 | 27,7 s |
 | 4 | 42,7 | 10,7 | 28,1 s |
 
-El autor indica cero errores en todas las pruebas y escalado lineal del *throughput* con la concurrencia. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor reporta cero errores en todas las ejecuciones de prueba y escalado lineal del rendimiento con la concurrencia. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 9,6 GB para los pesos del drafter en NVFP4; el despliegue de referencia reserva ademas el objetivo de 31B y la cache KV en FP8.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, SM 12.1) como plataforma de referencia; cualquier GPU Blackwell compatible con NVFP4 y los kernels FlashInfer-CUTLASS.
-- Cabe en GPU de consumo: no disponible; la model card solo documenta despliegue en Blackwell con memoria unificada.
-- Opciones de despliegue: vLLM 0.19.1 con los tres parches del autor (`eagle_patched.py`, `serving_chat_patched.py`, `modelopt_patched.py`) e imagen Docker `ghcr.io/aeon-7/vllm-spark-gemma4-nvfp4-awq:latest`. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Ajuste de memoria: en la DGX Spark se recomienda `--gpu-memory-utilization` entre 0,6 y 0,7; por encima de 0,8 el pool compartido CPU+GPU provoca *page thrashing*. Con decodificacion especulativa hay que dejar margen extra porque los buffers de verificacion no se contabilizan en esa fraccion.
-- Latencia y throughput: 8,9 tok/s por peticion con concurrencia 1 y 42,7 tok/s agregados con concurrencia 4, segun las mediciones del autor.
+- VRAM estimada para inferencia: 9,6 GB solo para el drafter; el despliegue completo requiere además el modelo objetivo de 31B (el autor indica dejar headroom en memoria unificada, con `--gpu-memory-utilization` en 0,6-0,7).
+- GPU recomendadas: NVIDIA Blackwell SM 12.1, en particular DGX Spark (GB10, 128 GB memoria unificada). El formato NVFP4 AWQ está optimizado para estas GPUs.
+- Cabe en GPU consumer: no disponible; el formato NVFP4 y las etiquetas `sm_121a` y `grace-blackwell` apuntan a hardware Blackwell específico, no a RTX 4090 u otras arquitecturas anteriores.
+- Opciones de despliegue: vLLM 0.19.1 con tres parches obligatorios (`eagle_patched.py`, `serving_chat_patched.py`, `modelopt_patched.py`), imagen Docker `ghcr.io/aeon-7/vllm-spark-gemma4-nvfp4-awq:latest`, configuración mediante Docker Compose con `--speculative-config` y `--quantization modelopt`.
+- Latencia y throughput: ver tabla de benchmarks (7,6 tok/s agregado con concurrencia 1; 42,7 tok/s con concurrencia 4).
+- Ajustes recomendados: `--kv-cache-dtype fp8`, `--max-model-len 131072`, `--max-num-seqs 4`, `--enable-chunked-prefill`, `--enable-prefix-caching`, variables `VLLM_TEST_FORCE_FP8_MARLIN=1`, `VLLM_MARLIN_USE_ATOMIC_ADD=1`, `VLLM_ALLOW_LONG_MAX_MODEL_LEN=1`, `TORCH_MATMUL_PRECISION=high`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Funcion |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-DECKARD-HERETIC-Uncensored-NVFP4 (este) | 7,94 B | 131.072 | NVFP4 AWQ | gemma | Drafter EAGLE para Gemma 4 31B |
-| Gemma-4-31B-it-DECKARD-HERETIC-Uncensored-NVFP4 | 31 B (aproximado, no confirmado) | 131.072 | NVFP4 AWQ | gemma | Modelo objetivo que verifica las propuestas |
-| Drafter EAGLE estandar de Gemma | no disponible | no disponible | no disponible | gemma | Alternativa generica de decodificacion especulativa |
+| Gemma-4-E4B-DECKARD-HERETIC-Uncensored-NVFP4 | no disponible | 131.072 | NVFP4 AWQ | Apache 2.0 | Hugging Face (AEON-7) |
+| Gemma-4-31B-it-DECKARD-HERETIC-Uncensored-NVFP4 | no disponible | no disponible | NVFP4 AWQ | no disponible | Hugging Face (AEON-7) |
+| DavidAU/gemma-4-E4B-it-The-DECKARD-Expresso-Universe-HERETIC-UNCENSORED-Thinking | no disponible | no disponible | no disponible | no disponible | Hugging Face (DavidAU) |
 
-No se dispone de datos publicados de rendimiento comparativo frente a otros drafters EAGLE ni frente a modelos de tamano similar en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros drafters EAGLE ni con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo *abliterated* y *refusal-removed*: la supresion del comportamiento de rechazo puede producir contenido inapropiado, danoso o ilegal. No es apto para aplicaciones de cara al publico sin filtros externos.
-- Solo soporta ingles segun la model card; el rendimiento en otros idiomas no esta documentado.
-- Es un drafter, no un modelo autonomo: sin el objetivo de 31B y los parches de vLLM no produce respuestas utiles en el flujo previsto.
-- Requiere vLLM 0.19.1 con tres parches no oficiales que se montan sobre el codigo de la libreria; cualquier actualizacion de vLLM puede romper la integracion.
-- Dependencia de hardware Blackwell (SM 12.1) y de kernels NVFP4/FlashInfer-CUTLASS; no hay soporte documentado para GPUs Ampere, Ada ni para CPU.
-- Riesgo de alucinacion inherente al modelo base, agravado por el modo *thinking* y por la ausencia de datos de evaluacion de calidad publicados.
-- La licencia Gemma impone condiciones de uso, incluida la politica de uso prohibido de Google; conviene revisarlas antes de un despliegue comercial.
-- El autor advierte de *page thrashing* en memoria unificada si se eleva `--gpu-memory-utilization` por encima de 0,8.
-- El repositorio tiene 410 descargas y 3 likes en el momento de la consulta, por lo que la validacion comunitaria es muy limitada.
+- Es un modelo borrador: no está pensado para generar respuestas finales de forma autónoma, sino para asistir al modelo objetivo 31B en decodificación especulativa.
+- Requiere tres parches específicos de vLLM 0.19.1 para funcionar; sin ellos la decodificación especulativa con Gemma 4 no está soportada.
+- Dependencia estricta de hardware Blackwell (SM 12.1): el formato NVFP4 AWQ no es portable a GPUs Ampere o Ada sin reconversión.
+- Solo soporta inglés; el multilingüismo no está garantizado.
+- Modelo *uncensored* y *abliterated*: no aplica filtros de rechazo, lo que implica riesgo de generar contenido inapropiado en producción y la necesidad de controles externos.
+- Riesgo de alucinación inherente al modelo base Gemma 4 E4B, agravado por la eliminación de mecanismos de rechazo.
+- En memoria unificada (DGX Spark), `--gpu-memory-utilization` por encima de ~0,8 provoca *page thrashing* en el pool compartido CPU+GPU; con decodificación especulativa los buffers de verificación no se contabilizan en la fracción, por lo que hay que dejar margen adicional.
+- Licencia Apache 2.0 en el checkpoint, pero el modelo base proviene de una cadena de derivaciones (*HERETIC*, *DECKARD*) cuyas condiciones de uso comercial conviene verificar en los repositorios originales.
+- El recuento de parámetros no está verificado en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AEON-7/Gemma-4-E4B-DECKARD-HERETIC-Uncensored-NVFP4
+- Hugging Face: https://huggingface.co/AEON-7/Gemma-4-E4B-DECKARD-HERETIC-Uncensored-NVFP4
 - Modelo objetivo: https://huggingface.co/AEON-7/Gemma-4-31B-it-DECKARD-HERETIC-Uncensored-NVFP4
-- Modelo base: https://huggingface.co/DavidAU/gemma-4-31B-it-The-DECKARD-HERETIC-UNCENSORED-Thinking
-- Repositorio GitHub con los parches de vLLM: https://github.com/AEON-7/Gemma-4-31B-DECKARD-HERETIC-Uncensored-NVFP4
+- Modelo base: https://huggingface.co/DavidAU/gemma-4-E4B-it-The-DECKARD-Expresso-Universe-HERETIC-UNCENSORED-Thinking
+- Repositorio GitHub con parches vLLM: https://github.com/AEON-7/Gemma-4-31B-DECKARD-HERETIC-Uncensored-NVFP4
 - Imagen Docker: ghcr.io/aeon-7/vllm-spark-gemma4-nvfp4-awq:latest
-- Apoyo al autor: https://lotusmake.com/support

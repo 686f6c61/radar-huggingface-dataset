@@ -2,105 +2,94 @@
 
 ## Resumen
 
-Younicorn/bart-large-xsum-ONNX es una conversión a formato ONNX del modelo facebook/bart-large-xsum, un transformer encoder-decoder de tipo BART especializado en resumen abstractivo de documentos. El autor, Younicorn, publica en un único repositorio los grafos ONNX del modelo base en varias precisiones (fp16, fp8, int16, q4f16 y q8f16), con los pesos externos almacenados junto a cada grafo. El modelo base original fue desarrollado por Facebook AI (Meta AI) y está afinado sobre el dataset XSum para generar resúmenes de una sola frase a partir de artículos de la BBC.
+`Younicorn/bart-large-xsum-ONNX` es un repositorio de grafos ONNX derivados de `facebook/bart-large-xsum`, el modelo BART grande ajustado por Meta para resumen abstractivo de tipo XSum. El autor, Younicorn, publica en un unico repositorio varias precisiones (fp16, fp8, int16, q4f16 y q8f16) con pesos externos en ficheros `.onnx_data`, de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente. No es un modelo nuevo: es una redistribucion optimizada del checkpoint original con licencia MIT.
 
-La relevancia de esta ficha no está en el modelo lingüístico en sí, sino en el empaquetado: permite ejecutar un BART-large de resumen en entornos muy diversos (Python, C++, C#, transformers.js, WebGPU, wasm, NPU) sin depender de PyTorch, con opciones de cuantización que reducen el peso desde 1.885 MB en fp16 hasta 724 MB en fp8. El repositorio ocupa 6,0 GB en total porque agrupa todas las precisiones.
+El interes practico esta en la variedad de precisiones y en las mediciones publicadas por el autor sobre una RTX 4070 Ti de 12 GB: la variante q4f16 ocupa 411 MB y alcanza 3,5 articulos por segundo en GPU con un ROUGE-L de 22,96 % en cnn-dailymail, mientras que q8f16 sube a 23,81 % con 587 MB y 3,6 articulos por segundo. El repo completo pesa 6,0 GB porque incluye todas las precisiones y sus pesos externos, aunque cada programa solo carga la variante que necesita.
 
-Se trata de un modelo de 406 millones de parámetros (BART-large), con una ventana de contexto de 1024 tokens, licencia MIT y orientación clara a tareas de summarization. No incorpora capacidades de tool calling, agentes ni visión.
+Es relevante para despliegues de resumen en entornos con recursos limitados (GPU consumer, CPU, WebGPU, WASM o NPU), donde no interesa cargar el modelo en PyTorch sino un grafo ONNX portable con cuantizacion agresiva y calidad medida frente al grafo float32 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (BART, variante large) |
-| Parametros totales | 406 millones (BART-large) |
+| Arquitectura | BART (transformer encoder-decoder) |
+| Parametros totales | no disponible (modelo base BART-large, ~406 M en el checkpoint original; el repo no lo declara) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (posición máxima de BART) |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4f16, q8f16 |
-| Idiomas soportados | ingles (modelo base afinado en XSum, corpus en inglés) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4f16 (pesos 4 bits, computo fp16), q8f16 (pesos 8 bits, computo fp16) |
+| Idiomas soportados | no disponible (el modelo base es principalmente ingles) |
 | Licencia | MIT |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repositorio | 6,0 GB |
-| Tamano por precision | fp16 1.885 MB, fp8 724 MB, int16 1.166 MB, q4f16 893 MB, q8f16 1.310 MB |
-| Libreria | onnx |
-| Modelo base | facebook/bart-large-xsum |
+| Formato de pesos | ONNX con pesos externos `.onnx_data` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es BART-large, un transformer encoder-decoder con 12 capas en el encoder y 12 en el decoder, activación GeLU, normalización tipo LayerNorm y atención completa bidireccional en el encoder y causal en el decoder. BART se preentrena con una tarea de denoising (corrupción de texto y reconstrucción) y posteriormente se afina para resumen. La variante xsum está afinada específicamente sobre el dataset XSum, compuesto por artículos de la BBC y resúmenes de una sola frase, lo que la orienta a resúmenes altamente abstractivos y concisos.
+El modelo subyacente es `facebook/bart-large-xsum`, un transformer encoder-decoder de la familia BART ajustado para resumen abstractivo en el estilo del dataset XSum (resumenes de una sola frase, muy extractivos y concisos). El repositorio no aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; esos detalles corresponden al checkpoint original de Meta y no se reproducen en la model card.
 
-Sobre el entrenamiento original no se aportan en la información disponible detalles sobre número de tokens, composición exacta del dataset ni uso de RLHF o DPO. La innovación técnica de esta publicación no está en el entrenamiento, sino en la exportación: el autor genera grafos ONNX por componente y precisión (`onnx/{component}_{precision}.onnx`), con pesos externos, y descarta las variantes que perdían calidad. Los grafos float32 sirven de referencia pero no se publican.
+La innovacion de este repositorio es la conversion a ONNX y la cuantizacion en varias precisiones, todas derivadas de un grafo float32 de referencia que el autor no publica. Cada variante se describe por su esquema de pesos y activaciones: fp16 con pesos y computo en float16; fp8 con pesos y activaciones FP8 E4M3 (W8A8); int16 con activaciones int16 y pesos int8 (A16W8); q4f16 con pesos de 4 bits y computo float16; y q8f16 con pesos de 8 bits y computo float16. El autor indica que las variantes que perdian calidad o no aportaban nada fueron eliminadas y no se listan.
 
 ## Capacidades
 
-- Generación de resumen abstractivo de documentos en inglés (tarea principal, afinada en XSum).
-- Generación de texto condicionada por entrada (encoder-decoder).
-- Ejecución multiplataforma vía ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, wasm y NPU.
-- Cuantización selectiva: fp16 y q8f16 con calidad prácticamente idéntica al float32 (rougeL 23,41 % y 23,40 % respectivamente en cnn-dailymail).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene modo thinking, visión ni audio.
-- Capacidades multilingües: limitadas al inglés por el corpus de afinamiento.
+- Resumen abstractivo de texto, orientado a resumenes cortos de una frase (estilo XSum).
+- Generacion de texto condicionada a un documento de entrada mediante el decoder de BART.
+- Ejecucion en multiples backends de ONNX Runtime: Python, C++, C#, transformers.js.
+- Soporte de GPU con CUDA, CPU, WebGPU, WASM, TensorRT (fp8), NPU y WebNN (int16).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Capacidades multilingues: no disponibles; el modelo base esta orientado a ingles.
 
 ## Casos de uso
 
-- Resumen automático de noticias: el modelo genera resúmenes de una frase a partir de artículos, su tarea nativa; adecuado para agregadores y boletines en inglés.
-- Resumen de actas o documentos corporativos en inglés: con contexto de 1024 tokens, procesa documentos cortos y devuelve síntesis concisas; útil en pipelines de gestión documental.
-- Despliegue en navegador con transformers.js: la variante q4f16 (893 MB) o q8f16 permite ejecutar resumen en cliente vía WebGPU/wasm sin backend.
-- Inferencia en NPU: la variante int16 (A16W8) está pensada para aceleradores neuronales, útil en dispositivos de borde con restricciones de consumo.
-- Servicio de resumen de bajo coste en GPU consumer: fp16 ocupa 1.777 MB de VRAM y corre a 3,4 items/s en una RTX 4070 Ti, viable en estaciones de trabajo modestas.
-- Integración en aplicaciones C++/C#: al ser ONNX puro, se enlaza en aplicaciones de escritorio o servicios nativos sin dependencia de PyTorch.
-- Preprocesado de corpus: resumir grandes volúmenes de texto en inglés antes de indexación o análisis posterior.
+- Resumen de articulos de noticias en un pipeline de ingestion: el modelo produce resumenes de una frase con 3,5 articulos por segundo en GPU (q4f16) o 3,6 en q8f16, adecuado para procesar lotes de noticias en tiempo casi real.
+- Servicio de resumen en el navegador con transformers.js y WebGPU: las variantes fp16, q4f16 y q8f16 corren en WebGPU y WASM, lo que permite resumir texto en cliente sin enviar datos al servidor.
+- Resumen en dispositivos de borde o NPU: la variante int16 (A16W8) esta pensada para NPU, CPU, WebNN y WASM, con fidelidad de 0,998 frente al grafo float32.
+- Despliegue en servidor con TensorRT y fp8: la variante fp8 (W8A8) ocupa 724 MB y esta orientada a TensorRT y CUDA, con fidelidad de 0,993 frente al float32.
+- Integracion en aplicaciones C# o C++ sin dependencia de PyTorch: al ser grafos ONNX estandar, se cargan directamente desde ONNX Runtime en esos lenguajes.
+- Generacion de titulares y sumarios para boletines o alertas: el estilo XSum (resumenes muy concisos) encaja con titulares y resumenes de una linea en sistemas de monitorizacion de noticias.
+- Evaluacion comparativa de cuantizaciones: el repositorio permite medir en un mismo entorno la relacion calidad/tamano/velocidad entre fp16, q4f16 y q8f16 usando las cifras de ROUGE-L publicadas.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29:
+Datos publicados por el autor en la model card (medidos en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29; la calidad es similitud coseno frente al grafo float32 en entradas reales, o ROUGE-L en cnn-dailymail cuando se indica):
 
-| Precision | Calidad | Velocidad | VRAM |
-|---|---|---|---|
-| fp16 | rougeL 23,41 % (cnn-dailymail) | 3,4 items/s | 1.777 MB |
-| fp8 | fidelidad a float32 0,993 | no disponible | no disponible |
-| int16 | fidelidad a float32 0,998 | no disponible | no disponible |
-| q4f16 | rougeL 22,50 % (cnn-dailymail) | 3,3 items/s | 1.312 MB |
-| q8f16 | rougeL 23,40 % (cnn-dailymail) | 3,5 items/s | 1.385 MB |
+| Precision | Tamano | Ejecuta en | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 917 MB | GPU, CPU, WebGPU, WASM | ROUGE-L 23,75 % (cnn-dailymail) | 3,3 articulos/s (GPU) | 1.399 MB |
+| fp8 | 724 MB | TensorRT, CUDA | fidelidad 0,993 | no disponible | no disponible |
+| int16 | 1.166 MB | NPU, CPU, WebNN, WASM | fidelidad 0,998 | no disponible | no disponible |
+| q4f16 | 411 MB | GPU, CPU, WebGPU, WASM | ROUGE-L 22,96 % (cnn-dailymail) | 3,5 articulos/s (GPU) | 903 MB |
+| q8f16 | 587 MB | GPU, CPU, WASM | ROUGE-L 23,81 % (cnn-dailymail) | 3,6 articulos/s (GPU) | 1.071 MB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo no está orientado a esas tareas.
+El autor advierte que la memoria medida es la del proceso en carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime consumen mas. El tamano indicado es lo que carga un programa (un decoder fusionado o su par dividido, no ambos). Las celdas vacias de velocidad o memoria no se midieron en las condiciones de esa precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.777 MB en fp16, 1.385 MB en q8f16, 1.312 MB en q4f16 (medidos en RTX 4070 Ti).
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 2 GB de VRAM para fp16; RTX 4070 Ti validada por el autor. Para WebGPU, GPU integradas o dedicadas con soporte de navegador.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con 2 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, wasm, NPU con la variante int16, TensorRT para fp8.
-- Latencia y throughput: 3,3–3,5 items/s en RTX 4070 Ti según precisión; no se aportan cifras para CPU, NPU ni WebGPU.
+- VRAM estimada en inferencia: 903 MB para q4f16, 1.071 MB para q8f16, 1.399 MB para fp16, segun las mediciones del autor en carga ligera.
+- GPU recomendadas: el autor midio en una RTX 4070 Ti de 12 GB; por el consumo de memoria, cualquier GPU consumer con 2 GB o mas deberia poder cargar las variantes cuantizadas.
+- Cabe en GPU consumer: si, con amplio margen en q4f16 y q8f16; fp16 requiere alrededor de 1,4 GB.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js) en CUDA, CPU, WebGPU, WASM, WebNN y NPU; TensorRT para la variante fp8.
+- Latencia y throughput: 3,3 articulos/s en fp16, 3,5 en q4f16 y 3,6 en q8f16 en GPU (RTX 4070 Ti); no se publican cifras de CPU ni de otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Calidad de resumen | Licencia | Formato |
 |---|---|---|---|---|---|
-| Younicorn/bart-large-xsum-ONNX | 406 M | 1024 | Resumen (XSum) | MIT | ONNX |
-| facebook/bart-large-xsum | 406 M | 1024 | Resumen (XSum) | MIT | safetensors/PyTorch |
-| facebook/bart-large-cnn | 406 M | 1024 | Resumen (CNN/DailyMail) | MIT | safetensors/PyTorch |
-| google/pegasus-xsum | ~568 M | 512 | Resumen (XSum) | Apache 2.0 | safetensors/PyTorch |
+| Younicorn/bart-large-xsum-ONNX (q8f16) | no disponible (~406 M en BART-large) | no disponible | ROUGE-L 23,81 % (cnn-dailymail) | MIT | ONNX |
+| facebook/bart-large-xsum | ~406 M | no disponible | no disponible en esta ficha | MIT | PyTorch/safetensors |
+| Otras variantes del mismo repo (q4f16, fp16, fp8, int16) | mismas | no disponible | 22,96 % a 23,75 % (ROUGE-L) o fidelidad 0,993-0,998 | MIT | ONNX |
 
-La ventaja de esta publicación frente a los originales en PyTorch es la portabilidad ONNX y las cuantizaciones listas para usar; en calidad, el rendimiento es el del modelo base BART-large-xsum.
+No se dispone en la informacion proporcionada de comparativas con otros modelos de resumen (por ejemplo, T5 o Pegasus) en cuanto a parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el afinamiento en XSum y el corpus del modelo base limitan su uso a texto en inglés.
-- Contexto de 1024 tokens: no admite documentos largos sin truncado o segmentación.
-- Riesgo de alucinación: como todo modelo generativo abstractivo, puede introducir hechos no presentes en el texto fuente.
-- Sesgos: hereda los sesgos del corpus de preentrenamiento y de XSum (noticias de la BBC), con posible sobrerrepresentación de ciertos temas y perspectivas.
-- Uso comercial: permitido por licencia MIT, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales.
-- Calidad en q4f16: la rougeL cae a 22,50 % frente a 23,41 % en fp16; para producción sensible a calidad, preferir fp16 o q8f16.
-- Sin datos de rendimiento para fp8, int16 ni CPU: las cifras de velocidad solo están validadas en GPU con las precisiones medidas.
-- Repositorio de 6,0 GB: descargar solo los ficheros de la precisión necesaria para evitar transferencias innecesarias.
+- Es una redistribucion cuantizada de `facebook/bart-large-xsum`; la calidad final depende de la precision elegida y de la fidelidad medida frente al grafo float32 (0,993 en fp8, 0,998 en int16).
+- El grafo float32 de referencia no se publica, por lo que no es posible reproducir las mediciones de fidelidad desde el repositorio.
+- No se documentan idiomas soportados; el modelo base esta orientado a ingles y su uso en castellano no esta validado.
+- No se documenta la longitud de contexto; el uso con documentos muy largos puede requerir truncado.
+- Riesgo de alucinacion propio de los modelos de resumen abstractivo: el estilo XSum tiende a resumenes muy concisos que pueden omitir matices o introducir contenido no presente en el original.
+- Las mediciones de velocidad y memoria corresponden a una configuracion concreta (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29, carga ligera); lotes mayores o pools de memoria por defecto incrementan el consumo.
+- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y verificar las condiciones del modelo base.
+- El repositorio pesa 6,0 GB por incluir todas las precisiones; en produccion conviene descargar solo la variante necesaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Younicorn/bart-large-xsum-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Younicorn/bart-large-xsum-ONNX
 - Modelo base: https://huggingface.co/facebook/bart-large-xsum
-- Paper de BART: https://arxiv.org/abs/1910.13461
-- Dataset XSum: https://huggingface.co/datasets/EdinburghNLP/xsum
-- ONNX Runtime: https://onnxruntime.ai/
-- transformers.js: https://github.com/huggingface/transformers.js

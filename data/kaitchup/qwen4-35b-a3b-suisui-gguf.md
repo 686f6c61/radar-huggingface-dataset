@@ -2,86 +2,82 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-suisui-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B, publicada por el usuario kaitchup. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba), con 35.037.607.040 parametros totales y, segun la nomenclatura "A3B", aproximadamente 3.000 millones de parametros activos por token. Esta version concreta aplica una cuantizacion de precision mixta bautizada como "suisui", orientada a preservar la calidad del modelo original reduciendo el peso en disco y los requisitos de memoria.
+Qwen4-35B-A3B-suisui-GGUF es una cuantización en formato GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario kaitchup bajo el método "suisui" de precisión mixta para llama.cpp. El modelo base es un transformer de arquitectura Mixture of Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que permite una inferencia sustancialmente más económica que un modelo denso de tamaño equivalente. El repositorio ocupa 65,2 GB y los metadatos del Hub indican 56.376.690.560 parámetros en los pesos.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 35.000 millones de parametros en hardware mas modesto que el necesario para los pesos completos, gracias a la combinacion de la arquitectura de expertos dispersos (que solo activa una fraccion de los parametros por token) y la cuantizacion GGUF compatible con llama.cpp. El repositorio tiene un tamano de 27,8 GB, lo que da una idea del nivel de compresion aplicado respecto a los pesos originales.
+La relevancia de esta ficha radica en que combina dos tendencias recientes: por un lado, la familia Qwen4 de Qwen con activación dispersa; por otro, las técnicas de cuantización de precisión mixta que buscan preservar calidad en capas sensibles mientras reducen el peso en las menos críticas. El repositorio está sujeto a acceso restringido (gated), por lo que su descarga requiere aceptar las condiciones en Hugging Face. La licencia declarada es Apache 2.0.
 
-El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los archivos. La licencia declarada es Apache 2.0, heredada del modelo base. No se dispone de informacion publica sobre benchmarks especificos de esta cuantizacion.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun nomenclatura A3B del modelo base |
-| Parametros totales | 35.037.607.040 |
-| Parametros activos | Aproximadamente 3.000 millones (deducido de la nomenclatura "A3B"; no confirmado en la informacion disponible) |
+| Arquitectura | Transformer Mixture of Experts (MoE) |
+| Parámetros totales | 35B (56.376.690.560 parámetros en metadatos del Hub) |
+| Parámetros activos | ~3B (según el sufijo A3B del nombre) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con esquema de precision mixta "suisui" (niveles concretos no disponibles) |
+| Tipos de cuantización | GGUF con precisión mixta (método "suisui") |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de tipo Mixture of Experts, en la que cada token activa un subconjunto de parametros (en torno a 3.000 millones segun la nomenclatura "A3B") de un total de aproximadamente 35.000 millones. Esta dispersion reduce el coste computacional por token en inferencia manteniendo una capacidad de representacion propia de un modelo mucho mayor. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts, en la que cada token activa únicamente un subconjunto de expertos (del orden de 3B parámetros activos sobre 35B totales). Esta dispersión reduce el coste computacional por token en inferencia y permite desplegar el modelo en hardware más modesto que un denso de 35B, a cambio de un mayor consumo de memoria para almacenar todos los expertos.
 
-La innovacion principal de esta publicacion concreta es el esquema de cuantizacion "suisui" de precision mixta, descrito en el paper referenciado (arXiv:2505.22988) y asociado al proyecto kaillm de kaitchup. Este enfoque asigna distintos niveles de precision a distintas partes del modelo (por ejemplo, capas de atencion frente a capas de expertos) para minimizar la perdida de calidad con un tamano de archivo reducido. El resultado se empaqueta en GGUF para su uso con llama.cpp. No se detallan en la informacion disponible los hiperparametros exactos de la cuantizacion.
+La versión publicada por kaitchup aplica el método "suisui", descrito en el paper arXiv:2505.22988, que asigna precisiones distintas a distintas partes del modelo (por ejemplo, manteniendo capas críticas en mayor precisión y comprimiendo otras) en lugar de aplicar una cuantización uniforme. El resultado se empaqueta en GGUF para su uso con llama.cpp. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato text-generation.
-- Razonamiento y respuesta multi-turno (etiqueta conversational en el repositorio).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con APIs de inferencia.
-- Ejecucion local mediante llama.cpp gracias al formato GGUF.
-- Capacidades multilingues: no confirmadas en la informacion disponible.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional y de propósito general (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y resolución de problemas, potenciado por la arquitectura MoE con activación de 3B parámetros por token.
+- Generación de código y matemáticas, capacidades habituales en la familia Qwen.
+- Soporte multilingüe: no confirmado en los metadatos del repositorio (campo de idiomas no disponible).
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en los tags).
+- Ejecución local mediante llama.cpp gracias al formato GGUF.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: al estar en formato GGUF y pesar 27,8 GB, puede cargarse con llama.cpp en equipos con suficiente RAM o VRAM, permitiendo inferencia de un MoE de 35B sin infraestructura de datacenter.
-- Prototipado de asistentes conversacionales: la naturaleza conversacional del modelo base y su ventana de contexto (no confirmada) permiten construir chatbots multi-turno para pruebas internas.
-- Evaluacion de tecnicas de cuantizacion: este repositorio sirve como referencia practica para comparar el esquema "suisui" de precision mixta frente a cuantizaciones GGUF estandar en terminos de calidad y tamano.
-- Investigacion sobre modelos MoE: util para estudiar el comportamiento de un modelo con ~3B parametros activos y 35B totales en tareas de razonamiento, midiendo el equilibrio entre coste y calidad.
-- Generacion de texto por lotes en CPU: llama.cpp permite ejecutar el modelo en CPU con suficiente memoria, adecuado para tareas de generacion offline donde la latencia no es critica.
-- Integracion en pipelines de servidores con endpoints compatibles: el tag endpoints_compatible facilita su exposicion mediante servidores de inferencia que hablan el formato GGUF/llama.cpp.
+- Inferencia local en estaciones de trabajo: al estar en formato GGUF y con solo ~3B parámetros activos, el modelo puede ejecutarse con llama.cpp en equipos con GPU de consumo o incluso CPU, manteniendo la calidad de un modelo de 35B.
+- Asistentes conversacionales autoalojados: el tag `conversational` y la compatibilidad con endpoints permiten integrarlo en servicios de chat privados sin depender de APIs externas.
+- Generación de código en entornos con restricciones de privacidad: el despliegue local evita enviar código propietario a servicios en la nube.
+- Prototipado rápido de aplicaciones de IA: la cuantización mixta reduce el tamaño del repositorio a 65,2 GB, facilitando la descarga y el despliegue en comparación con los pesos completos en BF16.
+- Evaluación de técnicas de cuantización: el repositorio sirve como referencia práctica del método "suisui" descrito en arXiv:2505.22988 para comparar calidad frente a cuantizaciones uniformes.
+- Investigación sobre modelos MoE: permite estudiar el comportamiento de un MoE de 35B/3B activos en tareas de razonamiento y generación con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio pesa 27,8 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos; con overhead de contexto conviene disponer de 32 GB o mas.
-- GPU recomendadas: no especificadas en la informacion. Por tamano, una GPU de 24 GB (RTX 3090/4090) no bastaria para cargar todo el modelo en VRAM y requeriria offloading parcial a RAM; GPU de 48 GB (A6000, L40S) o 80 GB (A100, H100) permitirian carga completa.
-- Cabe en GPU de consumo: solo con offloading parcial o cuantizaciones mas agresivas; no confirmado.
-- Opciones de despliegue: llama.cpp es el runtime principal (formato GGUF); Ollama podria usarse si se genera un Modelfile compatible.
+- VRAM estimada: el repositorio GGUF ocupa 65,2 GB, por lo que la inferencia completa requiere del orden de 65-70 GB de memoria (GPU o RAM combinada), dependiendo de la cuantización concreta de cada archivo GGUF.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para cargar el modelo completo en VRAM.
+- GPU de consumo: no cabe completo en una RTX 4090 (24 GB); sería necesario descargar a RAM del sistema o usar variantes GGUF de menor precisión si estuvieran disponibles en el repositorio.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), y servidores compatibles con endpoints de inferencia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-suisui-GGUF (este) | 35,0B | ~3B (estimado) | No disponible | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 35,0B | ~3B (estimado) | No disponible | Apache 2.0 | Safetensors |
-| Otras cuantizaciones GGUF del mismo base | 35,0B | ~3B | No disponible | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B-suisui-GGUF | 35B | ~3B | No disponible | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (base) | 35B | ~3B | No disponible | Apache 2.0 | Safetensors (presumible) |
+| Otros MoE de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para contrastar con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Perdida de calidad por cuantizacion: al ser una version de precision mixta, puede degradar ligeramente el rendimiento respecto a los pesos originales en tareas sensibles; no se han publicado mediciones.
-- Idiomas soportados no confirmados: no se puede garantizar un comportamiento adecuado fuera del ingles o chino sin verificacion.
-- Contexto desconocido: no se dispone de la longitud de contexto, lo que impide planificar cargas de contexto largo.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones especificas.
-- Sesgos: no documentados en la informacion disponible; se heredan los del modelo base.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene verificar las condiciones del modelo base y del acceso gated.
-- Sin benchmarks publicados: no hay evidencia cuantitativa del rendimiento de esta cuantizacion concreta.
+- Acceso restringido (gated): la descarga requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado en pipelines.
+- La cuantización con precisión mixta introduce pérdida de calidad frente a los pesos originales; no se han publicado evaluaciones que cuantifiquen esa pérdida.
+- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; no se documentan medidas específicas de mitigación.
+- Idiomas soportados no confirmados en los metadatos; el rendimiento multilingüe no está verificado para esta cuantización.
+- Longitud de contexto no disponible, lo que impide planificar casos de uso que requieran ventanas largas.
+- Aunque la licencia es Apache 2.0, el acceso gated y las condiciones del modelo base deben revisarse antes de uso comercial.
+- El repositorio tiene muy pocas descargas (7) y ningún like, por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kaitchup/Qwen4-35B-A3B-suisui-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper de referencia (cuantizacion suisui): https://arxiv.org/abs/2505.22988
-- Proyecto kaillm (mencionado en tags): no disponible como enlace directo en la informacion proporcionada
-- llama.cpp: no disponible como enlace en la informacion proporcionada
+- Paper del método de cuantización: https://arxiv.org/abs/2505.22988

@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Qwen-35B-For-12GB-VRAM es una distribucion GGUF del modelo Qwen4-35B-A3B (Qwen), publicada por Privoid-ai y optimizada para ejecutarse en GPUs de 12 GB de VRAM mediante una combinacion de poda de expertos (REAP) y cuantizacion agresiva. El modelo base es un MoE de 55.518.065.792 parametros totales; la variante publicada conserva 192 de los 256 expertos por capa y se distribuye en cuantizacion IQ2_S, con un peso de fichero de 20,0 GB, de los cuales una tabla n-gram (PLE) de 11,5 GB permanece en RAM del sistema o en disco.
+Qwen-35B-For-12GB-VRAM es una versión cuantizada y podada del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario Privoid-ai en formato GGUF para llama.cpp. El objetivo declarado es ejecutar un modelo de 35B parámetros totales (con 3B activos por token) en GPUs de 12 GB de VRAM, como la RTX 3060 12GB o la RTX 4070, manteniendo un contexto de 32K tokens. Para lograrlo, el autor aplica poda de expertos mediante la técnica REAP (192 de 256 expertos retenidos) y cuantización IQ2_S guiada por imatrix, orientada específicamente a código, flujos de trabajo agénticos y function calling.
 
-La relevancia de esta ficha esta en el compromiso que propone: mantener el 81 % de la puntuacion media del modelo completo en tareas de codigo y tool calling (65,4 frente a 80,5) ocupando 9,2 GiB de VRAM a 32K de contexto, lo que lo hace viable en tarjetas consumer como la RTX 3060 o la RTX 4070. Frente a la alternativa de cuantizar sin podar (IQ1_M), la mejora es sustancial: 65,4 frente a 14,2 de media.
+El modelo base es un transformer MoE de la familia Qwen4 con arquitectura `qwen4exp`, que incorpora una tabla de embeddings por capa (`per_layer_token_embd.weight`) de aproximadamente 11,5 GB que se recomienda mantener en RAM del sistema, lo que reduce la huella en VRAM a unos 8,23 GB de pesos y 9,2 GiB de pico con 32K de contexto. La licencia es Apache 2.0 y el repositorio ocupa 39,9 GB, con 1.168 descargas en el momento de la consulta.
 
-No es una version oficial de Qwen. Se publica bajo licencia Apache-2.0, la misma del modelo base, y esta altamente especializada en codigo, codigo agentico y function calling, con degradacion esperada en conocimiento general y escritura creativa.
+La relevancia de esta ficha radica en que demuestra una estrategia concreta de compresión agresiva (poda de expertos + cuantización de baja precisión) para llevar modelos MoE grandes a hardware de consumo, con métricas de rendimiento publicadas por el autor en tareas de generación de código one-shot sobre una RTX 3060.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformer; modelo base Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 (modelo base); variante publicada con poda del 25 % de expertos (192/256 por capa) |
-| Parametros activos | 8 expertos activos por token (se preservan tras la poda) |
-| Longitud de contexto | 32.768 tokens (32K, configurado y medido) |
-| Tipos de cuantizacion | IQ2_S (mejor build) e IQ1_M (sin poda); tabla n-gram PLE en IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer MoE (`qwen4exp`), con tabla de embeddings por capa (`per_layer_token_embd.weight`) |
+| Parametros totales | 47.459.759.232 (metadatos del Hub); el modelo base se denomina 35B-A3B |
+| Parametros activos | 3B (según la denominación A3B del modelo base) |
+| Longitud de contexto | 32K tokens (soportado en 9,2 GiB de VRAM según el autor) |
+| Tipos de cuantizacion | GGUF IQ2_S (archivo principal `Qwen4-35B-A3B-REAP25-IQ2_S.gguf`); la tabla de embeddings en IQ4_NL |
+| Idiomas soportados | Inglés (`en` en la model card); no se declaran otros idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mixture of experts con 256 expertos por capa, de los que se activan 8 por token, y una tabla de embeddings n-gram por capa (PLE) de 11,5 GB que el autor mantiene fuera de la GPU. Sobre ese base, Privoid-ai aplica la metodologia REAP (Cerebras, 2025, arXiv:2510.13999): se calcula para cada experto una puntuacion basada en peso del router multiplicado por el tamano de su salida y se eliminan los de menor contribucion en cada capa, conservando los 8 expertos activos por token. El resultado es una poda del 25 % (192/256 expertos).
+El modelo es una adaptación del MoE Qwen/Qwen4-35B-A3B, con 256 expertos en el modelo original de los cuales se retienen 192 tras aplicar poda REAP (expert pruning). La cuantización se realiza con IQ2_S guiada por imatrix, un método que ajusta los parámetros de cuantización según la importancia de las activaciones, orientado a preservar el rendimiento en código y tool calling. La tabla de embeddings por capa (`per_layer_token_embd.weight`), de unos 11,5 GB y ~20,5B parámetros en IQ4_NL, se recomienda descargar a RAM del sistema mediante `-ot "per_layer_token_embd\.weight=CPU"`, ya que funciona como búsqueda O(1) de tokens y no requiere multiplicación matricial intensiva.
 
-La calibracion se realizo con 1024 conversaciones (1,4 M de tokens) de trayectorias de alta calidad de codigo y tool calling. Sobre esa misma distribucion se genero una importance matrix especifica para la cuantizacion, aplicada con el objetivo de preservar calidad en regimen de pocos bits (IQ2_S, con la tabla n-gram en IQ4_NL). No se documentan en la informacion disponible los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ni innovaciones como decodificacion especulativa: de hecho, la cabeza MTP de decodificacion especulativa no esta incluida en esta distribucion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. El autor referencia el paper arXiv:2510.13999 en los tags, pero no se incluyen detalles del mismo en la información proporcionada. La innovación principal de esta ficha es la combinación de poda de expertos y cuantización de baja precisión para reducir la huella de VRAM de 24-36 GB a 9,2 GiB manteniendo, según el autor, el 81% de la puntuación de código y tool calling del modelo completo en Q8_0.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con calidad degradada respecto al modelo completo segun el propio autor.
-- Generacion de codigo: HumanEval+ de 66,5 y MBPP+ de 60,6 en la variante podada IQ2_S.
-- Tool calling y function calling: BFCL de 69,0 de media, con 81,2 en llamadas simples, 79,5 en multiples, 59,0 en paralelas y 58,0 en paralelas multiples.
-- Codigo agentico y razonamiento multi-paso, orientado a flujos de agentes con herramientas.
-- Modo de razonamiento (thinking) desactivable mediante `chat_template_kwargs` con `enable_thinking: false` y `reasoning_effort: "off"`; la model card menciona etiquetas think.
-- Capacidades multilingues: no disponible.
-- Vision: no disponible; la entrada de imagen no fue probada segun el autor.
-- Integracion con llama.cpp mediante plantilla Jinja (`--jinja`).
+- Generación de texto y código en inglés, con énfasis en código front-end (HTML, JavaScript) y aplicaciones web one-shot.
+- Razonamiento y generación de código en un solo paso (one-shot), con ejemplos de aplicaciones completas generadas sin ediciones humanas.
+- Soporte de tool calling y function calling nativo (mencionado BFCL en la model card).
+- Flujos de trabajo agénticos de codificación: integración declarada con Claude Code, Cline, Roo Code, OpenCode y Aider.
+- Capacidad multilingüe: no disponible (solo se declara inglés).
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo en estacion de trabajo local: con 9,2 GiB de VRAM a 32K de contexto, el modelo cabe en una RTX 3060 o RTX 4070 y permite autocompletado, refactorizacion y explicacion de codigo sin depender de la nube, manteniendo el 81 % de la calidad del modelo completo en tareas de codigo.
-- Agente de tool calling en produccion ligera: el BFCL de 69,0 y el soporte de llamadas simples, multiples y paralelas permiten construir agentes que consulten APIs, bases de datos o sistemas internos, con la precaucion de que las llamadas paralelas multiples caen al 58,0.
-- Automatizacion de pipelines CI/CD: el modelo puede generar parches, revisar diffs y proponer tests dentro de un runner con GPU de 12 GB, manteniendo la tabla PLE en RAM del sistema.
-- Asistente de terminal o IDE integrado: mediante `llama-server` con `-ngl 99` y la opcion `-ot "per_layer_token_embd\.weight=CPU"`, se expone un endpoint compatible con herramientas que hablen la API de llama.cpp.
-- Prototipado de agentes multi-paso en investigacion: util para evaluar flujos agenticos en hardware consumer antes de escalar a un modelo mayor, aceptando la perdida de calidad en conocimiento general.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse en local, permite procesar codigo propietario sin enviarlo a servicios externos, con la salvedad de revisar la licencia Apache-2.0 y las obligaciones de atribucion.
-- Evaluacion comparativa de tecnicas de poda: sirve como referencia practica de REAP frente a cuantizacion pura, dado que el autor publica ambos builds con metricas de KLD y VRAM.
+- Generación de aplicaciones web one-shot en local: el modelo puede producir archivos HTML completos con CSS y JavaScript a partir de un único prompt, como demuestran los ejemplos del autor (web de agencia, simulador de galaxia, enjambre de boids, juego Snake). Es adecuado porque el contexto de 32K permite incluir especificaciones detalladas y el modelo cabe en una GPU de 12 GB.
+- Asistente de codificación agéntico en el IDE: integrado en herramientas como Cline, Roo Code o Aider, el modelo puede ejecutar ciclos multi-paso de lectura de archivos, edición y verificación de código gracias a su soporte de tool calling y su ventana de 32K tokens.
+- Automatización de tareas de desarrollo en pipelines locales: con function calling nativo, puede invocar herramientas de compilación, ejecución de tests o gestión de archivos en entornos de CI/CD autoalojados donde no se quiere depender de APIs externas.
+- Prototipado rápido de interfaces y visualizaciones: la capacidad de generar código front-end en un solo paso permite crear prototipos funcionales de dashboards, simulaciones o juegos en minutos sobre hardware de consumo.
+- Evaluación de modelos MoE comprimidos en investigación: el repositorio sirve como caso de estudio reproducible de poda REAP + cuantización IQ2_S para investigadores que estudian el equilibrio entre compresión y rendimiento en modelos MoE.
+- Despliegue de asistente de código en estaciones de trabajo con GPU de 12 GB: para equipos con RTX 3060, 4070 o 3080 12GB que necesitan un modelo de código local sin acceso a la nube, con 9,2 GiB de pico de VRAM y ~16 GB de RAM del sistema.
+- Educación y experimentación con llama.cpp: el formato GGUF y las instrucciones de descarga parcial a CPU permiten estudiar el comportamiento de modelos MoE grandes en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-| Modelo | VRAM a 32K | Cabe en 12 GB | HumanEval+ | MBPP+ | BFCL | Media | Top-1 igual al completo (codigo) | KLD codigo | KLD wiki |
-|---|---|---|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B Q8_0 (completo) | 35,9 GiB | no | 87,8 | 74,1 | 79,6 | 80,5 | 100,0 % | 0,000 | 0,000 |
-| Sin poda, IQ1_M | 9,2 GiB | si | 6,7 | 13,2 | 22,6 | 14,2 | 79,3 % | 0,584 | 1,446 |
-| Poda 25,0 % + IQ2_S (mejor) | 9,2 GiB | si | 66,5 | 60,6 | 69,0 | 65,4 | 88,2 % | 0,230 | 1,345 |
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, BFCL) en la información disponible. El autor solo reporta métricas de sus demostraciones de generación de código one-shot en una RTX 3060 12GB:
 
-Desglose de tool calling (BFCL):
+| Demostración | Líneas | Tiempo | Velocidad | VRAM usada |
+|---|---|---|---|---|
+| Web de agencia AI & Product Design | 402 | 112,6 s (5.832 tokens) | no disponible | 8,64 GiB |
+| Simulador de agujero negro y galaxia | 156 | 39,4 s | 70,1 tok/s | 9,74 GiB |
+| Enjambre de boids bioluminiscente | 243 | 46,9 s | 69,1 tok/s | 9,63 GiB |
+| Snake cyberpunk con autopiloto | 248 | 46,1 s (107,6 s con carga concurrente) | 70 tok/s | 9,62 GiB |
 
-| Modelo | simple | multiple | parallel | parallel_multiple | irrelevance |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B Q8_0 (completo) | 91,5 | 90,0 | 64,5 | 73,0 | 79,2 |
-| Sin poda, IQ1_M | 14,0 | 12,5 | 2,0 | 0,5 | 83,8 |
-| Poda 25,0 % + IQ2_S | 81,2 | 79,5 | 59,0 | 58,0 | 67,5 |
-
-Mediciones realizadas en NVIDIA A100-SXM4-80GB con contexto de 32K. El criterio "cabe en 12 GB" exige mantenerse por debajo de 11 GiB, dejando aproximadamente 1 GB para sistema y pantalla.
+El autor afirma que el modelo retiene el 81% de la puntuación de código y tool calling del modelo completo en Q8_0 y que es 4,6 veces mejor que una cuantización ingenua sin poda para 12 GB, pero no se proporcionan las puntuaciones absolutas ni la metodología de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 9,2 GiB en pico a 32K de contexto para ambos builds publicados.
-- RAM del sistema: aproximadamente 16 GB para alojar la tabla n-gram PLE de 11,5 GB, que debe mantenerse fuera de la GPU.
-- GPU objetivo: 12 GB de VRAM, como RTX 3060 o RTX 4070.
-- GPU de medida: NVIDIA A100-SXM4-80GB (referencia de las metricas).
-- Cabe en GPU consumer: si, en tarjetas de 12 GB o superiores.
-- Despliegue: llama.cpp (version 2fff9e6 o posterior), con `llama-server -m <fichero> -ngl 99 -c 32768 --jinja -ot "per_layer_token_embd\.weight=CPU"`.
-- Descarga: `hf download Privoid-ai/Qwen4-35B-A3B-REAP-12GB-Code-GGUF Qwen4-35B-A3B-REAP25-IQ2_S.gguf --local-dir .`
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Tamano de fichero: 20,0 GB para la variante podada IQ2_S y 19,9 GB para la variante sin poda IQ1_M; el repositorio ocupa 39,9 GB.
+- VRAM estimada: 9,2 GiB de pico con contexto de 32K tokens según el autor; pesos en GPU de 8,23 GB.
+- RAM del sistema: ~16 GB recomendados, ya que la tabla de embeddings por capa (~11,5 GB) se descarga a CPU con `-ot "per_layer_token_embd\.weight=CPU"`.
+- GPUs objetivo: RTX 3060 12GB, RTX 4070 / 4070 Super, RTX 3080 12GB, RTX 5070, RX 6700 XT, RX 7700 XT.
+- Cabe en GPU de consumo: sí, en modelos con 12 GB de VRAM o más.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo); no se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: ~70 tok/s en RTX 3060 12GB durante generación de código; 39-113 s para archivos HTML de 156-402 líneas.
+- Tamaño del repositorio: 39,9 GB (incluye múltiples archivos y demostraciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad en codigo y tool calling | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B Q8_0 (completo) | 55,5 B totales, 8 expertos activos | 32K en la comparativa | Media 80,5 (HumanEval+ 87,8, MBPP+ 74,1, BFCL 79,6) | Apache-2.0 | Requiere 35,9 GiB de VRAM |
-| Qwen4-35B-A3B sin poda, IQ1_M | 55,5 B totales | 32K | Media 14,2 (degradacion severa) | Apache-2.0 | 9,2 GiB de VRAM |
-| Qwen4-35B-A3B poda 25 % + IQ2_S (este modelo) | 55,5 B totales, 192/256 expertos | 32K | Media 65,4 (HumanEval+ 66,5, MBPP+ 60,6, BFCL 69,0) | Apache-2.0 | 9,2 GiB de VRAM |
+| Privoid-ai/Qwen-35B-For-12GB-VRAM | 47,46B totales (3B activos) | 32K | Apache 2.0 | GGUF en Hugging Face | Poda REAP + IQ2_S, optimizado para 12 GB VRAM |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | no disponible | Apache 2.0 (según modelo derivado) | Hugging Face | Requiere 24-36 GB+ VRAM según el autor |
+| Cuantización GGUF ingenua de Qwen4-35B-A3B para 12 GB | 35B-A3B | no disponible | Apache 2.0 | GGUF | El autor indica que rinde 4,6 veces peor en código/tool calling que esta versión podada |
 
-No se dispone de datos de benchmarks frente a modelos de otros fabricantes en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría (por ejemplo, otros MoE de ~30-40B en GGUF) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Altamente especializado en codigo y tool calling; el conocimiento general y la escritura creativa pueden degradarse frente al modelo sin podar de 24 GB.
-- La cabeza MTP de decodificacion especulativa no esta incluida, por lo que se pierde esa aceleracion.
-- La entrada de imagen no fue probada.
-- La cuantizacion IQ2_S introduce perdida medible: KLD de 0,230 en codigo y 1,345 en wiki, frente a 0,000 del modelo completo.
-- El rendimiento en llamadas paralelas multiples cae al 58,0, lo que desaconseja flujos agenticos que dependan de ese patron.
-- El modelo sin poda en IQ1_M es practicamente inutilizable para codigo (HumanEval+ 6,7), lo que ilustra el riesgo de cuantizaciones extremas sin poda.
-- Requiere mantener la tabla PLE en CPU o disco; si se carga en GPU, el modelo no cabe en 12 GB.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; esperable en un modelo podado y cuantizado.
-- Idiomas soportados: no disponibles.
-- Licencia Apache-2.0, igual que el modelo base; se debe atribuir al equipo de Qwen. No es una version oficial de Qwen.
-- El repositorio no registra descargas ni likes, por lo que no hay validacion de la comunidad.
+- La poda REAP retiene 192 de 256 expertos, lo que puede degradar capacidades fuera del dominio de código y tool calling; no se han publicado evaluaciones generales (MMLU, razonamiento, matemáticas).
+- La cuantización IQ2_S es de muy baja precisión; se espera pérdida de calidad respecto al modelo base en tareas no evaluadas por el autor.
+- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está verificado.
+- Riesgo de alucinación en código: los ejemplos one-shot son demostraciones cualitativas sin verificación funcional exhaustiva publicada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la cadena de derivación deben verificarse; el autor lo etiqueta como "community compression release".
+- El requisito de descargar la tabla de embeddings a RAM (~11,5 GB) implica que el sistema necesita ~16 GB de RAM además de la VRAM; en equipos con menos RAM el rendimiento puede degradarse.
+- No se han publicado resultados de benchmarks estandarizados ni comparativas formales con otros modelos.
+- El repositorio ocupa 39,9 GB, lo que puede ser un obstáculo para descargas en entornos con ancho de banda limitado.
+- La fecha de creación del repositorio (2026-12-11) y la referencia al paper arXiv:2510.13999 no han podido verificarse en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Privoid-ai/Qwen-35B-For-12GB-VRAM
+- Repositorio Hugging Face: https://huggingface.co/Privoid-ai/Qwen-35B-For-12GB-VRAM
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper REAP (Cerebras, 2025): https://arxiv.org/abs/2510.13999
+- Repositorio alternativo mencionado en la model card: https://huggingface.co/Privoid-ai/Qwen4-35B-A3B-12GB-VRAM-GGUF
+- Paper referenciado en tags: arXiv:2510.13999 (no verificado en la información disponible)
 - Perfil del autor: https://huggingface.co/Privoid-ai

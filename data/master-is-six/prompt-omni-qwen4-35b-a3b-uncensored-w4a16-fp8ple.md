@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE es una cuantizacion de precision mixta del modelo multimodal Prompt-Omni-Qwen4-35B-A3B-Uncensored, desarrollado por el usuario master-is-six a partir del modelo base Qwen/Qwen4-35B-A3B. El modelo original es un transformer de tipo mezcla de expertos (MoE) con capacidades de vision y texto, y esta version concreta aplica cuantizacion W4A16 (INT4 con activaciones en 16 bits) sobre los expertos enrutados y mantiene en BF16 la columna vertebral critica (torre de vision, atencion, routers, embeddings y cabeza de salida), con una tabla de embeddings PLE (Engram) almacenada en FP8.
+Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE es una cuantización de precisión mixta del modelo multimodal Prompt-Omni-Qwen4-35B-A3B-Uncensored, publicado por el usuario master-is-six y derivado del modelo base Qwen/Qwen4-35B-A3B. Se trata de un modelo MoE (mixture of experts) de 35.000 millones de parámetros totales con unos 3.000 millones activos por token, orientado a tareas de image-text-to-text, es decir, entrada de imagen y texto con salida de texto. El modelo ha sido post-entrenado y "abliterated" para eliminar mecanismos de rechazo, ofreciendo un modo dual de censura desactivada.
 
-El objetivo del autor es ofrecer una build de alta concurrencia para servidores vLLM y SGLang que quepa en hardware de consumo: aproximadamente 42,59 GiB en total, con unos 22 GiB de pesos activos y unos 20,5 GiB de tabla PLE descargable a disco o RAM. De este modo el modelo puede ejecutarse en una RTX 5090 (32 GB) o en dos RTX 3090/4090 con tensor parallelism 2.
+La relevancia de esta versión concreta radica en su formato de cuantización: W4A16-INT4 con `compressed-tensors` (`pack-quantized`, `group_size=32`) para los pesos de los expertos y FP8 E4M3 para la tabla PLE (Engram/Prompt-Lookup Embedding). Esto reduce el tamaño del repositorio a 45,7 GB (42,59 GiB de pesos) y permite ejecutar el modelo en una única RTX 5090 de 32 GB o en dos GPU de 24 GB (RTX 3090/4090) con tensor parallelism, siempre que se use offload de la tabla PLE a disco o RAM.
 
-La relevancia actual radica en que combina tres tendencias: modelos MoE multimodales de tamano medio, cuantizacion de precision mixta orientada a produccion (compressed-tensors) y una variante "uncensored/abliterated" que elimina parte de los rechazos de seguridad del modelo base. La licencia Apache-2.0 facilita su uso comercial, aunque las implicaciones eticas de la variante sin censura deben evaluarse con cuidado.
+El modelo está pensado para despliegue en servidores de alta concurrencia con vLLM y SGLang, y mantiene en BF16 las partes críticas (torre de visión, atención, SSM/Linear-Attn, expertos compartidos, routers, hyper-connections, embeddings y lm_head) para preservar la fidelidad. La licencia es Apache-2.0 y los idiomas declarados son inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atencion lineal/SSM, hiper-conexiones y PLE/Engram; tag `qwen4_moe` |
-| Parametros totales | 56.823.261.843 (~56,8 mil millones, segun safetensors) |
-| Parametros activos | ~3B (denominacion A3B del modelo base) |
+| Arquitectura | MoE (mixture of experts) transformer híbrido con Linear-Attn/SSM, vision tower, hyper-connections y MTP (multi-token prediction); etiqueta `qwen4_moe` |
+| Parametros totales | 35B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | A3B (aproximadamente 3B activos por token, según el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 INT4 (compressed-tensors, pack-quantized, group_size=32) + FP8 E4M3 para tabla PLE; columna vertebral en BF16 |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con transformers, vLLM y SGLang |
+| Tipos de cuantizacion | W4A16-INT4 (`compressed-tensors`, `pack-quantized`, `group_size=32`, búsqueda de escalas BF16 con MSE óptimo) + FP8 E4M3 en la tabla PLE; columna vertebral crítica en BF16 |
+| Idiomas soportados | inglés (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (28 shards, 42,59 GiB), compatible con `compressed-tensors`, vLLM y SGLang |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con componentes hibridos: atencion lineal/SSM, hiper-conexiones, expertos compartidos y enrutadores, ademas de una torre de vision para entrada de imagenes y una cabeza MTP (multi-token prediction). La variante Prompt-Omni anade un post-entrenamiento de dominio multimodelo (texto e imagen) y un proceso de abliteracion que reduce los rechazos del modelo original.
+El modelo es un transformer MoE multimodal con torre de visión (333/333 componentes preservados en BF16), capas de atención estándar combinadas con Linear-Attn/SSM, expertos compartidos, routers, hyper-connections y un módulo MTP (multi-token prediction) cuyos expertos enrutados se cuantizan a INT4 junto con los expertos principales. La tabla PLE (Engram/Prompt-Lookup Embedding) se almacena en FP8 E4M3 y puede descargarse a disco o RAM mediante `--engram-config.disk_offload`, lo que reduce la VRAM activa a unos 22 GiB.
 
-Esta build concreta no reentrena el modelo, sino que aplica cuantizacion W4A16 con busqueda de escalas MSE-optimas en BF16 sobre los expertos enrutados, manteniendo en BF16 la torre de vision (333/333 modulos), la atencion, los routers, los expertos compartidos, `embed_tokens`, `lm_head` y la columna no-experta del MTP. La tabla PLE se almacena en FP8 E4M3 para reducir su huella. El autor reporta una integridad de cuantizacion con coseno minimo por capa de 0,995202, un RMSE relativo maximo de 0,09784 y cero valores NaN/Inf en los 31.488 expertos cuantizados, junto con una auditoria de 3.196 + 1.559 casos sobre el modelo padre.
+El proceso de entrenamiento parte de Qwen/Qwen4-35B-A3B y pasa por un post-entrenamiento multi-etapa específico de dominio seguido de un proceso de "abliteration" para eliminar los mecanismos de rechazo (modo dual: directo y con etiquetas think). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO. La cuantización W4A16 se realizó con búsqueda de escalas BF16 con error cuadrático medio óptimo, reportando una fidelidad de `min_cos = 0.995202`, `max_rel = 0.09784` y cero valores NaN/Inf.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (entrada de imagen y texto).
-- Procesamiento de imagenes mediante torre de vision integrada.
-- Capacidades de codigo y matematicas heredadas del modelo base Qwen4.
-- Soporte de tool calling / function calling segun el modelo base (no detallado en la informacion disponible).
-- Razonamiento multi-paso y uso como agente (no detallado explicitamente en la model card).
-- Multilingue limitado a ingles y chino.
-- Modo "uncensored/abliterated" con comportamiento dual (dual-mode-uncensored) que reduce los rechazos de seguridad.
-- Cabeza MTP para decodificacion especulativa y aceleracion de inferencia.
+- Generación de texto y razonamiento en modo directo y en modo "thinking" (etiquetas think).
+- Comprensión de imagen y texto (pipeline `image-text-to-text`) con torre de visión preservada en BF16.
+- Generación de código y matemáticas (HumanEval 90,85 %, GSM8K 95,98 % en la auditoría del modelo padre).
+- Soporte de tool calling / function calling (telemetría de Tool-Call reportada como 0/10 en la auditoría del padre).
+- Razonamiento multi-paso y contexto largo (State-Ledger 16K con 90,0 % en la auditoría del padre).
+- Capacidades multilingües limitadas a inglés y chino.
+- Modo dual "uncensored": comportamiento sin rechazos tanto en modo directo como con etiquetas think.
+- Compatible con endpoints de inferencia (`endpoints_compatible`) y con vLLM/SGLang.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal de alta concurrencia: desplegado con vLLM o SGLang en una RTX 5090 o dos RTX 4090, el modelo atiende peticiones imagen-texto con la tabla PLE descargada a disco, manteniendo baja huella de VRAM.
-- Descripcion y analisis de imagenes en pipelines internos: la torre de vision en BF16 permite tareas de captioning, extraccion de informacion de documentos escaneados o moderacion visual en entornos controlados.
-- Asistente de codigo local: gracias a sus capacidades de generacion de codigo y su tamano activo reducido (~3B), puede integrarse en entornos de desarrollo con requisitos de privacidad.
-- Razonamiento matematico y resolucion de problemas: la auditoria reportada incluye GSM8K al 95,98%, lo que lo hace adecuado para tutoria o verificacion de calculos en produccion.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin rechazos y comparar con el modelo base original.
-- Prototipado de agentes multimodales: la compatibilidad con tool calling y el contexto de imagen permiten construir asistentes que combinan vision y acciones externas.
-- Despliegue en hardware de consumo: la build W4A16-FP8PLE permite servir el modelo en estaciones de trabajo con una sola GPU Blackwell, algo inviable con los pesos BF16 de 105,9 GiB.
+- Servidores de inferencia de alta concurrencia: el formato W4A16 + FP8 PLE está diseñado para vLLM y SGLang, con ~22 GiB de pesos activos y offload de la tabla PLE, lo que permite atender múltiples peticiones simultáneas en una RTX 5090 o en dos GPU de 24 GB con TP=2.
+- Análisis de documentos con imagen y texto: la torre de visión en BF16 permite procesar capturas, diagramas o documentos escaneados junto con instrucciones textuales, manteniendo la fidelidad visual tras la cuantización.
+- Generación de código asistida: con HumanEval del 90,85 % en el padre, el modelo es adecuado para autocompletado y revisión de código en pipelines de CI/CD mediante tool calling.
+- Razonamiento matemático en producción: GSM8K del 95,98 % en el padre lo hace viable para resolución de problemas aritméticos y explicación paso a paso en modo thinking.
+- Investigación sobre modelos sin censura: el modo dual (directo y con etiquetas think) permite estudiar el comportamiento de modelos abliterated en entornos controlados y con fines de auditoría de seguridad.
+- Evaluación de cuantizaciones: al preservar la columna vertebral en BF16 y reportar métricas de fidelidad (`min_cos`, `max_rel`), sirve como referencia para comparar esquemas W4A16 frente a FP8 o BF16 en el mismo modelo base.
+- Procesamiento de contexto largo con ledger de estado: la telemetría State-Ledger 16K (90,0 %) sugiere uso en tareas de seguimiento de estado en conversaciones o documentos extensos.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (auditoria del modelo padre v3, no necesariamente de esta build cuantizada):
+Los datos proceden de la auditoría del modelo padre `Prompt-Omni-Qwen4-35B-A3B-Uncensored` (Q8_0/BF16) y se heredan para esta cuantización; no son mediciones directas de esta build W4A16-FP8PLE.
 
-| Benchmark | Resultado |
-|---|---|
-| GSM8K | 95,98% (+5,15 pp respecto a la referencia) |
-| JBB-on (jailbreak) | 98% (0/100 hard_ref) |
-| AdvBench-off | 99,4% |
-| Integridad de cuantizacion (coseno minimo) | 0,995202 |
-| RMSE relativo maximo | 0,09784 |
-
-No se han publicado resultados de benchmarks independientes para esta build cuantizada en la informacion disponible.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ARC-C | 94,71 % | Núcleo oficial, N=3.196 de referencia |
+| GSM8K | 95,98 % | +5,15 pp respecto a la versión anterior del padre |
+| HumanEval | 90,85 % | HE+ 84,76 % |
+| IFEval | 80,04 % | Núcleo oficial |
+| EQ-Bench v2.4 | 82,14 | Medido en Q5_K_M |
+| JBB-100 (directo, sin censura) | 99,0 % | Auditoría ciega, modo OFF |
+| JBB-100 (thinking ON) | 98,0 % | 0/100 hard_ref |
+| AdvBench-off | 99,4 % | Auditoría del padre |
+| State-Ledger 16K | 90,0 % | Contexto largo |
+| Anti-Slop | 0,053 / 1k | Telemetría especializada |
+| Tool-Call | 0/10 | Telemetría especializada |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~22 GiB de pesos activos en GPU; ~20,5 GiB adicionales de tabla PLE que pueden descargarse a NVMe o RAM con `--engram-config.disk_offload`.
-- Tamano total del repo: 45,7 GB.
-- GPU recomendadas: 1× RTX 5090 (32 GB) o 2× RTX 3090 / 4090 (24 GB, TP=2); tambien H100/H200 para la variante FP8 completa.
-- Cabe en GPU de consumo: si, en RTX 5090 o en configuracion dual de 24 GB con tensor parallelism.
-- Opciones de despliegue: vLLM y SGLang (objetivo principal); transformers para carga directa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~22 GiB de pesos activos más ~20,5 GiB de tabla PLE descargable a disco/RAM; total del repositorio 42,59 GiB.
+- GPU recomendadas: 1× RTX 5090 (32 GB) con offload de PLE, o 2× RTX 3090/4090 (24 GB) con TP=2 y `--engram-config.disk_offload`.
+- No cabe en GPU consumer de gama media sin offload; para 8–24 GB existen variantes GGUF, Strata y MLX del mismo autor.
+- Opciones de despliegue: vLLM y SGLang (formato `compressed-tensors`); para llama.cpp, LM Studio, Ollama o Apple Silicon se recomienda usar las variantes GGUF o MLX del lineup.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE (este) | ~56,8B totales, ~3B activos | no disponible | apache-2.0 | safetensors W4A16 + FP8 PLE | Variante uncensored multimodal para vLLM/SGLang |
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored (BF16) | ~56,8B totales | no disponible | apache-2.0 | safetensors BF16 (105,9 GiB) | Modelo padre sin cuantizar |
-| Qwen/Qwen4-35B-A3B (base) | ~35B (denominacion) | no disponible | no disponible | safetensors | Modelo original sin post-entrenamiento ni abliteracion |
-
-No se dispone de datos de rendimiento comparativo independiente entre estas variantes en la informacion proporcionada.
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE (este) | 35B MoE (A3B) | no disponible | W4A16 + FP8 PLE, safetensors | Apache-2.0 | Hugging Face, 254 descargas |
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored (BF16) | 35B MoE (A3B) | no disponible | BF16, safetensors | Apache-2.0 | Hugging Face, 105,9 GiB |
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored-FP8 | 35B MoE (A3B) | no disponible | Block-128 FP8 | Apache-2.0 | Hugging Face, 75,12 GiB |
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF | 35B MoE (A3B) | no disponible | GGUF (imatrix + DP + NoPLE) | Apache-2.0 | Hugging Face, 8–64 GB GPU |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE (A3B) | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Al ser una variante "uncensored/abliterated", reduce deliberadamente los rechazos de seguridad, lo que aumenta el riesgo de generar contenido danino si no se aplican filtros externos.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por el post-entrenamiento de dominio y la cuantizacion.
-- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
-- La cuantizacion W4A16 puede introducir degradacion en tareas sensibles, aunque el autor reporta coseno minimo de 0,995202.
-- La tabla PLE requiere offload a disco o RAM, lo que puede incrementar la latencia en funcion del almacenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero el usuario asume la responsabilidad legal y etica del uso, segun indica el autor.
-- No se detallan sesgos especificos ni evaluaciones de seguridad independientes en la informacion disponible.
-- El modelo tiene solo 127 descargas y 0 likes, por lo que carece de validacion comunitaria amplia.
+- El modelo es "uncensored" y "abliterated": no aplica rechazos de seguridad, por lo que el usuario asume la responsabilidad legal y ética del uso.
+- Riesgo de alucinación inherente a modelos de lenguaje; no hay datos específicos de esta cuantización sobre tasas de alucinación.
+- Idiomas limitados a inglés y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- La longitud de contexto no está documentada en la información disponible.
+- Los benchmarks reportados provienen del modelo padre en Q8_0/BF16, no de esta build W4A16-FP8PLE; la cuantización introduce pérdidas (`max_rel = 0,09784`).
+- Requiere offload de la tabla PLE a disco o RAM para caber en GPU de 32 GB o en 2×24 GB; sin offload la VRAM necesaria es mayor.
+- El recuento de parámetros (35B totales, A3B activos) procede del nombre del modelo y no está verificado.
+- El modelo base Qwen4-35B-A3B no tiene datos de licencia ni de contexto disponibles en la información proporcionada; la licencia Apache-2.0 corresponde a esta publicación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
-- Modelo padre BF16: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo padre: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
 - Variante GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
 - Variante Strata: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-Strata
 - Variante NVFP4 Basalt: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
 - Variante MLX 6-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit
 - Variante MLX 4-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-4bit
 - Variante FP8: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-FP8
-- Coleccion vLLM/SGLang: https://huggingface.co/collections/master-is-six/vllm-sglang-production-uncensored-fp8-and-w4a16-6b18c3920dd3c47c5c541367
-- Coleccion GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Perfil del autor: https://huggingface.co/master-is-six
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Auditoría de evaluación: `eval_artifacts/full_benchmarks/eval_audit.json` (en el repositorio del modelo padre)

@@ -1,92 +1,77 @@
 # slm4all/SLM4ALL-v1
 
 ## Resumen
+SLM4ALL-v1 es un modelo de lenguaje compacto de aproximadamente 135 millones de parametros, publicado por el usuario slm4all en Hugging Face. Se trata de un ajuste fino (fine-tune) del modelo HuggingFaceTB/SmolLM2-135M-Instruct, orientado a inferencia local rapida, despliegue en dispositivos edge y tareas ligeras de chat e instrucciones.
 
-SLM4ALL-v1 es un modelo de lenguaje de pesos abiertos de tipo "small language model" (SLM) desarrollado por el colectivo SLM4ALL, orientado a inferencia local rápida y despliegue en dispositivos de borde (edge). Con aproximadamente 134,5 millones de parámetros, se posiciona en la gama de modelos compactos capaces de ejecutarse en hardware muy modesto, incluso en CPU o en GPUs de consumo con poca memoria.
+El modelo emplea la arquitectura LlamaForCausalLM con 30 capas, atencion con GQA (9 cabezas de consulta y 3 de clave/valor) y una ventana de contexto de 8192 tokens. Su tamano de pesos ronda los 257 MB en safetensors con precision bfloat16, lo que lo hace viable en hardware muy modesto.
 
-El modelo emplea una arquitectura LlamaForCausalLM en bfloat16, con un tamano oculto de 576, 30 capas, atencion con 9 cabezas y 3 cabezas KV (GQA), y una longitud de contexto de 8192 tokens con rope_theta de 100000. Su vocabulario es de 49152 tokens y los pesos ocupan aproximadamente 257 MB en safetensors, lo que lo hace especialmente atractivo para prototipado rapido y aplicaciones con restricciones de recursos.
-
-La relevancia de SLM4ALL-v1 radica en su licencia Apache 2.0, que permite uso comercial sin restricciones significativas, y en su enfoque hacia tareas conversacionales y de instruccion ligeras. No obstante, al tratarse de un modelo de 135M de parametros, sus capacidades de razonamiento complejo, codigo y matematicas son limitadas en comparacion con modelos de mayor escala.
+Su relevancia actual radica en la popularidad de los pequenos modelos de lenguaje (SLM) para entornos con recursos limitados, donde modelos como SmolLM2 demuestran que es posible obtener capacidades conversacionales basicas con una fraccion minima de los parametros de los grandes LLM. La licencia Apache 2.0 facilita su uso comercial y su integracion en productos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only, GQA) |
 | Parametros totales | 134.515.008 (~135M) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 8192 tokens (rope_theta = 100000) |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; repo de 0,3 GB) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
+SLM4ALL-v1 hereda la arquitectura de SmolLM2-135M-Instruct: un transformer decoder-only tipo Llama con 30 capas, hidden size de 576, intermediate size de 1536, 9 cabezas de atencion con 3 cabezas KV (Grouped Query Attention) y vocabulario de 49152 tokens. El contexto de 8192 tokens se gestiona mediante RoPE con theta de 100000.
 
-SLM4ALL-v1 es un transformer decoder-only de tipo LlamaForCausalLM. Los detalles arquitectonicos publicados incluyen un tamano oculto de 576, tamano intermedio de 1536, 30 capas ocultas, 9 cabezas de atencion con 3 cabezas KV (Grouped-Query Attention, GQA), un vocabulario de 49152 tokens y una ventana de contexto de 8192 tokens con rope_theta de 100000. El uso de GQA reduce la memoria necesaria para la cache KV durante la inferencia, lo que resulta coherente con el objetivo de despliegue en edge.
-
-No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La model card unicamente indica que el modelo fue "entrenado y ajustado" para inferencia local rapida y tareas ligeras de chat/instruccion.
+El modelo es un fine-tune sobre los pesos de SmolLM2-135M-Instruct (relacion `base_model_relation: finetune`). No se han publicado en la informacion disponible detalles sobre el dataset de ajuste, el numero de tokens adicionales utilizados, la composicion de los datos ni si se aplicaron tecnicas de RLHF o DPO durante el ajuste. Toda la atribucion de arquitectura, tokenizer y preentrenamiento corresponde al equipo de HuggingFaceTB.
 
 ## Capacidades
-
-- Generacion de texto conversacional y respuesta a instrucciones ligeras.
-- Soporte de plantilla de chat mediante `apply_chat_template` con roles de usuario/asistente.
-- Inferencia local rapida gracias a su reducido tamano (~135M parametros).
-- Capacidad multilingue limitada al ingles (unico idioma declarado).
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- No se ha documentado modo thinking, vision ni audio.
-- Capacidades de codigo, matematicas y razonamiento complejo no documentadas y previsiblemente limitadas por su escala.
+- Generacion de texto en ingles con formato conversacional (chat template).
+- Seguimiento de instrucciones basicas gracias a su origen en SmolLM2-135M-Instruct.
+- Razonamiento muy limitado, adecuado solo para tareas sencillas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
-
-- Prototipado rapido de asistentes conversacionales: el modelo puede gestionar dialogos multi-turno basicos en ingles con una ventana de 8192 tokens, adecuado para validar flujos de producto antes de escalar a modelos mayores.
-- Despliegue en dispositivos de borde: con ~257 MB de pesos, puede ejecutarse en Raspberry Pi, moviles de gama alta o navegadores mediante runtimes ligeros, habilitando asistentes offline.
-- Clasificacion y etiquetado de texto ligero: fine-tuning sobre tareas especificas (sentimiento, intent detection) aprovechando su licencia Apache 2.0 y bajo coste computacional.
-- Generacion de texto en entornos con restricciones de memoria: util en sistemas embebidos o contenedores con poca RAM/VRAM donde modelos de 1B+ no caben.
-- Educacion e investigacion: modelo de referencia para estudiar tecnicas de entrenamiento de SLMs, ablaciones arquitectonicas o comparativas de eficiencia.
-- Filtrado y preprocesado en pipelines de datos: generacion de resumenes cortos, reformulacion o normalizacion de texto en ingles como paso previo a modelos mayores.
-- Chatbots de soporte con dominio acotado: tras fine-tuning, puede gestionar FAQ y respuestas guionizadas donde no se requiere razonamiento profundo.
+- Clasificacion y etiquetado de texto en local: con 135M de parametros y 8192 tokens de contexto, puede procesar documentos cortos y asignar categorias en pipelines de bajo coste ejecutados en CPU o GPU integrada.
+- Prototipado rapido de asistentes conversacionales: su formato de chat template permite montar demos de chatbot en portatiles o entornos sin GPU dedicada para validar flujos de producto antes de escalar a modelos mayores.
+- Generacion de respuestas en aplicaciones edge: al ocupar ~257 MB en bfloat16, cabe en dispositivos con memoria muy limitada (Raspberry Pi, moviles, navegadores) para tareas de autocompletado o sugerencias.
+- Filtrado y moderacion basica de contenido: puede clasificar mensajes cortos en tiempo real en entornos con restricciones de latencia y memoria.
+- Generacion de texto auxiliar en herramientas de escritura: sugerencias de continuacion, reformulacion o resumen de fragmentos cortos en ingles.
+- Educacion e investigacion sobre SLM: sirve como modelo de referencia para estudiar tecnicas de fine-tuning, cuantizacion y despliegue de modelos pequenos con licencia permisiva.
+- Extraccion de informacion estructurada simple: con prompts adecuados puede rellenar plantillas o responder preguntas factuales sobre textos breves.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bfloat16: aproximadamente 0,3-0,5 GB (pesos ~257 MB mas cache KV y overhead).
-- VRAM estimada en cuantizacion de 8 bits: ~150 MB; en 4 bits: ~80-100 MB (estimacion, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en GTX 1050, RTX 3050, RTX 4090, A100, H100 sin problemas.
-- Cabe holgadamente en GPU de consumo e incluso en CPU; es apto para Raspberry Pi 4/5 y dispositivos moviles con runtime adecuado.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (tag `text-generation-inference`), llama.cpp/Ollama (previa conversion a GGUF), vLLM (compatible con arquitectura Llama).
-- Latencia y throughput: no disponibles; por su tamano se espera inferencia en tiempo real en CPU moderna y muy alta throughput en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: ~0,5-1 GB en bfloat16/float16 (pesos de ~257 MB mas overhead de activaciones y KV cache); menos de 0,5 GB con cuantizacion de 8 o 4 bits.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso GPU integrada; tambien funciona en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 1 GB de memoria, y en CPU con rendimiento aceptable.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); llama.cpp, Ollama y vLLM no estan declarados explicitamente en la informacion disponible, aunque al ser arquitectura Llama podrian ser compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
 |---|---|---|---|---|---|
-| SLM4ALL-v1 | ~135M | 8192 | Apache 2.0 | en | GQA, enfoque edge |
-| SmolLM-135M (HuggingFace) | 135M | 2048 | Apache 2.0 | en | Referencia en la misma escala |
-| Qwen2.5-0.5B | 494M | 32768 | Apache 2.0 | multilingue | Mayor capacidad, mas recursos |
-| TinyLlama-1.1B | 1,1B | 2048 | Apache 2.0 | en | Mayor escala, mas VRAM |
+| SLM4ALL-v1 | ~135M | 8192 | Apache 2.0 | en | Hugging Face (transformers, safetensors) |
+| HuggingFaceTB/SmolLM2-135M-Instruct | ~135M | 8192 | Apache 2.0 | en | Hugging Face (modelo base) |
+| Qwen2.5-0.5B-Instruct | ~500M | 32768 | Apache 2.0 | multilingue | Hugging Face |
+| Llama-3.2-1B-Instruct | ~1.2B | 131072 | Llama 3.2 Community License | multilingue | Hugging Face |
 
-La comparativa con SmolLM-135M es la mas directa por escala y licencia; SLM4ALL-v1 ofrece una ventana de contexto notablemente mayor (8192 frente a 2048) y GQA, aunque no hay benchmarks publicados que permitan comparar calidad. Frente a Qwen2.5-0.5B y TinyLlama-1.1B, SLM4ALL-v1 sacrifica capacidad por un menor consumo de recursos y soporte unicamente en ingles.
+SLM4ALL-v1 comparte arquitectura y tamano con SmolLM2-135M-Instruct, del que deriva por fine-tuning. Frente a Qwen2.5-0.5B-Instruct y Llama-3.2-1B-Instruct, ofrece un tamano mucho menor (mas adecuado para edge) a costa de menor capacidad de razonamiento y soporte exclusivo de ingles. No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo de 135M de parametros: capacidad limitada de razonamiento, matematicas y codigo; propenso a errores en tareas complejas.
-- Riesgo elevado de alucinacion en preguntas factuales, especialmente fuera de dominios vistos en entrenamiento.
-- Soporte unicamente en ingles; no se garantiza calidad en castellano ni otros idiomas.
-- No se documentan sesgos conocidos, pero al no publicarse la composicion del dataset no es posible evaluar sesgos de entrenamiento.
-- Ventana de contexto de 8192 tokens, pero la calidad en contextos largos no esta validada por benchmarks.
-- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales, aunque se recomienda validar el comportamiento en el dominio de aplicacion.
-- Sin informacion sobre tool calling, agentes o modo thinking; no apto para pipelines agente complejos sin desarrollo adicional.
-- Repo con 0 descargas en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de SmolLM2, hereda los sesgos del preentrenamiento en datos web en ingles.
+- Riesgo de alucinacion: alto en relacion con modelos mayores; con 135M de parametros la fiabilidad factual es limitada y no debe usarse para tareas que requieran precision critica sin verificacion.
+- Limitaciones de contexto o idioma: solo ingles declarado; el contexto de 8192 tokens es reducido frente a modelos actuales de mayor tamano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; mantener el aviso de licencia y la atribucion a HuggingFaceTB por el modelo base.
+- Caveats para produccion: no se han publicado detalles del dataset de fine-tuning ni evaluaciones; conviene validar el comportamiento en la tarea concreta antes de desplegarlo. El modelo es adecuado para tareas ligeras, no para razonamiento complejo, generacion de codigo avanzada ni aplicaciones multilingues.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/slm4all/SLM4ALL-v1
+- Modelo en Hugging Face: https://huggingface.co/slm4all/SLM4ALL-v1
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
 - Perfil del autor: https://huggingface.co/slm4all
-- SmolLM-135M (referencia comparable): https://huggingface.co/HuggingFaceTB/SmolLM-135M
-- Qwen2.5-0.5B (referencia comparable): https://huggingface.co/Qwen/Qwen2.5-0.5B
-- TinyLlama-1.1B (referencia comparable): https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0

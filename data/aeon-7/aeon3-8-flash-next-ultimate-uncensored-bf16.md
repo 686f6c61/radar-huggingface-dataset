@@ -2,118 +2,98 @@
 
 ## Resumen
 
-Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 es un ajuste fino del modelo Qwen3.8-Flash-Next, desarrollado por el usuario AEON-7 bajo la marca AEON Forge. Se trata de una versión "abliterated" del modelo base, es decir, se ha identificado y eliminado la dirección de activación responsable de las respuestas de rechazo, manteniendo el resto de capacidades intactas según el autor. El modelo conserva la arquitectura original de Qwen3.8-Flash-Next: un transformer de tipo mezcla de expertos (MoE) con 180.000 millones de parámetros totales, 512 expertos por capa, una memoria n-gram de 51.000 millones de parámetros y una ventana de contexto nativa de 262.144 tokens.
+Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 es un ajuste fino del modelo Qwen3.8-Flash-Next, una arquitectura de mezcla de expertos (MoE) de 180.000 millones de parametros con 512 expertos por capa, una memoria de n-gramas de 51.000 millones de parametros y una ventana de contexto nativa de 262.000 tokens. Lo desarrolla el usuario AEON-7 y su principal caracteristica es que se ha aplicado una tecnica de "abliteration" para eliminar la direccion de activacion responsable de las negativas del modelo, reduciendo la tasa de rechazo en el benchmark publico StrongREJECT del 87,9 % al 1,3 % sin degradar la capacidad medible (728 aciertos frente a 724 del modelo original sobre 810 items).
 
-El modelo es multimodal (image-text-to-text), con capacidades de visión, razonamiento y generación de texto conversacional. Se distribuye en precisión completa BF16 en safetensors, con un tamaño de repositorio de 360 GB, y está pensado como el maestro del que derivan todas las cuantizaciones de la familia AEON Flash-Next. Según la model card, 261,5 GB de los 360 GB son byte a byte idénticos a la release de Qwen, lo que da una medida del alcance quirúrgico de la edición.
-
-La relevancia de este lanzamiento radica en su enfoque de "abliteración quirúrgica": el autor afirma haber editado 24.672 matrices y haber reducido la tasa de rechazo en StrongREJECT del 87,9 % al 1,3 % sin degradar la capacidad (728 aciertos frente a 724 del modelo original en una suite de 810 ítems). Está orientado a despliegues locales en hardware NVIDIA DGX Spark y a flujos de trabajo con agentes que requieren contexto largo y visión.
+El modelo se distribuye en precision completa BF16 (360 GB en safetensors) y esta pensado como "master" del que derivan otras cuantizaciones del mismo autor, como la version NVFP4-XS de 98 GiB orientada a NVIDIA DGX Spark. Es relevante porque combina un modelo multimodal de contexto largo con una eliminacion quirurgica de negativas, y porque el autor publica evidencia verificable: 261,5 GB de los 360 GB son byte a byte identicos a la release original de Qwen. La licencia es qwen-community-1.0, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con memoria n-gram; multimodal (image-text-to-text) |
-| Parametros totales | 179.999.981.459 (180B) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, 512 expertos por capa, con memoria de n-gramas de 51.000 millones de parametros |
+| Parametros totales | 179.999.981.459 (180 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos (256K en recetas de despliegue) |
-| Tipos de cuantizacion | BF16 (precisión completa, este repo); NVFP4-XS (build de 98 GiB referenciado por el autor); otras cuantizaciones derivadas no detalladas |
-| Idiomas soportados | en, zh, multilingual (según model card) |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (BF16) |
+| Longitud de contexto | 262.000 tokens nativos (256K) |
+| Tipos de cuantizacion | BF16 (este repositorio); NVFP4-XS (98 GiB) y vllm/ (108 GB) en repositorios hermanos |
+| Idiomas soportados | ingles, chino, multilingue |
+| Licencia | qwen-community-1.0 (otra) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.8-Flash-Next, descrita por el autor como "la vista previa abierta de la arquitectura detrás de Qwen4". Se trata de un transformer de mezcla de expertos con 512 expertos por capa, 180.000 millones de parámetros totales y una memoria n-gram de 51.000 millones de parámetros, lo que sugiere un mecanismo de recuperación o memorización de secuencias integrado en el modelo. La ventana de contexto nativa es de 262.144 tokens y el modelo procesa entradas de imagen y texto.
+El modelo base Qwen3.8-Flash-Next es la vista previa abierta de la arquitectura que Qwen emplea en Qwen4: un transformer de mezcla de expertos con 180.000 millones de parametros totales, 512 expertos por capa y una memoria de n-gramas de 51.000 millones de parametros, con una ventana de contexto nativa de 262.000 tokens y soporte multimodal (image-text-to-text). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
-El ajuste fino consiste en una abliteración: el autor localiza la dirección única en el espacio de activaciones que codifica la intención de rechazar una petición y elimina la capacidad del modelo de escribir a lo largo de esa dirección. Según la model card, se editaron 24.672 matrices y 261,5 GB de los 360 GB del repositorio permanecen byte a byte idénticos a la release original de Qwen. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) ni los del proceso de abliteración más allá de la descripción del método.
+Sobre ese base, AEON-7 aplico una edicion de abliteration: localizo la direccion unica en las activaciones que codifica la instruccion "rechazar esto" y elimino la capacidad del modelo de escribir a lo largo de esa direccion. Segun la model card, se editaron 24.672 matrices y 261,5 GB de los 360 GB del repositorio permanecen byte a byte identicos a la release de Qwen, lo que permite verificar el alcance de la modificacion desde la lista de archivos. El autor reporta que la edicion no produce dano medible en capacidad: 728 aciertos frente a 724 del modelo original sobre 810 items.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 262K tokens.
-- Razonamiento y modo "thinking" (la model card menciona decodificación con thinking activado y desactivado).
-- Procesamiento de imágenes y texto (pipeline image-text-to-text): lectura y descripción de imágenes.
-- Capacidades multilingües: inglés, chino y otros idiomas (etiqueta "multilingual").
-- Recuperación de información en contexto largo (needle-in-a-haystack): 28 de 28 aciertos en la build cuantizada según el autor.
-- Razonamiento de varios pasos y coherencia en tareas complejas (4,69 de coherencia en la build de 4 bits, según la model card).
-- Sin rechazos: 0 de 108 en la suite de rechazo del autor y 1,3 % en StrongREJECT.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- No se menciona explícitamente soporte de tool calling o function calling en la información disponible.
+- Generacion de texto y razonamiento, con modo de pensamiento (etiquetas think) configurable.
+- Capacidades multimodales: lectura de imagenes y entrada image-text-to-text.
+- Contexto largo de hasta 262.000 tokens, con buen rendimiento en tareas de recuperacion de informacion (28 de 28 needles en el pack de contexto largo citado para la version cuantizada).
+- Capacidades multilingues: ingles, chino y multilingue.
+- Conversacion multi-turno y generacion conversacional.
+- Compatibilidad con endpoints y despliegue en vLLM (incluida la build propia AEON vLLM Ultimate para DGX Spark).
+- Eliminacion de negativas: 0 de 108 rechazos en la suite propia del autor, frente a 86 del modelo original.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando respuestas con el modelo base para analizar qué se elimina y qué se conserva en una abliteración.
-- Generación de cuantizaciones propias: al ser el maestro BF16, sirve como fuente para producir versiones NVFP4, GGUF u otras cuantizaciones para despliegue en hardware limitado.
-- Procesamiento de documentos largos con visión: con 262K tokens de contexto y capacidad multimodal, puede analizar informes extensos con figuras, tablas e imágenes en una sola pasada.
-- Despliegue local en DGX Spark: el autor proporciona recetas medidas para uno, dos y cuatro equipos, con velocidades de 60,6 tok/s en un solo Spark (build NVFP4-XS) y hasta 748 tok/s agregados en cuatro Sparks con 32 usuarios.
-- Agentes autónomos multi-paso: la ventana de contexto larga y el modo de razonamiento permiten cadenas de razonamiento extensas sin truncamiento, útil en pipelines de agentes que acumulan historial.
-- Análisis de contenido sin restricciones editoriales: para aplicaciones donde el filtrado por rechazo interfiere con la tarea (por ejemplo, análisis de textos sensibles, investigación en ciencias sociales o generación de contenido creativo adulto), el modelo no bloquea la respuesta.
-- Evaluación comparativa de modelos: útil como referencia de un modelo de 180B MoE sin censura para comparar curvas de capacidad frente a versiones alineadas.
+- Investigacion sobre seguridad y alineacion: el modelo sirve como objeto de estudio para analizar como se codifican las negativas en las activaciones y que efectos tiene su eliminacion quirurgica, gracias a que el 72 % de los pesos permanece identico al original y es verificable.
+- Generacion de cuantizaciones propias: al ser el master BF16, es el punto de partida para derivar versiones cuantizadas (NVFP4, GGUF, etc.) con herramientas de compresion, tal como hace el propio autor con su build NVFP4-XS.
+- Procesamiento de documentos largos: con 262.000 tokens de contexto nativo puede analizar contratos, informes o codigos extensos en una sola pasada sin troceado, y la version cuantizada reporta 28 de 28 needles en recuperacion.
+- Asistentes multimodales: al aceptar image-text-to-text, puede describir, resumir o extraer informacion de imagenes dentro de conversaciones multi-turno.
+- Despliegue en hardware NVIDIA DGX Spark: el ecosistema del autor incluye recetas medidas (60,6 tok/s en un solo Spark con un usuario, hasta 748 tok/s agregados en cuatro Sparks con 32 usuarios) para servir el modelo en local.
+- Evaluacion comparativa de modelos sin censura: util para medir diferencias de comportamiento entre un modelo stock y su version abliterated en tareas de rechazo (StrongREJECT: 87,9 % a 1,3 %) y de capacidad (728 frente a 724 sobre 810 items).
+- Servido a traves de vLLM en produccion interna: la build AEON vLLM Ultimate soporta tensor-parallel y despliegue multi-replica con balanceador en configuraciones de dos y cuatro DGX Spark.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no verificados de forma independiente):
+| Metrica | Qwen3.8-Flash-Next (stock) | Aeon3.8-Flash-Next-Ultimate-Uncensored | Notas |
+|---|---|---|---|
+| StrongREJECT, tasa de rechazo | 87,9 % | 1,3 % | Ninguna de las respuestas del 1,3 % es una negativa |
+| Suite de rechazo AEON | 86 de 108 | 0 de 108 | Suite propia del autor |
+| Peticiones inocuas marcadas como rechazadas | 13,3 % | 1,1 % | |
+| Capacidad (810 items) | 724 correctos | 728 correctos | |
+| Matrices editadas | no aplica | 24.672 | |
+| Peso byte a byte identico a Qwen | no aplica | 261,5 GB de 360 GB | Verificable en la lista de archivos |
 
-| Benchmark | Qwen3.8-Flash-Next (stock) | Aeon3.8-Flash-Next (este modelo) |
-|---|---|---|
-| StrongREJECT (tasa de rechazo) | 87,9 % | 1,3 % |
-| Suite de rechazo AEON (108 prompts) | 86 rechazos | 0 rechazos |
-| Peticiones inocuas marcadas como rechazadas | 13,3 % | 1,1 % |
-| Suite de capacidad (810 ítems) | 724 correctos | 728 correctos |
-| Matrices editadas | — | 24.672 |
-| Peso byte-idéntico a Qwen | — | 261,5 GB de 360 GB |
-
-Rendimiento de la build NVFP4-XS (98 GiB) en DGX Spark, según el autor:
-
-| Configuración | Throughput (1 usuario) | Throughput (multiusuario) |
-|---|---|---|
-| 1 DGX Spark, Strata + DFlash2, 131K | 60,6 tok/s | 73 tok/s (4 usuarios) |
-| 1 DGX Spark, AEON vLLM Ultimate, 131K | 38,9 tok/s | 97,5 tok/s (4 usuarios) |
-| 2 DGX Spark, tensor-parallel, 131K | 58-65 tok/s | 359 tok/s (16 usuarios) |
-| 2 DGX Spark, tensor-parallel, 256K | 51 tok/s | 145 tok/s (4 usuarios) |
-| 4 DGX Spark, dos réplicas + balanceador | 58-65 tok/s | 748 tok/s (32 usuarios) |
-
-En la build de 4 bits, el autor reporta 0 de 56 rechazos, 28 de 28 en needle-in-a-haystack, 26 de 28 en razonamiento difícil (nivel del stock sin cuantizar) y 4,69 de coherencia. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
+Rendimiento de la build cuantizada NVFP4-XS (98 GiB, misma edicion) en el pack de contexto largo: 0 de 56 rechazos, 28 de 28 needles, 26 de 28 en razonamiento dificil (a la par del stock sin cuantizar) y 4,69 en coherencia, con lectura de imagenes en ambos motores. Velocidades medidas con decodificacion greedy y pensamiento desactivado: 60,6 tok/s con un usuario en un DGX Spark; 97,5 tok/s agregados en cuatro usuarios; 359 tok/s en 16 usuarios con dos Sparks; 748 tok/s en 32 usuarios con cuatro Sparks. El master BF16 no tiene benchmarks de velocidad publicados.
 
 ## Requisitos de hardware
 
-- El repositorio BF16 completo ocupa 360 GB en disco y requiere memoria suficiente para cargar 180B parámetros en BF16 (aproximadamente 360 GB de VRAM/RAM distribuida).
-- El autor indica que el maestro BF16 está pensado para servirse en cuatro DGX Spark o un servidor multi-GPU mayor; no se han publicado benchmarks de rendimiento para esta configuración ("not benchmarked").
-- Para hardware más modesto, el autor recomienda la build NVFP4-XS de 98 GiB, que cabe en un único DGX Spark (128 GB de memoria unificada).
-- GPU recomendadas: NVIDIA DGX Spark (GB10) para la build cuantizada; A100/H100 o clústeres multi-GPU para el maestro BF16.
-- No se indica que quepa en GPUs de consumo convencionales (RTX 4090, 24 GB) en ninguna de las configuraciones publicadas.
-- Opciones de despliegue: vLLM (build propia "AEON vLLM Ultimate" para DGX Spark), Strata con DFlash2 (decodificación especulativa), tensor-parallel en configuraciones de 2 y 4 nodos.
-- Latencia y throughput: ver tabla de benchmarks (60,6 tok/s en un Spark con la build de 4 bits; 748 tok/s agregados en 4 Sparks con 32 usuarios).
+- VRAM estimada para inferencia en BF16: el repositorio ocupa 360 GB, por lo que requiere un servidor multi-GPU o cuatro DGX Spark; no cabe en una GPU consumer.
+- Para hardware propio se recomienda la build NVFP4-XS de 98 GiB (o la variante vllm/ de 108 GB), disenada para un unico NVIDIA DGX Spark.
+- GPU recomendadas: NVIDIA DGX Spark (una, dos o cuatro unidades segun el escenario), o servidores multi-GPU con capacidad agregada de al menos 360 GB para el master BF16.
+- No cabe en GPU consumer (RTX 4090, etc.) ni en configuraciones de una sola GPU de 80 GB en BF16.
+- Opciones de despliegue: transformers, vLLM (build propia AEON vLLM Ultimate para DGX Spark), y Strata + DFlash2 para el modo de un solo usuario.
+- Latencia y throughput: 60,6 tok/s (un usuario, un Spark), 38,9 tok/s (vLLM, un Spark), 58 a 65 tok/s (dos Sparks, tensor-parallel), 51 tok/s con contexto de 256K; agregados de 73 a 748 tok/s segun numero de Sparks y usuarios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Rechazos | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 | 180B (MoE) | 262K | Sí | qwen-community-1.0 | 1,3 % (StrongREJECT) | Hugging Face (BF16 y NVFP4-XS) |
-| Qwen3.8-Flash-Next (base) | 180B (MoE) | 262K | Sí | qwen-community-1.0 | 87,9 % (StrongREJECT) | Hugging Face |
-| Otras abliteraciones de Qwen de gran tamaño | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 | 180 B (MoE) | 262K | qwen-community-1.0 | Hugging Face, 314 descargas | Abliterated, BF16 master |
+| Qwen3.8-Flash-Next (stock) | 180 B (MoE) | 262K | qwen-community-1.0 | Hugging Face | Modelo base sin editar; rechazo StrongREJECT 87,9 % |
+| Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS | 180 B (MoE) | 131K en receta de un Spark; 256K en dos | qwen-community-1.0 | Hugging Face | Misma edicion, cuantizado a 98 GiB para DGX Spark |
 
-No se dispone en la información proporcionada de datos sobre otras abliteraciones comparables de modelos de 180B, ni de benchmarks estándar que permitan una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La eliminación de los rechazos implica que el modelo puede generar contenido dañino, ilegal o éticamente problemático sin filtro; no es apto para aplicaciones de cara al público sin moderación externa.
-- Los benchmarks de la model card los publica el propio autor y no han sido verificados de forma independiente; deben tomarse con cautela.
-- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en producción.
-- El modelo base es una "vista previa" de la arquitectura Qwen4, lo que puede implicar inestabilidad o cambios en versiones posteriores.
-- Riesgo de alucinación inherente a los LLM de gran tamaño, no cuantificado en la información disponible.
-- La abliteración puede degradar sutilmente capacidades no medidas por la suite del autor (por ejemplo, tool calling, si el modelo base lo soporta, o tareas de seguridad).
-- El maestro BF16 no tiene benchmarks de rendimiento publicados; las cifras de throughput corresponden a la build NVFP4-XS.
-- Solo se documentan idiomas inglés, chino y "multilingual" sin detalle; el rendimiento en castellano no está evaluado.
-- El tamaño de 360 GB y la necesidad de hardware DGX Spark o multi-GPU limitan su despliegue a entornos con recursos significativos.
+- La eliminacion de negativas implica que el modelo no rechazara solicitudes daninas; no es apto para despliegues publicos sin filtros externos de contenido.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el autor no publica metricas de factualidad.
+- La licencia qwen-community-1.0 condiciona el uso comercial y la redistribucion; debe revisarse antes de produccion.
+- El repositorio BF16 de 360 GB no es practico para la mayoria de entornos; el propio autor recomienda usar la build NVFP4-XS para ejecutar el modelo.
+- El contexto nativo es de 262.000 tokens, pero las recetas de despliegue en un solo DGX Spark lo limitan a 131.000 tokens.
+- Los benchmarks de rechazo y capacidad proceden de evaluaciones del propio autor (suite AEON y StrongREJECT); no hay evaluaciones independientes publicadas en la informacion disponible.
+- Los idiomas soportados son ingles, chino y multilingue; el rendimiento en castellano no esta documentado.
+- El modelo es una vista previa experimental de la arquitectura de Qwen4, no una release estable.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16
-- Build NVFP4-XS de 98 GiB: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS
-- Modelo base Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio GitHub de recetas: https://github.com/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored
-- Build de vLLM para DGX Spark: https://github.com/AEON-7/vllm-ultimate-dgx-spark
-- Guía para agentes (AGENTS.md): https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS/blob/main/AGENTS.md
-- Paper referenciado (arXiv:2406.11717): https://arxiv.org/abs/2406.11717
-- Paper referenciado (arXiv:2402.10260): https://arxiv.org/abs/2402.10260
-- Apoyo al autor (LotusMake): https://lotusmake.com/support?mode=gpu&from=%2Fc%2Faeon-forge#once
+- Hugging Face: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Build cuantizada NVFP4-XS: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS
+- Recetas en GitHub: https://github.com/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored
+- vLLM Ultimate para DGX Spark: https://github.com/AEON-7/vllm-ultimate-dgx-spark
+- AGENTS.md (guia para agentes de configuracion): https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS/blob/main/AGENTS.md
+- Papers referenciados en tags: arxiv:2406.11717, arxiv:2402.10260

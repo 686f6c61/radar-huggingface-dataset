@@ -2,49 +2,50 @@
 
 ## Resumen
 
-DilWeb AI Local v4 — Expert Darija es un modelo de lenguaje compacto publicado por DilWeb Agency (desarrollado por Adil) y especializado en conversación en dariya marroquí. Se distribuye exclusivamente en formato GGUF con cuantización Q8_0 y está pensado para ejecutarse de forma totalmente local y offline dentro de la aplicación DIL Studio o en cualquier runtime compatible con llama.cpp, sin necesidad de API key ni conexión a internet.
+DilWeb AI Local v4 — Expert Darija es un modelo de generacion de texto en formato GGUF desarrollado por DilWeb Agency (Casablanca y Paris) y atribuido a Adil. Esta especializado en darija marroqui escrita en alfabeto latino (arabizi), con soporte adicional de frances y arabe. Su propuesta es un asistente conversacional que se ejecuta integramente en local, sin conexion a internet, sin API key y sin suscripcion, pensado para integrarse en la aplicacion DIL Studio mediante descarga en un clic.
 
-El modelo cuenta con aproximadamente 1.543 millones de parámetros (1,54 B) según los pesos en safetensors del repositorio, y se ha ajustado finamente sobre 581 ejemplos curados de dariya en su versión v4. Su enfoque es deliberadamente acotado: conversación cotidiana, respuestas directas y ligeras en dariya, con soporte secundario de francés y árabe. No está orientado a razonamiento complejo ni a tareas de código o matemáticas.
+El modelo cuenta con 1.543.714.304 parametros (aproximadamente 1,54 mil millones) y se distribuye en un unico archivo GGUF cuantizado en Q8_0 de 1,65 GB, dentro de un repositorio de 4,9 GB. La model card indica que ha sido ajustado con 581 ejemplos curados de darija en su version v4. La longitud de contexto no se especifica en la informacion disponible.
 
-Su relevancia actual radica en la escasez de modelos abiertos especializados en dariya marroquí y en la demanda de asistentes privados que funcionen en hardware modesto sin depender de la nube. La licencia Apache-2.0 facilita su integración comercial, aunque el volumen de datos de ajuste (581 ejemplos) limita la profundidad de sus capacidades.
+Su relevancia radica en el nicho: es un modelo pequeno, de licencia Apache-2.0 y ejecutable en hardware modesto, orientado a un idioma de bajos recursos como la darija marroqui, donde la mayoria de los modelos generalistas tienen un rendimiento limitado. La propia model card advierte de que esta optimizado para conversacion cotidiana y preguntas simples, y que para razonamiento complejo los modelos en la nube de mayor tamano siguen siendo superiores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (no se especifica la familia base en la model card) |
-| Parametros totales | 1.543.714.304 (aprox. 1,54 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (modelo de texto en formato GGUF; la model card no detalla la arquitectura base) |
+| Parametros totales | 1.543.714.304 (aproximadamente 1,54 mil millones) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
-| Idiomas soportados | Dariya marroquí, francés, árabe |
+| Tipos de cuantizacion | Q8_0 (archivo `dilweb-ai-local-v4-q8_0.gguf`, 1,65 GB) |
+| Idiomas soportados | darija marroqui (alfabeto latino), frances, arabe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`dilweb-ai-local-v4-q8_0.gguf`, 1,65 GB); safetensors en el repo (4,9 GB totales) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de tratarse de un modelo de generación de texto en formato GGUF. Por el recuento de parámetros (1,54 B) y el tamaño del archivo Q8_0 (1,65 GB), es coherente con un transformer decoder-only de escala pequeña, probablemente derivado de una base abierta de tamaño similar, aunque la familia base no se indica.
+La informacion proporcionada no especifica la arquitectura interna del modelo (familia transformer, atencion, capas, etc.). Los metadatos del Hub indican un total de 1.543.714.304 parametros y el pipeline `text-generation`, y el modelo se distribuye exclusivamente en formato GGUF, lo que implica compatibilidad con runtimes basados en llama.cpp. La model card no menciona el modelo base sobre el que se ha realizado el ajuste.
 
-El ajuste se realizó sobre 581 ejemplos curados de dariya marroquí (versión v4), según declara el autor. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El modelo se distribuye con un system prompt recomendado en dariya que define su identidad y estilo de respuesta.
+En cuanto al entrenamiento, la unica informacion disponible es que la version v4 ha sido ajustada con 581 ejemplos curados de darija. No se detallan el numero total de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La cuantizacion Q8_0 se presenta como la opcion de maxima calidad para hardware modesto.
 
 ## Capacidades
 
-- Generación de texto conversacional en dariya marroquí, con respuestas directas y breves.
-- Comprensión y respuesta en francés y árabe como idiomas secundarios.
-- Conversación multi-turno de tipo asistente local (chat).
-- Ejecución 100% offline, sin dependencia de red ni de servicios externos.
-- Integración nativa con DIL Studio (descarga con un clic) y con runtimes basados en llama.cpp.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en darija marroqui escrita en alfabeto latino, con respuestas directas y ligeras segun la model card.
+- Soporte de frances y arabe, ademas de la darija.
+- Conversacion multi-turno orientada a chat local y asistencia cotidiana.
+- Ejecucion 100% offline: no requiere internet, API key ni suscripcion.
+- Integracion con DIL Studio mediante descarga en un clic, y con cualquier runtime compatible con GGUF basado en llama.cpp.
+- Prompt de sistema recomendado por el autor para fijar identidad y estilo de respuesta en darija.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional local en dariya: el modelo puede mantener diálogos cotidianos con usuarios marroquíes dentro de DIL Studio, sin enviar datos a la nube, lo que encaja con su diseño offline y su ajuste específico en dariya.
-- Atención al cliente de proximidad en pequeños negocios: respuestas rápidas en dariya para consultas frecuentes (horarios, precios, disponibilidad), ejecutándose en un PC modesto sin coste de API.
-- Privacidad en entornos sensibles: al no requerir conexión, es adecuado para conversaciones donde no se quiere que el contenido salga del equipo, como consultas personales o internas.
-- Prototipado rápido de chatbots regionales: su tamaño de 1,65 GB en Q8_0 permite iterar y desplegar demos en portátiles sin GPU dedicada.
-- Educación y práctica de idioma: puede servir como interlocutor básico para practicar dariya escrita en alfabeto latino.
-- Integración embebida en aplicaciones de escritorio: al ser GGUF compatible con llama.cpp, se puede incrustar en herramientas locales que necesiten un asistente ligero en dariya o francés.
-- Filtrado y respuestas de primer nivel en soporte multilingüe (dariya/francés): útil como capa inicial antes de escalar a un modelo mayor.
+- Asistente personal offline en darija: el modelo puede gestionar conversaciones cotidianas en darija marroqui sin salida a internet, lo que resulta adecuado para usuarios que priorizan privacidad y no quieren depender de servicios en la nube.
+- Atencion al cliente local para comercios marroquies: con respuestas directas y ligeras en darija, puede integrarse en un chat de escritorio o en DIL Studio para responder preguntas frecuentes de clientes en su idioma habitual.
+- Aplicaciones de escritorio con privacidad estricta: al ejecutarse integramente en local y no enviar conversaciones fuera del equipo, encaja en entornos donde los datos no pueden salir de la maquina.
+- Prototipado rapido de asistentes en darija: su tamano de 1,54 mil millones de parametros y su formato GGUF permiten cargarlo en equipos modestos para validar ideas de producto sin infraestructura de servidores.
+- Educacion y practica de idiomas: puede servir como interlocutor de conversacion en darija y frances para aprendices, con la ventaja de funcionar sin conexion.
+- Despliegue en equipos sin GPU dedicada: la cuantizacion Q8_0 y el tamano del archivo (1,65 GB) facilitan la ejecucion en CPU mediante llama.cpp en portatiles convencionales.
+- Integracion en flujos de trabajo de DIL Studio: el autor lo disena para descarga en un clic dentro de la aplicacion, por lo que es adecuado como asistente embebido en ese producto.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB para el archivo Q8_0 (1,65 GB) más overhead de contexto; con contexto corto cabe en 2-3 GB.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; también funciona en CPU.
-- Cabe en GPU de consumo: sí, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores; también en iGPU y CPU gracias a su tamaño reducido.
-- Opciones de despliegue: llama.cpp, DIL Studio (runtime propio basado en llama.cpp), Ollama (previa conversión/importación del GGUF) y otros runtimes compatibles con GGUF.
-- Latencia y throughput: no disponibles; por el tamaño del modelo se espera baja latencia en hardware de consumo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; el archivo Q8_0 ocupa 1,65 GB, por lo que cabe en GPUs consumer con 4 GB o mas de VRAM si se carga completo en memoria.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, el modelo es apto para GPUs consumer de gama media y baja, y para ejecucion en CPU.
+- Cabe en GPU consumer: si, dado el tamano de 1,54 mil millones de parametros y el archivo de 1,65 GB en Q8_0.
+- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF; la model card menciona DIL Studio y runtimes basados en llama.cpp. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| DilWeb AI Local v4 — Expert Darija | ~1,54 B | no disponible | Dariya, francés, árabe | Apache-2.0 | GGUF (Q8_0) |
-| Modelos multilingües pequeños tipo Qwen2.5-1.5B | ~1,5 B | 32 K (tipico) | Multilingüe amplio | Apache-2.0 (segun variante) | safetensors, GGUF |
-| Modelos tipo Llama 3.2 1B | ~1,2 B | 128 K (tipico) | Multilingüe | Llama Community License | safetensors, GGUF |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo se situa en la categoria de modelos de texto de aproximadamente 1,5 mil millones de parametros en formato GGUF, pero no se han facilitado alternativas concretas con las que comparar parametros, contexto, rendimiento, licencia y disponibilidad.
 
-No se dispone de datos de benchmarks del modelo de DilWeb que permitan una comparación cuantitativa con estas alternativas; la comparación es estructural (tamaño, licencia y formato). Los modelos genéricos de 1-1,5 B ofrecen contextos documentados y ecosistema más amplio, mientras que DilWeb aporta especialización en dariya a costa de un ajuste con muy pocos ejemplos.
+| Modelo | Parametros | Contexto | Licencia | Formato | Benchmarks |
+|---|---|---|---|---|---|
+| DilWeb AI Local v4 — Expert Darija | 1.543.714.304 | no disponible | Apache-2.0 | GGUF (Q8_0) | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ajuste fino con solo 581 ejemplos: cobertura limitada de temas y riesgo de respuestas superficiales o repetitivas fuera del dominio conversacional.
-- Riesgo de alucinación elevado en preguntas factuales, complejas o fuera de la dariya cotidiana, dado su tamaño y volumen de entrenamiento.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo.
-- Rendimiento inferior a modelos en la nube en razonamiento complejo, según reconoce el propio autor.
-- Idiomas: el foco es la dariya en alfabeto latino; el soporte de francés y árabe es secundario y no se detalla su calidad.
-- Sin documentación sobre sesgos: no hay evaluación publicada de sesgos sociales, religiosos o de género.
-- Licencia Apache-2.0 permite uso comercial, pero no hay garantías del autor sobre exactitud o idoneidad para producción.
-- El ecosistema es muy reducido (247 descargas, 1 like): poca validación externa y escasa comunidad para soporte.
+- La model card reconoce que es un modelo local compacto, optimizado para conversacion cotidiana en darija y preguntas simples; para razonamiento complejo, los modelos en la nube de mayor tamano siguen siendo superiores.
+- No se documentan sesgos conocidos, pero al estar ajustado con solo 581 ejemplos curados, la cobertura de temas y registros es limitada y puede producir respuestas poco fiables fuera de ese dominio.
+- Riesgo de alucinacion: no se cuantifica en la informacion disponible; en un modelo de este tamano y con un ajuste tan reducido, el riesgo en preguntas factuales o de razonamiento es relevante.
+- Limitaciones de idioma: el foco es la darija en alfabeto latino; el soporte de arabe y frances se declara, pero no se detalla su calidad ni su cobertura.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de licencia; no se indican restricciones adicionales.
+- Caveats para produccion: no se especifica la longitud de contexto, no hay benchmarks publicados y la documentacion tecnica es escasa, por lo que conviene validar el comportamiento en el caso de uso concreto antes de desplegarlo.
+- La fecha de creacion y actualizacion del repositorio en el Hub es posterior a la fecha actual, lo que conviene verificar antes de tomar decisiones de adopcion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DilWeb4Agency/dilweb-ai-local-v4-expert-darija
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Web de DilWeb Agency: https://dilweb.site
+- Pagina de producto DilWeb AI Local: https://dilweb.site/products/dilweb-ai-local

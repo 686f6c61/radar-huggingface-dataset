@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Atlas W10r es un modelo de forecasting espacio-temporal desarrollado por ParadoxAI Lab dentro de la serie Paradox World Model, en concreto la entrega numero 53 de la serie y el modelo 50 de los 56 publicados. Su tarea es predecir las proximas 24 horas de concentracion de PM2.5 en estaciones de monitorizacion de calidad del aire en India, combinando datos de las estaciones CPCB con variables meteorologicas de ERA5 en cada punto.
+Atlas W10r es un modelo de predicción de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model, concretamente el modelo número 53 de la serie y el 50 de los 56 publicados. Su tarea es la predicción de las próximas 24 horas de concentración de PM2.5 en estaciones de monitorización de calidad del aire en India.
 
-Se trata de un modelo pequeno, de 9.909.792 parametros, entrenado sobre 14 redes y 263 estaciones del dataset publico "Time Series Air Quality Data of India (2010-2023)" de Kaggle, enriquecido con datos de reanalisis ERA5 obtenidos via Open-Meteo archive (Copernicus C3S). La variante "r" corresponde a una version regularizada del modelo de 10M con variables meteorologicas (W10), y segun los registros del autor obtuvo un resultado de validacion de 8.825, un 1,62% peor que la version W1, motivo por el cual fue marcada como "not adopted" dentro de la serie.
+El modelo combina datos de estaciones CPCB de toda India (14 redes, 263 estaciones, procedentes del dataset de Kaggle "Time Series Air Quality Data of India (2010-2023)") con variables meteorológicas de ERA5 en cada estación (obtenidas del archivo de Open-Meteo, Copernicus C3S). Con 9.909.792 parámetros, es una versión regularizada de 10 millones de parámetros que incorpora datos meteorológicos.
 
-El modelo es relevante como pieza de un esfuerzo de investigacion abierto y reproducible: el autor publica tanto los pesos en formato PyTorch como el codigo de arquitectura y los registros de resultados en GitHub, lo que permite auditar decisiones de diseno y comparar variantes. No obstante, al no haber sido adoptado y al no contar con benchmarks publicos frente a alternativas, debe considerarse una variante experimental dentro de una serie mas amplia.
+Es relevante como ejemplo de modelado espacio-temporal aplicado a calidad del aire, aunque el propio autor registra que esta versión no fue adoptada: su resultado de validación (8.825) empeora un 1,62% respecto a la versión W1, lo que indica que la regularización introducida en esta variante no mejoró el rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (codigo en repositorio GitHub del autor) |
+| Arquitectura | no disponible (código en repositorio GitHub del autor) |
 | Parametros totales | 9.909.792 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (forecasting de horizonte fijo de 24 h) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo numerico de series temporales, sin interfaz de lenguaje) |
+| Idiomas soportados | no disponible (modelo de series temporales, no de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch state dict (`.pt`, 39.679.365 bytes) |
+| Formato de pesos | PyTorch checkpoint (.pt, 39.679.365 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalle arquitectonico en la informacion proporcionada; la model card indica unicamente que el codigo de arquitectura esta en el repositorio GitHub del autor y que la configuracion de entrenamiento esta embebida en el propio checkpoint bajo la clave `ck['cfg']`. El modelo pertenece a la familia Atlas, orientada a forecasting espacio-temporal, y su sufijo "W" indica inclusion de variables meteorologicas junto a las series de PM2.5 de las estaciones.
+La arquitectura concreta no se detalla en la model card; el código de arquitectura de esta versión se encuentra en el repositorio de GitHub del proyecto (paradoxailab/paradox-world-model) y la configuración de entrenamiento utilizada se almacena dentro del propio archivo de checkpoint en la clave `ck['cfg']`. El modelo se enmarca en la familia Atlas, orientada a forecasting espacio-temporal, y en esta variante (W10r) se combinan variables de calidad del aire con datos meteorológicos de ERA5 por estación.
 
-Los datos de entrenamiento provienen del dataset CPCB all-India stations (14 redes, 263 estaciones) publicado en Kaggle como "Time Series Air Quality Data of India (2010-2023)", cruzado con datos ERA5 por estacion via Open-Meteo archive (Copernicus C3S). El entrenamiento se realizo el 2026-11-16 en la ejecucion de Kaggle `atlas-w10r-s400`, y el modelo se libero el 2026-11-17. La variante se describe como "regularised 10M (negative)", es decir, una regularizacion aplicada sobre la configuracion de 10M que no mejoro el resultado respecto a la referencia. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco plausibles en un modelo de forecasting numerico).
+El entrenamiento se realizó el 16 de noviembre de 2026 en un entorno de Kaggle (run `atlas-w10r-s400`) y el modelo se publicó el 17 de noviembre de 2026. La variante es una versión regularizada de 10 millones de parámetros, descrita en la model card como "regularised 10M (negative)", lo que refleja que el resultado obtenido fue negativo en términos comparativos. No se especifican el número de tokens ni la composición detallada del dataset de entrenamiento, y los datos de entrenamiento no se incluyen en el repositorio (sus fuentes y términos están en DATA_SOURCES.md del repositorio GitHub).
 
 ## Capacidades
 
-- Prediccion de las proximas 24 horas de concentracion de PM2.5 en estaciones de monitorizacion.
-- Modelado espacio-temporal sobre 263 estaciones distribuidas en 14 redes en India.
-- Integracion de variables meteorologicas ERA5 (temperatura, viento, humedad, etc.) como entrada auxiliar por estacion.
-- Inferencia numerica pura: no genera texto, no soporta tool calling ni function calling.
-- No dispone de modo de razonamiento, vision ni audio.
-- No dispone de capacidades multilingues en sentido linguistico; opera sobre datos numericos.
-- Carga sencilla via `torch.load` con `weights_only=False`, con metadatos (`meta`), pesos (`weights`), resultados (`results`) y configuracion (`cfg`) en un unico fichero.
+- Predicción de las próximas 24 horas de PM2.5 en estaciones de monitorización de calidad del aire.
+- Modelado espacio-temporal con incorporación de variables meteorológicas (ERA5) por estación.
+- Forecasting de series temporales en el pipeline `time-series-forecasting`.
+- Cobertura geográfica de India: 14 redes y 263 estaciones CPCB.
+- Carga mediante `torch.load` con un diccionario que contiene `meta`, `weights`, `results` y `cfg`.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes; es un modelo numérico de forecasting.
 
 ## Casos de uso
 
-- Prediccion operativa de calidad del aire a 24 h en India: el modelo puede generar el forecast horario de PM2.5 por estacion para alimentar paneles publicos de salud ambiental, aprovechando su entrenamiento especifico sobre la red CPCB.
-- Sistema de alertas tempranas de episodios de contaminacion: integrado en un pipeline que consulte las predicciones cada hora y dispare avisos cuando el PM2.5 previsto supere umbrales regulatorios, con horizonte de 24 h suficiente para activar protocolos.
-- Investigacion academica sobre forecasting espacio-temporal: al publicar pesos, configuracion y registros, sirve como baseline reproducible para comparar tecnicas de regularizacion o de incorporacion de meteorologia en modelos de contaminacion.
-- Estudio de sensibilidad meteorologica: permite analizar como las variables ERA5 influyen en la prediccion de PM2.5 estacion por estacion, comparando esta variante con la W10 y la W1 de la misma serie.
-- Prototipado rapido en entornos con recursos limitados: con ~10M parametros y un fichero de ~40 MB, cabe en cualquier GPU consumer e incluso en CPU para inferencia por lotes, lo que facilita experimentacion sin infraestructura dedicada.
-- Benchmark interno de variantes: util como referencia negativa (marcada "not adopted") para validar que la regularizacion aplicada no aporta mejora, informando futuras iteraciones de la serie.
-- Educacion y docencia: ejemplo compacto y completo de un pipeline de forecasting espacio-temporal con datos abiertos (CPCB + ERA5) y pesos liberados bajo Apache-2.0.
+- Predicción operativa de calidad del aire: el modelo genera pronósticos de PM2.5 a 24 horas para estaciones concretas de India, útil para sistemas de alerta temprana de contaminación atmosférica en zonas urbanas.
+- Planificación de salud pública: los pronósticos a 24 horas permiten a autoridades sanitarias emitir avisos preventivos para poblaciones sensibles (asmáticos, niños, mayores) con un día de antelación.
+- Integración en paneles de monitorización ambiental: el checkpoint puede cargarse en Python con PyTorch y alimentar dashboards que muestren la evolución prevista de PM2.5 por estación.
+- Investigación en modelado espacio-temporal: el modelo sirve como referencia reproducible (con código, configuración y resultados registrados) para comparar enfoques de forecasting con y sin variables meteorológicas.
+- Evaluación de técnicas de regularización: al tratarse de una variante regularizada con resultado registrado, es útil como caso de estudio de cómo la regularización afecta al rendimiento en modelos de 10 millones de parámetros.
+- Análisis de series históricas de contaminación: combinado con el dataset de Kaggle de 2010-2023, permite experimentos de backtesting sobre estaciones y redes específicas de India.
 
 ## Benchmarks y rendimiento
 
-Unico resultado registrado por el autor en la model card:
+La model card registra un único resultado de validación para esta versión:
 
-| Metrica | Valor | Comparacion |
+| Metrica | Valor | Comparativa |
 |---|---|---|
-| Validacion (metrica no detallada) | 8.825 | +1,62% vs W1 (peor) |
+| Validación | 8.825 | +1,62% vs W1 (no adoptado) |
 
-No se han publicado resultados de benchmarks frente a modelos externos en la informacion disponible. La metrica de validacion no se especifica (no se indica si es RMSE, MAE u otra), y no hay comparaciones con baselines como persistencia, ARIMA, LSTM o modelos de grafos espacio-temporales.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo de forecasting de series temporales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para pesos en FP32 (fichero de 39,7 MB); margen adicional para activaciones y batch.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.); tambien viable en CPU para inferencia por lotes pequenos.
-- Cabe holgadamente en GPU consumer, incluida gama de entrada.
-- Opciones de despliegue: no se documentan frameworks especificos; al ser un state dict PyTorch puro, se puede servir con TorchServe, FastAPI + PyTorch, o scripts personalizados. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano (~10M parametros) se espera latencia de milisegundos por estacion y lote en GPU consumer.
+- VRAM estimada para inferencia: el checkpoint pesa 39.679.365 bytes (aproximadamente 37,8 MiB), por lo que la inferencia en CPU es viable; en GPU el consumo es mínimo (por debajo de 1 GB en FP32 para los 9,9 millones de parámetros).
+- GPU recomendadas: cualquier GPU consumer es suficiente; no se requiere hardware de datacenter.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer (incluso integradas) y en CPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
 |---|---|---|---|---|---|
-| Atlas W10r (este modelo) | 9.909.792 | no disponible (horizonte 24 h) | validacion 8.825 | Apache-2.0 | Hugging Face (repo vacio, 0 GB) |
-| Atlas W10 (modelo #52) | 10M aprox. | no disponible (horizonte 24 h) | referencia base de la serie | Apache-2.0 | Hugging Face |
-| Atlas W1 | no disponible | no disponible (horizonte 24 h) | 1,62% mejor que W10r | Apache-2.0 | Hugging Face |
+| Atlas W10r | 9.909.792 | no disponible | Forecasting PM2.5 24 h (India) | Apache-2.0 | No adoptado (8.825, +1,62% vs W1) |
+| Atlas W10 (#52) | 10M (aproximado) | no disponible | Forecasting PM2.5 24 h con meteorología | Apache-2.0 | Versión previa de la serie |
+| Atlas W1 | no disponible | no disponible | Forecasting PM2.5 24 h | Apache-2.0 | Referencia base de la comparativa |
 
-No se dispone de comparaciones con modelos externos de forecasting de calidad del aire (por ejemplo, baselines LSTM, Graph Neural Networks o modelos operativos tipo CAMS) en la informacion proporcionada.
+No se dispone de información sobre modelos comparables externos a la serie Atlas en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado explicitamente como "not adopted" por el autor: la regularizacion aplicada empeoro el resultado respecto a la variante W1, por lo que no se recomienda como modelo de produccion.
-- Cobertura geografica limitada a India y a las 263 estaciones CPCB del dataset de entrenamiento; no generaliza fuera de esa red sin reentrenamiento.
-- Horizonte fijo de 24 h; no se documenta soporte para horizontes mayores ni para resolucion subhoraria distinta.
-- Sin benchmarks publicos frente a alternativas: no es posible afirmar superioridad o equivalencia frente a otros metodos de forecasting.
-- Metrica de validacion no detallada (no se especifica si es RMSE, MAE u otra), lo que dificulta interpretar el valor 8.825 en terminos absolutos.
-- Dependencia de datos ERA5 via Open-Meteo archive: en produccion requiere un pipeline de obtencion de meteorologia en tiempo casi real, con latencia y posibles huecos.
-- Repositorio Hugging Face con 0 GB y 0 descargas: el fichero de pesos no aparece efectivamente alojado en el momento de la consulta, lo que puede impedir la carga directa con `hf_hub_download`.
-- Licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento (Kaggle y Copernicus C3S) tienen sus propios terminos recogidos en `DATA_SOURCES.md`; verificar compatibilidad antes de uso comercial.
-- Riesgo de sesgo por cobertura desigual de estaciones (14 redes, predominio urbano) y por la ventana temporal 2010-2023, que puede no reflejar cambios recientes en emisiones o politicas.
-- Sin interfaz de lenguaje: no es un modelo conversacional y no debe evaluarse con criterios de LLM.
+- El propio autor registra que esta versión no fue adoptada por empeorar un 1,62% respecto a W1; no debería usarse como modelo de referencia en producción.
+- Los datos de entrenamiento no se incluyen en el repositorio; solo se documentan sus fuentes y términos en DATA_SOURCES.md.
+- La arquitectura no está descrita en la model card; depende del código del repositorio GitHub del autor.
+- Cobertura geográfica limitada a India (estaciones CPCB) y a la variable PM2.5; no se documenta generalización a otras regiones ni contaminantes.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de predicciones poco fiables fuera del dominio de entrenamiento (estaciones o periodos no vistos).
+- Licencia Apache-2.0 permite uso comercial, pero al tratarse de un modelo no adoptado y sin benchmarks públicos adicionales, conviene extremar la cautela antes de integrarlo en sistemas reales.
+- No se documentan sesgos conocidos ni limitaciones de idioma (no es un modelo lingüístico).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/paradoxailab/atlas-w10r
 - Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
-- Registro Atlas (README): https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
-- Indice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Registro Atlas: https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
+- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
-- Citacion: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Modelo anterior (#52 Atlas W10): https://huggingface.co/paradoxailab/atlas-w10
-- Modelo siguiente (#54 Atlas-W Delhi): https://huggingface.co/paradoxailab/atlas-w-delhi-tb
-- Serie completa: https://huggingface.co/paradoxailab/paradox-world-model-series
-- Sitio del autor: https://paradoxailab.com
+- Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Modelo anterior (#52): https://huggingface.co/PARADOXAIlabs/atlas-w10
+- Modelo siguiente (#54): https://huggingface.co/PARADOXAIlabs/atlas-w-delhi-tb
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Web del autor: https://paradoxailab.com

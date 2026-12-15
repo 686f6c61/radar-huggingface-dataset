@@ -2,94 +2,97 @@
 
 ## Resumen
 
-dinkelwaffeln-1-64k-bpe es un modelo de lenguaje base de investigación desarrollado por RockTheBoat, diseñado específicamente como punto de comparación controlada entre tokenización BPE y SuperBPE. No es un modelo orientado a producción ni a uso general, sino un checkpoint experimental que forma parte de un estudio sobre el impacto del tokenizador en el entrenamiento y el rendimiento de modelos pequeños. El modelo emplea un tokenizador BPE con un vocabulario de 65.536 tokens y cuenta con 63.578.624 parámetros totales, de los cuales 30.024.192 son no relacionados con embeddings.
+Dinkelwaffeln-1-64k-bpe es un modelo de lenguaje base de pequeno tamano (63,6 millones de parametros totales, de los cuales 30,0 millones corresponden a pesos no de embedding) desarrollado por RockTheBoat. Su proposito no es la produccion, sino servir como punto de referencia experimental para estudiar el impacto de la tokenizacion en la prediccion de texto: compara una tokenizacion BPE clasica con vocabulario de 65 536 tokens frente a variantes SuperBPE bajo condiciones de entrenamiento equivalentes.
 
-El modelo está entrenado sobre un corpus multilingüe que combina polaco, inglés, código y matemáticas, con el objetivo de medir bits por byte (BPB) de validación de forma equilibrada entre dominios. Con solo 601 actualizaciones y 2.404.000.000 bytes procesados, se trata de un modelo de escala muy reducida y entrenamiento corto, pensado para aislar el efecto del tokenizador más que para competir en capacidades generales. Su relevancia actual es metodológica: sirve como referencia reproducible para investigadores que estudian tokenización y eficiencia en modelos pequeños.
+El modelo se entrena sobre datos en polaco e ingles, con un contexto de entrenamiento de 2048 tokens, y se evalua mediante bits por byte (BPB) en cinco dominios: polaco, ingles, codigo, matematicas y texto agentivo. Es relevante ahora porque las decisiones de tokenizacion afectan directamente al coste computacional y a la calidad de los modelos multilingues, y este checkpoint ofrece una linea base reproducible (semilla fija, datos y pasos documentados) para cuantificar esa influencia.
 
-La arquitectura es un transformer tipo Llama, con pesos en formato safetensors y compatibilidad con la librería transformers y text-generation-inference. El modelo solo soporta polaco e inglés y no dispone de información pública sobre licencia, lo que limita su uso comercial.
+Arquitectura tipo Llama con pesos en safetensors, distribuido a traves de Hugging Face con la libreria transformers y compatible con text-generation-inference y endpoints. Su licencia no esta especificada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según tags del repo) |
-| Parametros totales | 63.578.624 |
+| Arquitectura | Transformer tipo Llama (causal LM) |
+| Parametros totales | 63 578 624 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el nombre indica 64k en el tokenizador, no en el contexto) |
-| Tipos de cuantizacion | no disponible (pesos safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | polaco (pl), inglés (en) |
+| Longitud de contexto | 2048 tokens en entrenamiento; el nombre del repo indica 64k de vocabulario, no de contexto |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | polaco (pl), ingles (en) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Parametros no de embedding | 30 024 192 |
+| Vocabulario | 65 536 tokens (BPE) |
+| Tamano del repo | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer tipo Llama, con 63,6 millones de parámetros totales y 30,0 millones de parámetros no relacionados con embeddings. El tokenizador es un BPE con 65.536 tokens, derivado del tokenizador original `DarioSL/aciciapla-pl-en-code-64k-ns`. El entrenamiento utilizó el optimizador Muon con Adam auxiliar, una tasa de aprendizaje constante de 0,001 y 4.000.000 de bytes de origen por actualización.
+El modelo sigue una arquitectura transformer causal tipo Llama, con 63,6 millones de parametros totales, de los cuales 30,0 millones estan fuera de las matrices de embedding. El tokenizador es BPE con un vocabulario de 65 536 tokens, derivado del tokenizador fuente `DarioSL/aciciapla-pl-en-code-64k-ns`.
 
-El entrenamiento se extendió durante 601 actualizaciones, lo que supone un total de 2.404.000.000 bytes procesados. La evaluación se realizó con una ventana de 1024 bytes y un paso de 512 bytes, obteniendo un BPB de validación medio de 1,29876 sobre los dominios de polaco, inglés, código y matemáticas, ponderados por igual. No se menciona el uso de RLHF, DPO ni técnicas de alineación; se trata de un modelo base sin ajuste instructivo. La innovación principal es metodológica: el checkpoint forma parte de una comparación controlada entre BPE y SuperBPE, con el objetivo de medir el efecto del tokenizador en el rendimiento.
+El entrenamiento se realizo durante 601 actualizaciones (steps), cada una con 4 000 000 bytes de texto, lo que suma 2 404 000 000 bytes procesados. El contexto de entrenamiento fue de 2048 tokens y la tasa de aprendizaje constante de 0,001. El optimizador Muon actualizo las matrices de bloques, mientras que Adam se encargo de la matriz de embedding compartida y de los pesos de normalizacion. El entrenamiento se ejecuto una unica vez con semilla 1, lo que facilita la reproducibilidad. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en polaco e inglés.
-- Modelado de lenguaje base: no está ajustado para instrucciones ni diálogo.
-- Cobertura de dominios de código y matemáticas en el corpus de entrenamiento, aunque sin capacidades especializadas demostradas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües limitadas a polaco e inglés.
-- No dispone de modo thinking, visión ni audio.
+- Generacion de texto autoregresiva en polaco e ingles.
+- Prediccion de texto medida en bits por byte (BPB) en dominios de polaco, ingles, codigo, matematicas y texto agentivo.
+- Modelo base de investigacion para comparar tokenizadores (BPE frente a SuperBPE) bajo presupuesto de datos y coste computacional equiparables.
+- Compatible con text-generation-inference y endpoints de Hugging Face.
+- No dispone de modo de razonamiento, vision, audio, tool calling ni capacidades de agente documentadas.
 
 ## Casos de uso
 
-- Investigación sobre tokenización: el modelo sirve como referencia BPE para comparar con su contraparte SuperBPE en experimentos controlados, midiendo BPB por dominio.
-- Estudio de eficiencia en modelos pequeños: permite analizar cómo afecta el tamaño del vocabulario (65.536 tokens) al rendimiento con un presupuesto de entrenamiento fijo de 2.404 millones de bytes.
-- Reproducción de experimentos académicos: su configuración de entrenamiento documentada (Muon con Adam auxiliar, LR constante 0,001) facilita la replicación en laboratorios.
-- Evaluación de tokenizadores para polaco e inglés: útil para medir la calidad de la tokenización en corpus bilingües con código y matemáticas.
-- Pruebas de pipelines de inferencia: al ser un modelo pequeño (0,3 GB en safetensors), sirve para validar integraciones con transformers y text-generation-inference sin coste elevado.
-- Docencia y formación: adecuado para demostrar el funcionamiento de un transformer pequeño y el impacto del tokenizador en un entorno controlado.
+- Estudio comparativo de tokenizadores: usar el modelo como linea base BPE frente a variantes SuperBPE para medir diferencias de BPB en los cinco dominios evaluados, manteniendo fijos datos, semilla y pasos de entrenamiento.
+- Investigacion academica sobre eficiencia de vocabularios: analizar como un vocabulario de 65 536 tokens afecta a la compresion de texto en polaco frente a ingles y codigo, con la tabla de BPB como referencia reproducible.
+- Prototipado de pipelines de evaluacion de modelos pequenos: validar infraestructura de evaluacion (ventana deslizante de 512 bytes con contexto de hasta 1024 bytes y ajuste a fronteras de token) antes de escalar a modelos mayores.
+- Docencia y aprendizaje sobre entrenamiento de LLM: el checkpoint documenta pasos, optimizadores (Muon y Adam), tasa de aprendizaje y volumen de datos, lo que lo hace util como ejemplo didactico de un entrenamiento completo y trazable.
+- Pruebas de integracion con transformers y TGI: verificar el flujo de carga con `AutoModelForCausalLM` y `AutoTokenizer` y la compatibilidad con endpoints antes de desplegar modelos mas grandes en la misma infraestructura.
+- Generacion de texto experimental en polaco e ingles para tareas de baja exigencia (completado de texto, perplejidad comparativa), siempre asumiendo que es un modelo base sin alineacion y de tamano muy reducido.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| BPB de validación medio (pl, en, código, matemáticas) | 1,29876 |
-| Ventana de evaluación | 1024 bytes |
-| Paso de evaluación | 512 bytes |
-| Actualizaciones de entrenamiento | 601 |
-| Bytes procesados | 2.404.000.000 |
+Resultados de validacion en bits por byte (BPB), donde un valor menor indica mejor prediccion. Contexto de hasta 1024 bytes, ventana deslizante de 512 bytes con ajuste a fronteras de token.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Dominio | BPB |
+|---|---:|
+| Polaco | 1,3841 |
+| Ingles | 1,4211 |
+| Codigo | 1,0163 |
+| Matematicas | 1,3735 |
+| Texto agentivo | 0,6522 |
+| Media (polaco, ingles, codigo, matematicas) | 1,2988 |
+
+El texto agentivo se evaluo por separado y no se incluye en la media. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,25 GB solo para pesos; en la práctica, menos de 1 GB contando activaciones y tokenizador.
-- VRAM estimada en fp16/bf16: aproximadamente 0,13 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100.
-- Cabe holgadamente en GPU consumer como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (tag endpoints_compatible), llama.cpp y Ollama mediante conversión a GGUF.
-- Latencia y throughput: no disponibles; por el tamaño del modelo, se espera latencia muy baja en GPU consumer, pero no hay datos publicados.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (63,6 millones de parametros, unos 0,25 GB de pesos en fp32); el repo ocupa 0,3 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers, text-generation-inference (TGI) y endpoints de Hugging Face, segun los tags del repositorio; llama.cpp, Ollama y vLLM no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dinkelwaffeln-1-64k-bpe | 63,6 M | no disponible | pl, en | no disponible | Base de investigación BPE |
-| dinkelwaffeln-1-64k-superbpe (contraparte del estudio) | no disponible | no disponible | pl, en | no disponible | Base de investigación SuperBPE |
-| Modelos pequeños tipo GPT-2 small | 124 M | 1024 tokens | en | MIT | Base generalista |
+| Dinkelwaffeln-1-64k-bpe | 63,6 M | 2048 (entrenamiento) | Base de investigacion sobre tokenizacion BPE | no disponible | Hugging Face |
+| Variantes SuperBPE del mismo estudio | no disponible | no disponible | Comparacion con BPE (601 pasos / 667 pasos) | no disponible | Repositorio del autor |
+| Tokenizador fuente `DarioSL/aciciapla-pl-en-code-64k-ns` | no aplica (tokenizador) | no aplica | Tokenizador BPE pl/en/code 64k | no disponible | Hugging Face |
 
-La comparación directa con modelos de producción no es significativa: dinkelwaffeln-1-64k-bpe es un checkpoint experimental de escala muy reducida y entrenamiento corto, sin ajuste instructivo ni benchmarks estándar publicados. Su valor comparativo reside en la comparación interna con la variante SuperBPE del mismo estudio.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste instructivo: no sigue instrucciones ni mantiene diálogos de forma fiable.
-- Entrenamiento muy corto (601 actualizaciones, 2.404 millones de bytes): capacidades generales muy limitadas.
-- Riesgo elevado de alucinación y de generar texto incoherente fuera de los dominios de entrenamiento.
-- Solo soporta polaco e inglés; no hay soporte documentado de otros idiomas.
-- Licencia no disponible: no se puede asumir uso comercial permitido; es necesario contactar con el autor.
-- Sin datos publicados de benchmarks estándar, lo que impide evaluar su calidad frente a alternativas.
-- No apto para producción: su propósito es la investigación sobre tokenización.
-- El contexto real del modelo no está documentado; el "64k" del nombre hace referencia al vocabulario del tokenizador, no a la ventana de contexto.
+- Modelo base sin alineacion (no consta RLHF ni DPO): no es adecuado para uso en produccion ni para interaccion directa con usuarios.
+- Tamano muy reducido (63,6 millones de parametros): capacidad limitada de razonamiento, conocimiento factual y generacion coherente en contextos largos.
+- Riesgo elevado de alucinacion y de texto incoherente, especialmente fuera de los dominios de evaluacion.
+- Contexto de entrenamiento de 2048 tokens; no hay evidencia de extension de contexto a 64k pese al nombre del repositorio (64k se refiere al vocabulario).
+- Cobertura linguistica limitada a polaco e ingles; el rendimiento en otros idiomas no esta documentado.
+- Licencia no disponible: no puede asumirse permiso de uso comercial; es necesario contactar con el autor.
+- Entrenamiento con una unica ejecucion y semilla fija: los resultados pueden no generalizar y no hay validacion cruzada publicada.
+- Descargas muy bajas (89) y sin likes: ecosistema de soporte y comunidad practicamente inexistente.
 
 ## Enlaces
 
-- [Hugging Face: RockTheBoat/dinkelwaffeln-1-64k-bpe](https://huggingface.co/RockTheBoat/dinkelwaffeln-1-64k-bpe)
-- [Implementación del entrenamiento (GitHub)](https://github.com/adamo1139/tokenizer-pl-en-4b)
-- [Tokenizador original: DarioSL/aciciapla-pl-en-code-64k-ns](https://huggingface.co/DarioSL/aciciapla-pl-en-code-64k-ns)
+- Hugging Face: https://huggingface.co/RockTheBoat/dinkelwaffeln-1-64k-bpe
+- Codigo y comparacion de modelos: https://github.com/adamo1139/tokenizer-pl-en-4b
+- Tokenizer fuente: https://huggingface.co/DarioSL/aciciapla-pl-en-code-64k-ns

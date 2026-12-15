@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Uncensored-i1-GGUF es una cuantizacion en formato GGUF del modelo Nanbeige4.3-3B-Uncensored, publicada por el usuario mradermacher. El modelo original, desarrollado por master-is-six, es una variante "abliterated" (sin censura) del Nanbeige4.3-3B, un transformer de 3.000 millones de parametros con arquitectura de tipo "looped transformer" y una ventana de contexto declarada de 512k tokens, orientado a despliegue en dispositivos de borde (edge-ai).
+Nanbeige4.3-3B-Uncensored-i1-GGUF es una cuantizacion en formato GGUF, generada por mradermacher, del modelo base Nanbeige4.3-3B-Uncensored de master-is-six. Se trata de un modelo de lenguaje de aproximadamente 4.170 millones de parametros, derivado de la familia Nanbeige 4.3 (arquitectura de transformer con bucles, "looped transformer") y sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo, de modo que el modelo responde sin negativas a practicamente cualquier peticion.
 
-La relevancia de esta ficha radica en dos factores. Primero, el modelo base emplea una arquitectura poco comun (looped transformer) que reutiliza bloques de atencion en bucle, lo que puede mejorar la eficiencia computacional frente a un transformer convencional del mismo tamano. Segundo, la variante "uncensored" ha sido sometida a un proceso de abliteration que elimina los mecanismos de rechazo, lo que la hace adecuada para investigacion sobre alineamiento y para aplicaciones donde el filtrado de contenido resulta contraproducente, pero tambien conlleva riesgos importantes de uso.
+El modelo destaca por combinar un tamano reducido (apto para hardware de consumo y edge AI) con una ventana de contexto declarada de 512k tokens, lo que lo hace interesante para tareas de contexto largo en entornos con recursos limitados. Soporta ingles y chino, y se distribuye bajo licencia Apache 2.0.
 
-Esta publicacion concreta no contiene los pesos completos en safetensors, sino exclusivamente cuantizaciones GGUF generadas con imatrix (importancia matricial), pensadas para su uso con llama.cpp y herramientas compatibles. El repositorio tiene un tamano declarado de 0.0 GB y, en el momento de la consulta, no registra descargas ni likes, lo que sugiere una publicacion muy reciente o de escasa difusion.
+Esta ficha corresponde especificamente al repositorio de cuantizaciones i1 (imatrix) de mradermacher, que ofrece un amplio abanico de niveles de cuantizacion desde IQ1_S (1,3 GB) hasta Q6_K (3,5 GB), pensados para distintos presupuestos de memoria y calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (transformer con reutilizacion de bloques en bucle) |
-| Parametros totales | 3B (segun nombre y tags); el campo safetensors del repo indica 1.421.266, dato no coherente con el nombre y probablemente correspondiente a los tensores del archivo imatrix |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512k tokens (declarado en tags) |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
+| Arquitectura | Looped transformer (transformer con bucles) |
+| Parametros totales | 4.169.800.704 (aprox. 4,17 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512k tokens (segun tags del modelo) |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
 | Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base esta en transformers |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors via transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 3.000 millones de parametros con una arquitectura descrita como "looped transformer", en la que los bloques de atencion y feed-forward se reutilizan en varios ciclos. Esta aproximacion busca aumentar la profundidad efectiva de la red sin incrementar proporcionalmente el numero de parametros, lo que resulta atractivo para despliegue en dispositivos con recursos limitados. La ventana de contexto declarada de 512k tokens es notablemente amplia para un modelo de este tamano, aunque no se dispone de informacion sobre la tecnica exacta de extension de contexto empleada (RoPE scaling, atencion lineal u otras).
+El modelo base pertenece a la familia Nanbeige 4.3, que emplea una arquitectura de transformer con bucles ("looped transformer"), en la que ciertas capas se reutilizan iterativamente para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. El modelo tiene aproximadamente 4,17 mil millones de parametros y declara una ventana de contexto de 512k tokens, orientada a escenarios de edge AI y contexto largo.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineamiento en el modelo original. La variante "Uncensored" ha sido sometida a abliteration, un proceso que identifica y elimina las direcciones de activacion asociadas al rechazo de peticiones, dando lugar a un modelo con comportamiento "zero-refusal" y "dual-mode-uncensored" segun los tags del autor. Esta publicacion de mradermacher se limita a generar cuantizaciones GGUF ponderadas con imatrix a partir de los pesos del modelo base, sin reentrenamiento adicional.
+Sobre el modelo base se aplico un proceso de abliteration (eliminacion de direcciones de rechazo en los pesos) que da lugar a la variante "Uncensored", con comportamiento de "zero-refusal" y un modo dual declarado en los tags. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion i1 de mradermacher utiliza ficheros imatrix (importance matrix) para mejorar la calidad de las cuantizaciones de baja precision.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Razonamiento de multiples pasos y conversacion multi-turno gracias a la ventana de contexto extendida (512k tokens declarados).
-- Comportamiento sin censura ("zero-refusal"): el modelo no aplica rechazos por defecto ante peticiones sensibles, segun los tags del autor.
-- Modo dual ("dual-mode-uncensored"): segun la nomenclatura del autor, el modelo puede operar en dos modos de comportamiento, aunque no se detalla su funcionamiento.
-- Adecuado para despliegue en edge-ai por su tamano reducido (3B) y su disponibilidad en cuantizaciones de baja precision (hasta IQ1_M).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base Nanbeige 4.3; sin datos especificos de evaluacion).
+- Contexto largo declarado de hasta 512k tokens, adecuado para documentos extensos y conversaciones multi-turno largas.
+- Comportamiento "uncensored" / "zero-refusal": el modelo no aplica rechazos por contenido, lo que permite respuestas sin filtros de seguridad.
+- Modo dual de comportamiento "uncensored" segun los tags del modelo (detalles no disponibles).
+- Compatible con endpoints y con el ecosistema transformers/GGUF.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y abliteration: el modelo permite estudiar como la eliminacion de direcciones de rechazo afecta al comportamiento del modelo en tareas sensibles, comparandolo con la version original no abliterated.
-- Despliegue en dispositivos de borde: con 3B parametros y cuantizaciones desde IQ1_M, el modelo puede ejecutarse en moviles, Raspberry Pi o mini-PC sin GPU dedicada, usando llama.cpp u Ollama.
-- Procesamiento de documentos largos en ingles o chino: la ventana de 512k tokens permite resumir o extraer informacion de contratos, informes o libros completos en una sola pasada, aunque la calidad en contextos extremos debe validarse empiricamente.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o contenido editorial donde los rechazos del modelo base resultan indeseables, siempre con supervision humana y cumplimiento legal.
-- Prototipado rapido de asistentes conversacionales: su tamano reducido permite iterar rapidamente en local antes de escalar a modelos mayores, con coste de hardware minimo.
-- Traduccion y asistencia bilingue ingles-chino: aunque no esta especializado en traduccion, el soporte nativo de ambos idiomas lo hace util para tareas de reescritura, resumen o adaptacion de contenido entre estas dos lenguas.
-- Analisis de logs o codigo en entornos aislados: al poder ejecutarse totalmente offline en GGUF, es adecuado para procesar datos sensibles sin enviarlos a servicios en la nube.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration comparando sus respuestas con las del modelo base con filtros, en entornos controlados de laboratorio.
+- Procesamiento de documentos largos en local: gracias a la ventana declarada de 512k tokens, puede resumir o extraer informacion de contratos, informes o libros completos en equipos de consumo con cuantizaciones Q4_K_M (2,7 GB).
+- Asistentes conversacionales sin filtros en entornos privados: para prototipos donde se necesita que el modelo no rechace consultas sensibles (ficcion, analisis de contenido para moderacion, redaccion creativa sin restricciones), ejecutandose en local para preservar la privacidad.
+- Generacion de texto creativo y roleplay: el comportamiento zero-refusal lo hace adecuado para narrativa sin restricciones tematicas, con despliegue en Ollama o llama.cpp en portatiles con GPU de 4-8 GB.
+- Edge AI y despliegue en dispositivos: las cuantizaciones IQ2/IQ3 (1,5-2,4 GB) permiten ejecutar el modelo en mini-PC, Raspberry Pi 5 con suficiente RAM o moviles de gama alta mediante llama.cpp.
+- Traduccion y asistencia bilingue ingles-chino: el soporte nativo de ambos idiomas permite tareas de traduccion y atencion al cliente en esos pares linguisticos.
+- Evaluacion de cuantizaciones: el repositorio ofrece 24 niveles de cuantizacion con fichero imatrix, util para estudiar el compromiso calidad/memoria en modelos de ~4B.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (3B parametros): aproximadamente 2-3 GB en Q4_K_M, 4-5 GB en Q6_K, 6-7 GB en Q8 equivalente, y menos de 1,5 GB en cuantizaciones IQ1/IQ2.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para cuantizaciones altas con contexto largo; A100/H100 no son necesarias para un modelo de este tamano y solo se justificarian para servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM para cuantizaciones Q4; tambien en CPU pura mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia orientativa, un modelo de 3B en Q4 puede alcanzar decenas de tokens por segundo en GPU de consumo y entre 5 y 15 tokens por segundo en CPU moderna, pero estos valores no han sido medidos para esta publicacion concreta.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - IQ1_S: ~1,3 GB; IQ2_M: ~1,8 GB; Q3_K_M: ~2,3 GB; Q4_K_M: ~2,7 GB; Q5_K_M: ~3,1 GB; Q6_K: ~3,5 GB.
+  - Con contexto largo (512k) la KV cache puede requerir varios GB adicionales; para contextos de 8k-32k el overhead es moderado.
+- GPU recomendadas: cualquier GPU con 4-8 GB de VRAM es suficiente para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4070 o superiores ofrecen buen rendimiento. Para contexto muy largo, se recomienda RTX 4090 (24 GB) o A100/H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas (Q4_K_M) y en GPUs integradas con 8 GB de RAM compartida usando cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp; tambien es posible usar el modelo base en transformers con vLLM o TGI (formato safetensors), aunque las cuantizaciones GGUF estan pensadas para llama.cpp y derivados.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-Uncensored (esta ficha) | 3B | 512k (declarado) | Apache 2.0 | GGUF (i1) | Looped transformer, abliterated, en/zh |
-| Qwen2.5-3B | 3B | 32k (128k en variantes) | Apache 2.0 (mayoria) | safetensors, GGUF | Transformer convencional, multilingue amplio |
-| Llama-3.2-3B | 3B | 128k | Llama 3.2 Community License | safetensors, GGUF | Transformer convencional, en/fr/de/es entre otros |
-| Phi-3-mini | 3.8B | 128k | MIT | safetensors, GGUF | Transformer convencional, orientado a razonamiento |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-Uncensored (i1-GGUF) | ~4,17 B | 512k (declarado) | Apache 2.0 | Looped transformer, abliterated, en/zh |
+| Llama 3.2 3B Instruct | 3,2 B | 128k | Llama 3.2 Community License | Modelo generalista, con filtros de seguridad |
+| Qwen2.5 3B Instruct | 3,1 B | 32k (hasta 128k en variantes) | Apache 2.0 | Multilingue (29+ idiomas), con filtros |
+| Phi-3.5-mini-instruct | 3,8 B | 128k | MIT | Fuerte en razonamiento y codigo, con filtros |
 
-La comparativa se basa en caracteristicas publicas de estos modelos; no se dispone de resultados de benchmarks del Nanbeige4.3-3B-Uncensored que permitan una comparacion cuantitativa de rendimiento.
+El modelo se diferencia de estos alternativas por su contexto declarado de 512k (muy superior a los 32k-128k de los modelos de ~3B comparables), su arquitectura looped transformer y su comportamiento sin filtros. No hay datos de benchmarks que permitan comparar su calidad objetivamente.
 
 ## Limitaciones y advertencias
 
-- Ausencia de benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni otras evaluaciones, por lo que el rendimiento real es desconocido y debe validarse antes de usarlo en produccion.
-- Riesgo de alucinacion: como todo modelo de 3B, la tasa de alucinacion en tareas factuales o de razonamiento complejo es previsiblemente alta; no se han publicado evaluaciones al respecto.
-- Comportamiento sin censura: la abliteration elimina los rechazos, lo que implica que el modelo puede generar contenido danino, ilegal o inexacto sin advertencia. Es responsabilidad del desplegador implementar filtros externos y cumplir la legislacion aplicable.
-- Idiomas limitados: solo ingles y chino; el rendimiento en castellano no esta garantizado y probablemente sea deficiente.
-- Contexto de 512k no verificado: la ventana declarada es muy superior a la de modelos comparables del mismo tamano; la calidad de atencion en contextos extremos no ha sido validada y podria degradarse.
-- Datos incoherentes en el repo: el campo de parametros safetensors (1.421.266) no coincide con el nombre del modelo (3B), lo que sugiere que dicho campo corresponde al archivo imatrix y no a los pesos del modelo.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y la variante uncensored podrian estar sujetos a las condiciones del modelo original de Nanbeige; conviene verificar la cadena de licencias antes de un despliegue comercial.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
-- Formato exclusivamente GGUF: no se incluyen pesos en safetensors en esta publicacion, lo que limita el uso con frameworks que no soporten GGUF (por ejemplo, entrenamiento o fine-tuning con transformers).
+- Al ser un modelo "uncensored" mediante abliteration, la eliminacion de los mecanismos de rechazo puede degradar la coherencia y la calidad general del modelo, y facilita la generacion de contenido danino, ilegal o sesgado sin advertencias.
+- Riesgo elevado de alucinacion, comun en modelos de ~4B y potencialmente agravado por la abliteration; no debe usarse en produccion sin verificacion humana.
+- La ventana de 512k tokens esta declarada en los tags pero no hay evidencia publicada de su calidad efectiva en contextos tan largos; en modelos pequenos el rendimiento suele degradarse mucho antes.
+- Solo soporta ingles y chino; no hay soporte declarado de castellano.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus derivados abliterated pueden quedar sujetos a responsabilidades legales por el contenido generado; el usuario asume el riesgo.
+- Las cuantizaciones IQ1/IQ2 tienen calidad muy baja (el propio autor las etiqueta como "for the desperate" o "very low quality"); para uso real se recomienda Q4_K_M o superior.
+- No se dispone de informacion sobre datos de entrenamiento, sesgos especificos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Uncensored-i1-GGUF
+- Repositorio Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Nanbeige4.3-3B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
-- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Uncensored-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Nanbeige4.3-3B-Uncensored-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Uncensored-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Nanbeige4.3-3B-Uncensored-i1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2 (enlace truncado en la model card)

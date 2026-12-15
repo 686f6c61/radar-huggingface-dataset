@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture of Experts desarrollado por Alibaba Qwen. La ficha que nos ocupa, sin embargo, no es el modelo original sino una coleccion de cuantizaciones GGUF producidas por el usuario sphaela empleando Intel AutoRound, pensadas para inferencia local eficiente en llama.cpp. El modelo base combina un tronco MoE de 35B parametros con 3B activos por token, una tabla de embeddings por capa (PLE) de 20B parametros, una cabeza MTP de 2B para decodificacion especulativa y un codificador de vision, con una ventana de contexto nativa de 1M tokens.
+Qwen4-35B-A3B es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Incluye un codificador de vision, una tabla de embeddings n-gram PLE de 20.000 millones de parametros y una cabeza MTP (multi-token prediction) de 2.000 millones, con una ventana de contexto nativa de 1 millon de tokens.
 
-La relevancia de esta publicacion radica en su empaquetado: separa el tronco (35B) de la tabla PLE (20B) en dos shards GGUF independientes, de modo que llama.cpp puede cargar el tronco en VRAM y transmitir la PLE de forma perezosa desde RAM o SSD. Esto permite ejecutar un modelo MoE multimodal de gran tamano en GPUs de consumo de 16 a 24 GB con perdidas de perplejidad medidas y acotadas.
+Esta ficha cubre la version cuantizada en GGUF publicada por el usuario `sphaela`, generada con la herramienta Intel AutoRound (`alg_ext`, calibracion iterativa) y empaquetada para inferencia local en `llama.cpp`. El repositorio ofrece 11 esquemas de cuantizacion (desde `Q2_K_S` hasta `Q8_0`), proyectores de vision `mmproj` en varias precisiones y cabezas MTP opcionales como sidecars separados.
 
-El repositorio ocupa 129,9 GB e incluye cuatro esquemas de cuantizacion publicados (Q2_K_MIXED, Q3_K_M, Q4_K_M y Q6_K), sidecars MTP opcionales y una suite completa de proyectores multimodales mmproj. La licencia es Apache 2.0.
+Su relevancia radica en que permite ejecutar un modelo MoE multimodal de 35B con contexto de 1M en GPUs de consumo (16-24 GB) mediante cuantizacion agresiva pero calibrada, con metricas de degradacion verificadas frente al modelo en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Gated DeltaNet, Qwen Sparse Attention, residuales gateados de 4 ramas (hyper_connection), tabla PLE por capa y cabeza MTP |
-| Parametros totales | 55.518.065.792 (55,5B: 35B tronco + 20B tabla PLE + 2B cabeza MTP) |
-| Parametros activos | 3B (aproximado, segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | 1M tokens nativo (modelo base) |
-| Tipos de cuantizacion | Q2_K_MIXED, Q3_K_M, Q4_K_M, Q6_K (publicados); Q2_K_S, Q3_K_S, Q3_K_L, Q4_K_S, Q5_K_S, Q5_K_M, Q8_0 (anunciados, pendientes) |
+| Arquitectura | Transformer MoE con codificador de vision, tabla PLE n-gram de 20B y cabeza MTP de 2B |
+| Parametros totales | 55.518.065.792 (metadatos del Hub; 35B tronco + 20B PLE + 2B MTP segun model card) |
+| Parametros activos | ~3B (denominacion A3B) |
+| Longitud de contexto | 1M tokens nativa |
+| Tipos de cuantizacion | GGUF: Q2_K_S, Q2_K_MIXED, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; PLE en IQ4_NL o Q8_0; mmproj en BF16, F16, F32, Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 shards por esquema) + sidecars MTP y mmproj en GGUF |
+| Formato de pesos | GGUF (2 shards por cuantizacion: tronco + tabla PLE) |
 
 ## Arquitectura y entrenamiento
 
-El tronco de Qwen4-35B-A3B consta de 40 capas MoE con 256 expertos enrutados mas un experto compartido. Incorpora Gated DeltaNet y Qwen Sparse Attention como mecanismos de atencion, junto con residuales gateados de cuatro ramas (hyper_connection). A esto se suma una tabla de Per-Layer Embedding (PLE) de tipo lookup de n-gramas con forma 160.003.584 × 128, que en BF16 ocupa 40,96 GB, y una cabeza MTP (Multi-Token Prediction) de 2B parametros para decodificacion especulativa. El modelo base incluye ademas un codificador de vision, lo que lo convierte en image-text-to-text.
+El modelo sigue una arquitectura Mixture-of-Experts con 40 capas MoE segun la model card. Combina un tronco de 35B parametros con una tabla PLE (probablemente "Positional/Lexical Embedding" n-gram) de 20B que se carga de forma perezosa desde RAM/SSD mediante `--lazy-mode auto` en `llama.cpp`, y una cabeza MTP de 2B para decodificacion especulativa opcional. Incluye un codificador de vision que habilita la pipeline `image-text-to-text`.
 
-Esta publicacion no entrena el modelo: aplica calibracion AutoRound `alg_ext` de Intel, que optimiza el redondeo y recorte por tensor bloque a bloque en las 40 capas MoE, en lugar de recurrir a RTN o heuristicas basadas solo en imatrix. El resultado son formatos GGUF estandar que corren a velocidad nativa en builds recientes de llama.cpp. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no se recogen en la informacion disponible.
+El proceso de cuantizacion emplea AutoRound de Intel con calibracion iterativa `alg_ext`, que optimiza redondeo y recorte por tensor bloque a bloque en las 40 capas MoE, en lugar de depender solo de RTN o imatrix. Los pesos MTP se construyen desde la revision `Qwen/Qwen4-35B-A3B@c93e56b887` y se mantienen separados del tronco para no imponer coste de VRAM cuando no se usan. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el codificador de vision y los proyectores mmproj incluidos.
-- Razonamiento multi-paso y soporte de agentes, segun las capacidades del modelo base.
-- Decodificacion especulativa mediante la cabeza MTP opcional, que acelera la generacion al permitir borradores de varios tokens.
-- Capacidades multilingues: no disponible en detalle (los idiomas no se especifican).
-- Contexto largo de hasta 1M tokens nativo en el modelo base.
-- Tool calling / function calling: no confirmado en la informacion disponible.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Procesamiento multimodal imagen-texto mediante el codificador de vision y los proyectores `mmproj`.
+- Razonamiento de multiples pasos y soporte de agentes (etiqueta `conversational` y contexto de 1M tokens).
+- Decodificacion especulativa opcional mediante la cabeza MTP (sidecar `MTP/`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de 24 GB: con Q4_K_M (tronco de 21,92 GB) el modelo cabe en una RTX 4090 o similar dejando espacio para cache KV con contexto moderado, lo que permite desplegar un MoE multimodal de 35B en hardware de consumo.
-- Analisis de documentos e imagenes en local: el pipeline image-text-to-text junto con los mmproj (BF16, F16, F32, Q8_0) permite procesar capturas, diagramas o documentos escaneados sin enviar datos a la nube.
-- Asistentes conversacionales de contexto largo: la ventana nativa de 1M tokens del modelo base facilita resumir o consultar corpus extensos en una sola pasada, siempre que la VRAM y la RAM disponible lo permitan.
-- Despliegue en equipos con 16 GB de VRAM: Q2_K_MIXED (13,68 GB de tronco) con streaming de la PLE desde RAM/SSD hace viable ejecutar el modelo en GPUs de gama media, asumiendo el deterioro de calidad de 2 bits (+4,24% de perplejidad).
-- Aceleracion de generacion con MTP: los sidecars MTP opcionales (de Q4_K a BF16) permiten activar decodificacion especulativa mezclando precisiones con `-md`, con un ahorro de 1,27 a 3,76 GB de VRAM cuando se desactivan.
-- Integracion en frontends basados en llama.cpp: al usar formatos GGUF estandar, el modelo se puede servir desde herramientas compatibles con llama.cpp para prototipado rapido y pruebas de calidad frente a BF16.
-- Evaluacion de cuantizaciones en produccion: los datos de KLD y perplejidad publicados permiten elegir el esquema segun el presupuesto de VRAM con una metrica objetiva de deriva respecto a BF16.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1M tokens) gracias a su ventana nativa, manteniendo el historial completo del cliente sin truncar.
+- Analisis de documentos extensos con imagenes: al combinar vision y contexto de 1M tokens, permite procesar informes, facturas o articulos cientificos con figuras y tablas en una sola pasada.
+- Asistente de codigo en local: la variante `Q4_K_S` (~19,3 GiB de tronco) cabe en GPUs de 24 GB, permitiendo autocompletado y revision de codigo en estaciones de trabajo sin depender de la nube.
+- Despliegue en portatiles o equipos de 16 GB: `Q2_K_MIXED` (~12,7 GiB de tronco) permite ejecutar el modelo en GPUs consumer de 16 GB con perdida de calidad controlada (+4,24% ΔPPL frente a BF16).
+- Prototipado de agentes con decodificacion especulativa: el sidecar MTP opcional acelera la generacion cuando hay VRAM libre, y puede combinarse con cualquier cuantizacion del tronco mediante `-md`.
+- Investigacion en cuantizacion: el repositorio incluye 11 esquemas con metricas de KLD y acuerdo Top-1 frente a BF16, util como referencia para estudiar el impacto de la cuantizacion en modelos MoE multimodales.
+- Servicio de inferencia con `llama.cpp` o frontends compatibles: los GGUF estandar permiten integrarse en servidores locales con streaming de la tabla PLE desde disco.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos con `llama-perplexity --kl-divergence` sobre wikitext-2 test (580 chunks, n_ctx=512) frente a la referencia BF16 (tronco + PLE), PPL = 7,5103.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card proporciona metricas de fidelidad de cuantizacion frente al tronco BF16 + PLE:
 
-| Esquema | Tronco (GB) | Shard PLE | Total (GB) | BPW total | PPL | ΔPPL % | Mean KLD | KLD q99 | Top-1 agree % |
-|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 (ref) | 70,61 | BF16 (40,96 GB) | 111,57 | 16,00 | 7,5103 | 0,00% | 0,000000 | 0,000000 | 100,00% |
-| Q2_K_MIXED | 13,68 | IQ4_NL (11,52 GB) | 25,20 | 3,63 | 7,8284 | +4,24% | 0,275042 | 3,0945 | 80,35% |
-| Q3_K_M | 17,53 | IQ4_NL (11,52 GB) | 29,05 | 4,19 | 7,6760 | +2,21% | 0,174731 | 1,8926 | 83,74% |
-| Q4_K_M | 21,92 | IQ4_NL (11,52 GB) | 33,45 | 4,82 | 7,5488 | +0,51% | 0,074092 | 0,8295 | 89,15% |
-| Q6_K | 29,30 | Q8_0 (21,76 GB) | 51,06 | 7,36 | 7,5021 | -0,11% | 0,027122 | 0,2915 | 93,24% |
-
-No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) para el modelo base ni para estas cuantizaciones.
+| Cuantizacion | Tamano tronco | ΔPPL | Mean KLD | Acuerdo Top-1 |
+|---|---:|---:|---:|---:|
+| Q8_0 | 37,66 GB | -0,48% | 0,0226 | 94,04% |
+| Q6_K | 29,30 GB | -0,11% | 0,0271 | 93,24% |
+| Q5_K_S / Q5_K_M | 24,79-25,50 GB | -0,04% a -0,11% | 0,0439-0,0448 | 91,53% |
+| Q4_K_S | 20,71 GB | +0,07% | 0,0730 | no disponible |
+| Q3_K_S | 16,02 GB | +2,31% | 0,1676 | no disponible |
+| Q2_K_MIXED | 13,68 GB | +4,24% | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada (tronco + cache KV; la PLE se transmite desde RAM/SSD con `--lazy-mode auto`):
-  - 16 GB de GPU: Q2_K_MIXED (tronco de 13,68 GB), requiere 16-32 GB de RAM o SSD.
-  - 20-24 GB de GPU: Q3_K_M (17,53 GB), deja margen para contexto largo y MTP-Q8_0.
-  - 24 GB de GPU: Q4_K_M (21,92 GB), esquema por defecto, recomendado con 32 GB de RAM.
-  - 32 GB o mas de GPU, o 64 GB de memoria unificada: Q6_K (29,30 GB) con PLE en Q8_0.
-- GPU recomendadas: RTX 4090 o similar de 24 GB para Q4_K_M; GPUs de 16 GB para Q2_K_MIXED; A100/H100 o sistemas con memoria unificada de 64 GB o mas para Q6_K con todos los sidecars residentes.
-- Cabe en GPU de consumo: si, en tarjetas de 16 y 24 GB con los esquemas correspondientes.
-- Opciones de despliegue: llama.cpp y frontends basados en llama.cpp (se requiere una build actualizada para `qwen4exp`). Otros motores (vLLM, TGI, Ollama) no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles. El ahorro de VRAM al desactivar MTP es de 1,27 a 3,76 GB.
+- VRAM estimada (solo tronco, segun la model card): ~12,0 GiB para `Q2_K_S`, ~12,7 GiB para `Q2_K_MIXED`, ~14,9 GiB para `Q3_K_S`, ~19,3 GiB para `Q4_K_S`, ~23,1 GiB para `Q5_K_S`, ~27,3 GiB para `Q6_K` y ~35,1 GiB para `Q8_0`.
+- La tabla PLE (~20B) se carga de forma perezosa desde RAM/SSD con `--lazy-mode auto`, por lo que no consume VRAM de forma fija.
+- GPUs recomendadas por la model card: 16 GB para `Q2_K_MIXED`; 20-24 GB para `Q3_K_S`; 24 GB para `Q4_K_S`/`Q4_K_M`; 32 GB para `Q5_K_S`/`Q5_K_M`/`Q6_K`; 48 GB o mas (o 64 GB de memoria unificada) para `Q8_0`.
+- Cabe en GPU consumer: si, en tarjetas de 16 GB (`Q2_K_MIXED`), 20-24 GB (`Q3_K_S`, `Q4_K_S`) y 32 GB (`Q5_K_S`).
+- Opciones de despliegue: `llama.cpp` (y frontends basados en el, con soporte para `qwen4exp`), con sidecars `MTP/` opcionales y `mmproj` para vision.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El ahorro de VRAM al desactivar MTP es de 1,27-3,76 GB segun la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria.
+No disponible: la informacion proporcionada no incluye datos de modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Los esquemas de baja precision pierden calidad de forma medible: Q2_K_MIXED presenta +4,24% de perplejidad y un Top-1 agree del 80,35% frente a BF16; Q3_K_M, +2,21% y 83,74%.
-- El rendimiento depende de que el frontend de llama.cpp soporte `qwen4exp`; builds antiguas pueden no cargar el modelo correctamente.
-- La PLE se transmite desde RAM o SSD: si el almacenamiento es lento, el throughput se puede ver degradado.
-- Solo se han publicado 4 de los 11 esquemas anunciados; los usuarios que necesiten Q5 o Q8 tendran que esperar a la Wave 2.
-- Los idiomas soportados no se especifican, por lo que no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones especificas de sesgo en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- La cabeza MTP y los proyectores mmproj son sidecars opcionales; si se omiten, se pierde la decodificacion especulativa o la capacidad de vision respectivamente.
+- La cuantizacion `Q2_K_S` presenta perdida de calidad notable; la propia model card recomienda `Q2_K_MIXED` cuando la VRAM lo permite.
+- Las cuantizaciones de 2 y 3 bits (`Q2_K_MIXED`, `Q3_K_S`) implican degradacion medible (+2,31% a +4,24% ΔPPL frente a BF16) que puede afectar tareas sensibles.
+- El modelo base puede alucinar; no se proporcionan datos de mitigaciones especificas en la informacion disponible.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue sin consultar la model card del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base Qwen/Qwen4-35B-A3B.
+- Requiere builds recientes de `llama.cpp` con soporte para `qwen4exp`; frontends antiguos pueden no cargar correctamente los shards PLE.
+- Es necesario descargar ambos shards (`00001-of-00002` y `00002-of-00002`) en la misma carpeta; la ausencia del segundo impide la carga.
+- El contexto de 1M tokens no implica que quepa en VRAM en GPUs pequeñas: requiere headroom adicional para la cache KV.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sphaela/Qwen4-35B-A3B-AutoRound-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Intel AutoRound (GitHub): https://github.com/intel/auto-round
-- Revision de pesos MTP referenciada: Qwen/Qwen4-35B-A3B@c93e56b887
+- Repositorio Intel AutoRound: https://github.com/intel/auto-round

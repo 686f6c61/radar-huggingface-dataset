@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Multimodal Yield Estimation es un modelo de regresión tabular desarrollado por ICICLE-AI (Intelligent Cyberinfrastructure with Computational Learning in the Environment, instituto financiado por la NSF) que estima el rendimiento de parcelas de maíz en bushels por acre a partir de dos fuentes de datos: captions semanales en texto que describen condiciones meteorológicas, químicas y topográficas de la parcela, e imágenes RGB de dron (UAS) de la misma parcela. El modelo combina embeddings de texto de Qwen3-Embedding-0.6B (1024 dimensiones) con embeddings de imagen de DINOv3 ViT-B/16 (768 dimensiones) y produce una predicción escalar de rendimiento.
+Multimodal Yield Estimation es un modelo de regresión multimodal desarrollado por ICICLE-AI (instituto NSF de la Universidad Estatal de Ohio) que estima el rendimiento de maíz a nivel de parcela en bushels por acre (bu/acre) combinando dos modalidades: captiones semanales de texto con variables agronómicas y meteorológicas, e imágenes RGB de dron (UAS) de la parcela. El modelo se construye sobre dos backbones preentrenados: Qwen3-Embedding-0.6B para el texto (embeddings de 1024 dimensiones proyectados a 512) y DINOv3 ViT-B/16 para las imágenes (embeddings de 768 dimensiones).
 
-La relevancia del modelo reside en su capacidad de generar estimaciones en cualquier punto de la temporada de cultivo, desde la semana 1 hasta la semana 22 tras la siembra, lo que permite monitorización temprana y toma de decisiones agronómicas antes de la cosecha. Se entrenó y evaluó con cortes temporales en las semanas 4, 8, 12, 16, 20 y 22, lo que facilita evaluar el compromiso entre precocidad de la predicción y precisión.
+La relevancia del modelo radica en su capacidad de predicción multi-temporal: puede estimar el rendimiento en cualquier semana entre la 1 y la 22 tras la siembra, lo que permite hacer seguimiento del cultivo durante toda la campaña y no solo al final. Está entrenado y evaluado en las semanas 4, 8, 12, 16, 20 y 22, con una temporada de 22 semanas (150 días). El checkpoint publicado tiene 1.961.873 parámetros de pesos y se distribuye con licencia MIT.
 
-El checkpoint publicado es ligero (198.161 parámetros en los pesos safetensors del cabezal de regresión), ya que la mayor parte de la capacidad reside en los modelos base congelados de Qwen3 y DINOv3 que se ejecutan en tiempo de inferencia. La licencia es MIT y el modelo se distribuye con código de inferencia y entrenamiento en el repositorio de Hugging Face.
+Se trata de un modelo de nicho orientado a agricultura digital, no un modelo de propósito general: su pipeline es `tabular-regression` y requiere código personalizado (`trust_remote_code=True`) para cargarse con transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal de regresión sobre embeddings multimodales congelados (Qwen3-Embedding-0.6B para texto, DINOv3 ViT-B/16 para imagen) |
-| Parametros totales | 198.161 (pesos safetensors del checkpoint; los modelos base se cargan aparte) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa hasta 22 captions semanales y un número variable de imágenes) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (fusion de embeddings de texto Qwen3-Embedding-0.6B y vision DINOv3 ViT-B/16) con cabeza de regresion |
+| Parametros totales | 1.961.873 (pesos del checkpoint; los backbones se cargan por separado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa hasta 22 captiones semanales y un numero variable de imagenes) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (los captiones de ejemplo estan en ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, con custom_code (requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer generativo, sino un regresor multimodal que combina representaciones densas de dos backbones congelados. Cada caption semanal se procesa con Qwen3-Embedding-0.6B para obtener un vector de 1024 dimensiones, y cada tile RGB de dron se procesa con DINOv3 ViT-B/16 (pretrain lvd1689m) para obtener un vector de 768 dimensiones. El checkpoint publicado contiene únicamente el cabezal de regresión (198.161 parámetros) que fusiona estas representaciones y predice el rendimiento en bu/acre. La inferencia requiere ejecutar ambos backbones, por lo que el coste computacional real es el de Qwen3-0.6B más DINOv3 ViT-B/16.
+El modelo es un transformer multimodal que procesa dos flujos de entrada. Por el lado del texto, cada captión semanal contiene 38 frases de características (11 variables meteorológicas de Daymet, 23 variables de química del suelo, topografía y tratamiento) que se embeben con Qwen3-Embedding-0.6B en vectores de 1024 dimensiones y se proyectan a 512 dimensiones mediante una capa compartida. Por el lado de la imagen, los tiles RGB de la parcela capturados con UAS (formato `.tif` con fecha de captura) se embeben con DINOv3 ViT-B/16 en vectores de 768 dimensiones. Ambas representaciones se fusionan y alimentan una cabeza de regresión que predice el rendimiento en bu/acre.
 
-El entrenamiento se realizó sobre datos de parcelas de maíz con captions semanales que resumen 11 variables meteorológicas de Daymet (longitud del día, precipitación, radiación solar, temperaturas máxima, mínima y media, presión de vapor, acumulación de GDD y medias de precipitación a 3, 7 y 14 días), 23 variables de suelo (pH, materia orgánica, CEC, nutrientes, textura, densidad aparente, capacidad de agua disponible, entre otras), topografía (elevación y pendiente) y un proxy de humedad del suelo pre-siembra. El modelo se evalúa con cortes temporales en las semanas 4, 8, 12, 16, 20 y 22, lo que permite cuantificar la mejora de la predicción a medida que avanza la temporada. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El entrenamiento es multi-temporal: el modelo se entrena y evalúa con cortes (cutoffs) en las semanas 4, 8, 12, 16, 20 y 22 tras la siembra, de modo que en cada corte solo ve las captiones e imágenes de las primeras N semanas. La temporada completa abarca 22 semanas (150 días). No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo base de texto es Qwen3-Embedding-0.6B y el de imagen es facebook/dinov3-vitb16-pretrain-lvd1689m.
 
 ## Capacidades
 
-- Regresión de rendimiento de maíz a nivel de parcela en bushels por acre.
-- Predicción en cualquier semana entre la 1 y la 22 tras la siembra, con cortes evaluados en las semanas 4, 8, 12, 16, 20 y 22.
-- Fusión multimodal de texto (captions semanales) e imagen (tiles RGB de dron en formato `.tif`).
-- Inferencia solo con texto si no se dispone de imágenes (lista `images` vacía o ausente).
-- Procesamiento de series temporales multi-semanales con hasta 22 captions por parcela.
-- Inferencia por lotes mediante archivos JSONL.
-- Integración con el ecosistema Transformers mediante `trust_remote_code=True`.
-- No soporta tool calling, function calling, agentes, visión general, audio ni modos de razonamiento explícito.
+- Regresión de rendimiento de maíz a nivel de parcela en bu/acre.
+- Predicción multi-temporal: estimación en cualquier semana entre la 1 y la 22 tras la siembra.
+- Fusión multimodal de texto (captiones semanales con variables meteorológicas, edáficas y topográficas) e imagen (tiles RGB de dron).
+- Manejo de series temporales semanales de captiones (hasta 22 captiones por parcela).
+- Manejo de múltiples imágenes por parcela con fechas de captura; el orden no importa.
+- Inferencia individual (JSON) y por lotes (JSONL).
+- No dispone de generación de texto, tool calling, capacidades de agente ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Monitorización temprana de rendimiento en campaña: con un corte en la semana 8 o 12, el modelo permite estimar el rendimiento potencial antes de la cosecha y ajustar decisiones de fertilización o riego con antelación.
-- Agricultura de precisión a nivel de parcela: integrado en plataformas de gestión agronómica, permite generar mapas de rendimiento estimado por parcela combinando captions meteorológicas y tiles de dron.
-- Validación de experimentos agronómicos: en ensayos con múltiples tratamientos, el modelo puede predecir el rendimiento de cada parcela a partir de sus captions semanales y su imagen UAS, reduciendo la necesidad de cosecha manual.
-- Seguros agrarios y evaluación de riesgos: estimaciones tempranas de rendimiento para calibrar primas o detectar parcelas con desviaciones significativas respecto a lo esperado.
-- Investigación en agricultura digital: el repositorio incluye código de entrenamiento e inferencia, lo que facilita reentrenar o adaptar el cabezal a otros cultivos o regiones con datos propios.
-- Predicción solo con texto: en escenarios sin cobertura de dron, el modelo puede ejecutarse únicamente con captions semanales, lo que simplifica el despliegue en explotaciones sin acceso a imágenes UAS.
-- Análisis retrospectivo de campañas: procesando datos históricos de captions e imágenes, el modelo permite reconstruir estimaciones de rendimiento en semanas intermedias para estudios comparativos entre años.
+- Seguimiento del cultivo en campaña: estimar el rendimiento potencial de cada parcela en las semanas 4, 8, 12, 16, 20 y 22 permite detectar parcelas con rendimiento esperado bajo y actuar con tratamiento o riego antes de la cosecha.
+- Planificación de cosecha y logística: con predicciones a semana 12 o 16, los agricultores pueden dimensionar maquinaria, silos y transporte con antelación, usando la ventana multi-temporal del modelo.
+- Agricultura de precisión por parcela: al combinar variables de suelo (pH, materia orgánica, CEC, P, K) y topografía (elevación, pendiente) con imágenes RGB, el modelo permite priorizar intervenciones en las parcelas con peor pronóstico.
+- Investigación agronómica: el modelo sirve como línea base reproducible para estudios de rendimiento con datos de Daymet y vuelos UAS, dado que el repositorio incluye el código de entrenamiento y las versiones exactas de dependencias.
+- Integración en plataformas de teledetección: el pipeline de inferencia por lotes (JSONL) permite procesar cientos de parcelas de una campaña en un solo paso, alimentando dashboards de rendimiento.
+- Evaluación de tratamientos: al incluir la variable de tratamiento en los captiones, el modelo puede comparar el rendimiento esperado entre parcelas con distintos tratamientos bajo condiciones meteorológicas y edáficas similares.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al ejecutar Qwen3-Embedding-0.6B y DINOv3 ViT-B/16, se estima un consumo moderado, aunque el autor no publica cifras.
-- GPU recomendadas: el autor recomienda una GPU; en CPU la inferencia tarda varios minutos por muestra.
-- Cabe en GPU de consumo: no se especifica, pero por el tamaño de los backbones (0.6B y ViT-B/16) es probable que quepa en GPUs de consumo con suficiente VRAM; no confirmado por el autor.
-- Opciones de despliegue: scripts de inferencia incluidos en el repositorio (`scripts/inference_single_hf.py`), con dependencias torch 2.12.1, transformers 5.13.0, sentence-transformers 5.7.0 y safetensors 0.8.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que en CPU la inferencia tarda varios minutos por muestra.
+- VRAM estimada para inferencia: no disponible de forma explícita. El checkpoint es pequeño (1,96 M de parámetros), pero la inferencia ejecuta Qwen3-Embedding-0.6B y DINOv3 ViT-B/16, que dominan el consumo de memoria.
+- GPU recomendadas: no disponible. El autor recomienda GPU; en CPU la inferencia tarda varios minutos porque ejecuta ambos backbones.
+- Cabe en GPU de consumo: no disponible de forma explícita, pero al ejecutar un modelo de embeddings de 0,6 B y un ViT-B, es plausible en GPUs de consumo con suficiente VRAM; el autor no lo confirma.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (scripts `scripts/inference_single_hf.py` y el equivalente por lotes), Python 3.11 o superior.
+- Latencia y throughput estimados: no disponible; solo se indica que en CPU tarda varios minutos por muestra.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. Se trata de un modelo especializado en regresión de rendimiento agrícola multimodal, una categoría con pocos modelos públicos comparables directamente.
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ICICLE-AI/multimodal-yield-estimation | 198.161 (cabezal) | no disponible | Regresión de rendimiento de maíz multimodal | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un modelo de nicho (regresión de rendimiento de maíz multimodal) sin alternativas identificadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado específicamente para maíz y para el formato de captions semanales descrito; su uso con otros cultivos o con captions generados de forma distinta puede degradar la precisión.
-- Requiere ejecutar Qwen3-Embedding-0.6B y DINOv3 ViT-B/16 en tiempo de inferencia, lo que incrementa el coste computacional y la latencia frente a un modelo puramente tabular.
-- La inferencia en CPU tarda varios minutos por muestra, lo que limita su uso en producción sin GPU.
-- El checkpoint publicado contiene solo 198.161 parámetros; la mayor parte de la capacidad reside en los backbones congelados, por lo que el modelo no es autónomo sin acceso a Qwen3 y DINOv3.
-- No se han publicado resultados de benchmarks en la información disponible, por lo que no es posible comparar su precisión con alternativas de forma objetiva.
-- No se especifican los idiomas soportados para los captions; el formato de entrada está en inglés según los ejemplos del repositorio.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de predicciones sesgadas si los datos de entrenamiento no cubren las condiciones de la parcela objetivo.
-- La licencia MIT permite uso comercial, pero el modelo base Qwen3-Embedding-0.6B y DINOv3 tienen sus propias licencias que deben verificarse por separado.
-- El repositorio no incluye las imágenes UAS de ejemplo, solo captions reales y rutas de marcador de posición, lo que puede dificultar la reproducción exacta de los resultados.
-- El contacto para soporte es Sarikaa Sridhar (sridhar.86@osu.edu); no se indica un proceso formal de reporte de issues más allá de ese contacto.
+- Modelo de nicho: solo predice rendimiento de maíz a nivel de parcela; no es un modelo de propósito general.
+- Requiere código personalizado (`trust_remote_code=True`) para cargarse con transformers, lo que implica revisar el código antes de ejecutarlo en producción.
+- Dependencia de dos backbones externos (Qwen3-Embedding-0.6B y DINOv3 ViT-B/16) que deben descargarse y ejecutarse, con el coste computacional asociado.
+- Los captiones de texto deben seguir un formato muy específico (38 frases de características con 11 variables meteorológicas, 23 de suelo, topografía y tratamiento); desviarse del formato puede degradar la predicción.
+- Requiere al menos una imagen UAS por muestra; el ejemplo incluido no trae los tiles `.tif`, solo rutas de marcador.
+- Las semanas se cuentan desde `planting_date`; errores en esa fecha desplazan todas las ventanas temporales.
+- No se dispone de información sobre sesgos, riesgo de alucinación (es un modelo de regresión, no generativo), cobertura geográfica del entrenamiento ni rendimiento fuera de las condiciones de los datos de entrenamiento.
+- Licencia MIT: permite uso comercial, pero conviene verificar las licencias de los backbones (Qwen3-Embedding-0.6B y DINOv3) antes de desplegar en producción.
+- El modelo se entrenó y evaluó en las semanas 4, 8, 12, 16, 20 y 22; las predicciones en otras semanas son posibles pero no están evaluadas explícitamente.
 
 ## Enlaces
 
-- [Hugging Face: ICICLE-AI/multimodal-yield-estimation](https://huggingface.co/ICICLE-AI/multimodal-yield-estimation)
-- [Qwen/Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)
-- [facebook/dinov3-vitb16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m)
-- [Daymet](https://daymet.ornl.gov/)
-- [Hugging Face custom models](https://huggingface.co/docs/transformers/custom_models)
-- [Licencia MIT del repositorio](https://huggingface.co/ICICLE-AI/multimodal-yield-estimation/blob/main/LICENSE)
+- Hugging Face: https://huggingface.co/ICICLE-AI/multimodal-yield-estimation
+- Modelo base de texto: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Modelo base de imagen: https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m
+- Daymet (fuente de variables meteorológicas): https://daymet.ornl.gov/
+- Documentación de modelos personalizados en transformers: https://huggingface.co/docs/transformers/custom_models
+- Contacto: Sarikaa Sridhar, sridhar.86@osu.edu

@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "shareit/qwen3.5-0.8B-Super",
+  "slug": "shareit-qwen3-5-0-8b-super",
+  "author": "shareit",
+  "url": "https://huggingface.co/shareit/qwen3.5-0.8B-Super",
+  "created_at": "2026-12-15T04:07:23.000Z",
+  "updated_at": "2026-12-15T04:09:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "continual-learning",
+    "reverse-midtraining",
+    "epistemic-book-triage",
+    "active-ignorance",
+    "coding",
+    "multimodal",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:finetune:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726019867,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "SHAREit - Download",
+      "url": "https://shareit.en.softonic.com/",
+      "snippet": "Dec 3, 2026 · SHAREit prioritizes security, implementing modern encryption methods to protect shared information. By linking …"
+    },
+    {
+      "title": "SHAREit Web (WebShare) – Official Phone to PC File Transfer",
+      "url": "https://web.ushareit.com/",
+      "snippet": "Use official SHAREit WebShare in your browser to send photos, videos & files between phone and PC via QR code—or download …"
+    },
+    {
+      "title": "SHAREit - Télécharger",
+      "url": "https://shareit.fr.softonic.com/",
+      "snippet": "Dec 3, 2026 · SHAREit a été minutieusement analysé par nos systèmes de sécurité avancés et vérifié par des partenaires leaders …"
+    },
+    {
+      "title": "Télécharger SHAREit pour Windows, Mac, Web, iOS, Android - 01net",
+      "url": "https://www.01net.com/telecharger/utilitaire/gestion_de_fichier/shareit.html",
+      "snippet": "Avec SHAREit, partagez vos fichiers rapidement entre vos périphériques. Cet outil est un utilitaire de partage et de synchronisation …"
+    },
+    {
+      "title": "SHAREit-WebShare",
+      "url": "https://pc.ushareit.com/",
+      "snippet": "Supports Torrent Download to explore rich contents! Share PC network with a phone. All types of files, no network required! Use …"
+    }
+  ]
+}

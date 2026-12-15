@@ -39,5 +39,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "France 24 - International breaking news, top stories and headlines",
+      "url": "https://www.france24.com/",
+      "snippet": "Breaking news and world news from France 24 on Business, Sports, Culture. Video news."
+    }
+  ]
 }

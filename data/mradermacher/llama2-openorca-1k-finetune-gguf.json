@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama2-openorca-1k-finetune-GGUF",
+  "slug": "mradermacher-llama2-openorca-1k-finetune-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama2-openorca-1k-finetune-GGUF",
+  "created_at": "2024-12-21T08:20:56.000Z",
+  "updated_at": "2026-12-15T01:01:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:mainakhf/llama2-openorca-1k-finetune",
+    "base_model:quantized:mainakhf/llama2-openorca-1k-finetune",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 124,
+  "trending_score": 0,
+  "parameters": 6738415616,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59564791424,
+  "storage_human": "59.6 GB",
+  "context_length": 4096,
+  "base_model": "mainakhf/llama2-openorca-1k-finetune",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

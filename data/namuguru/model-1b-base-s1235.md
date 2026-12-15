@@ -2,82 +2,86 @@
 
 ## Resumen
 
-`namuguru/model-1b-base-s1235` es un checkpoint de modelo de lenguaje de aproximadamente 1.000 millones de parametros, publicado por el usuario namuguru en Hugging Face. Por los tags de la model card (`pretraining`, `training-dynamics`, `checkpoints`) y la nomenclatura del identificador (`base`, `s1235`), se trata de un modelo base orientado al estudio de la dinamica de entrenamiento, presumiblemente uno de una serie de checkpoints intermedios de un mismo run de preentrenamiento. No es un modelo afinado para instrucciones ni para chat.
+`namuguru/model-1b-base-s1235` es un checkpoint de un modelo de lenguaje de tipo Llama, con aproximadamente 1.009 millones de parámetros (1,01 B), publicado por el usuario namuguru en Hugging Face. Se trata de un modelo base de preentrenamiento (no ajustado para instrucciones ni para chat), orientado a experimentos de dinámica de entrenamiento: los tags incluyen `pretraining`, `training-dynamics` y `checkpoints`, lo que sugiere que forma parte de una serie de checkpoints intermedios de un mismo entrenamiento.
 
-El modelo esta entrenado sobre el dataset `namuguru/canopy` y declara unicamente el idioma ingles. La informacion publica disponible es muy limitada: no se especifican arquitectura, numero exacto de parametros, longitud de contexto ni detalles del corpus de entrenamiento, por lo que esta ficha se limita a lo verificable y marca explicitamente como "no disponible" todo aquello que no figura en la informacion proporcionada.
+El modelo está etiquetado únicamente en inglés y se distribuye con licencia `other` y acceso restringido (gated), lo que obliga a aceptar condiciones en el Hub antes de descargarlo. El tamaño del repositorio, 4049,8 GB, indica que contiene múltiples checkpoints o artefactos de entrenamiento además de los pesos finales, algo coherente con un repositorio de seguimiento de dinámica de entrenamiento.
 
-Su relevancia es acotada: resulta de interes para investigadores que analicen curvas de aprendizaje, estabilidad de entrenamiento o comportamiento de checkpoints intermedios, mas que para aplicaciones de produccion. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face; la licencia figura como `other`, sin que se detallen sus terminos.
+Su relevancia es limitada fuera de contextos de investigación: no hay pipeline declarado, no hay model card pública con detalles de entrenamiento y el número de descargas es muy bajo (21). Resulta útil como objeto de estudio de la evolución de un entrenamiento a escala de 1 B de parámetros, pero no como modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, no confirmado) |
-| Parametros totales | aproximadamente 1.000 millones (inferido del identificador `1b`) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Llama (transformer decoder-only, según tag `llama`) |
+| Parámetros totales | 1.009.659.904 (≈1,01 B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni cuantizaciones) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | other (terminos no detallados) |
-| Formato de pesos | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | other |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura concreta del modelo: no se confirma si es un transformer decoder-only clasico, si emplea atencion lineal, mezcla de expertos u otra variante. El identificador `model-1b-base-s1235` y los tags `pretraining`, `training-dynamics` y `checkpoints` sugieren que se trata de un checkpoint intermedio de un run de preentrenamiento, probablemente el correspondiente al paso o semilla 1235, dentro de una serie de experimentos sobre dinamica de entrenamiento.
+La información disponible indica que el modelo sigue la arquitectura Llama, es decir, un transformer decoder-only con normalización RMSNorm, activaciones SwiGLU y atención multi-cabeza con RoPE, aunque no se detallan las dimensiones concretas (capas, cabezas, dimensión de embedding) ni el vocabulario. El identificador `s1235` sugiere un paso o checkpoint número 1235 dentro de una ejecución de entrenamiento, y los tags `pretraining` y `training-dynamics` apuntan a que el objetivo del repositorio es documentar la evolución del entrenamiento más que ofrecer un modelo final pulido.
 
-El unico dato verificable sobre los datos es el dataset declarado, `namuguru/canopy`, del que no se publican en la informacion disponible ni el numero de tokens, ni la composicion, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Al tratarse de un modelo `base`, es esperable que no haya pasado por alineamiento, pero esto no se confirma en la model card.
+No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset (más allá de la referencia al dataset `namuguru/canopy`), ni sobre si hubo fases de ajuste como SFT, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas. El tamaño del repositorio (más de 4 TB) es consistente con el almacenamiento de muchos checkpoints intermedios del mismo entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, en modo continuacion de prompt (modelo base, sin ajuste por instrucciones).
-- Modelado de lenguaje y calculo de perplejidad sobre texto en ingles, util para evaluacion de dinamica de entrenamiento.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; solo se declara ingles.
-- No se documentan modos especiales (thinking, vision, audio) ni capacidades multimodales.
+- Generación de texto autoregresiva en inglés, en modo base (continuación de texto, no instrucciones).
+- Razonamiento y conocimiento general limitados por el tamaño (1 B de parámetros) y por tratarse de un checkpoint de preentrenamiento.
+- Generación de código y matemáticas: capacidad no documentada; previsiblemente básica en un modelo base de 1 B.
+- Soporte de tool calling / function calling: no disponible; no se ha realizado ajuste para ello.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre dinamica de entrenamiento: el checkpoint permite comparar la evolucion de la perdida y de las representaciones internas frente a otros checkpoints de la misma serie, que es precisamente el proposito que sugieren los tags de la model card.
-- Analisis de curvas de aprendizaje: al ser un modelo base de aproximadamente 1.000 millones de parametros, se puede evaluar en tareas de lenguaje controladas para trazar como emergen capacidades a lo largo del preentrenamiento.
-- Experimentos de interpretabilidad: un modelo de este tamano es manejable en una sola GPU para estudios de activaciones, atencion y representaciones latentes sin necesidad de infraestructura distribuida.
-- Generacion de texto de continuacion en ingles para prototipos internos de investigacion, asumiendo la ausencia de alineamiento y la necesidad de filtrado posterior.
-- Base para ajuste fino supervisado: al ser un modelo base, puede servir como punto de partida para experimentos de fine-tuning en dominios concretos en ingles, siempre que la licencia `other` lo permita.
-- Reproducibilidad de experimentos: util para replicar resultados de estudios sobre preentrenamiento a escala de 1B, comparando el checkpoint `s1235` con otros de la misma familia.
+- Investigación sobre dinámica de entrenamiento: el repositorio permite analizar cómo evolucionan las métricas y los pesos a lo largo de los pasos de entrenamiento (checkpoint `s1235`), comparando curvas de pérdida y comportamiento entre checkpoints.
+- Estudio de escalado a 1 B de parámetros: útil como punto de referencia para reproducir o comparar recetas de preentrenamiento de modelos pequeños con arquitectura Llama.
+- Experimentos de continuación de texto en inglés: al ser un modelo base, puede emplearse para medir perplejidad y calidad de continuación sobre corpus de dominio específico.
+- Base para ajuste fino posterior (SFT/DPO): un checkpoint de 1 B es manejable en una sola GPU consumer y puede servir como punto de partida para experimentos de instrucción.
+- Evaluación de técnicas de cuantización: su tamaño permite probar cuantizaciones a 8, 4 o menos bits y medir el impacto en perplejidad sin grandes recursos.
+- Docencia y formación: ejemplo práctico de un repositorio de seguimiento de entrenamiento con checkpoints intermedios y registro en TensorBoard.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): en torno a 4 GB para los pesos de un modelo de 1B, mas memoria para activaciones y cache KV.
-- VRAM estimada en fp16/bf16: aproximadamente 2 GB para los pesos, con overhead adicional segun la longitud de contexto, que no se conoce.
-- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) deberia poder cargar el modelo en fp16; para fp32 se recomienda 12 GB o mas.
-- Cabe en GPU consumer: si, presumiblemente en la mayoria de tarjetas con 8 GB o mas, aunque no se confirma al no conocerse la arquitectura exacta.
-- Opciones de despliegue: al no publicarse pesos en formato GGUF ni cuantizaciones, las opciones habituales como llama.cpp u Ollama no estan garantizadas; vLLM o TGI requeririan pesos en safetensors, cuyo formato no se especifica.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2 GB solo para pesos (1,01 B × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 3 y 4 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1 GB de pesos; en 4 bits, unos 0,6 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) es suficiente; también cabe en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más de VRAM.
+- Opciones de despliegue: al ser pesos safetensors con arquitectura Llama, es compatible con vLLM, llama.cpp (previa conversión a GGUF), Ollama (previa conversión), TGI y transformers.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| namuguru/model-1b-base-s1235 | aprox. 1B | no disponible | other | gated en Hugging Face |
-| Alternativas de 1B comparables | no disponible | no disponible | no disponible | no disponible |
+| namuguru/model-1b-base-s1235 | ≈1,01 B | no disponible | other (gated) | Hugging Face, acceso restringido |
+| Llama 3.2 1B | 1,24 B | 128 K | Llama 3.2 Community License | Hugging Face, acceso con aceptación de licencia |
+| Qwen2.5 1.5B | 1,54 B | 32 K | Apache 2.0 (mayoría de variantes) | Hugging Face, abierto |
+| TinyLlama 1.1B | 1,1 B | 2 K | Apache 2.0 | Hugging Face, abierto |
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con modelos de la misma categoria, ya que no se conocen arquitectura, contexto ni resultados de evaluacion del modelo descrito.
+La comparativa se basa en el tamaño y la arquitectura, no en rendimiento medido, ya que no hay benchmarks publicados para este checkpoint. Frente a alternativas como Llama 3.2 1B o Qwen2.5 1.5B, este modelo carece de documentación de entrenamiento, de contexto declarado y de ajuste para instrucciones, por lo que no es directamente comparable en calidad de uso final.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineamiento: no esta ajustado para seguir instrucciones ni para conversacion, por lo que su salida puede ser incoherente o inapropiada en contextos de chat.
-- Riesgo de alucinacion: al ser un modelo de lenguaje de ~1B sin ajuste, la generacion puede contener afirmaciones factualmente incorrectas.
-- Sesgos conocidos: no documentados, pero al entrenarse sobre un corpus no especificado (`namuguru/canopy`) es probable que herede sesgos presentes en esos datos.
-- Limitacion idiomatica: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Licencia `other`: los terminos no se detallan en la informacion disponible, por lo que el uso comercial requiere revisar las condiciones exactas en Hugging Face antes de cualquier despliegue.
-- Acceso restringido (gated): es necesario aceptar condiciones en la plataforma para descargar los pesos, lo que anade friccion a la reproducibilidad.
-- Ausencia de datos tecnicos: sin arquitectura, contexto ni formato de pesos confirmados, no es posible garantizar su integracion en pipelines de produccion.
+- Es un modelo base de preentrenamiento: no está ajustado para seguir instrucciones ni para conversación, por lo que su salida puede ser incoherente en tareas de pregunta-respuesta.
+- Riesgo elevado de alucinación y de generar texto plausible pero incorrecto, especialmente en un modelo de 1 B de parámetros.
+- Idioma limitado al inglés; no hay evidencia de capacidades en castellano u otros idiomas.
+- Longitud de contexto no documentada; no debe asumirse una ventana amplia.
+- Licencia `other` con acceso restringido (gated): es necesario aceptar condiciones en Hugging Face y revisar los términos antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
+- El repositorio ocupa más de 4 TB, lo que implica un coste de almacenamiento y descarga considerable si se pretende clonar completo.
+- Sin model card detallada: se desconocen datos de entrenamiento, composición del dataset y posibles sesgos heredados del corpus `namuguru/canopy`.
+- No apto para producción sin evaluación previa y sin un ajuste posterior.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/namuguru/model-1b-base-s1235
-- Dataset declarado: https://huggingface.co/datasets/namuguru/canopy
+- Hugging Face: https://huggingface.co/namuguru/model-1b-base-s1235
+- Dataset referenciado: https://huggingface.co/datasets/namuguru/canopy

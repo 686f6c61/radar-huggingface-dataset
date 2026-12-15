@@ -2,97 +2,90 @@
 
 ## Resumen
 
-Luxical-Two Code Language Classifier es un modelo de clasificacion de texto especializado en identificar el lenguaje de programacion de fragmentos de codigo fuente y texto tecnico. Lo desarrolla DatologyAI, empresa centrada en curacion y seleccion de datos para entrenamiento de modelos, y se presenta como un fine-tuning del modelo base DatologyAI/luxical-two con una cabeza MLP de dos capas ReLU (256 -> 384 -> 384 -> 101) para producir 101 clases de salida.
+Luxical-Two Code Language Classifier es un modelo de clasificación de lenguaje de programación desarrollado por DatologyAI, obtenido mediante fine-tuning conjunto del modelo base `DatologyAI/luxical-two` con una cabeza MLP de dos capas ReLU (256 -> 384 -> 384 -> 101). Su tarea es identificar el lenguaje de programación de fragmentos de código fuente y texto técnico, distinguiendo entre 100 lenguajes más una clase catch-all `others`.
 
-El modelo resuelve un problema concreto y recurrente en pipelines de procesamiento de datos a gran escala: dado un fragmento de codigo, determinar a que lenguaje pertenece entre un conjunto de 100 lenguajes mas una clase catch-all `others`. A diferencia de clasificadores basados en heuristicas o expresiones regulares, emplea representaciones aprendidas del modelo base, lo que permite manejar fragmentos cortos, ambiguos o con mezcla de sintaxis.
+El modelo está pensado para ejecutarse en CPU de forma rápida y ligera, lo que lo hace adecuado para pipelines de curación de datos, filtrado de datasets de código y enrutamiento de archivos en herramientas de análisis estático. Con 518 millones de parámetros totales y un repositorio de 2,1 GB en formato safetensors, se distribuye bajo licencia Apache 2.0 y requiere la librería `luxical>=2.0.0` junto con `trust_remote_code=True` para su uso con `transformers`.
 
-Con 518 millones de parametros, licencia Apache 2.0 y un diseno CPU-friendly, esta pensado para integrarse en procesos de filtrado y etiquetado de datasets masivos donde el coste por inferencia y la ausencia de GPU son factores criticos. Su relevancia actual radica en que la curacion de datos de codigo es una etapa clave en la construccion de modelos de generacion de codigo.
+Su relevancia actual radica en que la identificación fiable de lenguajes en corpus masivos de código es un paso previo habitual en la construcción de datasets de entrenamiento para modelos de código, y este clasificador cubre 100 lenguajes con una arquitectura compacta y desplegable en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (modelo base Luxical-Two) con cabeza MLP de 2 capas ReLU (256 -> 384 -> 384 -> 101) |
+| Arquitectura | Transformer (base `DatologyAI/luxical-two`) con cabeza MLP de 2 capas ReLU (256 -> 384 -> 384 -> 101) |
 | Parametros totales | 518.068.762 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (clasifica lenguajes de programacion, no idiomas naturales) |
+| Idiomas soportados | no disponible (el modelo clasifica lenguajes de programación, no idiomas naturales) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Clases de salida | 101 (100 lenguajes de programacion + `others`) |
-| Modelo base | DatologyAI/luxical-two |
-| Tamano del repo | 2.1 GB |
-| Requisito de codigo | `trust_remote_code=True` y `luxical>=2.0.0` |
-| Plataformas soportadas | CPython 3.11-3.13 en macOS y Linux |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DatologyAI/luxical-two, un encoder transformer de aproximadamente 518 millones de parametros, sobre el que se anade una cabeza de clasificacion MLP con dos capas ReLU y una proyeccion final a 101 clases. El proceso es un fine-tuning supervisado para la tarea de identificacion de lenguaje de programacion, no un entrenamiento desde cero.
+El modelo parte del backbone `DatologyAI/luxical-two` y añade una cabeza de clasificación MLP de dos capas ReLU con dimensiones 256 -> 384 -> 384 -> 101, lo que produce 101 clases de salida: 100 lenguajes de programación más la clase `others`. El pipeline declarado es `text-classification` y la tarea específica es identificación de lenguaje de programación en código fuente y texto técnico.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables en principio a una tarea de clasificacion). Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La innovacion principal declarada es el enfoque CPU-friendly, que hace viable el etiquetado de grandes volumenes de codigo sin acelerador hardware. La integracion requiere el paquete `luxical>=2.0.0` y `trust_remote_code=True`, lo que implica la ejecucion de codigo personalizado incluido en el repositorio.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card indica que el fine-tuning se realizó de forma conjunta (jointly fine-tuned) sobre el modelo base, y que el modelo está optimizado para inferencia en CPU. Se requiere la librería `luxical>=2.0.0` y `trust_remote_code=True`, con soporte actual únicamente para CPython 3.11–3.13 en macOS y Linux.
 
 ## Capacidades
 
-- Clasificacion de fragmentos de codigo fuente en 100 lenguajes de programacion mas una clase `others`.
-- Prediccion de etiqueta de alta confianza con probabilidad asociada mediante el metodo `predict`.
-- Prediccion top-k configurable (`top_k`) para obtener las k clases mas probables.
-- Acceso a logits crudos a traves de la interfaz estandar `SequenceClassifierOutput` de transformers.
-- Cobertura de lenguajes que abarca desde lenguajes generales (Python, Rust, Go, Java, C, C++, TypeScript) hasta lenguajes de dominio especifico (Solidity, VHDL, Verilog, GLSL), formatos de configuracion (YAML, TOML, JSON, Dockerfile, Makefile) y lenguajes de plantillas (Handlebars, Twig, Smarty, Pug, EJS).
-- Clasificacion de texto tecnico y documentacion (markdown, asciidoc, restructuredtext, org, tex).
-- Inferencia en CPU, sin necesidad de GPU.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso ni capacidades multimodales; es exclusivamente un clasificador.
+- Clasificación de fragmentos de código fuente en 100 lenguajes de programación más la clase `others`.
+- Predicción de etiqueta y probabilidad de alto nivel mediante el método `predict`.
+- Predicción top-k configurable mediante `predict(..., top_k=k)`.
+- Acceso a logits crudos mediante la salida estándar `SequenceClassifierOutput`.
+- Procesamiento de lotes de muestras de código en una sola llamada.
+- Clasificación de texto técnico además de código fuente.
+- Ejecución en CPU sin necesidad de GPU.
+- Cobertura amplia de lenguajes: desde Python, Rust, Go, JavaScript, TypeScript, C, C++, C#, Java, Kotlin, Swift, Ruby, PHP, hasta lenguajes de configuración y marcado como YAML, TOML, JSON, XML, HTML, CSS, Dockerfile, Makefile, HCL, Nix, SQL, T-SQL, GraphQL (no listado explícitamente), Solidity, Verilog, VHDL, Assembly, entre otros.
+- No se mencionan capacidades de generación de texto, razonamiento, tool calling ni agentes; es un modelo exclusivamente de clasificación.
 
 ## Casos de uso
 
-- Curacion de datasets de codigo a gran escala: etiquetar por lenguaje millones de ficheros extraidos de repositorios publicos antes de entrenar un modelo de generacion de codigo, filtrando por lenguaje objetivo y descartando la clase `others`. Su naturaleza CPU-friendly permite paralelizar en clusters sin GPU.
-- Construccion de mezclas de datos balanceadas: medir la distribucion de lenguajes en un corpus y ajustar los pesos de muestreo por lenguaje durante el preentrenamiento.
-- Enrutamiento en pipelines de CI/CD: clasificar artefactos o snippets entrantes para dirigir cada fragmento al linter, formateador o analizador estatico correspondiente.
-- Deteccion de contenido fuera de dominio: usar la clase `others` como senal para descartar fragmentos que no son codigo ni texto tecnico reconocible (prosa, binarios mal decodificados, ruido).
-- Analisis de repositorios y telemetria de desarrollo: agregar estadisticas de composicion por lenguaje en una organizacion o en un marketplace de codigo.
-- Preetiquetado para anotacion humana: generar etiquetas iniciales de lenguaje en un corpus que luego se revisa manualmente, reduciendo el coste de anotacion.
-- Filtrado de datos para modelos especializados: aislar subconjuntos por lenguaje (por ejemplo, solo Rust o solo Solidity) para fine-tuning de modelos verticales.
+- Curación de datasets de código para entrenamiento de LLMs: el clasificador permite etiquetar y filtrar millones de archivos de código por lenguaje antes de construir corpus de preentrenamiento, evitando mezclar lenguajes no deseados o detectar desequilibrios de cobertura.
+- Enrutamiento de archivos en herramientas de análisis estático: en un linter o analizador multi-lenguaje, el modelo identifica el lenguaje de cada fragmento para seleccionar el parser y las reglas adecuadas, funcionando en CPU sin coste de GPU.
+- Detección de código en repositorios mixtos: al indexar un repositorio con archivos sin extensión o con extensiones ambiguas, el modelo asigna un lenguaje probable a cada fragmento, facilitando la búsqueda y el etiquetado.
+- Filtrado de datos en pipelines de CI/CD: antes de ejecutar pruebas o análisis de seguridad, el modelo puede clasificar los cambios y dirigirlos al conjunto de herramientas correspondiente según el lenguaje detectado.
+- Análisis de código en entornos con recursos limitados: al ser CPU-friendly, puede desplegarse en portátiles, contenedores pequeños o funciones serverless donde no hay GPU disponible.
+- Clasificación de documentación técnica y snippets en foros: el modelo distingue entre código real y texto técnico, y asigna lenguaje a fragmentos extraídos de issues, wikis o preguntas de Stack Overflow.
+- Construcción de índices de búsqueda por lenguaje: en un motor de búsqueda de código, el clasificador permite filtrar resultados por lenguaje de programación de forma previa a la búsqueda semántica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo de 518 millones de parametros en formato safetensors (repo de 2.1 GB), la inferencia en fp32 requiere aproximadamente 2 GB de memoria; en fp16 aproximadamente 1 GB. No se especifican cuantizaciones oficiales.
-- Inferencia en CPU: el modelo se presenta explicitamente como CPU-friendly, por lo que el despliegue sin GPU es el escenario previsto.
-- GPU recomendadas: no disponible en la informacion proporcionada; cualquier GPU consumer con al menos 2-4 GB de VRAM podria alojar el modelo en fp32, aunque no se documenta soporte GPU especifico.
-- Cabria en GPUs consumer como RTX 3060, RTX 4060 o superiores, dado su tamano, si bien no se confirma en la model card.
-- Opciones de despliegue: transformers con `AutoModelForSequenceClassification` y `trust_remote_code=True`; requiere el paquete `luxical>=2.0.0`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Restricciones de plataforma: solo CPython 3.11-3.13 en macOS y Linux.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 518 millones de parámetros en fp32, el peso bruto ronda los 2,1 GB, coherente con el tamaño del repositorio; en fp16 sería aproximadamente 1 GB, pero no se confirma cuantización disponible.
+- GPU recomendadas: no disponible. El modelo está diseñado explícitamente para ejecución en CPU.
+- Cabe en consumer GPU: previsiblemente sí por tamaño (518 M de parámetros), aunque no se documenta soporte de cuantización ni requisitos específicos.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y la librería `luxical>=2.0.0`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. La model card lo describe como "fast CPU-friendly", sin cifras concretas.
+- Requisitos de entorno: CPython 3.11–3.13 en macOS o Linux.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Clases | Licencia | Enfoque |
-|---|---|---|---|---|
-| DatologyAI/luxical-two-code-langid | 518 M | 101 | Apache 2.0 | Clasificador neuronal CPU-friendly |
-| Heuristicas / expresiones regulares (p. ej. linguist de GitHub) | n/a | variable | variable | Reglas y extensiones de fichero |
-| Clasificadores basados en fastText | variable (tipicamente < 10 M) | variable | variable | Bolsa de n-gramas, muy rapido |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DatologyAI/luxical-two-code-langid | 518 M | no disponible | Clasificación de lenguaje de programación (100 + others) | Apache 2.0 | Hugging Face |
+| DatologyAI/luxical-two | no disponible | no disponible | Modelo base del que deriva el clasificador | no disponible | Hugging Face |
+| Alternativas de clasificación de lenguaje | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Luxical-Two Code Language Classifier frente a alternativas como linguist o fastText. La comparativa se limita a caracteristicas estructurales.
+No se dispone en la información proporcionada de modelos comparables de la misma categoría con datos verificables para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo clasifica entre las 101 clases definidas; cualquier lenguaje no listado se asigna a `others`, lo que puede confundir lenguajes minoritarios con ruido.
-- Fragmentos muy cortos o con sintaxis ambigua (por ejemplo, una sola linea de configuracion) pueden clasificarse de forma poco fiable.
-- Requiere ejecutar codigo personalizado del repositorio (`trust_remote_code=True`), lo que implica un riesgo de seguridad si no se audita el codigo.
-- Dependencia del paquete `luxical>=2.0.0` y de versiones concretas de Python (3.11-3.13) y sistemas operativos (macOS, Linux); no soporta Windows segun la model card.
-- No se documentan sesgos especificos, pero al ser un clasificador entrenado sobre codigo de repositorios publicos puede reflejar desequilibrios en la representacion de ciertos lenguajes.
-- Riesgo de alucinacion no aplicable en sentido estricto (no genera texto), pero si de predicciones erroneas con alta confianza.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base DatologyAI/luxical-two de forma independiente.
-- No se especifican limitaciones de contexto ni de idioma natural.
-- Ausencia de benchmarks publicados dificulta la evaluacion objetiva de su calidad frente a alternativas.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: al ser un modelo de clasificación, el riesgo se manifiesta como clasificaciones erróneas en fragmentos ambiguos, muy cortos o con sintaxis compartida entre lenguajes (por ejemplo, C y C++).
+- Limitaciones de contexto: no se especifica la longitud máxima de entrada; fragmentos muy largos podrían truncarse.
+- Limitaciones de idioma: el modelo clasifica lenguajes de programación, no idiomas naturales; los campos de idiomas naturales aparecen como "no disponibles".
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; revisar los términos completos antes de producción.
+- Caveats de producción: requiere `luxical>=2.0.0` y `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor; solo está soportado en CPython 3.11–3.13 sobre macOS y Linux. La clase `others` actúa como catch-all y puede absorber lenguajes no cubiertos, lo que conviene monitorizar.
+- El modelo tiene muy pocas descargas (50) y likes (1) en el momento de la consulta, lo que sugiere un uso limitado y poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DatologyAI/luxical-two-code-langid
+- Hugging Face: https://huggingface.co/DatologyAI/luxical-two-code-langid
 - Modelo base: https://huggingface.co/DatologyAI/luxical-two
-- Repositorio GitHub de Luxical: https://github.com/datologyai/luxical
-- Logo del proyecto: https://cdn-uploads.huggingface.co/production/uploads/647a1010ffe1b559f5418534/8k96TNLkIUM7M1g6xCtMY.png
+- Technical report (arXiv): https://arxiv.org/abs/2612.17639
+- Blog post: https://www.datologyai.com/blog/luxical-two
+- Repositorio GitHub: https://github.com/datologyai/luxical

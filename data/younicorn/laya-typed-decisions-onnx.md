@@ -2,87 +2,85 @@
 
 ## Resumen
 
-laya-typed-decisions-ONNX es una distribucion en formato ONNX del modelo convaiinnovations/laya-typed-decisions, publicada por el usuario Younicorn. No se trata de un modelo entrenado desde cero, sino de una conversion a grafos ONNX del modelo base, empaquetada con multiples precisiones en un unico repositorio bajo la convencion de nombres `onnx/{componente}_{precision}.onnx`, con los pesos externos almacenados en ficheros `*.onnx_data` adyacentes. El objetivo es permitir que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) cargue el modelo directamente sin necesidad de conversion previa.
+`laya-typed-decisions-ONNX` es una exportación a formato ONNX del modelo `convaiinnovations/laya-typed-decisions`, publicada por el usuario Younicorn. El repositorio reúne en un único espacio todas las precisiones disponibles (fp16, q8f16 y dos variantes de cuantización dinámica propietaria llamadas Youni Dynamic), con grafos ONNX acompañados de sus pesos externos (`*.onnx_data`), de modo que cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente.
 
-La relevancia de esta publicacion reside en la bateria de precisiones disponibles: desde fp16 completo hasta variantes de cuantizacion dinamica propietarias denominadas "Youni Dynamic" (yd-q4mf16, yd-q4sf16, yd-q4xf16, yd-q8mf16, yd-q8xf16), que ofrecen tamanos entre 302 MB y 847 MB con distintos niveles de fidelidad respecto al grafo float32 de referencia. Esto permite desplegar el modelo en entornos muy diversos, desde GPU de consumo hasta CPU y WebAssembly.
+El modelo base está etiquetado como `modernbert`, lo que indica una arquitectura de tipo encoder basada en ModernBERT. No obstante, la model card no detalla el número de parámetros, la longitud de contexto ni los datos de entrenamiento. La relevancia de esta ficha radica en que ofrece métricas medidas de fidelidad, velocidad y memoria para cada precisión sobre hardware concreto (RTX 4070 Ti de 12 GB e Intel i7-8700K), lo que facilita la elección de la variante adecuada para despliegue.
 
-La informacion disponible sobre el modelo subyacente es escasa: la model card no detalla la arquitectura, el numero de parametros, la longitud de contexto ni los idiomas soportados. El tag `modernbert` sugiere que el modelo base emplea la arquitectura ModernBERT, pero este dato no se confirma de forma explicita en la documentacion proporcionada.
+La licencia es Apache 2.0, heredada del modelo base, y el repositorio ocupa 3,3 GB en total. El pipeline no está declarado y el modelo cuenta con 38 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag `modernbert` sugiere ModernBERT, sin confirmar) |
+| Arquitectura | ModernBERT (encoder, según tag `modernbert`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, q8f16, yd-q4mf16 (4,85 bits), yd-q4sf16 (4,5 bits), yd-q4xf16 (5,3 bits), yd-q8mf16 (8,4 bits), yd-q8xf16 (9,0 bits) |
+| Tipos de cuantizacion | fp16, q8f16, yd-q4sf16 (Youni Dynamic, 4,5 bits de media), yd-q4xf16 (Youni Dynamic, 5,3 bits de media) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base convaiinnovations/laya-typed-decisions. El tag `modernbert` asociado a esta distribucion apunta a la familia ModernBERT, un transformer encoder con attention lineal y RoPE, pero la model card no lo confirma ni aporta detalles sobre capas, dimensiones ocultas o mecanismo de atencion. Tampoco se documentan los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo base `convaiinnovations/laya-typed-decisions` está etiquetado como `modernbert`, una familia de encoders transformer que habitualmente emplea atención con rotación posicional (RoPE), activación GeGLU y atención lineal para contextos largos. La model card de esta exportación no proporciona detalles sobre el número de capas, dimensión oculta, cabezas de atención ni longitud máxima de secuencia.
 
-La innovacion tecnica destacable de esta publicacion es el esquema de cuantizacion "Youni Dynamic", que asigna precision de forma dinamica por grafo alcanzando medias de 4,5 a 9,0 bits, y la organizacion del repositorio en multiples grafos ONNX con pesos externos. Los grafos float32 de referencia no se publican; las variantes que perdian calidad fueron eliminadas y no aparecen listadas. Las precisiones mxfp4, fp8 e int16 se mencionan como no medidas en sus condiciones propias (hardware FP4/FP8, NPU), por lo que no figuran en la tabla de precisiones.
+Tampoco se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de ajuste como RLHF o DPO. La model card sí describe el proceso de exportación y cuantización: los grafos float32 son la referencia a partir de la cual se construyen las demás precisiones, y las variantes que perdían calidad o no aportaban ventaja fueron eliminadas. Las cuantizaciones `yd-q4sf16` y `yd-q4xf16` emplean un esquema propietario denominado Youni Dynamic con 4,5 y 5,3 bits de media respectivamente, manteniendo el cómputo en float16.
 
 ## Capacidades
 
-- No se documentan capacidades especificas del modelo en la informacion disponible.
-- El nombre "typed-decisions" sugiere una funcion de clasificacion o decision estructurada, pero no se confirma en la model card.
-- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se documentan modos especiales (thinking, vision, audio).
-- La distribucion ONNX garantiza portabilidad de ejecucion via ONNX Runtime en Python, C++, C# y transformers.js.
+- El nombre del modelo (`typed-decisions`) sugiere una tarea de clasificación o toma de decisiones estructuradas, aunque la model card no describe explícitamente las capacidades.
+- Al estar basado en ModernBERT, es previsible que soporte comprensión de texto y clasificación, pero no se confirma en la información disponible.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe.
+- No se documenta modo de razonamiento (thinking) ni capacidades de visión o audio.
+- La exportación ONNX permite ejecución en Python, C++, C#, WebGPU y WASM mediante ONNX Runtime.
 
 ## Casos de uso
 
-- Despliegue en navegador: las variantes de cuantizacion de 302 a 506 MB pueden ejecutarse en WebAssembly o WebGPU mediante transformers.js, lo que permite integrar el modelo en aplicaciones web sin backend dedicado.
-- Inferencia en CPU sin GPU: las variantes yd-q4sf16 y yd-q4mf16, de 302 y 320 MB respectivamente, estan disenadas para ejecutarse en CPU, lo que facilita el despliegue en servidores sin acelerador hardware.
-- Integracion en aplicaciones .NET o C++: al distribuirse como grafos ONNX con pesos externos, cualquier programa con ONNX Runtime puede cargarlos directamente, lo que simplifica la integracion en entornos empresariales no basados en Python.
-- Prototipado rapido con GPU de consumo: la variante fp16 de 847 MB cabe holgadamente en una RTX 4070 Ti de 12 GB y permite validar el comportamiento del modelo antes de optar por cuantizaciones mas agresivas.
-- Evaluacion comparativa de precisiones: el repositorio permite medir la fidelidad de cada cuantizacion respecto a float32 (cosine similarity de 0,919 a 1,000) y elegir el equilibrio adecuado entre tamano y calidad para un caso concreto.
-- Distribucion de modelos en entornos con ancho de banda limitado: las variantes de menor tamano (302-343 MB) reducen el coste de descarga y almacenamiento frente a los 847 MB de fp16.
+- Clasificación de decisiones tipadas en producción: si el modelo base está diseñado para emitir decisiones con tipos predefinidos, la variante `q8f16` (506 MB, fidelidad 1.000 frente a float32) permitiría desplegarlo en servidores con GPU modesta manteniendo la calidad del modelo original.
+- Inferencia en el navegador: las variantes compatibles con WASM y WebGPU (`fp16`, `q8f16`, `yd-q4sf16`, `yd-q4xf16`) permiten ejecutar el modelo en clientes web mediante transformers.js, útil para aplicaciones que requieren privacidad de datos sin enviar texto a un servidor.
+- Despliegue en CPU: la model card indica que las precisiones están optimizadas para GPU con CUDA y para CPU en las variantes diseñadas para ello, lo que habilita su uso en entornos sin acelerador gráfico.
+- Integración en pipelines C++ o C#: al publicar grafos ONNX con pesos externos, el modelo se puede cargar directamente desde aplicaciones nativas sin depender de Python, útil en sistemas embebidos o servicios de backend escritos en esos lenguajes.
+- Prototipado con restricciones de memoria: la variante `yd-q4sf16` ocupa 302 MB y consume 559 MB de memoria en carga ligera, adecuada para entornos con 8 GB de RAM o menos.
+- Evaluación comparativa de cuantizaciones: el repositorio publica fidelidad, velocidad y memoria para cada precisión, lo que permite seleccionar la variante óptima según el compromiso calidad/recursos en un caso concreto.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de fidelidad respecto al grafo float32 (cosine similarity sobre entradas reales) y tamanos, pero no proporciona cifras de velocidad ni de VRAM para ninguna precision, pese a mencionar que se midieron en una RTX 4070 Ti con ONNX Runtime 1.29 y CUDA.
+La model card publica métricas de fidelidad (similitud coseno frente al grafo float32), velocidad y memoria medidas sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. No se publican resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.).
 
-| Precision | Tamano | Fidelidad a float32 | Velocidad | VRAM |
-|---|---|---|---|---|
-| fp16 | 847 MB | 1,000 | no disponible | no disponible |
-| q8f16 | 506 MB | 1,000 | no disponible | no disponible |
-| yd-q4mf16 | 320 MB | 0,942 | no disponible | no disponible |
-| yd-q4sf16 | 302 MB | 0,919 | no disponible | no disponible |
-| yd-q4xf16 | 343 MB | 0,951 | no disponible | no disponible |
-| yd-q8mf16 | 477 MB | 1,000 | no disponible | no disponible |
-| yd-q8xf16 | 506 MB | 1,000 | no disponible | no disponible |
+| Precision | Tamano | Ejecuta en | Fidelidad a float32 | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 847 MB | GPU, CPU, WebGPU, WASM | 1.000 | 50,4 runs/s (GPU) | 1.081 MB |
+| q8f16 | 506 MB | GPU, CPU, WASM | 1.000 | 49,1 runs/s (GPU) | 791 MB |
+| yd-q4sf16 | 302 MB | GPU, CPU, WASM | 0,919 | 48,5 runs/s (GPU) | 559 MB |
+| yd-q4xf16 | 343 MB | GPU, CPU, WASM | 0,951 | 49,3 runs/s (GPU) | 629 MB |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Una "run" corresponde a una llamada de todos los componentes del modelo sobre entradas grabadas. La memoria indicada es la del proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por tamano de pesos, fp16 (847 MB) requiere al menos ~1 GB de VRAM, y las variantes q4 (302-343 MB) caben en menos de 1 GB.
-- GPU recomendadas: la model card cita mediciones en una NVIDIA RTX 4070 Ti (12 GB); no se especifican otras GPU.
-- Cabe en GPU de consumo: si, todas las precisiones caben en cualquier GPU de consumo con 4 GB o mas de VRAM; las variantes q4 y q8 estan disenadas tambien para CPU y WebAssembly.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js); compatible con WebGPU y wasm segun la tabla de precisiones.
-- Latencia y throughput: no disponibles; la model card menciona que se midieron pero no incluye las cifras.
+- VRAM estimada para inferencia: entre 559 MB (yd-q4sf16) y 1.081 MB (fp16) en carga ligera según las mediciones del autor.
+- GPU recomendadas: el autor midió sobre una RTX 4070 Ti de 12 GB; cualquier GPU con al menos 2 GB de VRAM debería poder cargar las variantes más pequeñas.
+- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs consumer con 2 GB o más de VRAM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebGPU, WASM), transformers.js. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 48,5 a 50,4 runs/s en GPU (RTX 4070 Ti) según la precisión; no se publican cifras para CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de arquitectura, parametros ni rendimiento del modelo base ni de alternativas comparables, por lo que no es posible establecer una comparativa fundamentada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base `convaiinnovations/laya-typed-decisions` es la única referencia directa, y no se documentan alternativas de la misma categoría ni sus métricas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base.
-- No se dispone de informacion sobre el riesgo de alucinacion, al no conocerse la tarea ni el dominio de entrenamiento.
-- Se desconocen las limitaciones de contexto e idioma.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y no se detallan restricciones adicionales.
-- Los grafos float32 de referencia no se publican, lo que impide verificar de forma independiente la fidelidad declarada de las cuantizaciones.
-- Las variantes mxfp4, fp8 e int16 se mencionan pero no se incluyen en la tabla de precisiones ni se miden en sus condiciones propias.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se confirma la arquitectura ni el proposito del modelo base; el uso en produccion requeriria validacion adicional contra la model card original de convaiinnovations/laya-typed-decisions.
+- No se documentan sesgos conocidos del modelo base.
+- No se documenta el riesgo de alucinación, aunque al tratarse presumiblemente de un encoder de clasificación, el riesgo principal sería de clasificación errónea más que de generación inventada.
+- No se documenta la longitud máxima de contexto ni los idiomas soportados.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `convaiinnovations/laya-typed-decisions`, ya que esta exportación hereda su licencia.
+- Las cuantizaciones `yd-q4sf16` y `yd-q4xf16` pierden fidelidad frente a float32 (0,919 y 0,951 respectivamente); para tareas sensibles a la precisión conviene usar `fp16` o `q8f16`, que mantienen fidelidad 1.000.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir las mediciones de fidelidad desde este repositorio.
+- Las velocidades y memorias publicadas se midieron con ONNX Runtime 1.29 y un hardware concreto; otros entornos pueden variar.
+- El repositorio tiene un tamaño total de 3,3 GB, lo que puede ser relevante para entornos con poco espacio en disco si se descargan todas las precisiones.
 
 ## Enlaces
 

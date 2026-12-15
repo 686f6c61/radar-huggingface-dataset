@@ -5,7 +5,7 @@
   "author": "AJ-IA",
   "url": "https://huggingface.co/AJ-IA/Qwen3.5",
   "created_at": "2026-12-08T04:57:29.000Z",
-  "updated_at": "2026-12-09T17:09:49.000Z",
+  "updated_at": "2026-12-14T23:10:55.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,8 +20,8 @@
   "trending_score": 0,
   "parameters": 21823488,
   "parameters_human": "21.8M",
-  "storage_bytes": 87321408,
-  "storage_human": "87 MB",
+  "storage_bytes": 1701993312,
+  "storage_human": "1.7 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -33,8 +33,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AJ-IA/Qwen3.5-2B-latin-Q4_K",
+  "renamed_at": "2026-12-15T02:24:16.102Z",
   "benchmarks": [],
   "sources": []
 }

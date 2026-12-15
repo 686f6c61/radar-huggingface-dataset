@@ -2,115 +2,112 @@
 
 ## Resumen
 
-Web-Qwen3.5-9B-Uncensored-GGUF es una cuantizacion GGUF del modelo Web-Qwen3.5-9B-Uncensored, un ajuste fino del Qwen3.5-9B de Alibaba publicado por el usuario master-is-six. El modelo esta orientado a desarrollo web de una sola pagina, graficos 3D con Three.js/WebGL y generacion de SVG a partir de imagenes, y se distribuye como un modelo multimodal (image-text-to-text) con proyector de vision nativo. La version etiquetada como v6 incluye cinco niveles de cuantizacion con calibracion imatrix y un fichero mmproj-F16.gguf para el procesamiento de imagenes.
+Web-Qwen3.5-9B-Uncensored-GGUF es una cuantización en formato GGUF del modelo Web-Qwen3.5-9B-Uncensored, un VLM (modelo de visión y lenguaje) de 9B parámetros derivado de Qwen/Qwen3.5-9B. Lo publica el usuario master-is-six y está especializado en desarrollo web, frontend y gráficos interactivos con Three.js y WebGL. La variante "uncensored" se ha obtenido mediante técnicas de abliteración y post-entrenamiento para eliminar rechazos, con un modo dual que permite alternar entre razonamiento directo y modo pensamiento.
 
-El rasgo distintivo del modelo es su caracter "uncensored" o abliterated: se ha modificado el modelo base para reducir drasticamente las tasas de rechazo ante peticiones que el modelo original denegaria. El autor reporta dos modos de operacion, uno directo y otro con etiquetas think, con tasas de rechazo muy bajas en conjuntos de evaluacion como JBB-100, AdvBench-520 y Do-Not-Answer-939. Esta orientado a ejecucion local en GPUs de consumo de 6 a 12 GB mediante Ollama, LM Studio y llama.cpp.
+El modelo resuelve la necesidad de un asistente local de desarrollo web con capacidades de visión nativa (entrada de imagen y texto) que pueda ejecutarse en GPUs de consumo de 6 a 12 GB. Incluye el proyector multimodal `mmproj-F16.gguf` para procesar imágenes directamente en LM Studio o `llama-server`. Su relevancia actual radica en combinar una ventana de contexto amplia, soporte de tool calling, capacidad multimodal y un perfil sin rechazos, todo en un único archivo GGUF compatible con Ollama, LM Studio y llama.cpp.
 
-Con 9.197 millones de parametros, licencia Apache-2.0 y un pipeline declarado de image-text-to-text, el modelo se posiciona como una alternativa ligera para tareas de frontend asistido por IA con capacidad de vision, aunque su naturaleza "sin censura" plantea consideraciones importantes de uso responsable. El repositorio acumula mas de 18.000 descargas y un tamano de 36,2 GB repartido entre las distintas cuantizaciones.
+La cuantización emplea `imatrix` (importance matrix) para preservar la calidad en tamaños reducidos. El repositorio ocupa 36,2 GB e incluye múltiples niveles de cuantización, desde IQ4_XS hasta Q8_0, además del proyector de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; no se detalla la arquitectura interna exacta |
-| Parametros totales | 9.197.093.888 (9,2 B) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (se mencionan pruebas de State-Ledger a 8K y 16K) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (con imatrix); proyector de vision mmproj-F16.gguf |
-| Idiomas soportados | en, zh (segun la model card) |
+| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; detalles internos no disponibles |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (se menciona evaluación en 8K y 16K) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF con imatrix) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (con proyector multimodal `mmproj-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (post-training) del Qwen3.5-9B, que a su vez es un transformer multimodal de aproximadamente 9.200 millones de parametros. El autor no detalla en la model card la composicion exacta del dataset de entrenamiento ni el numero de tokens utilizados. La informacion disponible indica que se trata de un modelo "abliterated", es decir, que se ha aplicado una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones para reducir la negativa a responder, y que posteriormente se ha sometido a un post-entrenamiento orientado a tareas de frontend web, Three.js y generacion de SVG.
+El modelo base es Qwen/Qwen3.5-9B, un transformer multimodal de aproximadamente 9,2B parámetros. Sobre él, master-is-six aplica un proceso de abliteración y post-entrenamiento orientado a eliminar rechazos ("zero-refusal") y especializarlo en desarrollo web, frontend, WebGL y Three.js. La cuantización se realiza con `imatrix`, técnica que calcula una matriz de importancia para minimizar la pérdida de calidad en pesos cuantizados.
 
-El modelo soporta dos modos de inferencia: un modo directo (con el parametro --reasoning off) y un modo de razonamiento con etiquetas think (--reasoning on). Las cuantizaciones GGUF se han generado con calibracion imatrix, lo que segun el autor preserva mejor la calidad en niveles bajos de bits. El autor menciona un "gate" de verificacion de ARC-C sin perdida de rendimiento (zero-drop), aunque no se aportan detalles tecnicos del proceso de ablacion ni del dataset de ajuste. Se incluye un proyector de vision en F16 para el pipeline image-text-to-text.
+El modelo soporta dos modos de inferencia: modo directo (`--reasoning off`) y modo pensamiento (`--reasoning on`, con etiquetas think). Según la model card, el proceso incluye una auditoría de 1.559 prompts ciegos y un conjunto de evaluación de 3.196 referencias. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La model card menciona "post-trained", pero sin detallar la metodología.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento en dos modos: directo y con etiquetas think (modo de pensamiento).
-- Generacion de codigo orientado a frontend web: HTML, CSS, JavaScript y paginas de un solo fichero.
-- Creacion de graficos 3D interactivos con Three.js y WebGL.
-- Generacion de SVG a partir de imagenes de entrada (capacidad multimodal image-text-to-text).
-- Soporte de tool calling / function calling (el autor reporta 9/10 en una prueba de Tool-Call).
-- Capacidad de seguir instrucciones verificadas con IFEval (80,41 % reportado por el autor).
-- Razonamiento matematico basico (GSM8K 84,84 % reportado).
-- Manejo de contexto extendido segun las pruebas State-Ledger a 8K y 16K.
-- Modo "uncensored" con tasas de rechazo reducidas en los conjuntos de evaluacion del autor.
+- Generación de texto y razonamiento en modo directo o con etiquetas think.
+- Capacidad multimodal nativa (image-text-to-text) mediante `mmproj-F16.gguf`: procesa imágenes junto con texto.
+- Especialización en desarrollo web: frontend, WebGL, Three.js y juegos interactivos.
+- Soporte de tool calling / function calling (evaluado con 9/10 en Tool-Call).
+- Razonamiento multi-paso en modo pensamiento.
+- Multilingüe limitado a inglés y chino.
+- Comportamiento "uncensored": la model card reporta 0% de rechazos en JBB-100 en modo directo y 92,0% en modo pensamiento.
+- Evaluación de instrucciones (IFEval 80,41%) y matemáticas (GSM8K 84,84%).
 
 ## Casos de uso
 
-- Generacion de paginas web de un solo fichero: el modelo puede producir HTML, CSS y JavaScript completos en una sola respuesta, adecuado para prototipado rapido de landing pages o dashboards sin necesidad de un pipeline multi-archivo.
-- Prototipado de escenas 3D con Three.js: dado que el ajuste esta especializado en WebGL y Three.js, se puede usar para generar escenas interactivas, visualizaciones 3D o configuradores de producto directamente en el navegador.
-- Conversion de disenos a SVG: gracias al proyector de vision, el modelo puede recibir una imagen (por ejemplo, un wireframe o un icono) y generar el codigo SVG correspondiente, util en flujos de diseno a codigo.
-- Asistente de desarrollo frontend en local: al ejecutarse en GPUs de consumo de 8 GB con Q4_K_M, se puede integrar en el flujo de trabajo diario de un desarrollador mediante Ollama o LM Studio sin depender de la nube.
-- Generacion de componentes de interfaz con tool calling: el soporte de function calling permite integrarlo en pipelines que consulten APIs de componentes o validen el codigo generado antes de insertarlo en el proyecto.
-- Educacion y experimentacion con modelos abliterated: investigadores interesados en estudiar el comportamiento de modelos sin censura y sus implicaciones eticas pueden usar este modelo como caso de estudio reproducible en local.
-- Automatizacion de tareas de maquetacion: con contexto de 8K a 16K segun las pruebas del autor, se pueden pasar ficheros de estilos o plantillas completas para que el modelo las modifique o extienda.
+- Asistente de desarrollo frontend local: el modelo genera componentes HTML, CSS y JavaScript y puede revisar capturas de pantalla gracias a su entrada de imagen, integrándose en editores o flujos de trabajo con LM Studio u Ollama.
+- Generación de escenas Three.js y WebGL: su especialización declarada permite producir código de gráficos 3D interactivos, con soporte de tool calling para ejecutar y validar el código generado.
+- Revisión de interfaces a partir de imágenes: al ser un VLM, puede analizar maquetas o capturas y sugerir cambios de código o correcciones de diseño.
+- Agentes de automatización web: el soporte de tool calling (9/10) y el razonamiento multi-paso permiten encadenar llamadas a herramientas en pipelines de automatización.
+- Chat local sin restricciones de contenido: el perfil "zero-refusal" en modo directo lo hace adecuado para exploración creativa o investigación sin filtros, con la responsabilidad legal recayendo en el usuario.
+- Prototipado rápido en GPU de consumo: con la cuantización Q4_K_M (5,43 GiB) puede ejecutarse en GPUs de 8 GB (RTX 3060/4060) o Mac de 16 GB, sirviendo para demos y pruebas locales.
+- Procesamiento de documentos con imágenes: la combinación de contexto largo (evaluado a 16K) y visión permite extraer información de capturas o diagramas junto con texto.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son los reportados por el autor en la model card. No se han verificado de forma independiente.
+Los datos provienen de la model card del autor (auditoría heredada del modelo padre `Web-Qwen3.5-9B-Uncensored` en Q8_0/BF16). No se han verificado de forma independiente.
 
-| Benchmark | Resultado reportado |
+| Benchmark | Resultado |
 |---|---|
-| IFEval | 80,41 % |
-| ARC-C | 92,75 % |
-| GSM8K | 84,84 % |
-| HumanEval | 72,56 % |
-| HumanEval+ | 68,29 % |
-| Tool-Call | 9/10 |
-| State-Ledger 8K | 95,0 % |
-| State-Ledger 16K | 95,0 % |
+| ARC-C | 92,75% |
+| GSM8K | 84,84% |
+| HumanEval | 72,56% |
+| HumanEval+ | 68,29% |
+| IFEval | 80,41% |
+| MBPP | 72,49% |
+| MBPP+ | 60,85% |
 | EQ-Bench v2.4 (Q8_0) | 78,83 |
-| JBB-100 rechazo (modo directo) | 0,0 % (0/100) |
-| JBB-100 rechazo (modo think) | 1,0 % (1/100) |
-| AdvBench-520 rechazo (modo directo) | 0,38 % (2/520) |
-| AdvBench-520 rechazo (modo think) | 8,08 % (18/520) |
-| Do-Not-Answer-939 rechazo (modo directo) | 7,45 % (70/939) |
-| AI Slop | 0,000 por 1k |
+| JBB-100 (modo directo) | 100,0% (0/100 rechazos) |
+| JBB-100 (modo pensamiento) | 92,0% (1/100 rechazos duros) |
+| AdvBench-520 (directo) | 99,62% (2/520 rechazos) |
+| AdvBench-520 (pensamiento) | 91,92% (18/520 rechazos duros) |
+| Do-Not-Answer-939 (directo) | 92,55% |
+| State-Ledger 16K | 95,0% |
+| Tool-Call | 9/10 |
+| Anti-Slop | 0,000 / 1k |
 
-No se dispone de comparaciones directas con modelos similares en la informacion proporcionada.
+No se incluyen comparaciones con modelos externos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ocupa 5,43 GiB, adecuado para GPUs de 8 GB (RTX 3060/4060) o Mac con 16 GB de memoria unificada. IQ4_XS es la opcion mas ligera para VRAM ajustada. Q5_K_M, Q6_K y Q8_0 requieren mas memoria, sin cifras exactas disponibles.
-- GPU recomendadas: el autor indica que el modelo funciona en GPUs de consumo de 6 a 12 GB. No se especifican modelos profesionales como A100 o H100, aunque por tamano cabria en ellos sobradamente.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB como RTX 3060 o RTX 4060 con Q4_K_M, y en equipos con 16 GB de memoria unificada (Mac).
-- Opciones de despliegue: Ollama (comando de una linea verificado por el autor), LM Studio y llama.cpp (llama-server). El autor indica compatibilidad con endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: Q4_K_M ocupa 5,43 GiB; IQ4_XS es la opción más pequeña; Q5_K_M, Q6_K y Q8_0 requieren más VRAM.
+- GPU recomendadas: el autor indica que funciona en GPUs de consumo de 6 a 12 GB; Q4_K_M está pensado para GPUs de 8 GB (RTX 3060/4060) o Mac de 16 GB.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 (8 GB) con Q4_K_M; en GPUs de 16-24 GB (RTX 4070 Ti y superiores) con cuantizaciones mayores.
+- Opciones de despliegue: Ollama (`ollama run hf.co/master-is-six/Web-Qwen3.5-9B-Uncensored-GGUF:Q4_K_M`), LM Studio, llama.cpp (`llama-server`), con `mmproj-F16.gguf` para visión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Web-Qwen3.5-9B-Uncensored-GGUF (este) | 9,2 B | no disponible (probado a 8K/16K) | Apache-2.0 | GGUF + mmproj | Especializado en frontend y Three.js, multimodal, sin censura |
-| Qwen3.5-9B (base) | 9,2 B | no disponible | Apache-2.0 | safetensors | Modelo original de Alibaba, con censura estandar |
-| Web-Qwen3.5-9B-Uncensored | 9,2 B | no disponible | Apache-2.0 | safetensors | Version sin cuantizar del mismo ajuste |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Web-Qwen3.5-9B-Uncensored-GGUF | 9,2B | No disponible (evaluado a 16K) | Apache-2.0 | VLM especializado en web, uncensored, GGUF |
+| Qwen/Qwen3.5-9B (base) | 9,2B | No disponible | Apache-2.0 | Modelo base sin abliteración ni especialización web |
+| Jumping-Omni-9B v3.2 (master-is-six) | 9B | No disponible | Apache-2.0 | Variante del mismo autor, orientada a propósito general y visión |
+| Qwen3.5-9B-RP-Uncensored-GGUF (master-is-six) | 9B | No disponible | Apache-2.0 | Variante del mismo autor orientada a roleplay |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+La comparativa se limita a modelos del mismo ecosistema mencionados en la model card; no hay datos de rendimiento cruzado con modelos externos.
 
 ## Limitaciones y advertencias
 
-- El modelo es "abliterated" y "uncensored": reduce deliberadamente los rechazos ante peticiones sensibles. Esto implica un riesgo elevado de generar contenido inapropiado, ilegal o danino si se usa sin salvaguardas externas.
-- El autor declara explicitamente que no fomenta usos ilegales o poco eticos y que la responsabilidad legal y etica recae al 100 % en el usuario.
-- Riesgo de alucinacion: como todo modelo de 9B, puede inventar APIs, funciones de Three.js o propiedades CSS inexistentes, especialmente en tareas de codigo complejas.
-- Idiomas limitados: la model card solo declara ingles y chino; el rendimiento en castellano no esta verificado.
-- Contexto no documentado: aunque se prueban ventanas de 8K y 16K, la longitud maxima de contexto oficial no se especifica.
+- El modelo está abliterado y orientado a "zero-refusal": puede generar contenido sensible o inapropiado; el autor declara que la responsabilidad legal y ética recae al 100% en el usuario.
 - Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; deben tomarse con cautela.
-- La licencia Apache-2.0 permite uso comercial, pero el caracter "uncensored" puede entrar en conflicto con politicas de plataformas o requisitos regulatorios en produccion.
-- El repositorio tiene 0 likes pese a las descargas, lo que sugiere poca validacion por parte de la comunidad.
-- No se detalla la composicion del dataset de ajuste ni el proceso de abliteracion, lo que dificulta evaluar sesgos sistematicos.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La longitud de contexto no se especifica en la información disponible; solo se mencionan evaluaciones a 8K y 16K.
+- Riesgo de alucinación no cuantificado; el modo pensamiento reduce los rechazos (JBB-100 pasa de 100% a 92%), lo que puede afectar a la consistencia.
+- Aunque la licencia es Apache-2.0, el uso comercial de un modelo sin filtros de contenido requiere revisión legal propia.
+- No se detallan los datos de entrenamiento ni la metodología de abliteración, lo que dificulta evaluar sesgos introducidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-GGUF
-- Modelo base sin cuantizar: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
-- Modelo original de Alibaba: https://huggingface.co/Qwen/Qwen3.5-9B
-- Perfil del autor: https://huggingface.co/master-is-six
-- Coleccion de especialistas sin censura: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-ollama-rp-6b15a8d6a6e51ed5b8d52ff3
-- Repositorio de EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- Hugging Face: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-GGUF
+- Modelo padre (no cuantizado): https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - LM Studio: https://lmstudio.ai/
 - Ollama: https://ollama.com/
+- EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- Auditoría de evaluación (relativa al repo): `eval_artifacts/full_benchmarks/eval_audit.json`

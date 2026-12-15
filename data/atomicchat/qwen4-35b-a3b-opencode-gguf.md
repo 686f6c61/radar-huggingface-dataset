@@ -2,104 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OpenCode-GGUF es una distribución cuantizada en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el equipo de Atomic Chat. Se trata de un modelo de arquitectura Mixture of Experts (MoE) al que se le ha fusionado un adaptador LoRA denominado OpenCode, entrenado específicamente para mejorar el comportamiento en tareas de programación agéntica dentro del entorno OpenCode. El resultado es un único archivo autónomo que incluye pesos, tokenizador y plantilla de chat, listo para inferencia local con llama.cpp.
+Qwen4-35B-A3B-OpenCode-GGUF es una cuantización GGUF publicada por AtomicChat sobre el modelo base Qwen4-35B-A3B, con un adaptador LoRA de tipo harness-adapter (denominado OpenCode) fusionado en los pesos a fuerza 1. El objetivo es ofrecer un artefacto autónomo listo para inferencia local con llama.cpp, sin necesidad de cargar el adaptador por separado, orientado a flujos de trabajo agénticos de tipo OpenCode (generación de código con llamadas a herramientas y razonamiento multi-paso). El modelo tiene una arquitectura Mixture-of-Experts (MoE) con 35B parámetros totales y aproximadamente 3B activos, según la nomenclatura del identificador, y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo base de gran tamaño con activación dispersa (35B nominales, aunque el checkpoint real en safetensors suma 56.376.690.560 parámetros), una cuantización medida AD-IQ4_XS, y una fusión quirúrgica del adaptador que preserva las proyecciones modificadas en FP32 para evitar una doble cuantización. El adaptador solo toca las proyecciones query y value de la capa 39, lo que da una idea del alcance tan localizado del ajuste.
+La relevancia de esta ficha radica en que combina dos piezas: por un lado, una cuantización medida AD-IQ4_XS del modelo base; por otro, la fusión de un adaptador entrenado específicamente para rollouts nativos de OpenCode. La fusión se realizó de forma quirúrgica sobre dos matrices de proyección (query y value de la capa 39), almacenándolas en FP32 para evitar una segunda cuantización Q8_0 que degradaría la actualización. El repositorio ocupa 35,5 GB y se publica con 6.511 descargas y 3 likes en el momento de la consulta.
 
-El paquete está pensado para desarrolladores que quieran ejecutar un asistente de código de gama alta en hardware propio o en servidores sin GPU dedicada, ya que el equipo documenta una prueba de humo funcional en CPU. La licencia apache-2.0 facilita su uso comercial, aunque conviene revisar las condiciones del modelo base original.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture of Experts (MoE), según etiquetas del repositorio |
-| Parámetros totales | 56.376.690.560 (checkpoint safetensors); el nombre comercial indica 35B |
-| Parámetros activos | no disponible (el nombre "A3B" sugiere ~3B activos, sin confirmación en la información) |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa `-c 1024` solo como prueba de arranque) |
-| Tipos de cuantización | AD-IQ4_XS (base medida); proyecciones `blk.39.attn_q` y `blk.39.attn_v` en FP32 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun nomenclatura del identificador y tags `moe` |
+| Parametros totales | 35B (segun identificador `Qwen4-35B-A3B`) |
+| Parametros activos | A3B, aproximadamente 3B activos (segun identificador) |
+| Longitud de contexto | no disponible (la model card no especifica; el ejemplo de arranque usa `-c 1024`) |
+| Tipos de cuantizacion | AD-IQ4_XS (base medida) con dos matrices de proyeccion en FP32; adaptador exportado en FP16 GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (archivo principal de 35.482.583.328 bytes); safetensors para el adaptador PEFT |
-| Tamaño del repositorio | 35,5 GB |
-| Modelo base | Qwen/Qwen4-35B-A3B (revisión `849378c8db0d4537b7c6731738147378729d8920`) |
-| Librería | gguf / llama.cpp |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el adaptador tambien se ofrece en safetensors PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos cuya nomenclatura indica aproximadamente 35.000 millones de parámetros con unos 3.000 millones activos por token, aunque el checkpoint real medido en safetensors arroja 56.376.690.560 parámetros totales, discrepancia que la información disponible no resuelve. Sobre esta base se aplicó una cuantización AD-IQ4_XS "medida", es decir, calibrada con una matriz de importancia (imatrix, según las etiquetas del repositorio) para minimizar la pérdida de calidad en las capas más sensibles.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35B parámetros totales y aproximadamente 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo de 3B pese a la capacidad paramétrica total. La model card de esta ficha no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base; esa información corresponde a la ficha del modelo original Qwen/Qwen4-35B-A3B, no incluida en la información proporcionada.
 
-El adaptador OpenCode se entrenó en dos fases: primero con supervisión (supervised training) y después con rollouts nativos de OpenCode, probablemente mediante aprendizaje por refuerzo, ya que la model card menciona un "RL parent" y un "supervised predecessor". El adaptador consta de cuatro tensores FP16 que apuntan exclusivamente a las proyecciones query y value de la capa 39 (indexación desde cero). La fusión se realizó decodificando la matriz base Q8_0, calculando `W + (16/8) × B × A` en FP64 y redondeando una sola vez a FP32, de modo que las proyecciones fusionadas quedan en FP32 en lugar de volver a cuantizarse a Q8_0. Esto añade 52.363.264 bytes al archivo y mantiene el error de redondeo máximo en 4,24e-08 para la proyección `attn_q`. El resultado es un GGUF autónomo que no requiere cargar el adaptador por separado; hacerlo aplicaría los pesos dos veces.
+Sobre ese base, AtomicChat entrenó un adaptador LoRA orientado a rollouts nativos de OpenCode tras una fase de entrenamiento supervisado. El adaptador consta de cuatro tensores FP16 que actúan sobre las proyecciones query y value de la capa 39 (indexación desde cero). Para la fusión, se decodificó la matriz base Q8_0, se calculó `W + (16/8) × B × A` en FP64 y se redondeó una sola vez a FP32. Las proyecciones fusionadas se almacenan en FP32 para evitar una segunda cuantización Q8_0 de la actualización, lo que incrementa el tamaño del archivo en 52.363.264 bytes. Las dimensiones de `blk.39.attn_q.weight` son 8.192 × 2.048 (out × in), con 16.776.289 entradas FP32 modificadas respecto a la base decodificada y un error máximo de redondeo FP32 de 4,24e-08. La model card también menciona la proyección `blk.39.attn_v.weight`, pero el detalle de esa fila queda truncado en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional y finalización de instrucciones, con plantilla de chat incluida en el GGUF.
-- Programación agéntica: el adaptador OpenCode está entrenado para flujos de trabajo de edición de código, ejecución de herramientas y resolución de tareas dentro del entorno OpenCode.
-- Modo de razonamiento conmutables: la plantilla admite `chat_template_kwargs` con `enable_thinking`, lo que permite activar o desactivar las etiquetas think.
-- Compatibilidad con endpoints estilo OpenAI (`/v1/chat/completions`) a través de `llama-server`, con alias de modelo configurable.
-- Soporte de decodificación con plantilla Jinja (`--jinja`), necesaria para aplicar correctamente la plantilla de chat.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling y function calling: no confirmado explícitamente en la información disponible, aunque el enfoque OpenCode sugiere uso con herramientas.
+- Generación de texto conversacional en formato chat, con plantilla de chat incluida en el GGUF.
+- Razonamiento multi-paso y modo de pensamiento opcional, controlable mediante `enable_thinking` en `chat_template_kwargs`.
+- Generación de código y flujos agénticos de tipo OpenCode, gracias al adaptador fusionado entrenado para rollouts nativos de esa herramienta.
+- Uso como harness-adapter: el adaptador se activa para peticiones de construcción y se desactiva para llamadas auxiliares, según la evaluación reportada.
+- Compatibilidad con endpoints OpenAI (`/v1/chat/completions`) al servirse con `llama-server`.
+- Soporte de cuantización mixta: base AD-IQ4_XS con dos matrices de proyección en FP32.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistente de código en local para desarrolladores individuales: el GGUF de 35,5 GB cabe en una GPU de consumo con 24 GB o más si se ajusta el offload de capas, o puede ejecutarse íntegramente en CPU con `-ngl 0`, permitiendo autocompletado y refactorización sin enviar código a servicios externos.
-- Automatización de tareas de mantenimiento en repositorios: gracias al adaptador OpenCode, el modelo puede encadenar pasos de lectura, edición y verificación sobre un proyecto, reduciendo el número de tokens de salida necesarios (la model card reporta un 26,9% menos de tokens en una tarea SQLite concreta).
-- Integración en pipelines de CI/CD: mediante `llama-server` expuesto como endpoint compatible con OpenAI, se puede invocar desde scripts de revisión de código o generación de parches antes de fusionar una rama.
-- Prototipado de agentes autónomos: la ventana de contexto y el modo thinking permiten mantener estado de conversación multi-turno en tareas de depuración iterativa, aunque la longitud exacta de contexto no está documentada.
-- Evaluación comparativa de adaptadores: al publicarse también el adaptador en formato GGUF y PEFT, un equipo puede reproducir los experimentos de la model card cargando el adaptador sobre la base original con `--lora adapter/adapter.gguf`.
-- Despliegue en entornos sin GPU: la prueba de humo documentada en CPU con `CUDA_VISIBLE_DEVICES=''` demuestra que el modelo arranca y responde en hardware modesto, útil para estaciones de trabajo sin acelerador.
-- Investigación sobre cuantización selectiva: el enfoque de mantener ciertas proyecciones en FP32 tras fusionar un LoRA es un caso de estudio reproducible para quienes trabajan en técnicas de merge sin pérdida.
+- Asistente de programación local con OpenCode: el adaptador fusionado está entrenado para rollouts nativos de OpenCode, por lo que el modelo puede generar parches y editar archivos en un bucle agéntico sin cargar un LoRA adicional. Es adecuado porque el artefacto ya incorpora el adaptador a fuerza 1.
+- Servidor de inferencia local con API compatible con OpenAI: mediante `llama-server --jinja`, el GGUF expone `/v1/chat/completions` y puede integrarse en clientes que esperan el esquema de OpenAI, útil para prototipado sin GPU.
+- Evaluación de eficiencia en tokens de salida: la model card reporta que, en una tarea SQLite seleccionada, el base con LoRA externo pasó las tres semillas y redujo la salida total de 10.935 a 7.991 tokens (26,9 %), lo que lo hace adecuado para pipelines donde el coste por token de salida es crítico.
+- Comparación de adaptadores en investigación: el repositorio permite reproducir la comparación entre el adaptador OpenCode y su padre RL (15,7 % menos tokens de salida) y su predecesor supervisado (13,1 % menos) en pares resueltos conjuntamente.
+- Despliegue en CPU para smoke tests y validación: la configuración de ejemplo usa `CUDA_VISIBLE_DEVICES=''`, `-ngl 0`, `-t 4` y `-c 1024`, lo que permite verificar carga y generación en un equipo sin GPU.
+- Fine-tuning posterior sobre el base: el repositorio incluye el adaptador en formato PEFT (`adapter_model.safetensors` y `adapter_config.json`), de modo que se puede cargar con `PeftModel.from_pretrained` sobre el base Transformers original para experimentar con el adaptador sin depender del GGUF fusionado.
+- Integración en CI/CD para revisión de código: al ser un GGUF servible con llama.cpp y con plantilla de chat Jinja, puede montarse en un contenedor y consumirse desde scripts de revisión, siempre que el hardware permita cargar los 35,5 GB del repositorio.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Solo reporta métricas internas de eficiencia en tokens de salida:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas internas de eficiencia en tokens de salida:
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Tarea SQLite seleccionada, 3 semillas | Base y base+LoRA pasan las 3 semillas |
-| Tokens de salida totales en esa tarea | 10.935 → 7.991 (−26,9%) con LoRA externo |
-| Comparación con el padre RL (8 pares resueltos conjuntamente) | −15,7% tokens de salida |
-| Comparación con el predecesor supervisado (8 pares) | −13,1% tokens de salida |
+| Tarea SQLite seleccionada, base vs. base + LoRA externo | Ambos pasan las 3 semillas; salida total baja de 10.935 a 7.991 tokens (26,9 %) |
+| LoRA OpenCode externo vs. padre RL (8 pares resueltos conjuntamente) | 15,7 % menos tokens de salida |
+| LoRA OpenCode externo vs. predecesor supervisado (8 pares resueltos conjuntamente) | 13,1 % menos tokens de salida |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Estas mediciones se realizaron con la base AD-IQ4_XS y adaptadores cargados por separado; el GGUF autónomo solo se verificó para carga y generación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF pesa 35,5 GB; con overhead de contexto y caché KV, se recomienda al menos 40 GB de VRAM para carga completa en GPU, o 24 GB con offload parcial de capas.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, con offload parcial). En GPUs de 16 GB o menos será necesario descargar capas a CPU.
-- CPU: la model card documenta un arranque funcional con `-ngl 0 -t 4` y contexto de 1024 tokens, por lo que es viable en CPU aunque con latencia alta.
-- Opciones de despliegue: llama.cpp (`llama-server`) es el soporte oficial, con build Linux en el commit `c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06`. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles. La model card solo indica que la configuración de CPU se usó para una prueba de humo, no para medición de rendimiento.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 35,5 GB y el archivo GGUF principal mide 35.482.583.328 bytes, por lo que la carga completa en memoria requiere al menos ese orden de magnitud, más overhead de contexto y buffers de llama.cpp.
+- GPU recomendadas: no disponible en la información proporcionada. La model card no enumera GPU concretas.
+- Cabe en consumer GPU: no disponible. Con 35,5 GB de pesos, no cabe en GPUs de 24 GB sin offload parcial a CPU o cuantización adicional.
+- Opciones de despliegue: llama.cpp (build Linux en el commit `c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06`), `llama-server` con `--jinja`; el adaptador también es cargable con PEFT sobre Transformers.
+- Latencia y throughput estimados: no disponible. La configuración de smoke test es CPU-only (`-ngl 0`, `-t 4`, `-c 1024`), sin cifras de rendimiento publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones comparables de otros modelos en la información proporcionada. La comparación se limita a los elementos documentados:
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-OpenCode (este) | 56,4B totales (nominal 35B-A3B) | no disponible | apache-2.0 | GGUF + safetensors (adaptador) | LoRA OpenCode fusionado, cuantización AD-IQ4_XS |
-| Qwen/Qwen4-35B-A3B (base) | 56,4B totales | no disponible | apache-2.0 | safetensors | Sin adaptador; requiere cargar LoRA por separado |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No hay datos en la información disponible |
+| AtomicChat/Qwen4-35B-A3B-OpenCode-GGUF | 35B totales / ~3B activos | no disponible | Apache 2.0 | GGUF (AD-IQ4_XS + FP32 en dos proyecciones) | Adaptador OpenCode fusionado a fuerza 1; 35,5 GB |
+| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | Apache 2.0 | safetensors (base) | Modelo base sin adaptador; requiere cargar LoRA por separado |
+| AtomicChat/Qwen4-35B-A3B-OpenCode-LoRA-Step6 | no disponible | no disponible | no disponible | PEFT / GGUF adaptador | Adaptador OpenCode aislado; se carga sobre el base |
+
+Los datos de contexto y licencia de las alternativas no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo modifica las proyecciones query y value de la capa 39; su efecto es muy localizado y puede no generalizar a tareas fuera del dominio OpenCode.
-- Cargar el adaptador por separado sobre el GGUF fusionado aplicaría los pesos dos veces y degradaría la salida; hay que elegir un único modo de uso.
-- No se documentan sesgos conocidos, composición del dataset de entrenamiento ni filtros de seguridad.
-- Riesgo de alucinación inherente a los modelos generativos; no hay evaluación publicada de factualidad.
-- La longitud de contexto no está especificada; el ejemplo de la model card usa 1024 tokens solo para la prueba de arranque, no como máximo.
-- Idiomas soportados no documentados; el rendimiento en castellano no está verificado.
-- La licencia apache-2.0 aplica a este artefacto, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de uso comercial.
-- El repositorio requiere autenticación mientras sea privado, según indica la propia model card.
-- El build de llama.cpp recomendado es un commit concreto; versiones distintas pueden no cargar el archivo correctamente.
-- Los benchmarks reportados miden eficiencia en tokens, no calidad; no hay evidencia publicada de mejora en precisión de código.
+- La model card advierte de que cargar el adaptador sobre el GGUF fusionado aplica sus pesos dos veces; hay que usar uno u otro, nunca ambos.
+- El ejemplo de ejecución indica que el repositorio requiere autenticación mientras sea privado; el acceso puede no estar garantizado para todos los usuarios.
+- La fusión se limita a dos proyecciones de la capa 39; el efecto del adaptador en el resto de la red no está cuantificado en la información disponible.
+- Las métricas de reducción de tokens se obtuvieron con el adaptador externo, no con el GGUF fusionado, que solo se verificó para carga y generación.
+- No hay datos publicados de sesgos, tasas de alucinación ni evaluación multilingüe.
+- La longitud de contexto no está especificada; el ejemplo usa `-c 1024`, insuficiente para tareas agénticas con historial largo.
+- El tamaño del repositorio (35,5 GB) y del archivo GGUF (35.482.583.328 bytes) impiden su carga completa en GPUs de consumo sin offload.
+- La licencia Apache 2.0 permite uso comercial, pero las restricciones del modelo base Qwen4-35B-A3B no se detallan en la información proporcionada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-OpenCode-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador LoRA con detalles de evaluación: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-OpenCode-LoRA-Step6
-- Repositorio de Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- Adaptador OpenCode LoRA (evaluación y pares): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-OpenCode-LoRA-Step6/blob/add2cb6e833ae7107330222095f7d49fbb9c3a1f/README.md
 - Sitio de Atomic Chat: https://atomic.chat/
-- Discord del proyecto: https://discord.gg/8wGSsvmg4V
-- Cuenta de X: https://x.com/atomic_chat_hq
+- Discord: https://discord.gg/8wGSsvmg4V
+- GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
+- X (Twitter): https://x.com/atomic_chat_hq

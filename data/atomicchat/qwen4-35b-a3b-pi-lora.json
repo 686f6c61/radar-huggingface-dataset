@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Pi-LoRA",
   "created_at": "2026-12-06T08:00:29.000Z",
-  "updated_at": "2026-12-09T02:22:27.000Z",
+  "updated_at": "2026-12-14T18:06:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",

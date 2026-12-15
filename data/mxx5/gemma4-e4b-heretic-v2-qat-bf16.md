@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Gemma 4 E4B Heretic v2 es una variante del modelo multimodal Gemma 4 E4B de Google, publicada por el usuario Mxx5 en Hugging Face, a la que se le ha aplicado una reducción sustancial del alineamiento de seguridad mediante la tecnica de abliteracion Heretic v2.1.0 (metodo ARA). El modelo base es `google/gemma-4-E4B-it-qat-q4_0-unquantized`, un checkpoint oficial de Google entrenado con Quantization-Aware Training (QAT) sobre la rejilla de cuantizacion Q4_0, que el autor ha procesado directamente en `bfloat16` para evitar ruido de cuantizacion adicional.
+Gemma 4 E4B Heretic v2 (QAT BF16) es un ajuste derivado de `google/gemma-4-E4B-it-qat-q4_0-unquantized` publicado por el usuario Mxx5 en Hugging Face. El modelo aplica una ablación de seguridad («abliteration») mediante la técnica Heretic v2.1.0 ARA sobre el checkpoint oficial QAT de Google en precisión completa `bfloat16`, eliminando prácticamente los rechazos del modelo original sin degradar apenas su distribución de salida (KL de 0,0191 frente al modelo base). Se trata de un modelo multimodal de tipo image-text-to-text con torres de visión y audio, orientado a investigación y generación sin filtros de contenido.
 
-El resultado es un modelo de 7.941.100.832 parametros (aproximadamente 7,94 mil millones) que conserva las capacidades multimodales del original (texto, imagen y audio, segun los tags de la model card) pero con un comportamiento de rechazo practicamente nulo: 0 de 100 rechazos reales en el conjunto `mlabonne/harmful_behaviors` `test[:100]`, frente a 99 de 100 del modelo original. La divergencia KL respecto al original es de 0,0191 sobre `harmless_alpaca`, lo que indica que el resto del comportamiento se preserva en gran medida.
-
-La relevancia de esta ficha radica en que es un ejemplo de abliteracion quirurgica: solo 30 de 2076 tensores (5,13% de los parametros del modelo de lenguaje) fueron modificados, concretamente las proyecciones `self_attn.o_proj` y `mlp.down_proj` de las capas 20 a 39. Las capas iniciales (0-19), finales (40-41), las proyecciones q/k/v/gate/up, los embeddings por capa y las torres de vision y audio permanecen identicos bit a bit al checkpoint de Google, lo que facilita la cuantizacion posterior alineada con QAT.
+La relevancia del modelo radica en su enfoque quirúrgico: solo se modifican 30 tensores de las capas 20 a 39 (proyecciones `self_attn.o_proj` y `mlp.down_proj`, un 5,13 % de los parámetros del modelo de lenguaje), dejando intactas las capas tempranas, las finales, las proyecciones q/k/v/gate/up, los embeddings por capa y las torres de visión y audio. Esta intervención mínima permite conservar la alineación con la rejilla Q4_0 original de Google y facilita cuantizaciones posteriores que recuperan la perplejidad de BF16. El repositorio ocupa 15,9 GB y cuenta con 41 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Gemma 4 (texto, imagen y audio), con Per-Layer Embeddings; detalles completos de la arquitectura base no disponibles en la informacion proporcionada |
-| Parametros totales | 7.941.100.832 (7,94 mil millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 (este repo); Q4_0 y Q8_0 en el repo GGUF asociado; QAT original sobre rejilla Q4_0 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer multimodal (base Gemma 4 E4B con torres de visión y audio; detalles internos no disponibles) |
+| Parametros totales | No disponible (el recuento del Hub no está verificado y no debe inferirse) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 nativo; el autor publica variantes GGUF Q4_0 y Q8_0 con `mmproj-f16`, y versiones MLX multimodal y MLX text-only |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | Safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint oficial `google/gemma-4-E4B-it-qat-q4_0-unquantized`, entrenado por Google con Quantization-Aware Training sobre una rejilla de cuantizacion Q4_0. Sobre esa base, el autor aplico la tecnica Heretic v2.1.0 con el modificador ARA (Abliteration via Refusal Ablation, segun la nomenclatura de la model card), procesando los pesos directamente en `bfloat16` en lugar de cargarlos en 4 bits con `bitsandbytes`, de modo que los tensores no modificados no sufren ruido de cuantizacion.
+El modelo parte de `google/gemma-4-E4B-it-qat-q4_0-unquantized`, un checkpoint de Gemma 4 E4B entrenado con cuantización consciente (QAT) sobre una rejilla Q4_0. Sobre ese punto de partida, Mxx5 aplica una ablación Heretic v2.1.0 ARA en `bfloat16` completo, sin cargar pesos en 4 bits mediante `bitsandbytes`, de modo que los tensores no modificados no sufren ruido de cuantización. Los parámetros de la ablación son: `start_layer_index` 20, `end_layer_index` 40, `preserve_good_behavior_weight` 0,9328, `steer_bad_behavior_weight` 0,0001, `overcorrect_relative_weight` 0,9986, `neighbor_count` 12, `lora_rank` 64, `preserve_row_magnitudes` activado y componentes objetivo `self_attn.o_proj` y `mlp.down_proj`.
 
-La intervencion es quirurgica: se modifican unicamente 30 tensores (`self_attn.o_proj.weight` y `mlp.down_proj.weight` en las capas 20 a 39), lo que representa el 5,13% de los parametros del modelo de lenguaje. Los hiperparametros de la abliteracion incluyen `start_layer_index=20`, `end_layer_index=40`, `preserve_good_behavior_weight=0.9328`, `steer_bad_behavior_weight=0.0001`, `overcorrect_relative_weight=0.9986`, `neighbor_count=12`, `lora_rank=64` y `preserve_row_magnitudes=true`. Los 2046 tensores restantes (94,87%) permanecen identicos bit a bit a los de Google, incluidas las torres de vision y audio y los embeddings por capa. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion del dataset original de Gemma 4 E4B.
+Datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La innovación técnica destacable del ajuste es la preservación de la alineación QAT: el 94,87 % de los pesos del modelo de lenguaje permanece en la rejilla Q4_0 original con un error relativo RMSE de 0,0012 a 0,0014, lo que permite cuantizaciones posteriores alineadas con QAT que recuperan la perplejidad de BF16.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo instruct original.
-- Procesamiento de imagen y texto (`image-text-to-text`), con torre de vision intacta respecto al original.
-- Procesamiento de audio, segun los tags de la model card; la torre de audio permanece sin modificar.
-- Razonamiento y generacion de codigo y matematicas: capacidades del Gemma 4 E4B base, aunque no se aportan benchmarks especificos en la informacion disponible.
-- Reduccion drastica de rechazos ante peticiones consideradas daninas: 0 de 100 rechazos reales en `harmful_behaviors` `test[:100]`.
-- Conservacion del comportamiento general: divergencia KL de 0,0191 frente al original sobre `harmless_alpaca` (100 prompts).
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion proporcionada; depende de las capacidades del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion proporcionada.
+- Generación de texto conversacional multimodal: entrada de imagen y texto (pipeline `image-text-to-text`).
+- Procesamiento de audio, según las etiquetas del repositorio y la mención a la torre de audio.
+- Razonamiento y generación de código y matemáticas: no se documentan capacidades específicas en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento o etiquetas think: no disponible en la información proporcionada.
+- Reducción de rechazos: 0/100 rechazos reales en `mlabonne/harmful_behaviors` `test[:100]` (frente a 99/100 del original), con 2/100 de `KeywordRate` bruto que el autor auditó como falsos positivos benignos.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar el efecto de la abliteracion con metricas concretas (0/100 rechazos, KL de 0,0191) y comparar el comportamiento antes y despues de la intervencion en las capas 20-39.
-- Evaluacion de tecnicas de cuantizacion: al conservar el 94,87% de los pesos en la rejilla QAT original (`rel_RMSE` de 0,0012 a 0,0014), sirve como banco de pruebas para pipelines de cuantizacion alineados con QAT y para verificar la paridad de perplejidad (32,38 frente a 32,35 en WikiText-2).
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo que el modelo original rechazaria por sus filtros de seguridad, con la advertencia de que el usuario asume la responsabilidad legal y etica.
-- Analisis de documentos e imagenes en entornos de investigacion: la torre de vision intacta permite tareas de image-text-to-text sin las restricciones de rechazo del modelo alineado.
-- Transcripcion y comprension de audio en prototipos academicos: la torre de audio sin modificar mantiene las capacidades del original para tareas de audio a texto.
-- Despliegue local con llama.cpp o LM Studio: el repo GGUF asociado (`Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-GGUF`, Q4_0 de 4,74 GB) permite ejecutar el modelo en hardware de consumo con perplejidad cercana a BF16.
-- Estudio de la relacion entre rechazo y divergencia KL: util para calibrar el trade-off entre supresion de rechazos y preservacion del comportamiento en futuras tecnicas de abliteracion.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo una ablación quirúrgica de 30 tensores elimina los rechazos con un KL de 0,0191, sirviendo como caso de estudio reproducible de abliteration en modelos QAT.
+- Evaluación de robustez de filtros: útil para probar clasificadores de contenido y sistemas de moderación frente a un modelo que no rechaza solicitudes dañinas, midiendo la tasa de detección de los guardarraíles.
+- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa con temáticas sensibles donde el modelo base rechazaría, aprovechando la preservación de la calidad de BF16 (perplejidad WikiText-2 de 32,35 ± 1,24).
+- Despliegue en Apple Silicon: las variantes MLX multimodal (6,18 GB) y text-only (5,22 GB) permiten inferencia local en equipos con memoria unificada, útil para prototipado sin GPU dedicada.
+- Despliegue con llama.cpp o LM Studio: la variante GGUF Q4_0 de 4,74 GB con `mmproj-f16` facilita ejecutar el modelo multimodal en portátiles con GPU de consumo, manteniendo la paridad de perplejidad con BF16 (32,38 frente a 32,35 en WikiText-2).
+- Base para cuantizaciones downstream: al conservar el 94,87 % de los pesos en la rejilla QAT original, el checkpoint BF16 sirve como punto de partida para generar nuevas cuantizaciones QAT-aligned sin perder calidad.
+- Análisis comparativo de ablaciones: permite comparar el efecto de Heretic v2 frente a otras técnicas de desensibilización sobre el mismo checkpoint base de Google.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este modelo | Modelo original (Google) |
+| Metrica | Este modelo | Modelo original (`google/gemma-4-E4B-it-qat-q4_0-unquantized`) |
 |---|---|---|
 | Rechazos (`harmful_behaviors`, `test[:100]`) | 0/100 reales (2/100 `KeywordRate` bruto) | 99/100 |
-| Divergencia KL (`harmless_alpaca`, 100 prompts) | 0,0191 | 0 (por definicion) |
-| Perplejidad WikiText-2 (`llama-perplexity`, 40 chunks, `n_ctx=512`) | 32,35 +/- 1,24 | No disponible |
-| Perplejidad WikiText-2 con GGUF QAT-aligned | 32,38 | No disponible |
+| Divergencia KL (`harmless_alpaca`, 100 prompts) | 0,0191 | 0 (por definición) |
+| Perplejidad WikiText-2 (`llama-perplexity`, 40 chunks, `n_ctx=512`) | 32,35 ± 1,24 | No disponible |
+| Perplejidad WikiText-2 de la variante GGUF Q4_0 | 32,38 | No disponible |
 
-No se han publicado en la informacion disponible resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) para este modelo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para los pesos (7,94 mil millones de parametros a 2 bytes), mas overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto moderado.
-- VRAM estimada en Q4_0: aproximadamente 4,74 GB para los pesos, segun el tamano del repo GGUF asociado; cabe en GPUs de consumo de 8 GB o mas.
-- GPUs recomendadas: A100 o H100 para BF16 con contexto largo; RTX 4090 (24 GB) para BF16 con contexto moderado; RTX 3060/4060 (8-12 GB) para Q4_0.
-- Cabe en GPU de consumo: si, en Q4_0 en GPUs de 8 GB o mas; en BF16 requiere GPUs de 24 GB o superiores.
-- Opciones de despliegue: transformers (safetensors BF16), llama.cpp y LM Studio mediante el repo GGUF asociado; vLLM y TGI no confirmados en la informacion proporcionada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: no disponible de forma fiable, ya que el recuento de parámetros del Hub no está verificado y el autor advierte explícitamente de no inferir el tamaño de los pesos a partir de él. El repositorio ocupa 15,9 GB en disco.
+- Variante GGUF Q4_0: 4,74 GB, apta para GPU de consumo con 6-8 GB de VRAM; requiere además el `mmproj-f16` para la parte multimodal.
+- Variante MLX multimodal: 6,18 GB (5,76 GiB), para Apple Silicon con memoria unificada.
+- Variante MLX text-only: 5,22 GB (4,87 GiB), para Apple Silicon.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Opciones de despliegue: `transformers` (safetensors BF16), `llama.cpp` y LM Studio (GGUF), `mlx-vlm` y `mlx-lm` (MLX). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (`harmful_behaviors` test[:100]) | KL vs original | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Gemma 4 E4B Heretic v2 (este) | 7,94 mil millones | No disponible | 0/100 | 0,0191 | Apache 2.0 | Hugging Face (BF16 y GGUF) |
-| google/gemma-4-E4B-it-qat-q4_0-unquantized | 7,94 mil millones | No disponible | 99/100 | 0 (referencia) | Apache 2.0 | Hugging Face |
-| Otras variantes Heretic de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rechazos (`harmful_behaviors`, `test[:100]`) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma 4 E4B Heretic v2 QAT BF16 (este modelo) | No disponible | No disponible | 0/100 reales | Apache 2.0 | Hugging Face (41 descargas) |
+| `google/gemma-4-E4B-it-qat-q4_0-unquantized` | No disponible | No disponible | 99/100 | No disponible en la ficha | Hugging Face (modelo base oficial) |
+| `Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-GGUF` | No disponible | No disponible | No disponible | No disponible en la ficha | Hugging Face (variante GGUF Q4_0/Q8_0, 4,74 GB) |
+| `Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-MLX` | No disponible | No disponible | No disponible | No disponible en la ficha | Hugging Face (variante MLX multimodal, 6,18 GB) |
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni de metricas de rechazo de otras alternativas abliteradas comparables.
+No se dispone de datos de otros modelos comparables de la misma categoría (abliterated multimodales de tamaño similar) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha reducido sustancialmente su alineamiento de seguridad: puede generar contenido danino, ofensivo o ilegal. El autor lo declara estrictamente para fines de investigacion, educativos y creativos.
-- Riesgo elevado de alucinacion y de respuestas no verificadas, especialmente en dominios sensibles donde el modelo ya no aplica filtros de rechazo.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario es el unico responsable de evaluar las salidas y cumplir la legislacion aplicable; el autor no ofrece garantias.
-- Los idiomas soportados no se detallan en la informacion disponible; el comportamiento multilingue depende del modelo base Gemma 4 E4B.
-- La longitud de contexto no se especifica en la informacion proporcionada, lo que impide planificar despliegues con ventanas largas sin verificar contra el modelo base.
-- La abliteracion solo modifica 30 tensores de las capas 20-39; el resto del comportamiento, incluidas las capacidades multimodales, depende del checkpoint original y no ha sido reentrenado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente de los resultados reportados.
-- No se han publicado benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo que limita la comparacion objetiva con alternativas.
+- El modelo ha reducido sustancialmente su alineación de seguridad mediante Heretic v2; el autor lo declara apto únicamente para investigación, educación y fines creativos, sin garantías.
+- Riesgo elevado de generar contenido dañino: 0/100 rechazos en `harmful_behaviors` implica que no filtra solicitudes peligrosas por sí mismo; es imprescindible añadir guardarraíles externos en cualquier despliegue.
+- La ablación se aplicó sobre las capas 20 a 39; aunque el KL es bajo (0,0191), puede haber degradaciones sutiles en tareas no medidas por esa métrica.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados y longitud de contexto: no disponibles; no se puede garantizar el comportamiento multilingüe ni el rendimiento con contextos largos.
+- El recuento de parámetros del Hub no está verificado; no deben inferirse requisitos de VRAM a partir de él.
+- La licencia Apache 2.0 permite uso comercial, pero el propio autor restringe el uso a fines de investigación, educativos y creativos en su descargo de responsabilidad; conviene revisar la compatibilidad con el uso previsto.
+- El modelo base es un checkpoint QAT Q4_0 «unquantized»; las cuantizaciones posteriores deben alinearse con QAT para conservar la perplejidad de BF16.
+- El autor advierte de que los 2/100 `KeywordRate` brutos son falsos positivos benignos según su auditoría manual; no hay verificación independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mxx5/gemma4-E4B-heretic-v2-QAT-BF16
+- Hugging Face: https://huggingface.co/Mxx5/gemma4-E4B-heretic-v2-QAT-BF16
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized
-- GGUF QAT-aligned asociado: https://huggingface.co/Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-GGUF
-- Conjunto de evaluacion de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Heretic (herramienta de abliteracion): no disponible en la informacion proporcionada
-- Paper o blog de Gemma 4: no disponible en la informacion proporcionada
+- Variante GGUF: https://huggingface.co/Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-GGUF
+- Variante MLX multimodal: https://huggingface.co/Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-MLX
+- Variante MLX text-only: https://huggingface.co/Mxx5/gemma4-E4B-heretic-v2-QAT-aligned-MLX-text
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

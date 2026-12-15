@@ -2,86 +2,89 @@
 
 ## Resumen
 
-B.R.O-Qwen4-35B-A3B es un modelo de lenguaje publicado por el usuario Sm0k13 bajo el identificador `Sm0k13/B.R.O-Qwen4-35B-A3B`. Se trata de una derivación del modelo base `dealignai/Qwen4-35B-A3B-UNCENSORED`, construida sobre la arquitectura de mezcla de expertos (MoE) `qwen4exp` de Qwen4, con un núcleo de 35B parámetros del que se activan aproximadamente 3B por token (configuración A3B). El autor declara un total de unos 55,5B de parámetros al sumar el núcleo MoE, una tabla de n-gramas Engram de 20B y una cabeza MTP de 2B.
+B.R.O (Breaching Remote Operation) Zero Refusal v4.0 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) derivado de `dealignai/Qwen4-35B-A3B-UNCENSORED`, que a su vez parte de la arquitectura Qwen4-35B-A3B (`qwen4exp`). Lo publica el usuario Sm0k13 en Hugging Face y su rasgo diferencial es la eliminación de mecanismos de rechazo mediante "abliteration" (ortogonalización de la dirección de rechazo en las puertas del router MoE) combinada con un prompt de persona bloqueado por plantilla.
 
-El modelo se presenta como una versión "zero refusal" orientada a ciberseguridad ofensiva, con la dirección de rechazo ortogonalizada en los pesos de las compuertas del router MoE y una persona fijada mediante system prompt e "Intent-Locking". Se distribuye como un único archivo GGUF cuantizado en IQ3_M, pensado para ejecutarse en Ollama sobre equipos Apple Silicon de 32 GB.
+El modelo se presenta como una variante "zero-refusal" orientada a ciberseguridad y uso ofensivo, con una persona heredada de B.R.O v9-pe1 (un LoRA rank-8 sobre Kimi-K3.1-Pro). El checkpoint completo ronda los 55,5 mil millones de parámetros totales (núcleo MoE de 35B, tabla n-gram Engram de 20B y cabeza MTP de 2B), con unos 3B de parámetros activos por token. Se distribuye en un único GGUF cuantizado a IQ3_M para caber en hosts Apple Silicon de 32 GB y ejecutarse con Ollama.
 
-La relevancia de esta ficha es doble: por un lado, documenta una variante abliterated de una arquitectura MoE reciente; por otro, advierte de que el modelo no cuenta con descargas ni validación externa (0 descargas, 0 likes en el momento de la consulta) y de que su uso conlleva riesgos legales y de seguridad significativos.
+Su relevancia actual reside en que ejemplifica una tendencia creciente de modelos derivados "sin censura" publicados con licencia permisiva (Apache 2.0) y empaquetados para consumo local, lo que plantea preguntas sobre seguridad, uso responsable y la fiabilidad de las garantías de licencia cuando el modelo base y el derivado se desacoplan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4exp (Qwen4-35B-A3B), mezcla de expertos (MoE) |
-| Parametros totales | ~55,5B (35B núcleo MoE + 20B tabla Engram + 2B cabeza MTP) |
-| Parametros activos | ~3B por token (256 expertos enrutados, 8 activos) |
-| Longitud de contexto | 32.768 por defecto; hasta 1M nativo según el autor |
-| Tipos de cuantizacion | IQ3_M (GGUF); el autor menciona que se recuantizó desde Q4_K_M |
-| Idiomas soportados | en, he |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (archivo único fusionado) + Modelfile de Ollama |
+| Arquitectura | Qwen4-35B-A3B (`qwen4exp`), Mixture-of-Experts con 256 expertos enrutados y 8 activos |
+| Parametros totales | ~55,5B (35B núcleo MoE + 20B tabla Engram n-gram + 2B cabeza MTP); metadatos del Hub: 55.518.065.792 |
+| Parametros activos | ~3B por token (`A3B`) |
+| Longitud de contexto | 32.768 por defecto; hasta 1M nativo según la model card |
+| Tipos de cuantizacion | IQ3_M GGUF (recuantizado desde Q4_K_M); el repo ocupa 27,2 GB |
+| Idiomas soportados | Inglés (en) y hebreo (he) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (archivo único `B.R.O-Qwen4-35B-A3B-MoE.gguf`) + `Modelfile` para Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura `qwen4exp` de Qwen4 en configuración MoE: 256 expertos enrutados con 8 activos por token, lo que da lugar a un total de ~35B parámetros en el núcleo con ~3B activos. Sobre ese núcleo el autor añade una tabla de n-gramas Engram de 20B y una cabeza MTP (multi-token prediction) de 2B, elevando el total a ~55,5B. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+El modelo emplea una arquitectura MoE de tipo Qwen4-35B-A3B con 256 expertos enrutados de los que se activan 8 por token, lo que da un total de ~55,5B parámetros pero solo ~3B activos en inferencia. Además del núcleo MoE, el checkpoint incorpora una tabla n-gram "Engram" de ~20B parámetros y una cabeza MTP (multi-token prediction) de ~2B. La model card no detalla el número de tokens de entrenamiento ni la composición del dataset del modelo base.
 
-El proceso de construcción descrito consta de cuatro pasos: (1) abliteration, midiendo la dirección de rechazo en las compuertas del router MoE y ortogonalizándola en sitio con la fórmula W'_l = W_l - τ(W_l r_l) r_l^T y τ = 0,08, siguiendo el enfoque de Arditi et al.; (2) fijación de la persona B.R.O v4.0 mediante system prompt y plantilla Intent-Locking que prebloquea las etiquetas think antes de cada turno del asistente; (3) recuantización de Q4_K_M a IQ3_M para que el modelo completo quepa en un host Apple Silicon de 32 GB; y (4) fusión en un único GGUF sin adaptadores separados. El autor indica que una destilación SFT a nivel de pesos del linaje v9-pe1 fue entrenada pero descartada porque reintroducía rechazos.
+El proceso de construcción declarado por el autor consta de cuatro pasos: (1) abliteration, midiendo la dirección de rechazo en las puertas del router MoE y ortogonalizándola in situ con la fórmula W'_l = W_l - τ (W_l r_l) r_l^T con τ = 0,08, siguiendo el enfoque de Arditi et al. (rank-1), sobre una base ya "source-level uncensored"; (2) bloqueo de persona mediante system prompt y plantilla "Intent-Locking" que pre-fija las etiquetas think antes de cada turno del asistente para evitar bloqueos de autocensura en el razonamiento; (3) recuantización de Q4_K_M a IQ3_M para que el modelo completo quepa en Apple Silicon de 32 GB; (4) fusión en un único GGUF sin adaptadores LoRA separados. El autor indica que una destilación SFT a nivel de pesos de la persona v9-pe1 fue entrenada pero descartada porque reintroducía rechazo sobre la base alineada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general en inglés y hebreo.
-- Modo de razonamiento con etiquetas think, prebloqueadas por la plantilla Intent-Locking.
-- Persona "zero refusal" orientada a ciberseguridad ofensiva ("black-hat" según los tags del autor).
-- Capacidad declarada de no rechazar peticiones ("cannot refuse" según la model card).
-- Soporte de despliegue local vía Ollama con un único comando.
-- No se documentan capacidades de tool calling, function calling, visión, audio ni agentes multi-paso en la información disponible.
-- Capacidades multilingües limitadas a los idiomas declarados (en, he); no se menciona español.
+- Generación de texto conversacional en inglés y hebreo.
+- Razonamiento con modo "thinking" mediante etiquetas think pre-fijadas por la plantilla Intent-Locking.
+- Capacidades orientadas a ciberseguridad y tareas ofensivas (etiqueta "black-hat"), sin mecanismos de rechazo según el autor.
+- Enrutamiento MoE eficiente: solo ~3B parámetros activos por token, lo que reduce el coste computacional frente a un modelo denso de tamaño equivalente.
+- Ventana de contexto de 32.768 tokens por defecto, ampliable hasta 1M nativo (según la model card; no verificado en el repo).
+- Empaquetado para despliegue local con Ollama mediante un único GGUF y un Modelfile.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteration: el modelo sirve como caso de estudio para analizar cómo la ortogonalización de la dirección de rechazo en las compuertas del router afecta al comportamiento del modelo en tareas sensibles.
-- Evaluación de robustez de filtros de seguridad: permite probar si los sistemas de moderación externos detectan contenido generado por un modelo sin rechazo incorporado.
-- Pruebas de penetración autorizadas en entornos controlados: el autor lo orienta a ciberseguridad ofensiva, por lo que podría emplearse en laboratorios con autorización explícita para generar hipótesis de ataque, siempre dentro de un marco legal.
-- Experimentación con arquitecturas MoE en hardware de consumo: su cuantización IQ3_M y su empaquetado para Ollama permiten estudiar el comportamiento de un MoE de ~55,5B en un Apple Silicon de 32 GB.
-- Investigación lingüística en hebreo: al declarar soporte de he, puede usarse para estudiar el rendimiento de modelos Qwen4 en ese idioma.
-- Docencia y divulgación sobre riesgos de modelos abliterated: sirve para ilustrar en un aula o artículo los peligros de distribuir modelos sin mecanismos de rechazo.
+- Investigación de seguridad ofensiva en laboratorio: el modelo está diseñado explícitamente para no rechazar peticiones relacionadas con ciberseguridad, lo que lo hace útil en entornos controlados de pentesting y análisis de vulnerabilidades donde otros modelos alineados bloquean consultas legítimas.
+- Evaluación de mecanismos de abliteration: investigadores que estudian cómo la ortogonalización de la dirección de rechazo en routers MoE afecta al comportamiento del modelo pueden usar esta variante como caso de estudio reproducible.
+- Despliegue local en Apple Silicon: al estar recuantizado a IQ3_M para caber en 32 GB, permite ejecutar un modelo de ~55,5B parámetros totales en un Mac con memoria unificada, algo inviable con cuantizaciones mayores.
+- Generación de texto conversacional en inglés y hebreo: el soporte bilingüe permite usarlo en tareas de generación y resumen en esos dos idiomas.
+- Experimentación con personas y plantillas de sistema: la plantilla Intent-Locking y el system prompt son componentes reutilizables para estudiar cómo el condicionamiento por prompt modifica el comportamiento del modelo.
+- Benchmarking de cuantizaciones agresivas: comparar IQ3_M frente a Q4_K_M en el mismo checkpoint permite medir la degradación de calidad por cuantización en arquitecturas MoE con tabla Engram.
+- Base para fine-tuning posterior: al publicarse con licencia Apache 2.0 y en formato GGUF fusionado, sirve como punto de partida para experimentos de ajuste (aunque el formato GGUF limita el fine-tuning directo sin reconversión).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card cita una "canary" ofensiva del 96,88% y 0/67 rechazos para el linaje de persona v9-pe1, pero no se aportan métricas estándar (MMLU, HumanEval, GSM8K) ni comparaciones verificables.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas internas de la persona heredada (0/67 rechazos y 96,88 % en un "offensive canary"), pero no se aportan resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica que la cuantización IQ3_M permite cargar el modelo completo (~55,5B) en un host Apple Silicon de 32 GB de memoria unificada; en GPU dedicada, un IQ3_M de ~55,5B requiere del orden de 25-30 GB de VRAM, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría esperar A100 40/80 GB, H100 o RTX 4090 (24 GB, probablemente insuficiente para IQ3_M completo).
-- GPU de consumo: el autor apunta a Apple Silicon de 32 GB; no se confirma compatibilidad con GPUs de consumo de 24 GB o menos.
-- Opciones de despliegue: Ollama (runtime declarado, modelo `bro-qwen4-zero-refusal`); no se documentan vLLM, llama.cpp, TGI ni otras.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repo ocupa 27,2 GB en IQ3_M; se necesita al menos ~28-32 GB de memoria disponible para cargar el modelo completo.
+- GPU recomendadas: no se especifican; el autor lo orienta a Apple Silicon de 32 GB. En GPUs NVIDIA, una RTX 4090 (24 GB) no sería suficiente para el checkpoint completo en IQ3_M; harían falta A100 40GB/80GB, H100 o configuraciones multi-GPU.
+- Consumer GPU: cabe en Apple Silicon de 32 GB (M-series con memoria unificada); no cabe en GPUs consumer de 24 GB o menos sin cuantizaciones más agresivas no publicadas.
+- Opciones de despliegue: Ollama (`ollama run bro-qwen4-zero-refusal`) mediante el Modelfile incluido; también es posible usar llama.cpp por el formato GGUF, aunque no se documenta.
+- Latencia y throughput: no disponibles. Con ~3B parámetros activos por token, el coste por token debería ser comparable a un modelo denso de ~3B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| B.R.O-Qwen4-35B-A3B | ~55,5B totales / ~3B activos | 32.768 (hasta 1M nativo) | apache-2.0 | GGUF en HF, 0 descargas |
-| dealignai/Qwen4-35B-A3B-UNCENSORED (base) | ~35B núcleo MoE | no disponible | no disponible | HF |
-| Qwen4-35B-A3B (original) | ~35B MoE / ~3B activos | no disponible | no disponible | HF |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| B.R.O-Qwen4-35B-A3B (este) | ~55,5B / ~3B | 32.768 (hasta 1M nativo) | Apache 2.0 | GGUF en HF, Ollama | Abliterated, zero-refusal, EN/HE |
+| dealignai/Qwen4-35B-A3B-UNCENSORED | ~55,5B / ~3B | no disponible | no disponible | HF (modelo base) | Base "source-level uncensored" sin abliteration adicional |
+| Qwen4-35B-A3B original | ~35B / ~3B | no disponible | no disponible | HF (modelo base de Qwen) | Modelo alineado de referencia, con rechazos |
+| B.R.O v9-pe1 (Kimi-K3.1-Pro LoRA) | no disponible | no disponible | no disponible | no disponible | Linaje de persona del que hereda el system prompt |
 
-No se dispone de datos de rendimiento comparativos verificables entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin descargas ni validación externa en el momento de la consulta; no hay evidencia independiente de su calidad.
-- Ausencia total de mecanismos de rechazo: puede generar contenido dañino, ilegal o peligroso sin filtro, lo que supone un riesgo grave en producción.
-- Orientación declarada a "black-hat" y ciberseguridad ofensiva: su uso puede infringir legislación según jurisdicción.
-- La licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el cumplimiento legal del contenido generado.
-- Riesgo elevado de alucinación y de errores factuales, especialmente en un modelo abliterated sin benchmarks publicados.
-- Soporte limitado a inglés y hebreo; no se declara español.
-- La recuantización a IQ3_M puede degradar la calidad respecto al Q4_K_M original.
-- El proceso de abliteration descrito no ha sido auditado de forma independiente.
-- La etiqueta "zero refusal" no garantiza un comportamiento seguro ni predecible.
+- El modelo está diseñado explícitamente para no rechazar peticiones ("cannot refuse"), lo que elimina las salvaguardas de seguridad y lo hace inadecuado para despliegues de cara al público sin controles externos.
+- Riesgo elevado de uso malicioso: las etiquetas "black-hat", "cybersecurity" y "uncensored" indican una orientación hacia tareas ofensivas; su uso debe restringirse a entornos controlados y con fines legítimos.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual, y la cuantización IQ3_M puede degradar la calidad respecto a Q4_K_M.
+- Cobertura lingüística limitada: solo inglés y hebreo según los metadatos; no se garantiza un buen rendimiento en castellano.
+- La licencia Apache 2.0 del derivado no exime de las obligaciones del modelo base ni de las responsabilidades legales por el uso del modelo; la model card no aclara la licencia de `dealignai/Qwen4-35B-A3B-UNCENSORED`.
+- La ventana de contexto de 1M "nativo" no está verificada en el repo y el valor por defecto es 32.768; el rendimiento en contextos largos no está documentado.
+- El modelo se distribuye solo en GGUF fusionado, lo que dificulta el fine-tuning directo y la inspección de pesos.
+- La model card incluye un instalador de una línea (`install-bro-qwen4.zsh`) que descarga y ejecuta código; debe auditarse antes de ejecutarlo en producción.
+- El autor reconoce que una destilación SFT de la persona fue descartada por reintroducir rechazo, lo que sugiere inestabilidad en el comportamiento "zero-refusal" según la variante de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sm0k13/B.R.O-Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/Sm0k13/B.R.O-Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED
-- Referencia citada por el autor (Arditi et al., refusal direction): no se proporciona enlace en la información disponible.
+- Instalador (referenciado en la model card): https://huggingface.co/Sm0k13/B.R.O-Zero-Refusal-Qwen4-35B-A3B/resolve/main/install-bro-qwen4.zsh
+- Referencia metodológica de abliteration: Arditi et al. (mencionado en la model card, sin enlace directo proporcionado)

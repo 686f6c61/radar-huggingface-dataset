@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "wcardia/WM1-250M-Base",
+  "slug": "wcardia-wm1-250m-base",
+  "author": "wcardia",
+  "url": "https://huggingface.co/wcardia/WM1-250M-Base",
+  "created_at": "2026-12-10T15:17:16.000Z",
+  "updated_at": "2026-12-14T22:23:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "pretrain",
+    "pt-br",
+    "small-lm",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 251222848,
+  "parameters_human": "251.2M",
+  "storage_bytes": 1004918632,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": "WM1-250M-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

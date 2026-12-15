@@ -2,49 +2,47 @@
 
 ## Resumen
 
-RiverGPT-Coder-1.5B-GGUF es una distribucion en formato GGUF del modelo RiverGPT-Coder-1.5B, un modelo especializado en completado de codigo C++ mediante la tecnica fill-in-the-middle (FIM), desarrollado por MarkZhang0520 para integrarse en el editor RideCPP. El modelo parte de Qwen2.5-Coder-1.5B (licencia Apache-2.0) como base y ha sido adaptado especificamente para la tarea de completar fragmentos de codigo entre un prefijo y un sufijo dados.
+RiverGPT-Coder-1.5B-GGUF es la distribucion en formato GGUF del modelo RiverGPT-Coder-1.5B, un modelo de 1.543.714.304 parametros (~1,5B) especializado en autocompletado de codigo C++ mediante la tecnica fill-in-the-middle (FIM). Lo publica el usuario MarkZhang0520 en Hugging Face y esta pensado como motor de autocompletado para RideCPP, una extension o herramienta de desarrollo C++ alojada en GitHub bajo el proyecto RiverGPT-Coder.
 
-El repositorio contiene un unico archivo en cuantizacion f16 de 3.093.669.408 bytes, pensado para su uso con Ollama mediante un Modelfile incluido. El modelo tiene 1.543.714.304 parametros totales y espera prompts en formato FIM crudo con los tokens especiales de prefijo, sufijo y punto medio.
+El modelo se distribuye exclusivamente en pesos GGUF con dos cuantizaciones: Q4_K_M (986.048.544 bytes, recomendada por el autor) y f16 (3.093.669.408 bytes). Su proposito es recibir un prefijo y un sufijo de codigo C++ y generar el fragmento intermedio, usando las etiquetas especiales `fim_prefix`, `fim_suffix` y `fim_middle`.
 
-Se trata de un modelo muy nichado: no es un asistente conversacional general, sino una herramienta de autocompletado de codigo C++ para un editor concreto. La informacion publica disponible es escasa (sin licencia declarada en el repo, sin idiomas declarados, sin benchmarks), por lo que muchas especificaciones deben marcarse como no disponibles.
+Es relevante porque ofrece una alternativa muy ligera y ejecutable en local (menos de 1 GB en Q4_K_M) para autocompletado C++ en el editor, con integracion directa en Ollama mediante un `Modelfile` incluido en el repositorio. La model card no aporta informacion sobre arquitectura, datos de entrenamiento, licencia ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-1.5B) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16 (unica publicada); Q4 planificada segun la model card |
-| Idiomas soportados | no disponible (orientado a codigo C++) |
-| Licencia | no disponible en el repo; el modelo base es Apache-2.0 |
-| Formato de pesos | GGUF (f16) |
+| Tipos de cuantizacion | GGUF Q4_K_M y f16 |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Coder-1.5B, con 1.543.714.304 parametros. La adaptacion principal consiste en el entrenamiento para la tarea fill-in-the-middle, usando los tokens especiales `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>` para delimitar el contexto. El modelo no esta pensado para generacion autoregresiva libre, sino para predecir el fragmento intermedio entre un prefijo y un sufijo de codigo.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. Los metadatos del Hub indican 1.543.714.304 parametros totales y el tag `conversational`, pero no se especifica si emplea un transformer denso, atencion lineal u otra variante, ni el numero de capas, dimensiones o cabezas de atencion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado especifico. La model card solo indica que es una build GGUF del modelo RiverGPT-Coder-1.5B y que esta orientado al editor RideCPP. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporciones de C++ frente a otros lenguajes), ni sobre si se aplico RLHF, DPO u otra etapa de alineamiento. La unica innovacion tecnica documentada es el uso de FIM (fill-in-the-middle) con las etiquetas especiales `fim_prefix`, `fim_suffix` y `fim_middle`, un formato habitual en modelos de autocompletado de codigo que permite condicionar la generacion tanto en el contexto previo como en el posterior.
 
 ## Capacidades
 
-- Completado de codigo C++ mediante fill-in-the-middle: recibe prefijo y sufijo y genera el fragmento intermedio.
-- Integracion con el editor RideCPP como motor de autocompletado.
-- Uso via Ollama con un Modelfile proporcionado por el autor.
-- Compatibilidad con endpoints (tag `endpoints_compatible` en Hugging Face).
-- No se documentan capacidades de razonamiento general, matematicas, vision, audio, tool calling ni agentes multi-paso.
-- No se documentan capacidades multilingues mas alla del codigo C++.
-- No se documenta un modo de razonamiento explicito (thinking mode).
+- Autocompletado de codigo C++ en modo fill-in-the-middle: recibe prefijo y sufijo y genera el fragmento intermedio.
+- Generacion de texto conversacional segun el tag `conversational` del Hub (sin detalles adicionales en la model card).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Ejecucion local mediante Ollama con el `Modelfile` incluido.
+- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Autocompletado en el editor RideCPP: el modelo se invoca con el prefijo y el sufijo del codigo en el cursor y devuelve el fragmento intermedio, integrandose directamente en el flujo de edicion del desarrollador.
-- Relleno de funciones incompletas en C++: dado el inicio de una funcion y su cierre, el modelo puede sugerir el cuerpo completo, util en refactorizaciones guiadas.
-- Generacion de bloques entre llaves en estructuras de control: al escribir la cabecera de un `if`, `for` o `while` y la llave de cierre, el modelo completa el cuerpo.
-- Prototipado rapido en C++: para desarrolladores que trabajan en el ecosistema RideCPP, acelera la escritura de codigo repetitivo o boilerplate.
-- Entornos locales sin conexion: al distribuirse como GGUF f16 y ejecutarse con Ollama, puede desplegarse en maquinas locales sin dependencia de APIs externas.
-- Pruebas de integracion de FIM en pipelines propios: sirve como referencia para evaluar el formato de tokens FIM y el comportamiento de un modelo pequeno especializado en completado.
+- Autocompletado C++ en el editor: el modelo se integra en RideCPP para sugerir el cuerpo de funciones o bloques de codigo a partir del prefijo y el sufijo, usando el formato FIM documentado.
+- Extensiones de IDE para C++: cualquier plugin que necesite completado inline puede invocar el modelo con las etiquetas `fim_prefix`, `fim_suffix` y `fim_middle` y sustituir el texto generado en la posicion del cursor.
+- Asistente de relleno de plantillas y stubs C++: dado un encabezado de funcion y un bloque de cierre, el modelo completa la implementacion intermedia en proyectos con esqueletos repetitivos.
+- Despliegue en estaciones de desarrollo sin GPU: con Q4_K_M (menos de 1 GB) puede ejecutarse en CPU mediante Ollama o llama.cpp, lo que permite autocompletado local sin enviar codigo a servicios externos.
+- Prototipado rapido de servidores de inferencia: al estar en GGUF y ser compatible con endpoints, puede levantarse con llama.cpp o servidores compatibles con la API de OpenAI para pruebas internas.
+- Educacion y formacion en C++: el modelo puede usarse como apoyo para completar ejercicios guiados donde se da el contexto inicial y final de una funcion.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +50,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en f16: aproximadamente 3 GB solo para pesos, mas overhead de contexto y KV cache; en la practica se recomienda al menos 4-6 GB de VRAM.
-- La cuantizacion Q4 anunciada reduciria el peso a aproximadamente 0,8-1 GB, aunque no esta publicada.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) deberia poder ejecutar la version f16 con contexto moderado.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6 GB o mas.
-- Opciones de despliegue: Ollama (soporte documentado con Modelfile), llama.cpp (formato GGUF), y potencialmente otros runners compatibles con GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1 GB con Q4_K_M (fichero de 986 MB) y algo mas de 3 GB con f16 (fichero de 3,09 GB), mas el overhead de contexto y del runtime.
+- GPU recomendadas: cualquier GPU consumer con 2-4 GB de VRAM es suficiente para Q4_K_M; para f16 se recomienda al menos 4-6 GB. No se han publicado pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas para Q4_K_M; tambien es viable en CPU.
+- Opciones de despliegue: Ollama (con el `Modelfile` incluido), llama.cpp y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en endpoints gestionados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
-|---|---|---|---|---|---|
-| RiverGPT-Coder-1.5B-GGUF | 1,54 B | no disponible | FIM C++ (RideCPP) | no disponible (base Apache-2.0) | GGUF f16 |
-| Qwen2.5-Coder-1.5B | 1,54 B | no disponible en esta ficha | Codigo general, FIM | Apache-2.0 | safetensors, GGUF |
-| Modelos FIM pequenos de codigo (categoria general) | ~1-2 B | variable | Autocompletado | variable | variable |
-
-El modelo base Qwen2.5-Coder-1.5B es la referencia natural: RiverGPT-Coder-1.5B es una adaptacion del mismo con especializacion en C++ y en el editor RideCPP. No se dispone de datos de rendimiento comparativo.
+No se dispone de datos de rendimiento ni de especificaciones completas (contexto, licencia, arquitectura) de este modelo, por lo que no es posible establecer una comparativa rigurosa con alternativas como CodeLlama-1.3B, Qwen2.5-Coder-1.5B o StarCoder2-3B. La comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio; aunque el modelo base es Apache-2.0, la licencia efectiva de esta distribucion debe confirmarse con el autor antes de uso comercial.
-- El modelo esta disenado exclusivamente para completado FIM de codigo C++; no es un asistente conversacional ni un modelo de proposito general.
-- No se documentan idiomas soportados; se asume orientacion a codigo, no a lenguaje natural multilingue.
-- No hay benchmarks publicados, por lo que el rendimiento real frente a alternativas es desconocido.
-- Riesgo de alucinacion de APIs, funciones o librerias inexistentes en el codigo generado, comun en modelos de completado de codigo.
-- Solo se publica cuantizacion f16; la cuantizacion Q4 esta anunciada pero no disponible, lo que limita el despliegue en hardware muy restringido.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- La fecha de creacion indicada (2026-12-12) es futura respecto a la mayoria de referencias, lo que conviene verificar.
+- La licencia no esta indicada en la informacion disponible, por lo que no se puede confirmar si el uso comercial esta permitido; conviene verificarla antes de integrarlo en produccion.
+- No hay informacion sobre sesgos, idiomas soportados ni calidad multilingue.
+- Riesgo de alucinacion en generacion de codigo: al ser un modelo de 1,5B sin benchmarks publicados, la correccion sintactica y semantica del codigo generado no esta garantizada.
+- El modelo espera prompts FIM con las etiquetas `fim_prefix`, `fim_suffix` y `fim_middle`; usarlo fuera de ese formato puede degradar la calidad de las completaciones.
+- No consta soporte de tool calling ni de agentes, por lo que no es adecuado para flujos agenticos.
+- La longitud de contexto no esta documentada, lo que dificulta planificar su uso en ficheros grandes.
+- El modelo esta especializado en C++; su comportamiento en otros lenguajes no esta documentado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MarkZhang0520/RiverGPT-Coder-1.5B-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/MarkZhang0520/RiverGPT-Coder-1.5B
-- Repositorio del editor RideCPP: https://github.com/JiangWanZhengChouYv/RiverGPT-Coder
+- Modelo base: https://huggingface.co/MarkZhang0520/RiverGPT-Coder-1.5B
+- Proyecto RideCPP / RiverGPT-Coder en GitHub: https://github.com/JiangWanZhengChouYv/RiverGPT-Coder

@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Atlas-W v0 (air core) es un modelo de prediccion de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar, Anupam Singh) dentro de su serie Paradox World Model, concretamente el modelo numero 40 de 56 publicados (numeracion de serie 01-59). Su tarea es predecir las siguientes 24 horas de concentracion de PM2.5 en estaciones de monitorizacion de calidad del aire. No es un modelo de lenguaje: es un modelo predictivo de muy pequeno tamano, con solo 14.043 parametros, entrenado especificamente sobre datos de contaminacion atmosferica de Delhi.
+Atlas-W v0 es un modelo de predicción de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model, concretamente el modelo número 43 de la serie y el 40 de 56 publicados. Su tarea concreta es el pronóstico de las próximas 24 horas de concentración de PM2.5 en estaciones de monitorización de la calidad del aire en Delhi (India), entrenado con datos de 39 estaciones continuas de la red CPCB recopilados a través de OpenCity.
 
-El modelo se entrena con datos de la Junta Central de Control de la Contaminacion (CPCB) de Delhi, cubriendo 39 estaciones continuas de calidad del aire del conjunto "Delhi Hourly Air Quality Reports" de OpenCity. Segun la model card, la version v0 logra entre un 6 % y un 13 % menos de error que el modelo Atlas anterior para cualquier cantidad de datos de entrenamiento, gracias a un diseno "output-first" orientado a la eficiencia informativa.
+Es un modelo extremadamente pequeño: 14.043 parámetros en un único fichero PyTorch de 144.107 bytes. No es un modelo de lenguaje ni un transformer de propósito general, sino un modelo específico de forecasting espacio-temporal con un diseño orientado a la eficiencia informacional y a la salida directa. Su relevancia radica en que, según los resultados registrados por el autor, reduce el error entre un 6 % y un 13 % respecto a su predecesor Atlas en todos los volúmenes de datos evaluados, con un coste computacional mínimo.
 
-Su relevancia es acotada pero concreta: demuestra que modelos de forecasting espaciotemporal de muy bajo coste computacional pueden superar a alternativas previas en un dominio critico como la prediccion de calidad del aire urbana. Es un artefacto de investigacion mas que un modelo de produccion general, y su publicacion forma parte de una serie amplia de modelos experimentales del laboratorio.
+La versión v0 se entrenó el 13 de noviembre de 2026 en Kaggle y se publicó el 17 de noviembre de 2026 bajo licencia Apache-2.0. El repositorio de Hugging Face no contiene pesos en formato safetensors ni GGUF, sino un checkpoint `.pt` con el state dict, la configuración de entrenamiento y los registros de resultados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de forecasting espaciotemporal; codigo en repositorio GitHub del autor) |
+| Arquitectura | No disponible (modelo de forecasting espacio-temporal; el código de arquitectura está en el repositorio de GitHub del autor) |
 | Parametros totales | 14.043 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (horizonte de prediccion: 24 horas) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch, 144.107 bytes) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (horizonte de predicción de 24 horas) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo numérico de series temporales, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`, checkpoint con claves `meta`, `weights`, `results`, `cfg`) |
+| Formato de pesos | Checkpoint PyTorch `.pt` (`43_atlas-w_v0_14k.pt`, 144.107 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de describirla como un diseno "information-efficient output-first". El codigo de arquitectura se encuentra en el repositorio de GitHub del laboratorio y la configuracion de entrenamiento esta embebida en el propio checkpoint bajo la clave `ck['cfg']`. Por los tags y la tarea, se trata de un modelo de series temporales espaciotemporal aplicado a 39 estaciones de monitorizacion.
+La información disponible no detalla la arquitectura interna más allá de describirla como un diseño "information-efficient output-first". El modelo se entrenó para predecir las 24 horas siguientes de PM2.5 a partir de datos horarios de 39 estaciones de calidad del aire de Delhi procedentes de los informes horarios de OpenCity (red CPCB). El entrenamiento se realizó el 13 de noviembre de 2026 en un entorno Kaggle denominado `atlasw-v0`.
 
-El entrenamiento se realizo el 13 de noviembre de 2026 en un entorno de Kaggle (identificador `atlasw-v0`), y el modelo se publico el 17 de noviembre de 2026. Los datos de entrenamiento no se distribuyen con el modelo; sus fuentes y terminos se documentan en `DATA_SOURCES.md` del repositorio. No se especifica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (poco probables en un modelo de forecasting de este tamano).
+No se especifican el número de tokens, la composición exacta del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO (poco habituales en modelos de forecasting). La configuración de entrenamiento está almacenada en el propio fichero de checkpoint bajo la clave `ck['cfg']`, y el código de arquitectura se publica en el repositorio de GitHub del proyecto. El checkpoint incluye además metadatos (`ck['meta']`) y los registros completos de resultados (`ck['results']`).
 
 ## Capacidades
 
-- Prediccion de las siguientes 24 horas de PM2.5 en estaciones de calidad del aire.
-- Modelado espaciotemporal sobre 39 estaciones continuas de Delhi.
-- Diseno "output-first" orientado a la eficiencia informativa con muy pocos parametros (14.043).
-- Inferencia en CPU: el checkpoint se carga con `torch.load(..., map_location="cpu")`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No dispone de vision, audio ni modo de pensamiento.
+- Predicción de series temporales: pronóstico de las próximas 24 horas de concentración de PM2.5 en estaciones de monitorización.
+- Modelado espacio-temporal: aprovecha la estructura de 39 estaciones de una misma red urbana (Delhi).
+- Diseño "output-first": genera directamente la salida de forecasting de forma eficiente en información.
+- Modelo numérico puro: no es un modelo de lenguaje, por lo que no tiene capacidades de generación de texto, código, razonamiento lingüístico, visión ni tool calling.
+- Inferencia en CPU: el checkpoint se carga con `torch.load(..., map_location="cpu")`, lo que confirma que puede ejecutarse sin GPU.
+- Trazabilidad de resultados: el fichero incluye los logs de entrenamiento y todos los resultados registrados, lo que facilita la auditoría.
 
 ## Casos de uso
 
-- Prediccion operativa de calidad del aire en Delhi: el modelo genera el horizonte de 24 horas de PM2.5 por estacion, util para sistemas de alerta temprana municipales.
-- Investigacion en forecasting espaciotemporal de bajo coste: sirve como linea base ligera (14.043 parametros) para comparar metodos mas complejos en el mismo conjunto de datos.
-- Integracion en paneles de salud publica: alimentar avisos a poblacion sensible (asmaticos, personas mayores) con predicciones horarias de PM2.5.
-- Validacion de pipelines de datos CPCB/OpenCity: el modelo permite verificar la calidad y continuidad de las series de las 39 estaciones antes de desplegar modelos mayores.
-- Estudio de eficiencia informativa: el diseno "output-first" es un caso de referencia para analizar cuanto rendimiento se obtiene con muy pocos parametros.
-- Reproducibilidad academica: el checkpoint incluye `results` y logs de ejecucion, lo que facilita replicar y auditar los resultados registrados.
+- Pronóstico operativo de calidad del aire en Delhi: el modelo predice las próximas 24 horas de PM2.5 por estación, lo que permite a gestores ambientales emitir alertas sanitarias con un día de antelación y activar protocolos de restricción de tráfico o industria.
+- Sistemas de alerta temprana para salud pública: al pronosticar episodios de contaminación elevada, los servicios sanitarios pueden anticipar picos de afecciones respiratorias y reforzar la capacidad de urgencias.
+- Integración en cuadros de mando municipales: el modelo puede incrustarse en paneles de control de la administración local para visualizar predicciones horarias por estación con un coste de cómputo mínimo.
+- Investigación en forecasting espacio-temporal: con solo 14.043 parámetros y un checkpoint de 144 KB, sirve como línea base ligera y reproducible para comparar metodologías de predicción de series temporales.
+- Validación de pipelines de datos CPCB/OpenCity: el modelo permite comprobar de extremo a extremo la calidad y consistencia de los flujos horarios de las 39 estaciones antes de escalar a modelos mayores.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU y ocupar menos de 150 KB, puede correr en dispositivos edge o en contenedores sin GPU dentro de la infraestructura de una estación de monitorización.
+- Educación y prototipado: es un ejemplo compacto y auditable de un modelo de forecasting con configuración y logs embebidos, útil para enseñar el ciclo completo de entrenamiento y evaluación.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada en la informacion disponible es relativa: "6-13 % lower error than Atlas at every amount of data". No se proporcionan valores absolutos de error (RMSE, MAE) ni comparaciones con modelos externos.
+El único dato de rendimiento registrado por el autor es una comparación frente a su predecesor Atlas: **6-13 % menos de error que Atlas en todos los volúmenes de datos evaluados**. No se publican métricas absolutas (RMSE, MAE, MAPE) ni comparaciones con modelos externos en la información disponible.
 
-| Metrica | Atlas-W v0 | Atlas (version anterior) |
-|---|---|---|
-| Error relativo | 6-13 % menor | linea base |
-| Error absoluto (RMSE/MAE) | no disponible | no disponible |
+| Modelo | Resultado registrado |
+|---|---|
+| Atlas-W v0 (14.043 parámetros) | 6-13 % menos de error que Atlas en todos los volúmenes de datos |
+| Atlas (versión previa) | Línea base de comparación |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula; el checkpoint ocupa 144.107 bytes y el modelo tiene 14.043 parametros, por lo que cabe en cualquier CPU.
-- GPU recomendadas: no necesarias; la carga documentada se hace en CPU (`map_location="cpu"`).
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: prácticamente nula; el checkpoint ocupa 144.107 bytes y el autor carga los pesos con `map_location="cpu"`.
+- GPU recomendadas: no se requiere GPU. Cualquier CPU moderna es suficiente.
+- Cabe en consumer GPU: sí, en cualquier GPU o incluso sin GPU.
+- Opciones de despliegue: PyTorch directamente (`torch.load` sobre el `.pt`), con el código de arquitectura del repositorio de GitHub. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles. Dado el tamaño (14.043 parámetros), la inferencia en CPU debería ser del orden de milisegundos, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto/horizonte | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tarea | Contexto / horizonte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atlas-W v0 | 14.043 | PM2.5 proximas 24 h | 24 h | Apache-2.0 | Hugging Face |
-| Atlas (version anterior) | no disponible | PM2.5 proximas 24 h | 24 h | no disponible | Hugging Face (serie) |
-| Atlas-Delhi v1.3 (#42) | no disponible | forecasting Delhi | no disponible | no disponible | Hugging Face |
-| Atlas-W v1 (pre-training) (#44) | no disponible | forecasting | no disponible | no disponible | Hugging Face |
+| Atlas-W v0 | 14.043 | Forecasting PM2.5 Delhi | 24 h | Apache-2.0 | Hugging Face (`.pt`) |
+| Atlas (predecesor de la serie) | No disponible | Forecasting PM2.5 Delhi | No disponible | No disponible | Hugging Face (serie ParadoxAI) |
+| Atlas-Delhi v1.3 (#42 de la serie) | No disponible | Forecasting de calidad del aire en Delhi | No disponible | No disponible | Hugging Face |
+| Atlas-W v1 (pre-training, #44) | No disponible | Forecasting (pre-entrenamiento) | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos suficientes para comparar con modelos externos al laboratorio; la unica comparacion publicada es frente al Atlas anterior, con una mejora de error del 6-13 %.
+No se dispone de comparaciones con modelos externos de forecasting espacio-temporal (por ejemplo, basados en grafos o transformers temporales) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo predice PM2.5 en 39 estaciones de Delhi; no es generalizable a otras ciudades ni contaminantes sin reentrenamiento.
-- Modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
-- No se publican metricas absolutas de error, solo una mejora relativa frente a Atlas, lo que dificulta evaluar su utilidad real.
-- Los datos de entrenamiento no se distribuyen; la reproducibilidad depende de las fuentes externas documentadas en `DATA_SOURCES.md`.
-- Riesgo de sobreajuste a la ventana temporal de entrenamiento (noviembre de 2026) y a la disponibilidad de las estaciones CPCB.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- El checkpoint se carga con `weights_only=False`, lo que implica riesgos de seguridad si se cargan ficheros no verificados; conviene comprobar el SHA-256 publicado.
-- No hay informacion sobre sesgos, alucinacion ni comportamiento fuera de distribucion.
+- Ámbito geográfico y de dominio muy restringido: entrenado exclusivamente con 39 estaciones de Delhi; no hay evidencia de generalización a otras ciudades, países o contaminantes distintos del PM2.5.
+- Sin métricas absolutas publicadas: solo se reporta una mejora relativa del 6-13 % frente a Atlas, sin RMSE, MAE ni intervalos de confianza, lo que dificulta evaluar su rendimiento real.
+- Modelo en estado "reported": la model card indica `Status: reported`, sin evidencia de validación independiente ni de uso en producción.
+- Riesgo de sobreajuste a la red de estaciones concreta: con 14.043 parámetros y un único dataset, la capacidad de generalización fuera de la distribución de entrenamiento es incierta.
+- Sin datos de entrenamiento incluidos: los datos no se distribuyen con el modelo; solo se enlazan sus fuentes y términos en `DATA_SOURCES.md`, lo que limita la reproducibilidad completa.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero el modelo no incluye garantías ni soporte; el autor no ofrece SLA.
+- No es un modelo de lenguaje: no debe usarse para tareas de texto, código, razonamiento o agentes; su uso fuera del forecasting de series temporales no está soportado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de usuarios muy reducido, lo que implica poca validación comunitaria.
+- Idiomas no disponibles: al ser un modelo numérico, la fila de idiomas no aplica, pero se indica como "no disponible" por rigor.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/paradoxailab/atlas-w-v0)
-- [Repositorio GitHub del proyecto](https://github.com/paradoxailab/paradox-world-model)
-- [Registro de Atlas (README)](https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md)
-- [Indice de la serie de modelos](https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md)
-- [Fuentes de datos](https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md)
-- [CITATION.cff](https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff)
-- [Modelo anterior: Atlas-Delhi v1.3](https://huggingface.co/paradoxailab/atlas-delhi-v1.3)
-- [Modelo siguiente: Atlas-W v1 (pre-training)](https://huggingface.co/paradoxailab/atlas-w-v1-pretrain)
-- [Todos los modelos de la serie](https://huggingface.co/paradoxailab/paradox-world-model-series)
-- [Sitio web del laboratorio](https://paradoxailab.com)
+- Hugging Face: https://huggingface.co/paradoxailab/atlas-w-v0
+- Repositorio GitHub del proyecto: https://github.com/paradoxailab/paradox-world-model
+- Registro de la serie Atlas: https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
+- Índice de la serie completa: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
+- Citación (CITATION.cff): https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Modelo anterior (#42 Atlas-Delhi v1.3): https://huggingface.co/PARADOXAIlabs/atlas-delhi-v1.3
+- Modelo siguiente (#44 Atlas-W v1 pre-training): https://huggingface.co/PARADOXAIlabs/atlas-w-v1-pretrain
+- Serie completa en Hugging Face: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Sitio del laboratorio: https://paradoxailab.com

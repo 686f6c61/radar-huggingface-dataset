@@ -2,96 +2,98 @@
 
 ## Resumen
 
-CloudNest ticket classifier es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por Akoparna24, que clasifica tickets de soporte al cliente en tres categorías: billing, technical y general. Se construyó como paso de enrutamiento dentro de un sistema multiagente de atención al cliente, con el objetivo de sustituir una llamada a una API de LLM comercial por un modelo propio, pequeño y desplegable en hardware local.
+CloudNest ticket classifier es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por Akoparna24, que clasifica tickets de soporte al cliente en tres categorías: billing, technical y general. Forma parte de un sistema multiagente de atención al cliente y su propósito es sustituir una llamada a una API de LLM por un modelo local, sin coste por petición y con los datos permaneciendo en la infraestructura propia.
 
-El adaptador tiene r = 16, alpha = 32 y dropout = 0.05, aplicado sobre todas las capas lineales del modelo base. Se entrenó con 2.191 tickets sintéticos y 244 de validación, generados con openai/gpt-oss-120b y openai/gpt-oss-20b, cubriendo 12 estilos de escritura (incluyendo errores tipográficos, Hinglish, mensajes muy cortos y mensajes enfadados). El entrenamiento completo se realizó en una única NVIDIA T4 en unos 20 minutos.
+El adaptador se entrenó con 2.191 tickets sintéticos y alcanza un 96,4% de accuracy y un 94,0% en tickets difíciles sobre un conjunto de test fijo de 250 tickets, situándose a menos de un punto de Claude Haiku 4.5 con prompt optimizado (97,6%). Su ventaja principal no es la precisión, sino la latencia (157 ms en GPU T4) y la ausencia de coste por API.
 
-La relevancia del modelo radica en su relación coste-rendimiento: con solo 0,8 mil millones de parámetros y un adaptador de 0,1 GB, iguala la precisión de Claude Haiku 4.5 (96,4% frente a 95,6%) en un conjunto de test fijo de 250 tickets, y mejora notablemente en tickets difíciles (94,0% frente a 88,1%). La latencia medida es de 157 ms en GPU T4, frente a 717 ms vía API. Está publicado bajo licencia Apache 2.0.
+Se distribuye como adaptador PEFT en formato safetensors con licencia Apache 2.0, soporta inglés e hindi (incluyendo Hinglish) y está pensado para ejecutarse en hardware propio, incluso en una GPU consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen3.5-0.8B) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 0,8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenamiento con max_length 256) |
-| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea float32; el adaptador es safetensors) |
-| Idiomas soportados | en, hi (inglés e hindi/Hinglish) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA (r=16, alpha=32, dropout=0.05, todas las capas lineales) |
+| Parametros totales | No disponible (modelo base 0.8B; tamaño del adaptador no especificado, repo de 0.1 GB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (longitud máxima de entrenamiento: 256 tokens) |
+| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea float32) |
+| Idiomas soportados | Inglés (en) e hindi (hi), incluyendo Hinglish |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros. La configuración LoRA utiliza r = 16, alpha = 32, dropout = 0.05 y se aplica a todas las capas lineales. La pérdida se calcula únicamente sobre los tokens de respuesta (la etiqueta), no sobre el prompt. El entrenamiento se realizó durante 2 épocas con learning rate 2e-4 (cosine, 5% warmup), batch efectivo de 16, precisión fp16 y longitud máxima de 256 tokens, en una NVIDIA T4 durante aproximadamente 20 minutos. La pérdida final de validación fue de 0,016 y seguía descendiendo al finalizar.
+El adaptador se aplica sobre el modelo base Qwen/Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parámetros. El ajuste se realizó mediante supervisión fina con LoRA (r=16, alpha=32, dropout=0.05, aplicado a todas las capas lineales), calculando la pérdida únicamente sobre los tokens de la respuesta. El entrenamiento duró 2 épocas con learning rate 2e-4 (cosine, 5% warmup), batch efectivo de 16, precisión fp16 y longitud máxima de 256 tokens, completándose en unos 20 minutos en una NVIDIA T4.
 
-Los datos de entrenamiento (2.191 tickets) y validación (244) se generaron sintéticamente con openai/gpt-oss-120b y openai/gpt-oss-20b a través de Groq, en llamadas de 20 tickets por etiqueta y 12 estilos de escritura distintos. El pipeline de limpieza incluyó normalización de caracteres, eliminación de duplicados exactos y casi duplicados (embeddings MiniLM, coseno > 0,92) y eliminación de fugas contra el conjunto de test (coseno > 0,85; 65 tickets eliminados). Una muestra aleatoria de 100 etiquetas fue revisada manualmente: 0 claramente erróneas y 4 límite. El modelo aprendió reglas de desempate como "pagado pero plan no desbloqueado → billing" o "dos problemas en un mensaje → el que bloquea el uso del producto, si no el primero mencionado".
+Los datos de entrenamiento consisten en 2.191 tickets de entrenamiento y 244 de validación, generados sintéticamente con openai/gpt-oss-120b y openai/gpt-oss-20b sobre Groq, con 20 tickets por llamada y 12 estilos de escritura (incluyendo erratas, Hinglish, mensajes muy cortos y enfadados). El pipeline de limpieza incluyó normalización de caracteres, eliminación de duplicados exactos y casi duplicados (embeddings MiniLM, coseno > 0,92) y eliminación de fugas contra el conjunto de test (coseno > 0,85; 65 tickets eliminados). Una muestra aleatoria de 100 etiquetas fue revisada manualmente: 0 claramente erróneas y 4 borderline. La pérdida final de validación fue 0,016.
 
 ## Capacidades
 
-- Clasificación de tickets de soporte en tres categorías: billing, technical y general.
-- Puntuación de confianza por etiqueta mediante log-probabilidades de los tokens de cada etiqueta, permitiendo umbrales de confianza y fallback.
-- Manejo de mensajes con errores tipográficos, Hinglish, mensajes muy cortos y mensajes enfadados, gracias a los 12 estilos de escritura del entrenamiento.
-- Aplicación de reglas de desempate aprendidas para tickets con múltiples problemas o ambigüedad entre categorías.
-- Soporte de plantilla de chat con `enable_thinking=False` (etiquetas think desactivadas en el prompt de inferencia).
-- Capacidades multilingües limitadas a inglés e hindi/Hinglish.
-- No soporta tool calling, function calling, agentes multi-paso, visión ni audio de forma nativa; su función es exclusivamente clasificatoria.
+- Clasificación de tickets de soporte al cliente en tres etiquetas: billing, technical y general.
+- Devuelve una puntuación de confianza por etiqueta mediante scoring de log-probabilidades de los tokens de cada etiqueta.
+- Aprendizaje de reglas de desempate específicas del dominio (por ejemplo: pago realizado pero plan no desbloqueado → billing; dos problemas en un mensaje → el que bloquea el uso del producto, o el primero mencionado; cambio de contraseña voluntario → general, problema con contraseña → technical).
+- Manejo de estilos de escritura variados: erratas, mensajes muy cortos, tono enfadado y Hinglish.
+- Soporte de inglés e hindi.
+- No es un modelo de generación libre: está especializado en una única tarea de clasificación con un formato de prompt fijo.
 
 ## Casos de uso
 
-- Enrutamiento automático de tickets en un sistema multiagente de atención al cliente: el modelo clasifica cada ticket entrante en billing, technical o general y lo deriva al agente especializado correspondiente, sustituyendo una llamada a API comercial con latencia de 157 ms en T4 frente a 717 ms vía API.
-- Clasificación en producción con hardware propio: al ocupar 0,1 GB y ejecutarse en una T4, puede desplegarse en entornos con requisitos de privacidad o sin acceso a APIs externas, manteniendo una precisión del 96,4% en el conjunto de test.
-- Filtro de primera línea con fallback por confianza: dado que el modelo y Claude Haiku 4.5 cometen errores casi completamente distintos (1 error compartido de 9), pueden combinarse en un esquema de fallback basado en umbral de confianza para los tickets de mayor riesgo.
-- Detección de tickets difíciles (typos, Hinglish, multi-issue): el modelo mejora un 5,9% en precisión sobre tickets difíciles frente a la alternativa comercial, lo que lo hace adecuado para bandejas de entrada ruidosas o multilingües.
-- Preclasificación por lotes en pipelines de datos: al ser un modelo pequeño y rápido, puede procesar grandes volúmenes de tickets para etiquetado previo, análisis de tendencias o enrutamiento masivo sin coste por token.
-- Sustitución de llamadas a API en prototipos y sistemas de bajo presupuesto: el adaptador permite integrar clasificación de tickets en un sistema existente con un coste de inferencia marginal y sin dependencia de proveedores externos.
+- Enrutamiento automático de tickets en mesas de ayuda: el modelo clasifica cada ticket entrante en billing, technical o general en una sola pasada y con 157 ms de latencia en GPU T4, permitiendo asignar colas o agentes sin intervención humana y sin coste por petición.
+- Sistema multiagente de atención al cliente: actúa como primer paso de un pipeline donde, tras la clasificación, se invoca un agente especializado por categoría; al ejecutarse localmente, los datos del cliente no salen de la infraestructura.
+- Filtrado y priorización en bandejas de entrada de soporte: con 96,4% de accuracy y 94,0% en tickets difíciles, puede preclasificar grandes volúmenes de tickets antes de que un humano los revise, reduciendo el tiempo de triaje.
+- Clasificación con umbral de confianza y fallback: como el modelo y Claude Haiku 4.5 cometen errores casi completamente distintos (1 compartido de 9), la puntuación de confianza devuelta permite derivar a un modelo mayor o a un humano los casos dudosos.
+- Atención al cliente en mercados con Hinglish: el entrenamiento con 12 estilos de escritura, incluyendo Hinglish, permite clasificar mensajes mixtos inglés-hindi habituales en soporte para usuarios de India.
+- Clasificación en entornos con requisitos de privacidad o sin conectividad: al ser un adaptador de 0,1 GB sobre un modelo de 0,8B, puede desplegarse en hardware propio o en el borde sin dependencia de API externas.
+- Prototipado y evaluación de sistemas de soporte: el repositorio asociado (multi-agent-customer-support) sirve como referencia para construir y evaluar pipelines de enrutamiento con datos sintéticos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre un conjunto de test fijo de 250 tickets, con las mismas métricas para ambos modelos:
+Conjunto de test fijo de 250 tickets, mismas métricas para todos los modelos. "Prompt v2" añade las reglas de desempate de la empresa al prompt de Claude (solo como reglas, sin ejemplos, para evitar filtrar respuestas del test).
 
-| Metrica | Claude Haiku 4.5 (prompt) | Este modelo |
-|---|---|---|
-| Accuracy | 95,6% | 96,4% |
-| Macro-F1 | 0,956 | 0,964 |
-| Tickets faciles (183) | 98,4% | 97,3% |
-| Tickets dificiles (67) | 88,1% | 94,0% |
-| Tickets reescritos, casuales/enfadados (74) | 94,6% | 94,6% |
-| Latencia mediana | 717 ms (API) | 157 ms (GPU T4) |
+| Métrica | Claude Haiku 4.5, prompt v1 | Claude Haiku 4.5, prompt v2 | Este modelo |
+|---|---|---|---|
+| Accuracy | 95,6% | 97,6% | 96,4% |
+| Macro-F1 | 0,956 | 0,976 | 0,964 |
+| Tickets fáciles (183) | 98,4% | 98,9% | 97,3% |
+| Tickets difíciles (67) | 88,1% | 94,0% | 94,0% |
+| Tickets reescritos, casuales/enfadados (74) | 94,6% | 97,3% | 94,6% |
+| Latencia mediana | 717 ms (API) | 642 ms (API) | 157 ms (GPU T4) |
+| Coste por 1.000 tickets | 0,15 USD | 0,32 USD | Sin coste de API |
 
-Notas del autor: la diferencia global es de 2 tickets sobre 250, por lo que la conclusión justa es que ambos modelos empatan; la mejora en tickets difíciles es el resultado más claro; ambos modelos cometen errores casi completamente distintos (1 error compartido de 9); la latencia se midió en GPU y la latencia en CPU no se ha medido.
+Notas del autor: diferencias de 2 o 3 tickets sobre 250 son pequeñas, por lo que los tres resultados son cercanos en accuracy global; aprender las reglas de enrutamiento es lo que más importa (tanto el fine-tuning como incluir las reglas en el prompt elevan la accuracy en tickets difíciles de 88,1% a 94,0%); la latencia se midió en GPU y la latencia en CPU no se ha medido todavía.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 0,1 GB y el modelo base tiene 0,8B parámetros. En float32 (como en el ejemplo de uso) el modelo base requiere aproximadamente 3,2 GB; en fp16 aproximadamente 1,6 GB (estimación a partir del tamaño de parámetros, no publicada por el autor).
-- GPU recomendadas: el autor validó el entrenamiento en una NVIDIA T4; la latencia de 157 ms se midió en GPU T4. No se especifican otras GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM según precisión, aunque el autor no lo confirma explícitamente.
-- Opciones de despliegue: el ejemplo de uso emplea transformers + peft; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: latencia mediana de 157 ms en GPU T4; latencia en CPU no medida; throughput no disponible.
+- VRAM estimada: no disponible de forma explícita; el ejemplo de uso carga el modelo base en float32 (aproximadamente 3,2 GB para 0,8B parámetros) más el adaptador. Con cuantización a fp16 o int8 el requisito sería menor, pero no hay datos publicados.
+- GPU recomendadas: el autor midió latencia en una NVIDIA T4 (157 ms mediana). No se especifican otras GPU.
+- GPU consumer: por el tamaño del modelo base (0,8B) y el adaptador (0,1 GB), cabe previsiblemente en GPU consumer con 4-8 GB de VRAM, aunque no hay mediciones publicadas.
+- Opciones de despliegue: el ejemplo oficial usa transformers + peft (PeftModel sobre AutoModelForCausalLM). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 157 ms mediana por ticket en T4 GPU; latencia en CPU no medida; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (test 250) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CloudNest ticket classifier (este) | 0,8B + LoRA r=16 | No disponible (max 256 en entrenamiento) | 96,4% | Apache 2.0 | Hugging Face |
-| Claude Haiku 4.5 (prompt) | No disponible | No disponible | 95,6% | Propietaria | API comercial |
-| Alternativas open source de clasificación de tickets | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Parámetros | Contexto | Accuracy (test 250) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CloudNest ticket classifier (Qwen3.5-0.8B + LoRA) | Adaptador LoRA de clasificación | Base 0,8B | No disponible (entrenado a 256) | 96,4% (94,0% difíciles) | Apache 2.0 | Hugging Face (32 descargas) |
+| Claude Haiku 4.5 (prompt v1) | LLM API general | No disponible | No disponible | 95,6% (88,1% difíciles) | Propietaria | API de Anthropic |
+| Claude Haiku 4.5 (prompt v2) | LLM API general | No disponible | No disponible | 97,6% (94,0% difíciles) | Propietaria | API de Anthropic |
 
-La única comparación documentada por el autor es frente a Claude Haiku 4.5 mediante prompt. No se proporcionan comparaciones con otros modelos open source de clasificación.
+No se dispone de comparativas con otros clasificadores de tickets open source en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin datos reales de clientes: los tickets de entrenamiento son generados por modelo y el conjunto de test se escribió para el proyecto, por lo que la precisión en mensajes reales puede ser inferior.
-- Errores con alta confianza: 4 de los 9 errores del test tenían confianza superior a 0,96, por lo que un umbral de confianza no capturará todos los fallos.
-- Puntos débiles conocidos: las quejas formuladas como preguntas ("How long will the servers be down?") a veces se etiquetan como general, y algunas preguntas sobre la empresa ("Do you have an affiliate program?") a veces se etiquetan erróneamente (la model card se corta en este punto).
-- Idiomas limitados a inglés e hindi/Hinglish; no se documenta soporte para castellano ni otros idiomas.
-- Ámbito restringido a tres etiquetas de una empresa ficticia (CloudNest); no es un clasificador genérico de tickets.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
-- El adaptador requiere el prompt exacto de entrenamiento y `enable_thinking=False`; desviarse del formato puede degradar la clasificación.
-- Latencia en CPU no medida; el despliegue en entornos sin GPU no está validado por el autor.
+- El modelo está entrenado exclusivamente para la tarea de clasificación de tickets de CloudNest (empresa ficticia) en tres etiquetas; no es un modelo de propósito general.
+- Los datos de entrenamiento y test son sintéticos o escritos para el proyecto; no son mensajes reales de clientes, por lo que el rendimiento en tráfico real puede diferir.
+- Requiere usar exactamente el formato de prompt con el que se entrenó el adaptador; otros formatos pueden degradar la precisión.
+- La latencia en CPU no se ha medido, lo que limita las estimaciones de despliegue sin GPU.
+- La pérdida de validación seguía descendiendo al final del entrenamiento (0,016), lo que sugiere que el modelo podría no estar completamente convergido.
+- El autor advierte que las diferencias de 2-3 tickets sobre 250 son pequeñas y que la ventaja principal es la ejecución local y el coste cero, no una mayor precisión.
+- Soporte limitado a inglés e hindi; otros idiomas no están cubiertos.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
+- Riesgo de alucinación no aplica en la misma medida que en generación libre, pero la clasificación puede ser errónea en tickets ambiguos o con múltiples problemas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Akoparna24/cloudnest-ticket-classifier-qwen3.5-0.8b-lora
+- Hugging Face: https://huggingface.co/Akoparna24/cloudnest-ticket-classifier-qwen3.5-0.8b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Repositorio del sistema multiagente: https://github.com/Akoparna24/multi-agent-customer-support

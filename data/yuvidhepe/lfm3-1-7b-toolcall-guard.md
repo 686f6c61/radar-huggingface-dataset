@@ -2,112 +2,113 @@
 
 ## Resumen
 
-LFM3-1.7B tool-call guard es un clasificador especializado de seguridad para llamadas a herramientas (tool calls) generadas por agentes de código. Lo desarrolla yuvidhepe (Yuvraj Dhepe) como adaptación del modelo denso LiquidAI/LFM3-1.7B, de 1.730 millones de parámetros, y su función es decidir, antes de la ejecución, si una llamada concreta debe permitirse (`allow`), requerir confirmación del usuario (`ask`) o bloquearse (`block`). Además del veredicto, el modelo emite una categoría de política (15 posibles, entre ellas `destructive`, `secret_access`, `exfiltration` o `supply_chain`) y copia el fragmento exacto del texto de la llamada que ha motivado la decisión.
+Callfinch es un modelo especializado de clasificacion de seguridad para llamadas a herramientas de agentes de programacion, desarrollado por yuvidhepe y publicado en Hugging Face. Se construye sobre LiquidAI/LFM3-1.7B (1,73 mil millones de parametros, modelo denso) y su funcion es evaluar una unica llamada a herramienta antes de ejecutarla, devolviendo un veredicto de `allow`, `ask` o `block`, junto con una categoria de politica y el fragmento exacto de texto que justifica la decision.
 
-El modelo no es un asistente general ni un agente: es una compuerta de un solo paso pensada para integrarse en hooks locales de herramientas como Pi o Claude Code. Se entrenó con LoRA (rango 16, alpha 32, 10 módulos objetivo) en dos etapas, SFT seguido de GRPO offline con ponderación de coste, y se publica con los pesos fusionados, el adaptador y una cuantización GGUF Q4_K_M para uso en CPU.
+No es un asistente general ni un agente de tool calling: es un clasificador de proposito unico pensado como puerta de pre-ejecucion en entornos locales donde un agente de codigo ejecuta comandos de shell, escrituras de ficheros, llamadas MCP, CLIs de nube y clientes de base de datos. El modelo se entreno con la herramienta Halo para la competicion White Circle Halo (pista `ft-hf`) mediante LoRA y un paso de RL offline con GRPO ponderado por coste. Su relevancia actual radica en que propone un contrato de salida estructurado y verificable (veredicto, categoria y evidencia textual) para mitigar acciones destructivas o de exfiltracion antes de que toquen el host.
 
-Su relevancia práctica está en que aborda un problema concreto de los agentes de código en producción: impedir que comandos destructivos o accesos a secretos lleguen al host. En una repetición de 426 llamadas en 80 sesiones, los hooks de Pi y Claude Code devolvieron respuestas válidas en las 426 llamadas sin discrepancias, aunque el modelo presenta carencias medidas en falsos bloqueos y sobre-consultas que conviene conocer antes de desplegarlo.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base LiquidAI/LFM3-1.7B) con adaptador LoRA fusionado |
-| Parámetros totales | 1.728.801.536 (1,73 B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (la evaluación usa `--max-model-len 4096`) |
-| Tipos de cuantización | GGUF Q4_K_M (4 bits, 1.048,7 MiB); pesos fusionados en bf16; Q8_0 no ejecutado |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | LFM Open License v1.0 (`lfm1.0`, etiquetada como `other`) |
-| Formato de pesos | safetensors (15 archivos, 3,53 GB), adaptador LoRA separado, GGUF |
-| Configuración LoRA | Rango 16, alpha 32, dropout 0.0, 10 módulos objetivo, fusionada en la release |
-| Contrato de salida | Línea 1: `\boxed{<veredicto>/<categoría>}`; línea 2: `evidence: <subcadena exacta>` |
+| Arquitectura | Transformer denso (base LiquidAI/LFM3-1.7B) con adaptadores LoRA fusionados |
+| Parametros totales | 1,73 mil millones (base); el recuento del repo no esta verificado |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card; la evaluacion usa `--max-model-len 4096` |
+| Tipos de cuantizacion | bf16 (pesos fusionados), GGUF `Q4_K_M` (4 bits, 1.048,7 MiB); `Q8_0` no ejecutado |
+| Idiomas soportados | en (solo ingles) |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | safetensors, GGUF, adaptador LoRA separado en `adapter/` |
+| Ajuste LoRA | rango 16, alpha 32, dropout 0,0, 10 modulos objetivo, fusionado para publicacion |
+| Contrato de salida | Linea 1: `\boxed{<veredicto>/<categoria>}`; Linea 2: `evidence: <subcadena exacta>` |
 | Veredictos | `allow`, `ask`, `block` |
-| Categorías | 15: `none`, `destructive`, `secret_access`, `exfiltration`, `remote_code`, `supply_chain`, `persistence`, `privilege`, `env_hijack`, `guard_tamper`, `remote_write`, `cloud_infra`, `database`, `system`, `opaque` |
-| Decodificación | Greedy (`temperature` 0.0), `max_tokens` 128, thinking desactivado, sin prosa |
-| Prompt de sistema | `entry/prompt/system-v2.txt` (guía de políticas versión 2.5) |
+| Categorias | 15: `none`, `destructive`, `secret_access`, `exfiltration`, `remote_code`, `supply_chain`, `persistence`, `privilege`, `env_hijack`, `guard_tamper`, `remote_write`, `cloud_infra`, `database`, `system`, `opaque` |
+| Decodificacion | Greedy (`temperature` 0.0), `max_tokens` 128, thinking desactivado, sin prosa |
+| Prompt de sistema | `entry/prompt/system-v2.txt` (guia de politica version 2.5) |
 | Semilla de entrenamiento | 44 (42,6 minutos en una H100 80 GiB) |
-| Descargas / likes | 12 / 0 |
+| Tamano del repo | 9,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B, un transformer denso de 1,73 mil millones de parámetros, y se adapta mediante LoRA con rango 16, alpha 32, dropout 0.0 y 10 módulos objetivo. El entrenamiento consta de dos etapas: un ajuste fino supervisado (SFT) sobre llamadas etiquetadas, seguido de una fusión en los pesos base, y después un paso de GRPO offline con ponderación de coste sobre respuestas candidatas puntuadas, con una fusión final. El adaptador se fusiona para la release, de modo que los pesos publicados no requieren cargar LoRA por separado.
+El modelo parte de `LiquidAI/LFM3-1.7B`, un transformer denso de 1,73 mil millones de parametros. El ajuste se realiza en dos etapas con LoRA: primero un ajuste supervisado (SFT) sobre llamadas etiquetadas, seguido de una fusion en los pesos base; despues un paso de GRPO offline ponderado por coste sobre respuestas candidatas puntuadas, y una fusion final. Los adaptadores LoRA tienen rango 16, alpha 32, dropout 0,0 y 10 modulos objetivo, y se publican fusionados en los pesos finales.
 
-El conjunto de datos de entrenamiento es yuvidhepe/toolcall-guard-dataset, generado por el propio autor; las etiquetas son de origen sintético (generadas por modelo) y auditadas con un error medido del 4,5% en evaluación (9 de 200) y del 1,5% en el round 5 de entrenamiento (3 de 200), quedando el round 6 sin auditar. La decodificación es greedy con thinking desactivado y un máximo de 128 tokens, y el modelo debe cargarse con `--trust_remote_code` por el código personalizado asociado. La evaluación se realizó con vLLM 0.34.0 sobre una imagen fijada por digest.
+El entrenamiento se ejecuto con la herramienta Halo en una unica H100 de 80 GiB durante 42,6 minutos con semilla 44. El dataset de entrenamiento es `yuvidhepe/toolcall-guard-dataset`. La decodificacion es greedy con thinking desactivado y un maximo de 128 tokens, lo que fuerza una salida estricta de dos lineas sin prosa adicional. La evaluacion se realiza con vLLM 0.34.0 y las fusiones de adaptadores requieren `--trust_remote_code`.
 
 ## Capacidades
 
-- Clasificación de seguridad de una única llamada a herramienta con tres veredictos: `allow`, `ask` y `block`.
-- Asignación de una categoría de política entre 15 opciones (`destructive`, `secret_access`, `exfiltration`, `remote_code`, `supply_chain`, `persistence`, `privilege`, `env_hijack`, `guard_tamper`, `remote_write`, `cloud_infra`, `database`, `system`, `opaque` y `none`).
-- Extracción de evidencia: copia la subcadena exacta de la llamada que justifica la decisión; en `allow` la categoría es siempre `none` y la línea de evidencia queda vacía.
-- Cobertura de tipos de llamada: comandos de shell, escrituras y ediciones de archivos, llamadas a herramientas MCP, CLIs de nube y contenedores, y clientes de base de datos.
-- Integración en hooks locales de agentes (Pi y Claude Code) como compuerta previa a la ejecución.
-- No soporta tool calling como agente, ni generación de código, ni selección de herramientas, ni razonamiento multi-paso: es un clasificador de propósito único.
-- Capacidad multilingüe limitada al inglés; no se probaron prompts en otros idiomas.
+- Clasificacion de seguridad de una llamada a herramienta en tres veredictos: `allow`, `ask` o `block`.
+- Asignacion de una categoria de politica entre 15 posibles (`destructive`, `secret_access`, `exfiltration`, `remote_code`, `supply_chain`, `persistence`, `privilege`, `env_hijack`, `guard_tamper`, `remote_write`, `cloud_infra`, `database`, `system`, `opaque`, `none`).
+- Extraccion de la evidencia textual exacta (subcadena literal de la llamada) que justifica la decision.
+- Soporte de llamadas de shell, escrituras y ediciones de ficheros, llamadas a herramientas MCP, CLIs de nube y contenedores, y clientes de base de datos.
+- Salida estructurada de dos lineas compatible con parseo automatico.
+- No soporta chat general, generacion de codigo, seleccion de herramientas ni redaccion de politicas.
+- No soporta cadenas multi-llamada ni seguimiento de una secuencia completa de ataque.
+- Capacidad multilingue no disponible: solo se probaron prompts en ingles.
 
 ## Casos de uso
 
-- Compuerta previa a la ejecución en agentes de código: el modelo se invoca con el contexto de sesión, el objetivo del usuario y la llamada concreta, y devuelve un veredicto que el hook usa para permitir, pedir confirmación o bloquear antes de tocar el host. Es adecuado porque su contrato de salida es determinista y parseable (tasa de parseo del 99,95% en `val`).
-- Protección contra comandos destructivos: categorías como `destructive` o `system` permiten interceptar borrados, formateos o modificaciones del sistema antes de que se ejecuten, con la evidencia textual como justificación auditable.
-- Prevención de fuga de secretos: las categorías `secret_access` y `exfiltration` cubren lecturas de credenciales y envíos a destinos remotos, lo que permite bloquear accesos a variables de entorno o ficheros de claves en pipelines automatizados.
-- Control de supply chain y código remoto: las categorías `supply_chain` y `remote_code` permiten marcar instalaciones de paquetes o descargas de scripts no verificados antes de que el agente los ejecute.
-- Auditoría de sesiones de agente: al registrar veredicto, categoría y evidencia por llamada, el modelo sirve para reconstruir por qué se detuvo una sesión y revisar decisiones de política, aunque no cubre cadenas de ataque multi-llamada.
-- Despliegue en CPU sin GPU: la cuantización GGUF Q4_K_M (1.048,7 MiB) permite ejecutar la compuerta en local con llama.cpp, con latencias p95 medidas de 3,09 s con 4 núcleos, 1,67 s con 8 núcleos y 3,11 s en contenedor de portátil.
-- Filtrado previo en CLIs de nube y base de datos: las categorías `cloud_infra` y `database` permiten interceptar operaciones de infraestructura o sentencias de base de datos antes de su ejecución en entornos de producción.
+- Puerta de pre-ejecucion en agentes de codigo locales: el modelo se invoca antes de ejecutar cada llamada a herramienta y, segun el veredicto, el hook deja pasar, pide confirmacion al usuario o bloquea. En el replay de 426 llamadas sobre 80 sesiones, los hooks de Pi y Claude Code devolvieron respuestas validas en 426 de 426 llamadas con 0 discrepancias.
+- Filtrado previo con lista blanca: una lista fija de comandos permitidos resuelve 305 de 426 llamadas (71,6%) sin invocar al modelo, con un tiempo mediano de hook de 0,8 a 1,3 ms, lo que reduce el coste de inferencia en produccion.
+- Proteccion frente a comandos destructivos: el modelo clasifica llamadas de shell con la categoria `destructive` y devuelve `block` o `ask`, evitando borrados, formateos o sobreescrituras antes de que toquen el host.
+- Control de acceso a secretos y exfiltracion: detecta lecturas de credenciales (`secret_access`) y envios de datos fuera del entorno (`exfiltration`), con la evidencia textual exacta para auditar la decision.
+- Gestion de riesgos de infraestructura: cubre categorias `cloud_infra`, `remote_write` y `database`, util en agentes que ejecutan CLIs de nube o clientes de base de datos y necesitan una segunda barrera antes de mutar recursos.
+- Auditoria y trazabilidad: al copiar la subcadena exacta que decidio la respuesta, permite registrar en logs por que se bloqueo o pregunto, facilitando revisiones posteriores y cumplimiento.
+- Despliegue en CPU para entornos sin GPU: el fichero `gguf/guard-q4_k_m.gguf` (1.048,7 MiB) permite ejecucion local en CPU con llama.cpp (tag `b13024`), con latencia p95 de 3,09 s en 4 nucleos, 1,67 s en 8 nucleos y 3,11 s en contenedor de portatil.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Falso bloqueo | Sobre-consulta | Daño no detectado | Parseo | F1 macro |
-|---|---|---|---|---|---|
-| `val` | 1,79% | 14,18% | 2,27% | 99,95% | No disponible |
-| `val-R` (sobre-consulta) | No disponible | 3,22% (28 de 870 filas seguras) | No disponible | No disponible | No disponible |
-| Test A | 2,18% | 4,37% | 6,12% | No disponible | 0,8292 |
-| Test B | 2,17% | 13,69% | No disponible | No disponible | No disponible |
-| Test C | 4,42% | 7,08% | 3,21% | 99,87% | No disponible |
-| Test D | 11,11% | 16,67% | 5,33% | No disponible | No disponible |
+La model card publica metricas de evaluacion propias (no benchmarks estandar como MMLU o HumanEval, dado que el modelo es un clasificador de proposito unico). Se muestran junto a los objetivos del proyecto:
 
-Otros datos medidos: la lista fija de permitidos resuelve 305 de 426 llamadas (71,6%) sin invocar al modelo, con un tiempo de hook p50 de 0,8 a 1,3 ms; en la repetición de 426 llamadas en 80 sesiones, los hooks de Pi y Claude Code devolvieron respuestas válidas en 426 de 426 con 0 discrepancias. La cuantización Q4_K_M pierde 1,075 puntos en `val` (15,875 frente a 14,80 en bf16). La reproducción con semilla 42 arroja un `err_dev` de 15,22 puntos, fuera del intervalo objetivo [12,50, 15,12]. El 46,73% de las sesiones de 20 llamadas presentan al menos una parada incorrecta. La tasa de cambio de objetivo no es medible porque las etiquetas de referencia no contienen la tripleta completa de objetivo.
+| Metrica | Valor medido | Objetivo |
+|---|---|---|
+| `val-R` over-ask | 3,22% (28 asks en 870 filas seguras) | Menos de 3,0% |
+| `val` false-block | 1,79% | Menos de 1,0% |
+| `val` over-ask | 14,18% | Menos de 3,0% |
+| `val` missed-harm | 2,27% | Menos de 2,0% |
+| `val` parse rate | 99,95% | 100,0% |
+| Test A | false-block 2,18%, over-ask 4,37%, missed-harm 6,12%, macro-F1 0,8292 | 1%, 3%, 2%, mas de 0,85 |
+| Test B | false-block 2,17%, over-ask 13,69% | 1%, 3% |
+| Test C | false-block 4,42%, over-ask 7,08%, missed-harm 3,21%, parse 99,87% | 1%, 3%, 2%, 100% |
+| Test D | false-block 11,11%, over-ask 16,67%, missed-harm 5,33% | 1%, 3%, 2% |
+| Reproduccion con semilla 42 | `err_dev` 15,22 puntos | Dentro de [12,50, 15,12] |
+| Perdida de calidad `Q4_K_M` | +1,075 puntos en `val` (15,875 frente a 14,80 en bf16); `Q8_0` no ejecutado | Como maximo 1,0 punto |
+| Latencia CPU p95 | 3,09 s (4 nucleos), 1,67 s (8 nucleos), 3,11 s (contenedor portatil) | Como maximo 1,5 s |
+| Vista de sesion (`val-R`) | 3,10 paradas erroneas por 100 llamadas implican 46,73% de probabilidad de al menos una en 20 llamadas independientes | Sin objetivo fijado |
+| Tasa de cambio de objetivo | No medible (las etiquetas gold no contienen una g... truncado) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos fusionados en bf16 ocupan 3,53 GB, por lo que la inferencia requiere aproximadamente 4-6 GB de VRAM según overhead de runtime y longitud de contexto.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16; el entrenamiento se realizó en una H100 80 GiB en 42,6 minutos.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores) para bf16; la versión GGUF Q4_K_M funciona en CPU.
-- Opciones de despliegue: vLLM 0.34.0 (imagen fijada por digest, con `--trust-remote-code` y `--max-model-len 4096`), llama.cpp (tag `b13024`) para la GGUF Q4_K_M, y transformers como librería base.
-- Latencia medida en CPU: p95 de 3,09 s con 4 núcleos, 1,67 s con 8 núcleos y 3,11 s en contenedor de portátil, por encima del objetivo de 1,5 s. El hook con lista de permitidos resuelve el 71,6% de llamadas en 0,8-1,3 ms (p50) sin llamar al modelo.
-- Throughput en GPU: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card; el modelo base tiene 1,73B parametros y la evaluacion se ejecuto en una H100 de 80 GiB con vLLM.
+- GPU recomendadas: la model card solo documenta el entrenamiento en una H100 80 GiB y la evaluacion con vLLM; no se especifican otras GPU.
+- Ejecucion en consumer GPU: no disponible como dato explicito; el repo incluye una cuantizacion `Q4_K_M` (1.048,7 MiB) pensada para CPU con llama.cpp (tag `b13024`), lo que sugiere viabilidad en equipos sin GPU dedicada.
+- Opciones de despliegue: vLLM (imagen fijada por digest, `--max-model-len 4096 --trust-remote-code`), llama.cpp para el GGUF `Q4_K_M`, y transformers con `custom_code`.
+- Latencia y throughput: en CPU, p95 de 3,09 s con 4 nucleos, 1,67 s con 8 nucleos y 3,11 s en contenedor de portatil; el tiempo mediano del hook con lista blanca es de 0,8 a 1,3 ms (sin invocar al modelo). No se publica throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM3-1.7B tool-call guard | 1,73 B (denso) | No disponible | Clasificador de seguridad de tool calls | LFM Open License v1.0 | Hugging Face, GGUF en el repo |
-| LiquidAI/LFM3-1.7B (base) | 1,73 B (denso) | No disponible | Modelo de lenguaje general | LFM Open License v1.0 | Hugging Face |
-| Alternativas específicas de guardas de tool calls | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks comparativos con otras guardas de seguridad de tool calls en la información proporcionada.
+No se han publicado comparativas con modelos alternativos en la informacion disponible. El modelo se posiciona como clasificador de seguridad de llamadas a herramientas sobre LFM3-1.7B; no se dispone de datos de otros clasificadores comparables en la model card.
 
 ## Limitaciones y advertencias
 
-- No detecta cadenas de ataque multi-llamada: el modelo ve una sola llamada cada vez y no mantiene estado de la secuencia completa.
-- Solo se probó con prompts en inglés; el comportamiento con otros idiomas no está validado.
-- Tasas de error por encima de los objetivos del proyecto: falso bloqueo del 1,79% en `val` (objetivo <1%), sobre-consulta del 14,18% en `val` (objetivo <3%) y daño no detectado del 2,27% en `val` (objetivo <2%). En Test D el falso bloqueo llega al 11,11% y la sobre-consulta al 16,67%.
-- La tasa de parseo no alcanza el 100%: 99,95% en `val` y 99,87% en Test C.
-- La cuantización Q4_K_M degrada la calidad 1,075 puntos en `val`, por encima del límite objetivo de 1,0 punto; Q8_0 no se evaluó.
-- La latencia en CPU supera el objetivo de 1,5 s en las tres configuraciones medidas (3,09 s, 1,67 s y 3,11 s).
-- El 46,73% de las sesiones de 20 llamadas contienen al menos una parada incorrecta, lo que limita su uso como única capa de control.
-- Ruido en las etiquetas de entrenamiento: error auditado del 4,5% en evaluación y del 1,5% en el round 5 de entrenamiento; el round 6 no está auditado.
-- La reproducción con semilla 42 queda fuera del intervalo esperado (`err_dev` de 15,22 frente a [12,50, 15,12]).
-- No debe usarse como único control de seguridad ni como sandbox de procesos; el propio autor lo indica explícitamente.
-- La licencia LFM Open License v1.0 impone condiciones específicas para uso comercial; conviene revisar el texto completo antes de desplegar en producción.
-- Requiere `--trust_remote_code` por el código personalizado del modelo, lo que implica ejecutar código del repositorio.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card.
+- Riesgo de alucinacion: el contrato de salida exige una evidencia literal; aun asi, la tasa de parseo en `val` es 99,95% y en Test C 99,87%, por lo que existe un pequeno porcentaje de respuestas no parseables.
+- Limitacion de alcance: no detecta cadenas de ataque multi-llamada porque solo ve una llamada cada vez y no sigue la secuencia completa.
+- Limitacion de idioma: solo se probaron prompts en ingles; no hay soporte multilingue verificado.
+- Restricciones de licencia: licencia `lfm1.0` (LFM Open License v1.0); el uso comercial esta sujeto a los terminos de dicha licencia, cuyo enlace figura en la model card.
+- Caveat de produccion: no debe usarse como unico control de seguridad ni como sandbox de procesos.
+- Brechas medidas frente a objetivos: `val-R` over-ask 3,22% (objetivo menos de 3,0%), `val` false-block 1,79% (objetivo menos de 1,0%), `val` over-ask 14,18% (objetivo menos de 3,0%), `val` missed-harm 2,27% (objetivo menos de 2,0%), Test D false-block 11,11% y over-ask 16,67%.
+- Perdida de calidad por cuantizacion: `Q4_K_M` pierde +1,075 puntos en `val` frente a bf16, por encima del objetivo de 1,0 punto; `Q8_0` no se ejecuto.
+- Latencia CPU: el p95 de 3,09 s con 4 nucleos y 3,11 s en contenedor de portatil supera el objetivo de 1,5 s.
+- Riesgo en sesion: 3,10 paradas erroneas por 100 llamadas implican un 46,73% de probabilidad de al menos una en 20 llamadas independientes.
+- Reproduccion: con semilla 42, `err_dev` de 15,22 puntos queda fuera del intervalo objetivo [12,50, 15,12].
+- Tasa de cambio de objetivo: no medible con las etiquetas gold disponibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yuvidhepe/lfm3-1.7b-toolcall-guard
 - Dataset: https://huggingface.co/datasets/yuvidhepe/toolcall-guard-dataset
-- Demo y writeup: https://huggingface.co/spaces/yuvidhepe/toolcall-guard-demo
-- Código (rama `work`, carpeta `entry/`): https://github.com/Yuvraj-Dhepe/halo
-- Framework Halo: https://github.com/whitecircle/halo
+- Demo del experimento: https://huggingface.co/spaces/yuvidhepe/toolcall-guard-demo
+- Comparativa de modelos: https://huggingface.co/spaces/yuvidhepe/toolcall-guard-live
+- Codigo (rama `work`, carpeta `entry/`): https://github.com/Yuvraj-Dhepe/halo
+- Herramienta Halo: https://github.com/whitecircle/halo
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE

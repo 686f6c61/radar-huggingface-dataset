@@ -2,87 +2,93 @@
 
 ## Resumen
 
-El repositorio `mradermacher/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x-GGUF` es una publicación de cuantizaciones estáticas en formato GGUF de un modelo base alojado por el usuario DavidAU. El nombre sugiere un modelo derivado de la familia Qwen con arquitectura MoE (35B totales, 3B activos), si bien el dato real de parámetros en safetensors asciende a 56.376.690.560 (unos 56,4 mil millones), lo que no coincide con la nomenclatura del título. Esta discrepancia debe tenerse en cuenta al planificar el despliegue.
+Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x. El modelo base es un finetune de tipo Mixture of Experts (MoE) derivado de la familia Qwen4, con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token segun la nomenclatura A3B. El repositorio publica 12 variantes GGUF (desde Q2_K hasta Q8_0) mas dos ficheros mmproj para complemento multimodal, con tamanos que van de 25,7 GB a 60,4 GB.
 
-La función de este repositorio no es la de un modelo original, sino la de ofrecer pesos cuantizados listos para su uso con llama.cpp y derivados (Ollama, LM Studio, etc.). El autor, mradermacher, es conocido por publicar de forma sistemática versiones GGUF de modelos de terceros con múltiples niveles de cuantización, lo que facilita la inferencia en hardware de consumo.
+El modelo base incorpora un finetune "uncensored/abliterated" orientado a eliminar rechazos de contenido, junto con un sistema propietario denominado Turbo-Brilliance V 2.0 que anade 54 modos de instruccion, 54 modos de razonamiento bajo, 54 de razonamiento alto y 54 de razonamiento Xhigh, ademas de "AI Constructs" especializados (Brainstorm, Business, Teacher, Agent, Coder). Esta orientado a casos de uso conversacionales, agentes, generacion de codigo y escritura creativa sin filtros de contenido.
 
-La relevancia de esta ficha es limitada pero concreta: permite evaluar si el modelo subyacente (un fine-tune "uncensored" con supuestas mejoras de razonamiento y conversación) es adecuado para un caso de uso determinado, y qué nivel de cuantización elegir según la VRAM disponible. No hay información publicada sobre arquitectura interna, datos de entrenamiento ni benchmarks.
+La relevancia practica de este repositorio es que permite desplegar el modelo en hardware de consumo mediante cuantizacion GGUF (por ejemplo Q4_K_M a 36,7 GB), algo inviable con los pesos en bfloat16 (56,4 mil millones de parametros segun metadatos del Hub, ~413 GB de repo completo). La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer MoE tipo Qwen, sin confirmar) |
-| Parametros totales | 56.376.690.560 (dato real de safetensors; el nombre indica "35B-A3B") |
-| Parametros activos | no disponible (el nombre sugiere 3B activos, sin confirmar) |
+| Arquitectura | Mixture of Experts (MoE), familia Qwen4 (qwen4_moe) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); ~35B segun nombre comercial |
+| Parametros activos | ~3B (segun nomenclatura A3B; no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas, quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16, x-f16 |
+| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base en safetensors/bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo base. El nombre del repositorio apunta a un modelo de la familia Qwen con mezcla de expertos (MoE), con 35B parámetros totales y 3B activos, pero el recuento real de parámetros en safetensors (56,4B) contradice esa cifra. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras.
+El modelo base es un Mixture of Experts de la familia Qwen4 (tag qwen4_moe), con unos 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token segun la nomenclatura. El finetune procede de DavidAU y se etiqueta como "uncensored" y "abliterated", lo que indica que se ha aplicado una tecnica de abliteracion (modificacion de direcciones de rechazo en los pesos) para reducir la negativa a responder a determinadas peticiones. Ademas se ha realizado un finetune con Unsloth (tag unsloth) y se ha anadido un sistema propietario llamado Turbo-Brilliance V 2.0 que expone 54 modos de instruccion, 54 modos de razonamiento bajo, 54 de razonamiento alto y 54 de razonamiento Xhigh, junto con "AI Constructs" especializados (15 AI Constructs, 5 Super AI Constructs, 21 AGI Constructs, Brainstorm, Business, Teacher, Agent, Coder).
 
-El único dato técnico verificable procede de los metadatos de cuantización: se han generado cuantizaciones estáticas con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica una conversión desde pesos Hugging Face a GGUF con cuantización por tensor de salida. El sufijo "200x" del nombre sugiere un merge o fine-tune intensivo, pero no hay documentación que lo respalde.
+No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas del modelo base (por ejemplo, atencion lineal o decodificacion especulativa). El repositorio de mradermacher es exclusivamente de cuantizacion: aplica cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) para producir los ficheros GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` indica que el modelo está orientado a diálogo multi-turno.
-- Modo "uncensored": el nombre sugiere que se han reducido o eliminado los filtros de rechazo, aunque no hay documentación que detalle el método.
-- Razonamiento y mejoras "Turbo-Brilliance": el nombre indica supuestas mejoras de razonamiento, sin datos que lo verifiquen.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse mediante la infraestructura de Inference Endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
+- Generacion de texto conversacional multi-turno (pipeline conversational, tags conversational y endpoints_compatible).
+- Razonamiento en varios niveles: modos instruct, low reasoning, high reasoning y Xhigh reasoning (54 modos cada uno segun la model card).
+- Modo thinking y razonamiento explicito (etiquetas think).
+- Generacion de codigo y asistencia de programacion (tag coder, Coder AI Construct).
+- Soporte de tool calling y function calling (tags tools, agents, harness).
+- Uso en agentes y razonamiento multi-paso (tags agents, Agent AI Construct, AGI Constructs).
+- Escritura creativa, ficcion, narrativa y roleplaying sin filtros de contenido (tags creative, creative writing, story, fiction, roleplaying, uncensored).
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (mmproj-Q8_0, mmproj-f16) como complemento multimodal, aunque no se detallan las modalidades concretas.
+- Multilingue: 16 idiomas declarados (ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi).
+- Constructs especializados: Brainstorm, Brainstorm Business, Universal Teacher, Agent y Coder.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales sin filtros: el modelo puede emplearse en entornos de investigación donde se requiera generar respuestas sin rechazos, usando las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y VRAM.
-- Despliegue local en estación de trabajo: con cuantizaciones Q3_K_M o Q4_K_S, el modelo puede ejecutarse en GPUs de consumo de 24 GB (RTX 3090/4090) mediante llama.cpp u Ollama, aunque el tamaño real de 56,4B exige comprobar el ajuste en VRAM.
-- Generación creativa y escritura asistida: el perfil conversacional y el énfasis en "brilliance" lo hacen apto para tareas de redacción y lluvia de ideas en local, sin dependencia de API.
-- Evaluación comparativa de fine-tunes: sirve como sujeto de prueba en estudios sobre el efecto de merges y fine-tunes "uncensored" en la calidad de respuesta.
-- Servicio en Inference Endpoints: el tag `endpoints_compatible` permite desplegarlo como endpoint gestionado para pruebas de integración con aplicaciones cliente.
-- Experimentación con cuantización: el repositorio ofrece 12 variantes de cuantización, útil para medir la degradación de calidad entre Q2_K y Q8_0 en un mismo modelo.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con 16 idiomas declarados y modos de razonamiento configurables; la cuantizacion Q4_K_M (36,7 GB) permite desplegarlo en una unica GPU de 48 GB o en dos de 24 GB para entornos de produccion con baja latencia.
+- Generacion de codigo en produccion: soporta tool calling y function calling (tags tools/agents), por lo que puede integrarse en pipelines de CI/CD o asistentes de IDE mediante el modo Coder AI Construct y el modo instruct.
+- Agentes autonomos y multi-paso: los tags agents, harness y AGI Constructs indican soporte para razonamiento multi-paso y uso de herramientas, adecuado para orquestacion de tareas con bucles de planificacion-ejecucion.
+- Escritura creativa y narrativa sin filtros: el finetune uncensored/abliterated y los modos creative/roleplaying lo hacen adecuado para generacion de ficcion, guiones y contenido editorial donde otros modelos aplican rechazos.
+- Asistencia educativa: el Universal Teacher AI Construct y los modos de razonamiento alto/Xhigh permiten usarlo como tutor con explicaciones paso a paso en cualquiera de los 16 idiomas soportados.
+- Analisis multimodal: los ficheros mmproj permiten combinar el modelo con un proyector multimodal para tareas de vision-lenguaje, aunque las modalidades concretas no estan detalladas en la informacion disponible.
+- Despliegue en hardware de consumo: la variante Q4_K_S (35,3 GB) o Q5_K_S (40,8 GB) cabe en GPUs de 48 GB (A6000, RTX 6000 Ada) o en configuraciones multi-GPU de 24 GB; las variantes Q2_K (25,7 GB) y Q3_K_S (27,9 GB) permiten ejecucion en una unica RTX 4090 de 24 GB con offload parcial a CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de ~56,4B parámetros, las cuantizaciones Q4_K_M ocupan aproximadamente 32-34 GB, Q5_K_M en torno a 38-40 GB, Q6_K unos 46 GB y Q8_0 cerca de 60 GB. Las cuantizaciones Q2_K y Q3_K_S podrían situarse en el rango de 20-26 GB. Estas cifras son estimaciones basadas en el recuento de parámetros, no datos publicados.
-- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones altas (Q6_K, Q8_0); A100 40 GB o dos RTX 4090 para Q4_K_M y Q5_K_M.
-- GPU de consumo: una RTX 4090 (24 GB) solo admitiría las cuantizaciones más bajas (Q2_K, Q3_K_S) con posible offload parcial a CPU; no es un modelo cómodo para GPU de consumo única.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~25,7 GB, Q3_K_S ~27,9 GB, Q3_K_M ~29,6 GB, Q3_K_L ~31,0 GB, IQ4_XS ~31,8 GB, Q4_K_S ~35,3 GB, Q4_K_M ~36,7 GB, Q5_K_S ~40,8 GB, Q5_K_M ~41,6 GB, Q6_K ~51,8 GB, Q8_0 ~60,4 GB. A estos valores hay que anadir el overhead de contexto KV cache.
+- GPU recomendadas: para Q4_K_M o superiores, GPU de 48 GB (A6000, RTX 6000 Ada, L40S) o configuraciones multi-GPU de 24 GB (2x RTX 4090). Para Q8_0, GPU de 80 GB (A100 80GB, H100).
+- Cabe en consumer GPU: las variantes Q2_K y Q3_K_S caben en una RTX 4090 (24 GB) con offload parcial a CPU; Q4_K_S y Q4_K_M requieren dos RTX 4090 o una GPU de 48 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El modelo base en safetensors/bfloat16 puede servirse con vLLM o TGI si se dispone de ~112 GB de VRAM (o multi-GPU).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este repositorio (GGUF de DavidAU) | 56,4B (según safetensors) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-32B-Instruct | 32,5B | 131.072 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Mixtral-8x7B-Instruct | 46,7B (12,9B activos) | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Llama-3.1-70B-Instruct | 70,6B | 131.072 tokens | Llama 3.1 Community | safetensors, GGUF | Hugging Face, Ollama |
-
-La comparativa es aproximada: no hay datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa. Los modelos alternativos se incluyen por tamaño y categoría, no por equivalencia funcional demostrada.
+| Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x (GGUF) | ~35B totales / ~3B activos (MoE) | no disponible | apache-2.0 | GGUF | Finetune uncensored con 54 modos de razonamiento y constructs |
+| Modelo base DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x | ~35B totales / ~3B activos | no disponible | apache-2.0 | safetensors/bfloat16 | Version sin cuantizar del mismo modelo |
+| Qwen4-35B-A3B (familia base) | ~35B totales / ~3B activos | no disponible | no disponible | safetensors | Modelo original de la familia Qwen4 MoE |
+| Cuantizaciones i1-GGUF de mradermacher | ~35B totales / ~3B activos | no disponible | apache-2.0 | GGUF imatrix | Variantes con cuantizacion ponderada/imatrix, disponibles en repositorio separado |
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre el nombre (35B-A3B) y el recuento real de parámetros (56,4B): planificar el hardware según el dato de safetensors, no según el título.
-- Ausencia total de model card sustantiva: no hay información sobre entrenamiento, datos, sesgos ni evaluación.
-- Riesgo elevado de alucinación: sin benchmarks ni documentación, no hay garantía de calidad factual.
-- El calificativo "uncensored" implica que el modelo puede generar contenido no filtrado; no es apto para aplicaciones orientadas al público sin capas de moderación adicionales.
-- Licencia no disponible: no se puede confirmar el uso comercial; tratar como restrictivo hasta verificar el modelo base.
-- Idiomas no documentados: no asumir soporte multilingüe.
-- Contexto no documentado: no planificar ventanas largas sin verificar el valor real en el modelo base.
-- Repositorio con 0 descargas y 1 like: sin validación comunitaria; el riesgo de pesos corruptos o mal convertidos no es despreciable.
-- El nombre "200x" y "Brilliance" son marcas comerciales del autor sin respaldo técnico verificable.
+- El finetune es "uncensored/abliterated": se ha reducido deliberadamente la negativa a responder, lo que incrementa el riesgo de generar contenido sensible, ofensivo o potencialmente danino. No es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks; al ser un finetune sobre un modelo MoE, la alucinacion puede ser significativa en tareas factuales.
+- Longitud de contexto no disponible: no se puede garantizar el rendimiento en contextos largos.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S, Q3_K_M) degradan notablemente la calidad; la model card recomienda Q4_K_S o Q4_K_M como equilibrio calidad/velocidad.
+- La licencia Apache 2.0 cubre el repositorio de cuantizacion, pero el modelo base es un finetune de terceros (DavidAU) sobre Qwen4; conviene verificar las condiciones de la familia Qwen4 original antes de uso comercial.
+- El sistema Turbo-Brilliance V 2.0 con 54 modos de razonamiento y constructs especializados no esta documentado en detalle en la informacion disponible; su comportamiento real en produccion no esta verificado.
+- Los ficheros mmproj sugieren capacidades multimodales, pero las modalidades concretas (vision, audio) no estan confirmadas en la informacion proporcionada.
+- El repositorio ocupa 413 GB; descargar todas las variantes no es necesario, solo la cuantizacion elegida.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x-GGUF
-- Modelo base referenciado: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x-GGUF
+- Modelo base: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
+- Cuantizaciones i1-GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x-i1-GGUF
+- Vista general y lista de descargas: https://hf.tst.eu/model#Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

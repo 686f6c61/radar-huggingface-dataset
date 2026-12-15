@@ -2,112 +2,105 @@
 
 ## Resumen
 
-ACE Music V1 Flash es un modelo de generacion de musica a partir de texto desarrollado por ACE-Music, una edicion de su modelo ACE Music v1 optimizada especificamente para inferencia local. El modelo parte de Qwen3.5 2B (Qwen/Qwen3.5-2B-Base), que ha sido modificado para convertirse en un transformer con bucles (looped transformer), una arquitectura que reutiliza bloques de atencion de forma iterativa para aumentar la capacidad efectiva sin incrementar el numero de parametros. El repositorio ocupa 23,3 GB y contiene los pesos en formato safetensors.
+ACE Music V1 Flash es un modelo de generacion de musica texto-a-audio desarrollado por ACE-Music, disenado especificamente para inferencia local. Se construye sobre Qwen3.5 2B Base, modificado como un transformer con bucles (looped transformer), y es capaz de generar canciones completas de hasta 10 minutos en estereo a 48 kHz, con voz cantada en 30 idiomas o instrumental, a partir de una descripcion textual y letras opcionales.
 
-El modelo genera canciones completas de hasta 10 minutos en estereo a 48 kHz, con voz cantada o instrumentales, a partir de una descripcion textual y letras opcionales. Segun la model card, es el modelo de pesos abiertos con mayor indice global en WildSongBench (83,28) y el que produce el primer audio mas rapido, con 4,4 segundos en una RTX 5090 y 10,7 segundos en un M5 Max. Una cancion de 3 minutos y 40 segundos se completa en 55 segundos en la GPU citada.
+El modelo destaca por su velocidad y eficiencia: genera el primer audio en 4,4 segundos en una RTX 5090 y completa una cancion de 3 minutos 40 segundos en 55 segundos, funcionando en hardware de consumo desde 8 GB de VRAM. Segun la model card, ACE Music v1 lidera el ranking de vocales de Artificial Analysis (Elo 1158) y Flash obtiene los mejores resultados entre modelos de pesos abiertos en WildSongBench (indice global 83,28) y ASB.
 
-La relevancia actual del modelo reside en que combina calidad de generacion musical de nivel estado del arte entre modelos abiertos con requisitos de hardware moderados (desde 8 GB de VRAM y unos 13 GB de disco), ademas de capacidades de edicion de partitura en notacion ABC y cobertura de 30 idiomas para las letras.
+La relevancia actual radica en que ofrece generacion musical de alta calidad en local, con control editable de melodia y acordes en notacion ABC, y multiples interfaces de uso (aplicacion de escritorio, web, CLI, API HTTP y skill para agentes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer) sobre Qwen3.5 2B |
-| Parametros totales | 2B (heredados del modelo base Qwen3.5-2B) |
+| Arquitectura | Looped transformer (basado en Qwen3.5 2B Base) |
+| Parametros totales | 2B (modelo base) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | 30 idiomas: en, zh, ja, ko, es, pt, fr, de, ru, it, th, vi, id, sv, pl, ms, uk, ro, tl, hu, tr, da, cs, hi, nl, sr, af, bg, no, el |
-| Licencia | ace-music-v1-flash-community-license (licencia propia, categoria "other") |
+| Licencia | ace-music-v1-flash-community-license (other) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 23,3 GB |
-| Frecuencia de muestreo de audio | 48 kHz estereo |
-| Duracion maxima de generacion | Hasta 10 minutos por cancion |
+| Tamano del repo | 26,5 GB |
+| Pipeline | text-to-audio |
+| Duracion maxima de audio | Hasta 10 minutos, 48 kHz estereo |
 
 ## Arquitectura y entrenamiento
 
-ACE Music V1 Flash se construye sobre Qwen3.5 2B, un modelo de lenguaje de 2.000 millones de parametros, que el equipo de ACE-Music ha transformado en un looped transformer. En esta arquitectura, los bloques de atencion se aplican de forma iterativa (en bucle) sobre la misma representacion, lo que incrementa la profundidad efectiva de computo sin anadir parametros nuevos. El modelo resultante se encarga de la generacion de audio musical condicionada por texto y letras, incluyendo la sintesis de voz cantada en 30 idiomas.
+ACE Music V1 Flash parte de Qwen3.5 2B Base y lo transforma en un looped transformer, una arquitectura en la que el modelo aplica iterativamente sus capas para generar audio de forma progresiva. Esta aproximacion permite la generacion en streaming, de modo que el audio se reproduce mientras se esta escribiendo. El modelo genera audio texto-a-audio con soporte para voz cantada e instrumental, y puede producir primero la partitura en notacion ABC (melodia y acordes) antes de sintetizar el audio, lo que permite al usuario editar el resultado.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco especifica el esquema exacto de decodificacion de audio ni el vocoder o decodificador utilizado para convertir las representaciones internas en audio estereo a 48 kHz. La innovacion tecnica destacable, segun el propio autor, es el uso del bucle ("Loop Is All You Need for SOTA Music Generation") como mecanismo para alcanzar calidad estado del arte con un modelo de solo 2B parametros.
+No se han proporcionado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona que el modelo es la edicion de ACE Music v1 entrenada especificamente para inferencia local, combinando velocidad con calidad de cancion y adherencia al prompt.
 
 ## Capacidades
 
-- Generacion de canciones completas de hasta 10 minutos en estereo a 48 kHz a partir de una descripcion textual.
-- Generacion de voz cantada en 30 idiomas o modo instrumental.
-- Aceptacion de letras opcionales como entrada adicional al prompt descriptivo.
-- Generacion y edicion de partitura en notacion ABC (melodia y acordes) antes de la sintesis de audio, permitiendo al usuario modificar la composicion.
-- Capacidad de "cover": generar una version de una cancion proporcionada por el usuario.
-- Inferencia en streaming: el audio se reproduce mientras se genera.
-- Ejecucion local en Apple Silicon, NVIDIA, AMD, Vulkan y CPU, con soporte desde GPU de 8 GB.
-- Interfaz multiple: aplicacion de escritorio, pagina web local, linea de comandos, servicio en segundo plano con API HTTP y skill para agentes.
+- Generacion de canciones completas de hasta 10 minutos en estereo a 48 kHz a partir de una descripcion textual y letras opcionales.
+- Voz cantada en 30 idiomas o generacion instrumental.
+- Generacion en streaming: el audio se reproduce mientras se genera.
+- Escritura previa de melodia y acordes en notacion ABC, editable por el usuario.
+- Capacidad de versionar o hacer cover de una cancion proporcionada.
+- Control de adherencia al prompt (alta puntuacion en Q3O).
+- Multiples interfaces: aplicacion de escritorio, pagina web local, linea de comandos, servicio en segundo plano con API HTTP y skill para agentes.
 - 200 ejemplos integrados para generacion rapida.
 
 ## Casos de uso
 
-- Produccion musical asistida: un compositor puede describir el estilo, la instrumentacion y el estado de animo deseados, generar una maqueta completa de hasta 10 minutos y editar la partitura en notacion ABC para ajustar melodia y armonia antes de la sintesis final.
-- Creacion de bandas sonoras para video: el modelo genera pistas instrumentales en estereo a 48 kHz adecuadas para montaje, con la ventaja de que la generacion es mas rapida que la reproduccion (hasta 8 veces en una RTX 5090), lo que permite iterar rapidamente sobre distintas versiones.
-- Localizacion de canciones multilingues: con soporte para 30 idiomas, un mismo tema puede adaptarse a letras en espanol, japones, arabe o hindi manteniendo la melodia, util para sellos discograficos y creadores de contenido internacional.
-- Prototipado rapido en estudios pequenos: al ejecutarse en GPU de consumo desde 8 GB de VRAM y ocupar unos 13 GB de disco, un estudio domestico puede generar maquetas sin depender de servicios en la nube ni de costes por llamada.
-- Docencia y experimentacion musical: la salida en notacion ABC y la posibilidad de editar la partitura permiten usar el modelo como herramienta pedagogica para explorar relaciones entre descripcion textual, armonia y melodia.
-- Integracion en pipelines automatizados: la API HTTP y el modo servicio en segundo plano permiten conectar el modelo a flujos de generacion de contenido, como la creacion automatica de jingles o musica de fondo para videos de forma programatica.
-- Generacion de covers y variaciones: la capacidad de tomar una cancion existente y producir una nueva version facilita la creacion de arreglos alternativos o adaptaciones de estilo.
+- **Creacion musical en local para artistas y productores**: el modelo permite generar canciones completas desde una descripcion y letras, con la posibilidad de editar la partitura en notacion ABC antes de sintetizar, lo que facilita iterar sobre melodia y armonia sin depender de servicios en la nube.
+- **Prototipado rapido de bandas sonoras**: gracias a la generacion en streaming (primer audio en 4,4 s en RTX 5090), se pueden evaluar ideas musicales de forma casi inmediata, completando una cancion de 3 min 40 s en 55 s.
+- **Generacion de musica multilingue**: el soporte de 30 idiomas permite crear canciones cantadas en espanol, ingles, japones, coreano, etc., util para contenido localizado o proyectos internacionales.
+- **Integracion en pipelines automatizados**: la API HTTP y la CLI permiten incorporar la generacion musical en flujos de produccion de contenido, como la creacion automatica de fondos musicales para videos o podcasts.
+- **Uso como skill para agentes**: el modelo puede integrarse como habilidad de un agente que genere musica bajo demanda a partir de instrucciones en lenguaje natural, por ejemplo en asistentes creativos.
+- **Generacion de covers y versiones**: la capacidad de cubrir una cancion existente permite crear versiones alternativas con otro estilo o instrumentacion, util en produccion musical y experimentacion.
+- **Educacion musical**: la salida en notacion ABC y la posibilidad de editar la partitura facilitan el uso como herramienta didactica para explorar armonia y melodia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | ACE Music V1 Flash | Referencia comparada |
+| Benchmark | Resultado | Contexto |
 |---|---|---|
-| WildSongBench indice global | 83,28 | Mureka 9: 83,94 (unico superior, hosted) |
-| WildSongBench SongBench (calidad) | 6,582 | YuE2: 6,494 |
-| WildSongBench Q3O (adherencia al prompt) | 4,791 | YuE2: 4,682 |
-| Tiempo hasta primer audio (RTX 5090) | 4,4 s | No disponible para comparativas |
-| Tiempo hasta primer audio (M5 Max) | 10,7 s | No disponible para comparativas |
-| Duracion de cancion de 3 min 40 s | 55 s (RTX 5090) | No disponible para comparativas |
-| Velocidad relativa de generacion | 8x en RTX 5090; 1,2x en Radeon de 16 GB | No disponible para comparativas |
-| Artificial Analysis vocal leaderboard | ACE Music v1 (hosted): Elo 1158, primero (3 dic 2026) | No disponible para comparativas |
-
-Los datos de WildSongBench y Q3O provienen de la model card y de las tablas del paper de YuE2. El liderato en el ranking de voces de Artificial Analysis corresponde a la version hosted de ACE Music v1, no necesariamente a la edicion Flash.
+| WildSongBench (indice global) | 83,28 | Mejor entre modelos de pesos abiertos; solo Mureka 9 (83,94) supera, con 16 s de inicio |
+| WildSongBench SongBench (calidad) | 6,582 | Mejor entre modelos de pesos abiertos; YuE2 segundo con 6,494 |
+| WildSongBench Q3O (adherencia al prompt) | 4,791 | Mejor entre modelos de pesos abiertos; YuE2 segundo con 4,682 |
+| Artificial Analysis vocal leaderboard | Elo 1158 | ACE Music v1 (alojado) primero, a 3 de diciembre de 2026 |
+| Tiempo hasta primer audio | 4,4 s (RTX 5090) / 10,7 s (M5 Max) | Generacion en streaming |
+| Tiempo de finalizacion | 55 s para cancion de 3 min 40 s | RTX 5090 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde 8 GB de GPU para la configuracion minima soportada; el instalador selecciona automaticamente la configuracion segun la GPU detectada.
-- Disco: aproximadamente 13 GB necesarios para el programa y los modelos.
-- GPU compatibles: NVIDIA (RTX 5090 medida con 4,4 s hasta primer audio), AMD (Radeon de 16 GB medida con generacion 1,2 veces mas rapida que la reproduccion), Apple Silicon (M5 Max con 10,7 s hasta primer audio), Vulkan y CPU.
-- Cabe en GPU de consumo: si, desde 8 GB de VRAM.
-- Opciones de despliegue: aplicacion de escritorio (macOS, Windows, Linux), pagina web local en http://127.0.0.1:23765, linea de comandos `acemusic`, servicio en segundo plano con API HTTP y skill para agentes. No se mencionan integraciones con vLLM, llama.cpp ni TGI.
-- Latencia y throughput: primer audio en 4,4 s (RTX 5090) y 10,7 s (M5 Max); cancion de 3 min 40 s completada en 55 s; generacion entre 8x y 1,2x mas rapida que la reproduccion segun el hardware.
+- **VRAM estimada**: desde 8 GB de GPU para inferencia (segun la model card, "down to an 8 GB laptop GPU").
+- **GPU recomendadas**: NVIDIA (RTX 5090 mencionada para 4,4 s de primer audio), Apple silicon (M5 Max con 10,7 s), AMD, Vulkan o CPU.
+- **Consumer GPU**: si, cabe en GPU de portatil con 8 GB.
+- **Opciones de despliegue**: aplicacion de escritorio (macOS, Windows, Linux), CLI `acemusic`, servicio en segundo plano con API HTTP en http://127.0.0.1:23765, skill para agentes. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Almacenamiento**: aproximadamente 13 GB de disco.
+- **Latencia y throughput**: primer audio en 4,4 s (RTX 5090) y 10,7 s (M5 Max); cancion de 3 min 40 s completada en 55 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (SongBench) | Adherencia (Q3O) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ACE Music V1 Flash | 2B | No disponible | 6,582 | 4,791 | ace-music-v1-flash-community-license | Pesos abiertos en HF + app local |
-| YuE2 | No disponible | No disponible | 6,494 | 4,682 | No disponible | Pesos abiertos (referencia del paper) |
-| Mureka 9 | No disponible | No disponible | No disponible (indice global 83,94) | No disponible | No disponible | Solo hosted |
+| Modelo | Parametros | Contexto | WildSongBench (indice) | SongBench | Q3O | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| ACE Music V1 Flash | 2B (base Qwen3.5) | No disponible | 83,28 | 6,582 | 4,791 | ace-music-v1-flash-community-license | Pesos abiertos en HF |
+| YuE2 | No disponible | No disponible | No disponible | 6,494 | 4,682 | No disponible | No disponible |
+| Mureka 9 | No disponible | No disponible | 83,94 | No disponible | No disponible | No disponible | No disponible (16 s de inicio) |
 
-La model card compara principalmente con YuE2 y Mureka 9. No se dispone de datos de parametros, contexto ni licencia de los competidores en la informacion proporcionada. El indice global de WildSongBench situa a Flash por delante de todos los modelos de pesos abiertos evaluados y solo por detras de Mureka 9, que es un servicio hosted con 16 s hasta el primer audio.
+Segun la model card, Flash es el modelo de pesos abiertos con mejor indice global en WildSongBench, mejor SongBench y mejor Q3O; solo Mureka 9 lo supera en indice global, pero con mayor tiempo de inicio (16 s frente a 4,4 s).
 
 ## Limitaciones y advertencias
 
-- La licencia es propia (ace-music-v1-flash-community-license) y no es una licencia open source estandar; es necesario revisar el archivo LICENSE del repositorio para conocer las restricciones exactas de uso comercial.
-- No se detallan sesgos conocidos ni la composicion del dataset de entrenamiento, por lo que no es posible evaluar sesgos culturales o de representacion musical.
-- Riesgo de alucinacion en el sentido de generar audio que no se ajuste fielmente al prompt o a las letras proporcionadas, aunque los benchmarks de adherencia (Q3O 4,791) indican un buen comportamiento relativo.
-- La longitud de contexto no esta publicada, lo que dificulta planificar prompts o letras de gran extension.
-- No se especifican los tipos de cuantizacion soportados ni el impacto de cada una en la calidad del audio.
-- La calidad y velocidad se han medido en hardware concreto (RTX 5090, M5 Max, Radeon de 16 GB); en equipos inferiores el rendimiento puede no superar la velocidad de reproduccion.
-- El liderato en el ranking de voces de Artificial Analysis corresponde a la version hosted de ACE Music v1, no a la edicion Flash, por lo que no debe atribuirse directamente a estos pesos.
-- No hay informacion sobre el vocoder o decodificador de audio, lo que limita el analisis tecnico de la cadena de sintesis.
+- La licencia es `ace-music-v1-flash-community-license` (categoria "other"); no se detallan en la informacion proporcionada las restricciones concretas para uso comercial, por lo que debe revisarse el archivo LICENSE antes de usarlo en produccion.
+- No se han publicado datos sobre sesgos del modelo, riesgo de alucinacion en la generacion musical ni limitaciones especificas de contexto o idioma mas alla de los 30 idiomas listados.
+- La longitud de contexto y los tipos de cuantizacion no estan disponibles en la informacion proporcionada.
+- El modelo requiere aproximadamente 13 GB de disco y al menos 8 GB de VRAM; en hardware inferior puede no ser viable.
+- La generacion de audio de hasta 10 minutos implica requisitos de memoria y tiempo que pueden variar segun el hardware.
+- La informacion sobre benchmarks proviene de la model card del autor; no se han verificado de forma independiente en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
 - Repositorio de codigo: https://github.com/ACE-Music/ACE-Music-V1-Flash
+- Space de demostracion: https://huggingface.co/spaces/ACE-Music/ACE-Music-V1-Flash
+- Sitio web: https://acemusic.ai
 - Pagina del proyecto: https://acemusic.ai/acemusic-v1-flash/
-- Sitio principal: https://acemusic.ai
 - ModelScope: https://modelscope.cn/models/acemusic/ACE-Music-V1-Flash
 - Discord: https://discord.gg/PeWDxrkdj7
-- Leaderboard de voces de Artificial Analysis: https://artificialanalysis.ai/music/leaderboard/vocals
-- Dataset WildSongBench: https://huggingface.co/datasets/m-a-p/WildSongBench
+- WildSongBench: https://huggingface.co/datasets/m-a-p/WildSongBench
 - Resultados ASB: https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/main/docs/RESULTS.md#ace-song-bench-asb
 - Guia de instalacion: https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/main/docs/INSTALL.md
-- Ultima release: https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest
+- Leaderboard de vocales de Artificial Analysis: https://artificialanalysis.ai/music/leaderboard/vocals
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base

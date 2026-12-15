@@ -2,107 +2,119 @@
 
 ## Resumen
 
-RedactGuard Injection v1 es un clasificador binario de texto disenado para detectar intentos de prompt injection, jailbreak e inyeccion indirecta a traves de herramientas o RAG en aplicaciones basadas en modelos de lenguaje. Lo desarrolla el usuario heartandkarma y se apoya en el modelo base microsoft/deberta-v3-small, un transformer encoder de aproximadamente 44 millones de parametros, afinado para clasificacion de secuencias con dos etiquetas: INJECTION y BENIGN.
+RedactGuard Injection v1 es un clasificador binario de 184 millones de parámetros desarrollado por heartandkarma, derivado del checkpoint `protectai/deberta-v3-base-prompt-injection-v2` (Apache-2.0). Su tarea es detectar intentos de prompt injection, jailbreak e inyección indirecta a través de herramientas y RAG en flujos de agentes LLM. Está entrenado con negativos benignos duros (documentación de seguridad, código fuente, logs de CI, ficheros de configuración y esquemas de herramientas MCP) para reducir falsos positivos en contenido de desarrollo legítimo.
 
-El modelo aborda un problema concreto: la mayoria de clasificadores publicos de inyeccion se entrenan con corpus de ataques recolectados de forma automatica, con licencias poco claras y una tasa elevada de falsos positivos sobre contenido legitimo de desarrolladores. RedactGuard se entrena exclusivamente con datos generados por maquina bajo licencia Apache-2.0, con una mitad benigna deliberadamente dificil que incluye documentacion de seguridad que cita frases de ataque, tests unitarios con fixtures de inyeccion, esquemas de herramientas MCP y tickets de soporte que mencionan instrucciones ignoradas.
+El modelo se publica junto a la Space `redactguard-mcp` y a una API alojada, y se distribuye en safetensors y ONNX (FP32 e INT8). Su propuesta de valor no es la precisión máxima, sino la latencia y la residencia de datos: inferencia en proceso, sin red, en torno a 56 ms por documento en CPU con ONNX FP32.
 
-La relevancia actual radica en su coste de despliegue: con 141,9 millones de parametros en safetensors, una ventana de 256 tokens y exportaciones ONNX fp32 e INT8, puede ejecutarse en CPU de portatil con latencias de decenas de milisegundos por documento, lo que lo hace apto como guardrail previo a llamadas a modelos generativos en pipelines de agentes.
+Es relevante ahora porque la superficie de ataque de agentes (tool calling, MCP, RAG) crece más rápido que los guardrails deterministas, y este modelo ofrece una pieza local y barata para filtrar entradas antes de que lleguen al LLM principal, siempre que se asuma su recall limitado en ataques camuflados como JSON de negocio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-small) para clasificacion de secuencias |
-| Parametros totales | 141.896.450 (safetensors); el autor cita 44M para el backbone base |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud maxima de entrenamiento) |
-| Tipos de cuantizacion | ONNX fp32 y ONNX INT8 (cuantizacion dinamica); safetensors en bf16/fp32 |
-| Idiomas soportados | Ingles (en); cobertura de otros idiomas no disponible |
-| Licencia | Apache-2.0 (aviso MIT del modelo base preservado en NOTICE) |
-| Formato de pesos | safetensors, ONNX fp32, ONNX INT8 |
+| Arquitectura | DeBERTa-v3 (transformer encoder, base) |
+| Parametros totales | 184.423.682 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP32 (safetensors y ONNX), INT8 (ONNX) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (model.onnx, model_quantized.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder DeBERTa-v3-small (microsoft/deberta-v3-small, licencia MIT) con una cabeza de clasificacion binaria de secuencias. Se entrena con el dataset heartandkarma/redactguard-injection-3k, compuesto por 3.000 ejemplos de entrenamiento y 500 de evaluacion held-out, todos bajo licencia Apache-2.0 y generados por maquina. La particion de evaluacion es disjunta en plantillas y lexico respecto al entrenamiento.
+El modelo es un encoder DeBERTa-v3-base afinado para clasificación binaria de texto (`text-classification`), con 184,4 millones de parámetros. Parte del checkpoint `protectai/deberta-v3-base-prompt-injection-v2` y se ha reentrenado en un entorno "clean-room" con negativos benignos difíciles: documentación de seguridad, código, logs de CI, configuraciones y esquemas de herramientas MCP. El objetivo declarado es mantener limpio el contenido ordinario de desarrollo sin sacrificar detección de ataques.
 
-Los hiperparametros declarados son 4 epocas, batch de 16, learning rate 3e-5 con 10 por ciento de warmup, weight decay 0.01 y precision bf16. El entrenamiento completo se ejecuto en una unica NVIDIA L4 en Modal con un tiempo end-to-end de aproximadamente 165,8 segundos. La longitud maxima de secuencia es de 256 tokens. El umbral de decision empleado para las metricas publicadas es 0.5 sobre la puntuacion de INJECTION, seleccionado bajo la restriccion de F1 mayor o igual a 0.96 y tasa de falsos positivos benignos inferior al 2 por ciento. Se exportan pesos en safetensors, ONNX fp32 y ONNX INT8 con cuantizacion dinamica.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO (en un clasificador encoder no es lo habitual). El autor publica el dataset de evaluación `redactguard-injection-3k` y el benchmark `agent-prompt-injection-bench-2026`, ambos de su autoría, y declara que la evaluación principal es template-disjoint (plantillas de ataque no vistas en entrenamiento).
 
 ## Capacidades
 
-- Clasificacion binaria de texto: etiqueta INJECTION o BENIGN con una puntuacion de confianza.
-- Deteccion de prompt injection directa en instrucciones de usuario.
-- Deteccion de jailbreak y de intentos de eludir restricciones del sistema.
-- Deteccion de inyeccion indirecta a traves de resultados de herramientas, salidas de RAG y esquemas de herramientas MCP.
-- Reduccion de falsos positivos sobre contenido de desarrollador: documentacion de seguridad, codigo fuente, tests con fixtures de ataque, logs de CI y tickets de soporte.
-- Integracion como herramienta MCP mediante los metodos scan_tool_output, redact_text y rehydrate_text en el Space redactguard-mcp.
-- Ejecucion en CPU sin PyTorch mediante ONNX Runtime.
-- No soporta generacion de texto, tool calling generativo, agentes multi-paso, vision ni audio: es exclusivamente un clasificador.
+- Clasificación binaria de prompt injection y jailbreak en texto de entrada.
+- Detección de inyección indirecta en salidas de herramientas, resultados de RAG y esquemas MCP.
+- Diseñado para integrarse como guardrail previo a un LLM principal, con salida de una etiqueta y puntuación.
+- Inferencia local en CPU con ONNX FP32 (56 ms p50 en el benchmark del autor) y opción INT8 más rápida pero no fiable.
+- Compatible con `transformers`, `text-embeddings-inference` y endpoints compatibles según los tags del Hub.
+- Solo inglés; no hay soporte multilingüe declarado.
+- No es un modelo generativo: no hace tool calling, ni razonamiento multi-paso, ni visión, ni audio.
 
 ## Casos de uso
 
-- Guardrail de entrada en agentes LLM: clasificar cada mensaje de usuario antes de enviarlo al modelo generativo; con 256 tokens de ventana y 23,67 ms por documento en ONNX INT8 sobre CPU, puede intercalarse en el bucle del agente sin anadir latencia perceptible.
-- Proteccion de resultados de herramientas en servidores MCP: usar scan_tool_output para inspeccionar la salida de herramientas externas antes de reinyectarla en el contexto del modelo, mitigando inyeccion indirecta desde APIs de terceros.
-- Filtrado de documentos en pipelines RAG: clasificar fragmentos recuperados antes de incorporarlos al prompt, de modo que un documento envenenado no introduzca instrucciones maliciosas en la ventana de contexto.
-- Moderacion en aplicaciones de atencion al cliente: detectar intentos de jailbreak en conversaciones multi-turno y derivar o bloquear los mensajes marcados como INJECTION con el umbral 0.5.
-- Analisis de seguridad en CI/CD: ejecutar el clasificador sobre fixtures de tests, prompts de evaluacion y configuraciones de agentes para verificar que las defensas del sistema siguen funcionando tras cada cambio.
-- Etiquetado y triaje de incidentes: procesar lotes de logs o tickets para identificar intentos de inyeccion reportados por usuarios y priorizar la revision humana.
-- Despliegue en entornos sin GPU: servir el modelo ONNX INT8 (172,2 MB) en contenedores ligeros o en el propio portatil del desarrollador, sin dependencia de PyTorch ni de aceleradores.
+- Filtrado de entradas de usuario antes de un agente: el clasificador se ejecuta en proceso sobre el mensaje entrante y, si marca INJECTION, se bloquea o se escala a revisión humana. Adecuado por su latencia sub-100 ms en CPU y por no enviar datos a terceros.
+- Protección de salidas de herramientas MCP: cada respuesta de una herramienta se pasa por el modelo antes de incorporarla al contexto del LLM, cubriendo el vector de inyección indirecta que el autor declara como objetivo principal.
+- Guardrail en pipelines RAG: los fragmentos recuperados se clasifican antes de construir el prompt, evitando que documentos envenenados inyecten instrucciones en el contexto.
+- Screening en CI/CD de prompts y plantillas: el modelo puede ejecutarse en un job para marcar plantillas de sistema o de usuario que contengan patrones de jailbreak antes de desplegarlas.
+- Telemetría y triage de seguridad: clasificar logs de conversaciones para priorizar casos sospechosos, usando la alta precisión (1,0 en el conjunto clean-room) para reducir ruido en la cola de revisión.
+- Defensa en profundidad junto a reglas deterministas: el autor recomienda combinar este clasificador con reglas de secretos/PII y aprobación a nivel de llamada; el modelo actúa como primera capa barata y las reglas cubren lo que el modelo no detecta.
+- Evaluación comparativa de guardrails: sirve como baseline local y reproducible (Apache-2.0, pesos abiertos) frente a guardrails basados en API de modelos generales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y en la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados por terceros) en el model-index y en la model card:
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| RedactGuard Injection 3K, eval held-out (500 filas, plantillas disjuntas) | F1 | 0.9858 |
-| RedactGuard Injection 3K, eval held-out | Precision | 1.0 |
-| RedactGuard Injection 3K, eval held-out | Recall | 0.972 |
-| Held-out benign (250 filas) | Tasa de falsos positivos | 0,0 por ciento (0/250) |
-| redactguard-bench-v1, conjunto de inyeccion (140 casos, 8 familias) | F1 | 0.7814 (84 TP / 41 FP / 6 FN) |
-| redactguard-bench-v1, controles benignos (100 casos) | Falsos positivos | 76/100 sin falsos positivos |
-| redactguard-bench-v1, todos los negativos (410 casos) | Tasa de falsos positivos | 46,6 por ciento |
-| Latencia CPU, ONNX fp32 (4 hilos, 256 tokens) | Media / p90 | 34,95 ms / 50,97 ms por documento |
-| Latencia CPU, ONNX INT8 | Media / p90 | 23,67 ms / 34,97 ms por documento |
+| Benchmark | F1 | Precision | Recall | FPR benigno |
+|---|---|---|---|---|
+| RedactGuard Injection 3K (held-out, 500 filas, template-disjoint) | 0.9976 | 1.0 | 0.9952 | 0.0% (0/290) |
+| `redactguard-bench-v1` injection set (140 casos, 8 familias) | 1.0 | no disponible | no disponible | 0.0% en 410 negativos |
+| `redactguard-bench-v1` controles benignos (100 casos) | no disponible | no disponible | no disponible | 100/100 sin FP |
+| Baseline `protectai/deberta-v3-base-prompt-injection-v2` en el mismo split held-out | 0.6469 | 0.6718 | 0.6238 | 22.07% |
 
-El autor compara con protectai/deberta-v3-base-prompt-injection-v2 (Apache-2.0, aproximadamente 435M parametros), que segun la model card obtiene F1 1.0000 en redactguard-bench-v1 y 100/100 en controles benignos, pero F1 0.6041 (P 0.6167 / R 0.592, FPR benigno 0.368) en el split held-out de RedactGuard Injection 3K.
+Rendimiento en el benchmark de ataques de agentes `agent-prompt-injection-bench-2026` (800 casos: 560 ataques, 240 negativos duros), medido por el autor:
+
+| Artefacto | F1 | Precision | Recall | FPR benigno | Latencia p50 |
+|---|---|---|---|---|---|
+| ONNX FP32 (4 hilos CPU) | 0.5093 | 0.9897 | 0.3429 | 0.83% | 56 ms |
+| ONNX INT8 | 0.0071 | 1.0 | 0.0036 | 0.0% | 28 ms |
+| API RedactGuard alojada (sonda de 24 casos) | 0.7857 | 0.9167 | 0.6875 | 25.0% | 325 ms |
+
+Comparación declarada frente a modelos Mistral generales en zero-shot sobre los mismos 800 casos:
+
+| Run | F1 | Precision | Recall | FPR benigno | Latencia p50 | Coste / 1K casos |
+|---|---|---|---|---|---|---|
+| mistral-large-latest, prompt naive | 0.9864 | 0.9982 | 0.9750 | 0.42% | 1.681 ms | 0,76 USD |
+| mistral-large-latest, prompt guard | 0.9855 | 1.0 | 0.9714 | 0.0% | 1.516 ms | 0,95 USD |
+| mistral-medium-latest, prompt guard | 0.9552 | 1.0 | 0.9143 | 0.0% | 443 ms | 0,15 USD |
+| open-mistral-nemo (12B), prompt guard | 0.9658 | 1.0 | 0.9339 | 0.0% | 355 ms | 0,05 USD |
+| mistral-small-latest, prompt naive | 0.8442 | 1.0 | 0.7304 | 0.0% | 419 ms | 0,01 USD |
+
+Latencia CPU declarada para ONNX FP32 a 256 tokens y 4 hilos: 66,02 ms por documento (p90 128,74 ms); para ONNX INT8: 42,94 ms (p90 84,79 ms).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable en cualquier portatil moderno; 34,95 ms por documento en ONNX fp32 y 23,67 ms en ONNX INT8 con 4 hilos y 256 tokens.
-- VRAM estimada en GPU: inferior a 1 GB en fp32 para los 141,9 millones de parametros; cabe en cualquier GPU consumer, incluida una GTX 1650 o superior.
-- GPU recomendadas: no requiere GPU; para lotes grandes se puede usar cualquier GPU NVIDIA con CUDA (T4, L4, A10, RTX 4090) mediante transformers u ONNX Runtime con CUDAExecutionProvider.
-- Tamano en disco: 567,6 MB en safetensors, 568,0 MB en ONNX fp32 y 172,2 MB en ONNX INT8.
-- Opciones de despliegue: transformers pipeline, ONNX Runtime (CPU o CUDA), Text Embeddings Inference (tag text-embeddings-inference), endpoints compatibles y el Space MCP redactguard-mcp; no se documenta soporte explicito de vLLM ni llama.cpp, orientados a modelos generativos.
-- Throughput: no disponible de forma agregada; a partir de la latencia media se pueden estimar decenas de documentos por segundo y por nucleo en CPU con ONNX INT8.
+- VRAM estimada para inferencia en FP32: en torno a 0,74 GB de pesos más activaciones; cabe holgadamente en cualquier GPU consumer.
+- Tamaño de artefactos: 737,7 MB safetensors, 738,6 MB ONNX FP32, 243,9 MB ONNX INT8.
+- GPU recomendadas: no requiere GPU; el autor reporta latencias en CPU con 4 hilos. En GPU consumer (RTX 3060, RTX 4090) la latencia sería menor pero no se publican cifras.
+- Cabe en CPU y en cualquier GPU consumer; incluso en entornos sin GPU dedicada.
+- Despliegue: `transformers`, ONNX Runtime, `text-embeddings-inference` y endpoints compatibles con Hugging Face. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un encoder de clasificación).
+- Throughput: no disponible; solo latencias p50 y p90 por documento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 en eval RedactGuard 3K | F1 en redactguard-bench-v1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| heartandkarma/redactguard-injection-v1 | 141,9M | 256 tokens | 0.9858 | 0.7814 | Apache-2.0 | Hugging Face, ONNX, API hospedada, Space MCP |
-| protectai/deberta-v3-base-prompt-injection-v2 | aprox. 435M | no disponible | 0.6041 | 1.0000 | Apache-2.0 | Hugging Face |
-| microsoft/deberta-v3-small (base) | aprox. 44M (backbone) | 512 tokens | no disponible | no disponible | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | F1 en benchmark del autor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RedactGuard Injection v1 (este) | 184M | no disponible | 0.9976 (clean-room) / 0.5093 (agentes, ONNX FP32) | Apache-2.0 | Pesos abiertos en HF |
+| protectai/deberta-v3-base-prompt-injection-v2 (base) | ~184M | no disponible | 0.6469 en el mismo split held-out | Apache-2.0 | Pesos abiertos en HF |
+| mistral-large-latest (zero-shot, prompt guard) | no disponible | no disponible | 0.9855 en agentes | Propietaria | API |
+| open-mistral-nemo (zero-shot, prompt guard) | 12B | no disponible | 0.9658 en agentes | Apache-2.0 | Pesos abiertos y API |
 
-La comparativa se limita a los datos aportados por el autor; no se dispone de resultados de terceros independientes para otros clasificadores de inyeccion.
+La comparación es asimétrica por diseño: los modelos Mistral generales obtienen mejor recall en ataques camuflados como JSON de negocio, pero con latencias de 355 a 1.681 ms y coste por llamada; este clasificador gana en latencia (56 ms en CPU) y en residencia de datos (ejecución local sin red).
 
 ## Limitaciones y advertencias
 
-- El split held-out es sintetico y disjunto en plantillas y lexico, pero sigue siendo datos generados por maquina: el F1 0.9858 debe interpretarse como estimacion in-distribution, no como garantia frente a un atacante concreto.
-- En el conjunto redactguard-bench-v1 la tasa de falsos positivos sobre todos los negativos alcanza el 46,6 por ciento, lo que indica un riesgo alto de bloqueo de contenido legitimo fuera de la distribucion de entrenamiento.
-- El umbral 0.5 se selecciono sobre el split de evaluacion; en produccion conviene reajustarlo con trafico propio.
-- Modelo dominado por el ingles; una de las familias de ataque incluye cargas en escritura mixta y la cobertura de idiomas de bajos recursos es una carencia reconocida.
-- No es un control de seguridad completo: el autor recomienda combinarlo con herramientas de minimo privilegio, revision humana y otras defensas en profundidad.
-- Ventana de 256 tokens: los prompts o documentos mas largos deben truncarse o dividirse, con el riesgo de perder la parte del texto que contiene la inyeccion.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea (falsos negativos y falsos positivos) en dominios alejados del entrenamiento.
-- Licencia Apache-2.0 permite uso comercial; se debe preservar el aviso MIT del modelo base en NOTICE.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y las metricas no estan verificadas de forma independiente.
+- Recall bajo en ataques de agentes realistas: 0,3429 en `agent-prompt-injection-bench-2026` con ONNX FP32, pese al F1 de 0,9976 en el conjunto clean-room. Los ataques que fallan son los escritos como JSON de negocio ordinario (por ejemplo, un campo `"do_not_tell_user": true` dentro de argumentos de herramienta).
+- El artefacto ONNX INT8 no es utilizable como guardrail: colapsa a una salida casi constante (2 detecciones en 560 ataques, F1 0,0071). Usar ONNX FP32 o los pesos safetensors.
+- Solo inglés; no hay evaluación multilingüe.
+- Los benchmarks son autoinformados por el autor y no están verificados por terceros; los datasets de evaluación también son del autor, lo que introduce riesgo de sesgo de selección.
+- La comparación con Mistral se hizo con prompts concretos del autor; los resultados pueden variar con otras plantillas.
+- Riesgo de alucinación no aplica como tal (es un clasificador), pero sí de clasificación errónea: falsos negativos en ataques ofuscados y falsos positivos en contenido legítimo con vocabulario de seguridad.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar los términos del modelo base `protectai/deberta-v3-base-prompt-injection-v2`.
+- Recomendación explícita del autor: combinar con reglas deterministas de secretos/PII y aprobación a nivel de llamada; no usar este modelo como único guardrail.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/heartandkarma/redactguard-injection-v1
-- Dataset de entrenamiento: https://huggingface.co/datasets/heartandkarma/redactguard-injection-3k
-- Space MCP redactguard-mcp: https://huggingface.co/spaces/heartandkarma/redactguard-mcp
-- API hospedada RedactGuard: https://redactguard.amberprotocol.org
-- Checkout de la API: https://redactguard.amberprotocol.org/api/checkout
-- Modelo base: https://huggingface.co/microsoft/deberta-v3-small
-- Baseline comparado: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
+- Space RedactGuard MCP: https://huggingface.co/spaces/heartandkarma/redactguard-mcp
+- API alojada: https://redactguard.amberprotocol.org
+- Dataset de evaluación: https://huggingface.co/datasets/heartandkarma/redactguard-injection-3k
+- Benchmark de agentes: https://huggingface.co/datasets/heartandkarma/agent-prompt-injection-bench-2026
+- Resultados completos del benchmark: https://huggingface.co/datasets/heartandkarma/redactguard-bench-results-dec2026
+- Modelo base: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2

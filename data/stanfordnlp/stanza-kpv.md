@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Stanza para komi-ciriano (kpv) es un paquete de modelos de procesamiento del lenguaje natural publicado por el grupo Stanford NLP dentro del proyecto Stanza, una coleccion de herramientas de analisis linguistico para mas de 70 idiomas. Este repositorio concreto contiene los modelos entrenados para el komi-ciriano, una lengua urálica hablada principalmente en la republica de Komi, en Rusia, y esta orientado a la tarea de token classification (etiquetado a nivel de token), que en el pipeline de Stanza cubre el etiquetado morfosintactico (POS), la morfologia y la lematizacion.
+Stanza-kpv es el paquete de modelos lingüísticos de la suite Stanza de Stanford NLP para el idioma komi-zyrian (código ISO 639-3 `kpv`), una lengua ugrofinesa hablada en la República de Komi (Rusia). No es un modelo generativo ni un LLM: es un conjunto de modelos de etiquetado de tokens y análisis sintáctico (tokenización, POS tagging, lematización, dependencias y NER) entrenados específicamente para este idioma de bajos recursos.
 
-El modelo no es un modelo generativo de lenguaje, sino un componente de un pipeline de analisis linguistico clasico: recibe texto y devuelve anotaciones linguisticas estructuradas (categorias gramaticales, rasgos morfologicos, lemas y, segun el paquete, dependencias sintacticas y entidades nombradas). Su relevancia radica en que proporciona cobertura linguistica para un idioma de bajos recursos que practicamente no dispone de herramientas NLP de calidad, con licencia Apache 2.0 y un formato listo para usar con la libreria Stanza.
+El repositorio corresponde a la versión 1.16.0 de Stanza y se publica bajo licencia Apache 2.0. Su relevancia radica en que proporciona procesamiento lingüístico de calidad para una lengua con muy pocos recursos digitales, integrándose en el pipeline unificado de Stanza, que permite procesar texto sin necesidad de modelos específicos por tarea.
 
-El repositorio tiene un tamano de 1.6 GB, se publico en noviembre de 2024 y se actualizo en diciembre de 2026, y presenta un uso muy bajo (3 descargas y 0 likes en el momento de la consulta), lo que refleja su caracter de recurso especializado para un idioma minoritario.
+El tamaño del repositorio (1,6 GB) refleja que contiene varios modelos neuronales empaquetados (tokenizer, tagger, lemmatizer, parser y NER) más vocabularios y recursos auxiliares. La información disponible no detalla la arquitectura interna ni el número de parámetros de cada componente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza basado en redes neuronales (BiLSTM y transformers segun el componente; no se detalla en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos del pipeline Stanza; no se documentan variantes GGUF u otras) |
-| Idiomas soportados | komi-ciriano (kpv) |
+| Arquitectura | No disponible (redes neuronales específicas de Stanza para tokenización, POS, lematización, parsing y NER) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesamiento a nivel de frase/oración) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Komi-zyrian (kpv) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos nativos de Stanza (checkpoints de PyTorch gestionados por la libreria stanza) |
+| Formato de pesos | Pesos propietarios de Stanza (cargados mediante la librería `stanza`; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que encadena varios componentes neuronales: tokenizacion, etiquetado POS y de rasgos morfologicos, lematizacion, analisis de dependencias y reconocimiento de entidades. Cada componente se entrena de forma supervisada sobre corpus anotados (arboles de dependencias y corpus morfologicos) y se serializa como un checkpoint que la libreria carga y ejecuta de forma secuencial. La model card no especifica la arquitectura exacta de cada componente para este idioma, ni el numero de tokens de entrenamiento, ni si se emplearon tecnicas de ajuste fino sobre modelos preentrenados multilingues.
+Stanza es un toolkit de análisis lingüístico que combina tokenización, etiquetado morfosintáctico (UPOS, XPOS, rasgos morfológicos), lematización, análisis de dependencias y reconocimiento de entidades nombradas. Cada componente se implementa como un modelo neuronal independiente que se ejecuta de forma secuencial sobre el texto. La model card no especifica los detalles arquitectónicos concretos (tipo de encoder, dimensiones, número de capas) ni los datos de entrenamiento utilizados para el modelo komi-zyrian.
 
-Tampoco se detalla la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO, algo que en cualquier caso no aplica a un modelo discriminativo de etiquetado. La model card indica unicamente que el repositorio se genero de forma automatica mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, por lo que la informacion tecnica disponible es minima.
+El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, lo que indica que el modelo se produce como parte de la cadena de publicación automatizada de Stanza. No se documenta en la información disponible si hubo ajuste fino supervisado, datos anotados de treebanks, ni técnicas de aumento de datos.
 
 ## Capacidades
 
-- Analisis morfosintactico: asignacion de categorias gramaticales (POS) y rasgos morfologicos a cada token del texto en komi-ciriano.
-- Lematizacion: reduccion de las formas flexionadas a su lema.
-- Tokenizacion y segmentacion de oraciones adaptada al komi-ciriano.
-- Analisis de dependencias sintacticas (si el paquete incluye el componente de parsing para este idioma; la model card no lo desglosa).
-- Reconocimiento de entidades nombradas (si el paquete incluye el componente NER para este idioma; no confirmado en la informacion disponible).
-- Procesamiento por lotes y en CPU o GPU mediante la libreria Stanza.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modo de razonamiento extendido.
+- Tokenización de texto en komi-zyrian.
+- Etiquetado de partes de la oración (POS tagging) y rasgos morfológicos.
+- Lematización.
+- Análisis sintáctico de dependencias.
+- Reconocimiento de entidades nombradas (NER), según el pipeline estándar de Stanza.
+- Procesamiento de texto en un único pipeline integrado mediante la librería `stanza`.
+- No es un modelo generativo: no produce texto libre, no soporta tool calling, ni razonamiento multi-paso, ni modo thinking, ni visión o audio.
 
 ## Casos de uso
 
-- Anotacion linguistica de corpus en komi-ciriano: el modelo permite etiquetar automaticamente grandes colecciones de textos en esta lengua con POS, morfologia y lemas, lo que acelera la creacion de corpus anotados para investigacion.
-- Investigacion en linguistica urálica: los linguistas pueden analizar patrones morfosintacticos del komi-ciriano a escala sobre textos digitalizados, usando las anotaciones del pipeline como base cuantitativa.
-- Construccion de diccionarios y recursos lexicos: la lematizacion y el etiquetado morfologico facilitan la extraccion de entradas lexicas y paradigmas de flexion a partir de corpus.
-- Preservacion digital de lenguas minoritarias: al ser un recurso abierto con licencia Apache 2.0, puede integrarse en proyectos de documentacion y revitalizacion del komi-ciriano.
-- Preprocesamiento para pipelines de NLP aguas abajo: las anotaciones generadas pueden alimentar tareas como busqueda morfologica, analisis de sentimiento adaptado o extraccion de informacion en textos komi.
-- Educacion y docencia: herramientas de analisis gramatical asistido para estudiantes y profesores de komi-ciriano, mostrando categorias y lemas de forma automatica.
-- Integracion en aplicaciones de traduccion asistida: el analisis morfologico previo puede mejorar la calidad de sistemas de traduccion automatica para este par de lenguas.
+- Análisis lingüístico de corpus en komi-zyrian: investigadores pueden procesar textos en esta lengua para obtener POS tags, lemas y árboles de dependencias, facilitando estudios morfosintácticos sobre una lengua de bajos recursos.
+- Construcción de treebanks y corpus anotados: el pipeline de Stanza permite preanotar textos que luego se revisan manualmente, acelerando la creación de recursos lingüísticos para komi-zyrian.
+- Extracción de entidades nombradas en documentos: útil para indexar nombres de personas, lugares y organizaciones en archivos históricos o administrativos escritos en komi-zyrian.
+- Búsqueda y recuperación de información en lengua komi: la lematización y el etiquetado permiten normalizar consultas y documentos para motores de búsqueda especializados.
+- Digitalización y preservación lingüística: instituciones culturales pueden procesar colecciones de textos en komi-zyrian para facilitar su catalogación y accesibilidad.
+- Educación y aprendizaje de la lengua: herramientas de análisis gramatical que muestran la estructura morfosintáctica de oraciones en komi-zyrian para estudiantes o docentes.
+- Integración en aplicaciones de NLP multilingüe: Stanza permite añadir komi-zyrian a pipelines que ya procesan otras lenguas, manteniendo una interfaz común.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de un pipeline de componentes neuronales de tamano moderado (repo de 1.6 GB), es probable que quepa en GPU de consumo, pero no se documentan cifras.
-- GPU recomendadas: no disponible; el modelo puede ejecutarse en CPU, que es el modo habitual para pipelines Stanza en produccion de bajo volumen.
-- Cabe en GPU de consumo: probablemente si (el tamano del repositorio, 1.6 GB, sugiere un requisito de memoria modesto), aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: libreria Stanza (Python), con soporte de ejecucion en CPU y GPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en la información proporcionada. El tamaño del repositorio (1,6 GB) sugiere que la inferencia puede ejecutarse en CPU con memoria RAM moderada, pero no se especifican requisitos exactos.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; no se documentan modelos concretos.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del paquete, aunque no hay confirmación en la información disponible.
+- Opciones de despliegue: librería `stanza` (Python), con soporte para CPU y GPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Stanza kpv (este modelo) | Komi-ciriano | Token classification, lematizacion, parsing | no disponible | no disponible | Apache 2.0 | Hugging Face (stanfordnlp/stanza-kpv) |
-| Stanza para otros idiomas urálicos (p. ej., finés, húngaro) | Finés, húngaro, etc. | Pipeline linguistico completo | no disponible | no disponible | Apache 2.0 | Hugging Face (coleccion stanfordnlp) |
-| UDPipe | Multiples idiomas, incluidos urálicos | Tokenizacion, POS, parsing | no disponible | no disponible | Modelos con licencias variables | Repositorio LINDAT |
-| spaCy | Multiples idiomas (cobertura limitada en urálico) | Token classification, NER, parsing | no disponible | no disponible | MIT (libreria); modelos con licencias propias | GitHub / pip |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-kpv | Komi-zyrian (kpv) | Pipeline lingüístico (token-classification, parsing, NER) | Apache 2.0 | Hugging Face |
+| Otros paquetes Stanza por idioma | Diversos | Mismo pipeline | Apache 2.0 | Hugging Face |
+| Modelos UDPipe para lenguas ugrofinesas | Diversos | Pipeline lingüístico | No disponible | No disponible |
 
-La comparacion concreta de rendimiento entre estas herramientas para komi-ciriano no esta disponible en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a un unico idioma (komi-ciriano); no es un modelo multilingue ni generativo.
-- Al ser un modelo entrenado sobre corpus anotados de un idioma de bajos recursos, la calidad puede degradarse en dominios o registros poco representados en el entrenamiento.
-- Riesgo de errores de etiquetado y lematizacion en formas poco frecuentes, neologismos o texto ruidoso.
-- No se documentan sesgos especificos, pero los corpus de entrenamiento pueden introducir sesgos de dominio o de registro.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, sin restricciones adicionales conocidas.
-- La model card no detalla la arquitectura interna, los datos de entrenamiento ni las metricas, lo que dificulta la evaluacion previa a produccion; se recomienda validar sobre un conjunto propio antes de desplegar.
-- El repositorio se actualiza de forma automatica; conviene fijar una version concreta para reproducibilidad.
+- Modelo específico para komi-zyrian: no debe esperarse un rendimiento adecuado en otros idiomas.
+- No es un modelo generativo: no sirve para generación de texto, diálogo ni tareas de razonamiento.
+- La calidad depende de la disponibilidad de datos anotados para komi-zyrian, una lengua de bajos recursos; puede haber sesgos derivados del dominio de los corpus de entrenamiento.
+- No se documentan métricas de evaluación ni comparativas con otros sistemas en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe respetarse la atribución correspondiente.
+- Los pesos se cargan exclusivamente mediante la librería `stanza`; no hay formatos estándar como safetensors o GGUF para integración directa en otros runtimes.
+- El repositorio se actualiza automáticamente; conviene fijar la versión (v1.16.0) para reproducibilidad en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-kpv
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

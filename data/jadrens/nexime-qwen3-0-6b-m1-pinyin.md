@@ -2,107 +2,102 @@
 
 ## Resumen
 
-NexIME Qwen3-0.6B M1 Pinyin es una familia de modelos de decodificacion neuronal para motores de entrada (IME) de pinyin chino, construida sobre el modelo base Qwen3-0.6B-Base y publicada por el desarrollador jadrens. El modelo resuelve el problema de desambiguacion contextual de pinyin a caracteres chinos: dado un flujo de pinyin (escritura completa o doble pinyin), predice la frase china completa mas probable en funcion del contexto previo. Esta pensado para integrarse en NexIME sobre llama.cpp y ejecutarse en CPU y dispositivos moviles con NPU/GPU.
+NexIME Qwen3-0.6B M1 Pinyin es una familia de modelos de decodificacion neuronal para motores de entrada (IME) de pinyin chino, derivada de Qwen/Qwen3-0.6B-Base y publicada por el usuario jadrens. El modelo resuelve el problema de la desambiguacion contextual de pinyin a caracteres chinos: dada una secuencia de silabas pinyin (con o sin errores de tecleo), predice la frase completa en caracteres, superando a los diccionarios estaticos tradicionales en frases largas y contextos ambiguos.
 
-Tecnicamente es un transformer decoder-only de Qwen3 con 596.246.528 parametros totales (aproximadamente 0,6 mil millones), afinado sobre unos 44,7 millones de muestras de contexto chino y pinyin procedentes de 26 corpus y lexicos depurados. Se publica exclusivamente en formato GGUF con cuantizaciones imatrix (Q4_K_M, Q5_K_M, Q8_0) y licencia Apache 2.0, lo que facilita su despliegue en entornos de bajos recursos.
-
-Su relevancia actual reside en que demuestra que un modelo de menos de mil millones de parametros puede superar a IMEs comerciales y de referencia (CyIME, Xime) en precision top-1 de frase completa, manteniendo latencias de decodificacion en CPU del orden de 0,5 a 0,9 segundos por clausula. La familia incluye tres variantes publicadas (dos con cuatro esquemas de pinyin y una dedicada al teclado ChiBoard de 14 teclas) y una cuarta aun en entrenamiento.
+Se distribuye exclusivamente en formato GGUF con cuantizaciones Q4_K_M, Q5_K_M y Q8_0 generadas con imatrix, pensadas para ejecutarse en CPU y en NPU/GPU de movil mediante llama.cpp. La familia incluye cuatro variantes que cubren pinyin completo (quanpin), doble pinyin (xiaohe, ziranma, microsoft) y el layout ChiBoard de 14 teclas, con dos niveles de tolerancia a errores de tecleo (5% y 20%). Con aproximadamente 44,7 millones de muestras de entrenamiento en 26 corpus y lexicos, es relevante ahora porque demuestra que un modelo de 0,6B de parametros puede ofrecer precision competitiva o superior a IMEs comerciales en inferencia puramente neuronal, sin base de datos lexica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-0.6B-Base) |
-| Parametros totales | 596.246.528 |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3-0.6B-Base) |
+| Parametros totales | 0,6B (modelo base Qwen/Qwen3-0.6B-Base) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (imatrix) |
-| Idiomas soportados | chino (zh) |
+| Idiomas soportados | zh (chino) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B-Base, un transformer decoder-only denso de aproximadamente 0,6 mil millones de parametros. El ajuste fino se realizo sobre entre 44.735.464 y 44.775.876 muestras multi-dominio de contexto chino mas pinyin, agregadas a partir de 26 corpus y lexicos depurados. La tarea de entrenamiento es la decodificacion de pinyin a caracteres con contexto previo, es decir, un problema de generacion condicionada en el que el modelo recibe la secuencia de pinyin y el contexto textual y produce la frase china correspondiente.
+El modelo parte de Qwen/Qwen3-0.6B-Base, un transformer decoder-only de 0,6B de parametros, y se ajusta para la tarea de decodificacion de pinyin a caracteres chinos. El entrenamiento emplea entre 44.735.464 y 44.775.876 muestras de contexto+pinyin de dominio multiple, extraidas de 26 corpus y lexicos depurados. Las variantes se diferencian por el esquema de entrada (quanpin + doble pinyin xiaohe/ziranma/microsoft, o el layout ChiBoard de 14 teclas) y por la tasa de errores de tecleo simulados durante el entrenamiento (5% o 20%).
 
-Las variantes se diferencian en dos ejes: el conjunto de esquemas de pinyin soportados (pinyin completo o quanpin, mas doble pinyin xiaohe, ziranma y microsoft en las variantes 4scheme; solo ChiBoard de 14 teclas en la variante chiboard) y la tasa de erratas simuladas durante el entrenamiento (5 % o 20 %). La variante con 5 % de erratas prioriza precision sobre texto limpio, mientras que la de 20 % esta optimizada para tolerancia a tecleo ruidoso en movil. Las cuantizaciones se generaron con imatrix, lo que preserva mejor la calidad en tamanos reducidos. No se detalla en la informacion disponible si hubo RLHF o DPO, ni la composicion exacta de cada corpus.
+La innovacion principal es el uso de un modelo neuronal pequeno como decodificador de IME en modo puramente neuronal (hybrid=false, sin consulta a base de datos lexica), con tolerancia explicita a errores de tecleo controlada por parametros de inferencia (typo_tolerant, typo_penalty). Las cuantizaciones se generaron con imatrix para preservar la precision en un rango de 378,48 MiB (Q4_K_M) a 610,03 MiB (Q8_0). No se dispone de informacion sobre el proceso de ajuste (RLHF, DPO u otros) ni sobre la composicion detallada del dataset.
 
 ## Capacidades
 
-- Decodificacion de pinyin a caracteres chinos a nivel de frase completa con desambiguacion contextual multi-turno.
-- Soporte de pinyin completo (quanpin) y doble pinyin en los esquemas xiaohe, ziranma y microsoft (variantes 4scheme).
-- Soporte del esquema ChiBoard de 14 teclas (variante chiboard).
-- Tolerancia a erratas de tecleo, ajustable segun variante (5 % o 20 % de ruido simulado).
-- Funcionamiento en modo puramente neuronal, sin base de datos de lexico ni fusion hibrida (hybrid=false).
-- Inferencia en CPU y en dispositivos moviles con NPU/GPU.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido; el modelo esta especializado en la tarea de IME.
+- Decodificacion de pinyin a caracteres chinos a nivel de frase completa con desambiguacion contextual.
+- Soporte de pinyin completo (quanpin) y doble pinyin en los esquemas xiaohe, ziranma y microsoft.
+- Soporte del layout ChiBoard de 14 teclas en las variantes chiboard.
+- Tolerancia a errores de tecleo (fat-finger) con variantes entrenadas al 5% y al 20% de ruido.
+- Inferencia puramente neuronal sin dependencia de diccionarios o bases de datos lexicas.
+- Ejecucion en CPU y en NPU/GPU de movil mediante llama.cpp.
+- Generacion de texto en chino (pipeline text-generation).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Motor de entrada de escritorio en Linux, Windows o macOS: el modelo se integra en NexIME sobre llama.cpp y decodifica frases completas de pinyin con contexto, superando en precision top-1 a IMEs de referencia en prosa formal y tecnica (88,89 % frente a 71,51 % de CyIME en el informe de gobierno de 2026).
-- Teclado de movil con tecleo ruidoso: la variante M1_4scheme_20pct mantiene un 50,0 % de top-1 incluso con un 20 % de erratas por pulsacion, lo que la hace adecuada para pantallas tactiles pequenas y usuarios con fat-finger.
-- Entrada de texto en dispositivos de bajos recursos: con cuantizacion Q4_K_M (378,48 MiB) el modelo cabe en CPU y NPU moviles, permitiendo IME neuronal sin conexion a la nube.
-- Teclados compactos de 14 teclas: la variante M1_chiboard_20pct esta dedicada al esquema ChiBoard, util para wearables, mandos y teclados reducidos.
-- Procesamiento por lotes de texto pinyin para normalizacion o transcripcion: el modelo puede convertir grandes volumenes de pinyin generado por herramientas (por ejemplo, pypinyin) a caracteres con desambiguacion contextual.
-- Investigacion en IME neuronal: los informes de evaluacion y configuraciones de ejecucion incluidos permiten reproducir los benchmarks y comparar estrategias de cuantizacion y tolerancia a erratas.
-- Asistencia a la escritura en chino para hablantes no nativos que teclean en pinyin: la decodificacion a nivel de frase reduce la necesidad de seleccionar caracteres manualmente.
+- Teclado de movil en chino: integrar el GGUF Q4_K_M (378,48 MiB) en una aplicacion de IME Android o iOS mediante llama.cpp para decodificar frases completas en dispositivo, con la variante 20pct para tolerar errores de pulsacion en pantallas pequenas.
+- IME de escritorio en Linux/Windows: usar la variante 4scheme_5pct con llama.cpp en CPU para usuarios de quanpin o doble pinyin que escriben prosa formal, donde el modelo alcanza 88,89% Top-1 en texto gubernamental.
+- Entrada en teclados de 14 teclas: desplegar la variante chiboard_5pct o chiboard_20pct en dispositivos con layout ChiBoard, aprovechando el entrenamiento especifico sobre ese esquema.
+- Correccion de errores de tecleo en tiempo real: activar typo_tolerant=true en la inferencia para recuperar la frase correcta cuando el usuario pulsa teclas adyacentes, con la variante 20pct que retiene 50,0% Top-1 con un 20% de ruido.
+- Sistemas de accesibilidad: ofrecer prediccion de frase completa a usuarios con dificultades motoras que generan muchos errores de tecleo, usando la variante de alta tolerancia en un dispositivo de bajo consumo.
+- Evaluacion e investigacion en IME neuronal: emplear los informes eval_report_*.json y los benchmarks incluidos para comparar decodificadores neuronales frente a diccionarios estaticos como CyIME o Xime en modo puramente neuronal.
+- Integracion en pipelines de texto chino: usar el modelo como componente de normalizacion pinyin-a-hanzi en tareas de procesamiento de lenguaje, aprovechando su licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-Benchmark de clausulas reales limpias (728 clausulas, pinyin completo, sin contexto, Q4_K_M, hybrid=false):
+Benchmark de clausulas limpias reales (728 clausulas, pinyin completo, sin contexto, Q4_K_M, hybrid=false):
 
-| Fuente de texto | Clausulas | M1_4scheme_5pct top-1 / top-5 (CharAcc) | M1_4scheme_20pct top-1 / top-5 (CharAcc) | CyIME top-1 / top-5 (CharAcc) | Xime top-1 (CharAcc) |
+| Fuente | Clausulas | M1_4scheme_5pct Top-1 / Top-5 (CharAcc) | M1_4scheme_20pct Top-1 / Top-5 (CharAcc) | CyIME Top-1 / Top-5 (CharAcc) | Xime Top-1 (CharAcc) |
 |---|---:|---|---|---|---|
-| Ensayo 冰灯 (Harbin) | 262 | 54,96 % / 68,70 % (85,53 %) | 51,15 % / 68,70 % (84,01 %) | 55,73 % / 60,31 % (85,83 %) | 22,14 % (70,93 %) |
-| Informe de gobierno 2026 | 351 | 88,89 % / 95,44 % (97,71 %) | 88,60 % / 94,02 % (97,59 %) | 71,51 % / 78,63 % (94,88 %) | 52,99 % (89,87 %) |
-| linux.do post 1 | 59 | 74,58 % / 93,22 % (95,77 %) | 72,88 % / 89,83 % (95,01 %) | 54,24 % / 57,63 % (93,10 %) | 23,73 % (81,11 %) |
-| linux.do post 2 | 56 | 76,79 % / 87,50 % (97,01 %) | 76,79 % / 85,71 % (96,12 %) | 64,29 % / 67,86 % (94,93 %) | 35,71 % (83,21 %) |
-| Total | 728 | 74,59 % / 85,03 % (93,11 %) | 72,94 % / 83,93 % (92,38 %) | 63,87 % / 69,51 % (91,48 %) | 38,19 % (81,83 %) |
+| Ensayo 冰灯 | 262 | 54,96% / 68,70% (85,53%) | 51,15% / 68,70% (84,01%) | 55,73% / 60,31% (85,83%) | 22,14% (70,93%) |
+| Informe de gobierno 2026 | 351 | 88,89% / 95,44% (97,71%) | 88,60% / 94,02% (97,59%) | 71,51% / 78,63% (94,88%) | 52,99% (89,87%) |
+| linux.do post 1 | 59 | 74,58% / 93,22% (95,77%) | 72,88% / 89,83% (95,01%) | 54,24% / 57,63% (93,10%) | 23,73% (81,11%) |
+| linux.do post 2 | 56 | 76,79% / 87,50% (97,01%) | 76,79% / 85,71% (96,12%) | 64,29% / 67,86% (94,93%) | 35,71% (83,21%) |
+| Total | 728 | 74,59% / 85,03% (93,11%) | 72,94% / 83,93% (92,38%) | 63,87% / 69,51% (91,48%) | 38,19% (81,83%) |
 
-Benchmark held-out M1_eval (942 clausulas quanpin con contexto y erratas, Q4_K_M, typo_tolerant=true):
+Benchmark held-out M1_eval quanpin (942 clausulas con contexto y errores, Q4_K_M, hybrid=false):
 
-| Subconjunto | Clausulas | M1_4scheme_5pct top-1 / top-5 (CharAcc) | M1_4scheme_20pct top-1 / top-5 (CharAcc) | CyIME top-1 / top-5 (CharAcc) |
+| Subconjunto | Clausulas | M1_4scheme_5pct Top-1 / Top-5 (CharAcc) | M1_4scheme_20pct Top-1 / Top-5 (CharAcc) | CyIME Top-1 / Top-5 (CharAcc) |
 |---|---:|---|---|---|
-| clean (0 % erratas) | 314 | 78,66 % / 88,22 % (90,72 %) | 79,30 % / 88,54 % (90,60 %) | 67,52 % / 75,16 % (82,91 %) |
-| 5pct (5 % erratas) | 314 | 67,52 % / 78,03 % (85,14 %) | 70,70 % / 80,89 % (86,46 %) | 43,31 % / 57,32 % (68,40 %) |
-| 20pct (20 % erratas) | 314 | 39,17 % / 52,55 % (67,67 %) | 50,00 % / 63,69 % (72,01 %) | 9,87 % (no disponible) |
+| clean (0% errores) | 314 | 78,66% / 88,22% (90,72%) | 79,30% / 88,54% (90,60%) | 67,52% / 75,16% (82,91%) |
+| 5pct (5% errores) | 314 | 67,52% / 78,03% (85,14%) | 70,70% / 80,89% (86,46%) | 43,31% / 57,32% (68,40%) |
 
-Latencia en CPU (AMD Ryzen 7 4800U, 6 hilos): 578,9 ms de mediana para M1_4scheme_20pct en ejecucion individual y 861,4 ms de mediana para M1_4scheme_5pct ejecutandose en paralelo con un segundo demonio de benchmark.
+Latencia medida en CPU AMD Ryzen 7 4800U con --threads 6: 578,9 ms de mediana para M1_4scheme_20pct (ejecucion en solitario) y 861,4 ms para M1_4scheme_5pct (ejecucion concurrente con un segundo daemon de 6 hilos).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo esta pensado para inferencia en CPU. El tamano de los GGUF es de 378,48 MiB (Q4_K_M), 423,98 MiB (Q5_K_M) y 610,03 MiB (Q8_0).
-- GPU recomendadas: no se especifican; cualquier GPU con al menos 1 GB de memoria libre puede alojar las cuantizaciones, pero los benchmarks publicados son de CPU.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer reciente (RTX 4090, RTX 3060, etc.) puede cargar las cuantizaciones, aunque el diseno objetivo es CPU y NPU/GPU moviles.
-- Opciones de despliegue: llama.cpp y el demonio qwen-pinyin-daemon de NexIME; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia estandar, aunque no se detalla.
-- Latencia y throughput: mediana de 578,9 ms a 861,4 ms por clausula en CPU Ryzen 7 4800U con 6 hilos; no se publican datos de throughput en GPU.
+- VRAM/RAM estimada: 378,48 MiB para Q4_K_M, 423,98 MiB para Q5_K_M y 610,03 MiB para Q8_0; el modelo cabe holgadamente en cualquier dispositivo con menos de 1 GB de memoria disponible.
+- GPU recomendadas: no se especifican; el modelo esta disenado para CPU y NPU/GPU de movil. Cualquier GPU consumer (RTX 4090, RTX 3060, etc.) puede ejecutarlo sin problemas por su tamano reducido.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y en dispositivos moviles.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), qwen-pinyin-daemon (herramienta del autor), y cualquier runtime compatible con GGUF. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: 578,9 ms de mediana en CPU Ryzen 7 4800U con 6 hilos para M1_4scheme_20pct; 861,4 ms para M1_4scheme_5pct en ejecucion concurrente. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (top-1, 728 clausulas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NexIME Qwen3-0.6B M1 (5pct) | 596 M | no disponible | 74,59 % | Apache 2.0 | GGUF en Hugging Face |
-| NexIME Qwen3-0.6B M1 (20pct) | 596 M | no disponible | 72,94 % | Apache 2.0 | GGUF en Hugging Face |
-| CyIME | no disponible | no disponible | 63,87 % | no disponible | IME de referencia |
-| Xime | no disponible | no disponible | 38,19 % | no disponible | Binarios Android |
-
-No se dispone de datos de parametros ni contexto de CyIME y Xime en la informacion proporcionada; la comparacion se limita a la precision top-1 en el benchmark de clausulas limpias.
+| Modelo | Tipo | Parametros | Contexto | Top-1 (728 clausulas limpias) | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| NexIME M1_4scheme_5pct | IME neuronal | 0,6B | no disponible | 74,59% | Apache 2.0 | GGUF |
+| NexIME M1_4scheme_20pct | IME neuronal | 0,6B | no disponible | 72,94% | Apache 2.0 | GGUF |
+| CyIME | Diccionario/IME | no disponible | no disponible | 63,87% | no disponible | binario |
+| Xime | Diccionario/IME | no disponible | no disponible | 38,19% | no disponible | binario Android |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta chino (zh); no esta pensado para otros idiomas ni para generacion de texto general.
-- La evaluacion se realizo con pinyin generado por pypinyin; los errores de polifonia en la etiquetacion afectan a todos los sistemas por igual y no se corrigen.
-- La comparacion con Xime es aproximada: solo se evaluo su diccionario pinyin_simp sobre librime y se registro unicamente top-1.
-- La variante M1_chiboard_5pct no esta publicada aun (en entrenamiento en el momento de la model card).
-- La precision cae de forma notable con ruido alto: en el subconjunto de 20 % de erratas, M1_4scheme_5pct baja a 39,17 % de top-1.
-- El rendimiento en CPU puede variar segun el hardware y la concurrencia; las latencias publicadas corresponden a un Ryzen 7 4800U con 6 hilos.
-- No se documentan sesgos especificos, riesgo de alucinacion en el sentido generativo ni limitaciones de contexto; al ser un modelo especializado en IME, el riesgo principal es la decodificacion incorrecta de frases ambiguas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribucion y las condiciones del modelo base Qwen3-0.6B-Base.
+- Solo soporta chino (zh); no esta entrenado para otros idiomas.
+- El benchmark de pinyin se genero con pypinyin, por lo que errores de polifonia afectan a todos los sistemas por igual.
+- La comparacion con Xime es aproximada: Xime solo distribuye binarios Android y se evaluo su diccionario pinyin_simp sobre librime, registrando solo Top-1.
+- Los resultados se obtuvieron en modo puramente neuronal (hybrid=false, sin fusion con lexico SQLite); el rendimiento con fusion lexica no se documenta.
+- Riesgo de alucinacion en frases fuera de dominio o con pinyin muy ruidoso; la precision cae con el nivel de errores (67,52%-70,70% Top-1 con 5% de errores frente a 78,66%-79,30% sin errores).
+- La longitud de contexto no esta documentada, lo que limita el diseno de entradas muy largas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-0.6B-Base debe verificarse por separado.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El modelo esta especializado en decodificacion de pinyin; no es un modelo de proposito general y no se documentan capacidades de razonamiento, codigo o tool calling.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jadrens/nexime-qwen3-0.6b-m1-pinyin
 - Repositorio NexIME: https://github.com/jadrens/nexime
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Benchmarks incluidos en el repo: https://huggingface.co/jadrens/nexime-qwen3-0.6b-m1-pinyin/tree/main/benchmarks
-- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

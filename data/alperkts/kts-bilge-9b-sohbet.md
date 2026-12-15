@@ -2,105 +2,105 @@
 
 ## Resumen
 
-KTS-Bilge-9B-Sohbet es un ajuste fino (SFT) de tipo chat e instrucciones, orientado principalmente al turco y con soporte de ingles, construido sobre el modelo base BILGEM-AI/Bilge-9B-base desarrollado por TUBITAK BILGEM. El autor del ajuste es un desarrollador independiente identificado como AlperKTS (KTS), y la propia model card aclara de forma explicita que no se trata de un lanzamiento oficial de TUBITAK ni esta avalado por dicha institucion. El modelo resuelve el problema de disponer de un asistente conversacional multirretorno en turco con seguimiento de instrucciones fiable, algo poco cubierto en el ecosistema abierto.
+KTS-Bilge-9B-Sohbet es un modelo de chat e instrucciones en turco e inglés, afinado por el desarrollador independiente AlperKTS (KTS) sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. El modelo está orientado a respuestas directas y fluidas en turco, con soporte secundario de inglés, y se distribuye en precisión BF16 (16,8 GiB) junto con variantes GGUF cuantizadas para despliegue en GPU de consumo.
 
-Arquitectonicamente hereda la estructura Qwen3 del modelo base, con 9.031.693.312 parametros totales (aproximadamente 9B) en pesos BF16 fusionados. Se ha entrenado con QLoRA de una epoca y posterior fusion a BF16, empleando la plantilla ChatML estandar y enmascaramiento de perdida solo en el turno del asistente. El repositorio ocupa 18,1 GB e incluye los pesos en safetensors listos para transformers.
+La ficha técnica se basa en la model card pública: el modelo deriva de una arquitectura de la familia Qwen3 (etiqueta `qwen3`), con alrededor de 9.000 millones de parámetros según el nombre del modelo, y se entrenó mediante SFT con QLoRA seguido de DPO sobre un conjunto agregado de datasets turcos e inglés (Marul-SFT-TR, Turkish-Chat, Turkish-SFT-Dataset, OpenOrca-tr, Turkish-Instructions, Turkish-Chat GPT-4O, OpenHermes-2.5, DPO turco de STEM, entre otros). Su relevancia actual radica en ser una de las pocas alternativas abiertas específicamente optimizadas para conversación en turco con licencia comunitaria y despliegue sencillo en llama.cpp, Ollama, LM Studio y vLLM.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece una alternativa abierta para turco con calidad conversacional y soporte de salida JSON, codigo y resolucion paso a paso; por otro, incorpora una correccion tecnica concreta del parametro repetition_penalty (de 1.1 a 1.0) que evita que el token de parada ChatML quede suprimido, un problema que afectaba al modelo base. Existen tambien versiones GGUF Q8_0 y Q4_K_M en un repositorio separado.
+No es una publicación oficial de TÜBİTAK ni de BİLGEM: la propia model card indica que se trata de una versión comunitaria independiente sin certificación ni aprobación institucional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Qwen3 (Qwen3ForCausalLM) |
-| Parametros totales | 9.031.693.312 (~9B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la model card menciona escenarios de 4K y 8K tokens en las mediciones de VRAM, pero no declara el maximo oficial) |
-| Tipos de cuantizacion | BF16 (repo principal); GGUF Q8_0 y Q4_K_M en repositorio separado; QLoRA fue solo metodo de entrenamiento |
-| Idiomas soportados | Turco (tr) e ingles (en); proporcion de entrenamiento 75% turco / 25% ingles |
-| Licencia | bilge-community-1.0 (licencia "other", enlace a bilge.gov.tr/license) |
-| Formato de pesos | safetensors (repo principal, BF16 fusionado); GGUF (repo KTS-Bilge-9B-Sohbet-GGUF) |
+| Arquitectura | Transformer de la familia Qwen3 (etiqueta `qwen3` en la model card; detalles internos no disponibles) |
+| Parámetros totales | ~9.000 millones según el nombre del modelo (recuento no verificado en la información disponible) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens (configuración recomendada en los ejemplos de llama.cpp y vLLM de la model card) |
+| Tipos de cuantización | BF16 (repo principal); GGUF Q8_0, Q5_K_M (recomendada) y Q4_K_M en el repo GGUF; el autor enlaza además variantes MLX 4-bit/8-bit, FP8 y NVFP4 para el modelo hermano de razonamiento |
+| Idiomas soportados | Turco (principal) e inglés |
+| Licencia | `bilge-community-1.0` (etiqueta `other`; enlace a https://bilge.gov.tr/license) |
+| Formato de pesos | Safetensors (repo principal, transformers); GGUF en el repo `KTS-Bilge-9B-Sohbet-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con la arquitectura Qwen3 heredada de BILGEM-AI/Bilge-9B-base, con pesos fusionados en BF16. El ajuste se realizo mediante QLoRA SFT de una sola epoca con r=32, lora_alpha=64, lora_dropout=0.05 y aplicacion sobre 7 modulos lineales, seguido de la fusion de los adaptadores en BF16. El entrenamiento uso assistant_only_loss=True, packing=True y max_length=2048, con 599 pasos equivalentes a 1.0 epoca.
+El modelo parte de `BILGEM-AI/Bilge-9B-base`, un modelo base de aproximadamente 9.000 millones de parámetros de la familia Qwen3. Sobre esa base, KTS realizó un proceso de ajuste supervisado (SFT) con QLoRA y posteriormente una fase de optimización por preferencias (DPO). La model card no detalla el número exacto de tokens de entrenamiento ni la composición porcentual de cada dataset, pero sí enumera las fuentes utilizadas: MarulAI/Marul-SFT-TR, cisimcik/turkish-chat-max-25k, serhatkagans/turkish-chat-sft-v3, AlicanKiraz0/Turkce-Atlas-Instruct, AlicanKiraz0/Turkish-SFT-Dataset-v1.0, TFLai/OpenOrca-tr-1-million-sharegpt, merve/turkish_instructions, Quardo/Turkish-Chat_GPT-4O, teknium/OpenHermes-2.5, malhajar/distilabel-intel-orca-dpo-pairs-tr, veripazari/Turkish-STEM-DPO-Dataset y HuggingFaceH4/ultrafeedback_binarized.
 
-El conjunto de datos consta de 20.000 ejemplos (19.500 de entrenamiento y 500 de validacion), con un 75% de turco y un 25% de ingles, e incluye 2.423 dialogos multirretorno en turco. Las metricas reportadas son train_loss de 1.552 a 1.351, eval_loss de 1.409 a 1.371 y eval_mean_token_accuracy de 0.644. La innovacion tecnica mas destacable es la correccion del parametro repetition_penalty: el valor 1.1 heredado del modelo base suprimia el token de parada `<|im_end|>` de ChatML, por lo que se fijo de forma persistente en 1.0 tanto en generation_config.json como en los metadatos GGUF (general.sampling.penalty_repeat=1.00), eliminando el problema de turnos que no terminan.
+El formato de conversación empleado es ChatML, según las etiquetas del repositorio. La model card recomienda un prompt de sistema en turco orientado a respuestas fluidas, verificación de pasos en matemáticas y lógica, y estilo natural en textos literarios, poesía y traducción. No se documentan innovaciones técnicas adicionales como decodificación especulativa, atención lineal o modos de razonamiento explícito en esta variante (el autor remite al modelo hermano `KTS-Bilge-9B-Reasoning` para el modo de razonamiento paso a paso).
 
 ## Capacidades
 
-- Generacion de texto conversacional multirretorno en turco e ingles con plantilla ChatML (`<|im_start|>` / `<|im_end|>`).
-- Seguimiento de instrucciones (instruction following) tras el ajuste SFT.
-- Generacion de salida JSON estructurada.
-- Generacion de codigo.
-- Resolucion de problemas paso a paso (razonamiento secuencial).
-- Resumen de textos (summarization).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multietapa: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles; el modelo es solo de texto.
-- Modo thinking explicito: no disponible en la informacion proporcionada (la model card no menciona etiquetas think).
+- Generación de texto conversacional en turco e inglés con respuestas directas y fluidas.
+- Instrucciones generales y conversación multi-turno en formato ChatML.
+- Matemáticas y lógica: el prompt de sistema recomendado enfatiza la verificación de pasos antes de dar la respuesta final.
+- Redacción creativa: prosa, poesía y traducción con estilo natural en turco.
+- Capacidad de seguimiento de instrucciones de formato (el prompt recomienda respetar las restricciones de formato solicitadas).
+- Soporte de despliegue en servidores compatibles con la API de OpenAI (vLLM) y en llama.cpp / llama-server con plantilla Jinja.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en esta variante.
 
 ## Casos de uso
 
-- Atencion al cliente en turco: el modelo gestiona conversaciones multirretorno gracias a su entrenamiento con 2.423 dialogos turcos y a la plantilla ChatML, lo que permite mantener el contexto de la sesion y cerrar turnos de forma limpia al estar corregido el token `<|im_end|>`.
-- Generacion de JSON para integracion con APIs: al estar entrenado para producir salida JSON estructurada, puede emplearse como extractor de entidades o generador de payloads en pipelines backend en turco.
-- Asistente de codigo para desarrolladores turcoparlantes: la capacidad de generacion de codigo permite integrarlo en editores o CLIs donde el usuario plantea la peticion en turco y espera el codigo en el mismo idioma o en ingles.
-- Resumen automatico de documentos: la funcion de summarization permite condensar actas, correos o articulos en turco, con la ventaja de un contexto de varios miles de tokens segun las mediciones de 4K y 8K de la model card.
-- Tutoria y resolucion de problemas paso a paso: el entrenamiento en razonamiento secuencial lo hace adecuado para explicar procedimientos tecnicos o matematicos a estudiantes, desglosando los pasos en turco.
-- Despliegue local en estaciones de trabajo: con la variante GGUF Q4_K_M (5,2 GB) cabe en GPUs de consumo de 6-8 GB de VRAM (RTX 3060, 4060, 4070), lo que permite prototipos de chat privados sin conexion a la nube.
-- Servicio de chat autohospedado: la variante Q8_0 (9,0 GB) con llama-server expone una API compatible con OpenAI, util para montar un endpoint interno de chat en turco con unas pocas GPU de 12 GB o superiores.
+- Asistente conversacional en turco para atención al cliente: el modelo está afinado específicamente para diálogo fluido en turco y puede gestionar conversaciones multi-turno dentro de una ventana de 8.192 tokens, suficiente para historiales de sesión típicos.
+- Generación de contenido editorial en turco: redacción de artículos, correos y textos de marketing con estilo natural, aprovechando el ajuste sobre datasets turcos de instrucciones y chat.
+- Traducción turco-inglés en contexto conversacional: el modelo soporta ambos idiomas y puede alternar entre ellos, aunque no se declara como traductor especializado.
+- Asistente educativo para matemáticas y lógica en turco: el prompt de sistema recomendado guía al modelo a verificar pasos, lo que resulta útil en tutoría de ejercicios de secundaria y bachillerato.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las variantes GGUF Q4_K_M (5,56 GiB) y Q5_K_M (6,34 GiB) permiten ejecutar el modelo en GPUs de 8-12 GB con velocidades de 97-111 tokens/s en una RTX 3090 según las mediciones del autor.
+- Prototipado rápido en Google Colab: el autor publica un notebook de Colab para probar el modelo sin infraestructura propia.
+- Integración en backends compatibles con OpenAI: mediante vLLM se puede exponer una API `/v1/chat/completions` y sustituir llamadas a modelos propietarios en aplicaciones internas en turco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta metricas de entrenamiento y mediciones de velocidad de inferencia en una RTX 3090:
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye mediciones de velocidad de inferencia en una RTX 3090:
 
-| Version / formato | Tamano de archivo | VRAM requerida | Medicion en RTX 3090 |
-|---|---:|---|---|
-| GGUF Q4_K_M | ~5,2 GB | 6-8 GB (4K ctx ~6 GB; 8K ctx ~7-8 GB) | 75+ tok/s de generacion |
-| GGUF Q8_0 | ~9,0 GB | 12 GB+ (8K ctx ~10,8 GB) | 71,75 tok/s de generacion; 1.113 tok/s de prompt |
-| BF16 (transformers) | ~17,0 GB | 20-24 GB (pico medido ~18,7 GB) | 33,5 tok/s de generacion |
-
-| Metrica de entrenamiento | Valor |
-|---|---|
-| train_loss | 1.552 -> 1.351 |
-| eval_loss | 1.409 -> 1.371 |
-| eval_mean_token_accuracy | 0.644 |
-| Pasos | 599 (1.0 epoca) |
+| Versión | Tamaño | VRAM recomendada | Rendimiento en RTX 3090 |
+|---|---|---|---|
+| BF16 | 16,8 GiB | 20-24 GB | ~33 tok/s (~18,7 GiB de VRAM pico) |
+| GGUF Q8_0 | 8,94 GiB | 12 GB+ | 74,6 tok/s (+9,9 GiB VRAM, contexto 8K) |
+| GGUF Q5_K_M (recomendada) | 6,34 GiB | 8-12 GB | 97,7 tok/s (+7,3 GiB VRAM, contexto 8K) |
+| GGUF Q4_K_M | 5,56 GiB | 8 GB | 111,7 tok/s (+6,5 GiB VRAM, contexto 8K) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: BF16 ~20-24 GB (pico medido de 18,7 GB); GGUF Q8_0 12 GB o mas (10,8 GB con contexto de 8K); GGUF Q4_K_M 6-8 GB (6 GB con contexto de 4K).
-- GPU recomendadas: A100, H100 o RTX 4090 para BF16; RTX 3090, 4080 o 3080 de 12 GB para Q8_0; RTX 3060 de 12 GB como minimo para Q8_0.
-- Cabe en GPU de consumo: si. Q4_K_M en RTX 3060, 4060 o 4070 (6-8 GB); Q8_0 en RTX 3060 de 12 GB, 3080 de 12 GB, 3090, 4080 o 4090.
-- Opciones de despliegue: transformers>=5 (repo principal), llama.cpp mediante llama-server y llama-cli, LM Studio, Ollama y text-generation-inference (segun los tags del repositorio).
-- Latencia y throughput: 33,5 tok/s en BF16 sobre RTX 3090; 71,75 tok/s de generacion y 1.113 tok/s de prompt con Q8_0 en RTX 3090; 75+ tok/s con Q4_K_M en la misma GPU.
+- BF16: 16,8 GiB de pesos; se recomiendan 20-24 GB de VRAM. En una RTX 3090 el autor mide ~33 tok/s con ~18,7 GiB de VRAM pico.
+- GGUF Q8_0: 8,94 GiB; requiere 12 GB+ de VRAM; 74,6 tok/s en RTX 3090 con contexto de 8K.
+- GGUF Q5_K_M (recomendada por el autor): 6,34 GiB; cabe en GPUs de 8-12 GB; 97,7 tok/s en RTX 3090.
+- GGUF Q4_K_M: 5,56 GiB; cabe en GPUs de 8 GB; 111,7 tok/s en RTX 3090.
+- GPUs recomendadas: RTX 3090 (mediciones oficiales del autor), RTX 4090, A100 o H100 para BF16 con mayor concurrencia; GPUs de 8 GB en cuantización Q4_K_M.
+- Opciones de despliegue documentadas: llama.cpp / llama-server (con `--jinja`), Ollama (`ollama run hf.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF:Q5_K_M`), LM Studio, vLLM (`vllm serve ... --dtype bfloat16 --max-model-len 8192`) y Transformers.
+- Parámetros de muestreo recomendados: temperature 0,60, top_p 0,90, top_k 20, min_p 0,05, presence_penalty 0,00, repeat_penalty 1,00, max_tokens 1024.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KTS-Bilge-9B-Sohbet | ~9B | no disponible | tr, en | bilge-community-1.0 | Hugging Face (repo propio + GGUF) |
-| BILGEM-AI/Bilge-9B-base | ~9B | no disponible | tr, en | bilge-community-1.0 | Hugging Face (modelo base) |
-| Qwen3 (familia base de la que deriva la arquitectura) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| KTS-Bilge-9B-Sohbet | ~9B | 8.192 tokens | tr, en | bilge-community-1.0 | Hugging Face (BF16 y GGUF) |
+| BILGEM-AI/Bilge-9B-base | ~9B | No disponible en la información | No disponible en la información | No disponible en la información | Hugging Face (modelo base) |
+| KTS-Bilge-9B-Reasoning | ~9B | No disponible en la información | tr, en (según etiquetas del repo) | bilge-community-1.0 (presumiblemente, no confirmado) | Hugging Face (BF16, GGUF, MLX, FP8, NVFP4) |
+| Qwen3-8B | 8B | No disponible en la información | Multilingüe (no detallado) | No disponible en la información | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este ajuste con alternativas de la misma categoria; la comparacion se limita a parametros, licencia y disponibilidad.
+La comparativa con modelos de otros desarrolladores no se puede completar con datos verificados en la información proporcionada; los únicos modelos directamente relacionados documentados son el base de BİLGEM y la variante de razonamiento del mismo autor.
 
 ## Limitaciones y advertencias
 
-- El modelo es un ajuste comunitario independiente y no esta avalado, certificado ni validado por TUBITAK ni por TUBITAK BILGEM; no debe presentarse como lanzamiento oficial.
-- La licencia bilge-community-1.0 es de tipo "other" y remite a bilge.gov.tr/license; es imprescindible revisar sus terminos antes de cualquier uso comercial, ya que las condiciones no se detallan en la informacion proporcionada.
-- El entrenamiento se limita a 20.000 ejemplos y una sola epoca con QLoRA, por lo que la cobertura de dominios especializados es reducida.
-- El sesgo linguistico es marcado hacia el turco (75% del corpus); el rendimiento en ingles puede ser inferior y no hay datos sobre otros idiomas.
-- Riesgo de alucinacion inherente a un modelo de 9B ajustado con SFT; no se reportan evaluaciones de fidelidad factual ni de tasas de alucinacion.
-- No se ha publicado informacion sobre sesgos sociales, politicos o culturales del ajuste.
-- La longitud maxima de contexto no se declara de forma explicita; las mediciones de VRAM usan escenarios de 4K y 8K, que no deben interpretarse como el limite oficial.
-- El parametro repetition_penalty debe mantenerse en 1.0; valores superiores pueden volver a suprimir el token de parada `<|im_end|>` y provocar turnos que no terminan.
-- No hay evidencia publica de soporte de tool calling ni de comportamiento agentico fiable en produccion.
+- El modelo no es una publicación oficial de TÜBİTAK ni de TÜBİTAK BİLGEM; la model card lo declara explícitamente como versión comunitaria independiente sin certificación ni aprobación institucional.
+- Riesgo de alucinación inherente a los modelos de 9B; la model card recomienda verificar pasos en matemáticas y lógica, lo que sugiere que el modelo puede equivocarse en tareas de razonamiento complejo.
+- La ventana de contexto documentada en los ejemplos es de 8.192 tokens; no se indica soporte para contextos mayores.
+- El ajuste está centrado en turco; el rendimiento en inglés es secundario y no se documentan evaluaciones en otros idiomas.
+- La licencia `bilge-community-1.0` es una licencia comunitaria con enlace a https://bilge.gov.tr/license; no se detallan en la información disponible las restricciones concretas para uso comercial, por lo que debe revisarse el texto completo antes de desplegar en producción.
+- El recuento de parámetros (~9B) proviene del nombre del modelo y no está verificado; el tamaño del repo (36,1 GB) incluye todos los archivos y no debe usarse para inferir VRAM.
+- No se documenta soporte de tool calling, function calling ni agentes; si se necesita integración con herramientas externas, habría que evaluarlo empíricamente.
+- El modelo se creó en diciembre de 2026 según los metadatos, con 243 descargas y 5 likes en el momento de la consulta; la comunidad y el soporte son reducidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
-- Repositorio GGUF (Q8_0 y Q4_K_M): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF
+- Repositorio principal (BF16): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
+- Variante GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF
+- Variante de razonamiento (BF16): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning
+- Variante de razonamiento GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF
+- Variante de razonamiento MLX 4-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit
+- Variante de razonamiento MLX 8-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-8bit
+- Variante de razonamiento FP8: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-FP8
+- Variante de razonamiento NVFP4: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-NVFP4
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia bilge-community-1.0: https://bilge.gov.tr/license
-- Sitio de Bilge: https://bilge.gov.tr/license
+- Licencia Bilge: https://bilge.gov.tr/license
+- Notebook de Colab: https://colab.research.google.com/gist/alperktt/649751c48a6cc0fdede69793aeee65ad/KTS_Bilge_9B_Sohbet_Colab.ipynb
+- Modelfile para Ollama: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF/blob/main/Modelfile

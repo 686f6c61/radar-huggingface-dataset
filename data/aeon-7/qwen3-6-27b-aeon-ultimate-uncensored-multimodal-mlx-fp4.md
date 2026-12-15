@@ -2,105 +2,97 @@
 
 ## Resumen
 
-Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-FP4 es una cuantización de 4 bits para Apple Silicon de un modelo multimodal de 27.356 millones de parámetros derivado de la familia Qwen3.6, publicada por el usuario independiente AEON-7. El modelo base es una versión "abliterated" (eliminación de rechazos) del checkpoint BF16 del mismo autor, y esta variante emplea una mezcla de precisión: `mxfp4` en la mayor parte del decodificador híbrido, islas afines de 8 bits en las proyecciones k/v de GQA, embeddings y cabeza de salida, y bf16 en la torre de visión, la dinámica de estado de Gated-DeltaNet y la cabeza MTP (Multi-Token Prediction).
+Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-FP4 es una cuantizacion mixta en formato MLX (mxfp4 + islas de 8 bits) del modelo AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16, una variante "abliterated" (refusals eliminados) de la familia Qwen3.6 de 27.000 millones de parametros. El autor, AEON-7, publica esta version optimizada para Apple Silicon con el objetivo de ofrecer un modelo multimodal (texto e imagen) de gran tamano que quepa en un Mac con 24 GB de memoria unificada.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de cuantización agresiva orientada a hardware de consumo: 16,7 GB en disco y unos 17 GB de pico en memoria unificada, lo que permite ejecutar un modelo de 27B multimodal en un Mac con 24 GB. Por otro, incorpora decodificación especulativa nativa mediante una cabeza MTP que actúa como drafter, con una aceleración declarada de 1,78× sin pérdida de calidad (verificación de cada token contra el modelo objetivo).
+La relevancia de esta ficha radica en su enfoque de cuantizacion selectiva: el grueso del decodificador hibrido se comprime a 4 bits (mxfp4), mientras que las partes sensibles (k/v de GQA, embeddings, cabeza de salida) se mantienen en 8 bits y la dinamica de estado de Gated-DeltaNet, la torre de vision y la cabeza MTP se conservan en bf16. Incluye soporte nativo de decodificacion especulativa mediante un drafter MTP, lo que permite alcanzar 26,5 tok/s en un MacBook Pro M4 Pro (48 GB). El modelo ocupa unos 16,7 GB en disco y declara licencia Apache 2.0.
 
-El autor marca esta release como obsoleta en su propia model card y recomienda migrar a la línea Qwen3.8 Ultimate Uncensored NVFP4-MIXED para nuevos desarrollos. Se mantiene publicada por razones históricas y para descargas existentes. La licencia es "other", heredada del modelo base, y el único idioma declarado es el inglés.
+Cabe senalar que la propia model card indica que esta version ha sido superada por Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED, por lo que se mantiene principalmente por razones historicas y de compatibilidad con descargas existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención lineal Gated-DeltaNet (SSM/Mamba), atención GQA clásica, torre de visión y cabeza MTP para decodificación especulativa |
-| Parametros totales | 27.356.728.560 (27,36 B) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | mxfp4 (4 bits) en el grueso del decodificador; afín de 8 bits en k/v GQA, embeddings y cabeza; bf16 en Gated-DeltaNet, torre de visión y cabeza MTP |
-| Idiomas soportados | en (inglés) |
-| Licencia | other |
-| Formato de pesos | safetensors (formato MLX, librería `mlx`) |
+| Arquitectura | Hibrida: transformer con atencion lineal Gated-DeltaNet + SSM/Mamba, con torre de vision y cabeza MTP para decodificacion especulativa |
+| Parametros totales | 27B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la etiqueta "long-context" aparece en los tags, sin cifra concreta) |
+| Tipos de cuantizacion | mxfp4 (4 bits) en el grueso del decodificador, 8 bits afines en k/v de GQA, embeddings y cabeza, bf16 en Gated-DeltaNet, torre de vision y cabeza MTP |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria mlx); tamano del repo 16,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido: combina capas de atención lineal basadas en Gated-DeltaNet (una variante de espacio de estados tipo Mamba/SSM) con capas de atención clásica con GQA. Sobre ese tronco se añaden dos componentes: una torre de visión que habilita la modalidad image-text-to-text y una cabeza MTP que permite decodificación especulativa autoinducida. El modelo base declara el tag `qwen3_5`, lo que sugiere que el linaje arquitectónico proviene de la generación Qwen3.5 antes del rebranding comercial a Qwen3.6.
+El modelo base es una variante abliterated de Qwen3.6-27B, con arquitectura hibrida que combina atencion lineal Gated-DeltaNet y componentes SSM/Mamba, ademas de una torre de vision para entrada multimodal imagen-texto. La cuantizacion MLX FP4 aplica mxfp4 al cuerpo principal del decodificador, islas de 8 bits afines a las proyecciones k/v de GQA, embeddings y cabeza de salida, y mantiene en bf16 la dinamica de estado de Gated-DeltaNet, la torre de vision y la cabeza MTP. Esta mezcla busca preservar la fidelidad en las capas mas sensibles a la cuantizacion mientras reduce el peso total a unos 16 GB en disco.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo original de Qwen. Lo que sí documenta el autor es el proceso de post-entrenamiento propio: una abliteración (eliminación de direcciones de rechazo) aplicada sobre el checkpoint BF16, que se propaga intacta a esta cuantización. La innovación técnica destacable de esta release es la metodología de cuantización mixta: se preserva en bf16 la dinámica de estado del SSM (sensible a la precisión por su naturaleza recurrente), la torre de visión (para no degradar la modalidad) y la cabeza MTP (para que el drafter siga siendo fiable), mientras que el resto del decodificador se comprime a mxfp4. Las islas de 8 bits en k/v y embeddings actúan como salvaguarda de calidad en los puntos de mayor impacto.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el proceso de abliteration (eliminacion de rechazos) se mantiene intacto en esta cuantizacion. La innovacion tecnica destacable es el soporte nativo de decodificacion especulativa mediante un drafter MTP externo (AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-MLX-MTP-Drafter), que acelera la generacion hasta 1,78x de forma sin perdida, ya que cada token especulado se verifica contra el modelo objetivo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento y respuesta a instrucciones, heredado del modelo base Qwen3.6.
-- Comprensión de imágenes (image-text-to-text): la torre de visión se mantiene en bf16, por lo que la modalidad no se degrada por la cuantización.
-- Decodificación especulativa mediante cabeza MTP con drafter separado (`--draft-kind mtp`), sin pérdida de calidad respecto a la inferencia sin especulación.
-- Ejecución en memoria unificada de Apple Silicon con Metal, orientada a inferencia on-device.
-- Comportamiento "uncensored": se han eliminado los rechazos del modelo base, de modo que responde a peticiones que el original declinaría.
-- Soporte de servidor compatible con la API de OpenAI (`/v1/chat/completions`) mediante `mlx_vlm.server`.
-- No se documenta soporte explícito de tool calling, function calling ni flujos de agentes multi-paso en la información disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y modo "thinking" (etiquetas think mencionadas en los tags de reasoning).
+- Procesamiento multimodal imagen-texto: soporta entrada de imagenes mediante `image_url` en la API compatible con OpenAI o mediante `mlx_vlm.generate --image`.
+- Decodificacion especulativa nativa con drafter MTP (hasta 1,78x de aceleracion sin perdida).
+- Capacidad de contexto largo (etiqueta "long-context" en los tags, sin cifra concreta).
+- Modelo "uncensored"/"abliterated": se han eliminado los mecanismos de rechazo del modelo base.
+- No se menciona soporte explicito de tool calling, function calling ni uso como agente en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en un Mac: el modelo cabe en 24 GB de memoria unificada y se sirve con `mlx_vlm.server` exponiendo un endpoint compatible con OpenAI, lo que permite sustituir una API remota por inferencia local sin cambiar el código cliente.
-- Procesamiento de documentos con imágenes en local: al conservar la torre de visión en bf16, puede describir, resumir o extraer información de capturas, diagramas y fotografías sin enviar datos a un tercero, algo relevante para material confidencial.
-- Generación de texto de alta velocidad en un solo flujo: con 26,5 tok/s gracias a la especulación MTP, es adecuado para dictado, autocompletado o chat interactivo donde la latencia percibida importa más que el throughput agregado.
-- Prototipado de aplicaciones multimodales en Apple Silicon: sirve como banco de pruebas para pipelines image-text-to-text antes de escalar a hardware de servidor, con la ventaja de que la API es la misma que en producción.
-- Investigación sobre cuantización mixta: el esquema mxfp4 con islas de 8 bits y capas bf16 selectivas es un caso de estudio reproducible para medir el impacto de la precisión por tipo de capa en modelos híbridos SSM/atención.
-- Evaluación de seguridad y alineamiento: al ser una variante abliterated, es útil para estudiar cómo se comporta un modelo sin rechazos en tareas de red teaming y análisis de sesgos, siempre en un entorno controlado.
-- Inferencia offline en portátil: con 16,7 GB en disco y unos 17 GB de pico, funciona sin conexión en un MacBook Pro M4 Pro de 48 GB y, según el autor, también en equipos de 24 GB.
+- Asistente conversacional local en Mac: el modelo cabe en 24 GB de memoria unificada y ofrece 15,2 tok/s en flujo unico (26,5 tok/s con MTP), lo que lo hace adecuado para un asistente personal en Apple Silicon sin dependencia de la nube.
+- Analisis de imagenes en dispositivo: la torre de vision en bf16 permite describir, clasificar o extraer informacion de imagenes enviadas por la API compatible con OpenAI, con procesamiento completamente local.
+- Prototipado de aplicaciones multimodales: los desarrolladores pueden levantar un servidor `mlx_vlm.server` compatible con `/v1/chat/completions` y probar flujos imagen-texto sin infraestructura GPU dedicada.
+- Generacion de texto sin restricciones de contenido: al tratarse de una variante abliterated, es util en escenarios de investigacion sobre sesgos y seguridad, o en aplicaciones creativas donde los rechazos del modelo base resultan limitantes.
+- Evaluacion de tecnicas de cuantizacion mixta: el modelo sirve como caso de estudio de cuantizacion selectiva (mxfp4 + islas de 8 bits + bf16) para investigadores que comparan fidelidad frente a compresion.
+- Despliegue en entornos con privacidad estricta: al ejecutarse en local en un Mac, permite procesar texto e imagenes sin enviar datos a servicios externos.
+- Aceleracion de inferencia mediante MTP: util para equipos que quieran integrar decodificacion especulativa en pipelines de generacion de texto en Apple Silicon y medir el impacto de `--draft-block-size 3`.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento declarados son de velocidad de inferencia:
-
-| Metrica | Valor declarado |
-|---|---|
-| Throughput sin especulación | 15,2 tok/s (single-stream) |
-| Throughput con MTP (block size 3) | 26,5 tok/s (single-stream) |
-| Aceleración MTP | 1,78× sin pérdida |
-| Comparación con el hermano MLX-8bit | ~3,2× más rápido (8,2 tok/s en 8 bits) |
-| Hardware de validación | MacBook Pro M4 Pro, 48 GB |
-| Memoria mínima declarada | 24 GB de memoria unificada |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son de velocidad de inferencia: 15,2 tok/s en flujo unico y 26,5 tok/s con MTP self-speculation (1,78x sin perdida), medidos en un MacBook Pro M4 Pro (48 GB).
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: unos 17 GB de pico en inferencia; el autor indica que funciona en equipos con 24 GB de memoria unificada.
-- Disco: 16,7 GB para el modelo, más 821 MB adicionales si se descarga el drafter MTP.
-- GPU compatibles: Apple Silicon M1 o superior con Metal. El autor valida en M4 Pro de 48 GB. No hay soporte para GPU NVIDIA ni AMD en este formato MLX.
-- Cabe en GPU de consumo: sí, en el sentido de que cabe en Macs de consumo con 24 GB o más de memoria unificada. No es ejecutable en tarjetas gráficas discretas convencionales por el formato MLX.
-- Despliegue: `mlx-vlm` desde `main` (la visión `qwen3_5_vision` no está en la 0.6.1), servidor `mlx_vlm.server` con endpoint compatible con OpenAI, y `mlx_vlm.generate` para inferencia puntual. No aplica vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: 15,2 tok/s en un solo flujo sin especulación y 26,5 tok/s con MTP y block size 3, medidos en M4 Pro. El autor señala que `--draft-block-size 3` es el punto óptimo.
-- Parámetros de muestreo: el autor recomienda `temperature 1.0`, `top_p 0.95` y `top_k ~64`; advierte de que el servidor MLX usa decodificación greedy por defecto y que esta puede entrar en bucles con prompts largos.
+- Memoria: el modelo ocupa 16,7 GB en disco y aproximadamente 17 GB de pico en memoria; requiere al menos 24 GB de memoria unificada en Apple Silicon.
+- Hardware objetivo: Apple Silicon (M1 o superior); validado en MacBook Pro M4 Pro (48 GB).
+- GPU dedicadas: no aplica; el formato MLX esta pensado para Apple Silicon y Metal, no para GPUs NVIDIA o AMD.
+- Opciones de despliegue: `mlx-vlm` (servidor `mlx_vlm.server` compatible con OpenAI, o `mlx_vlm.generate` para generacion puntual); requiere la rama `main` de `mlx-vlm` para soporte de vision (`qwen3_5_vision`), no la version 0.6.1.
+- Drafter MTP: AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-MLX-MTP-Drafter (821 MB), con `--draft-block-size 3` como valor recomendado.
+- Latencia y throughput: 15,2 tok/s en flujo unico; 26,5 tok/s con MTP; la model card indica que esta version es aproximadamente 3,2x mas rapida que la variante MLX-8bit (8,2 tok/s).
+- Muestreo recomendado: `temperature: 1.0`, `top_p: 0.95`, `top_k: ~64`; el servidor MLX usa decodificacion greedy por defecto, que puede entrar en bucles con prompts largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-FP4 | 27,36 B | no disponible | MLX mxfp4, Apple Silicon | other | 16,7 GB, 26,5 tok/s con MTP en M4 Pro |
-| AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-8bit | 27,36 B (mismo base) | no disponible | MLX 8 bits, Apple Silicon | other | Casi sin pérdida respecto a BF16; 8,2 tok/s según el autor |
-| AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED | no disponible | no disponible | NVFP4 + FP8, orientado a NVIDIA (Spark/GB10, RTX) | other | Sucesor recomendado por el autor; no ejecutable en Apple Silicon |
-| Qwen3.6-27B original (familia Qwen) | ~27 B | no disponible | safetensors BF16, múltiples runtimes | no disponible | Modelo base alineado; esta release deriva de una versión abliterated |
+| Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-FP4 (este) | 27B (no verificado) | no disponible | 15,2 tok/s (26,5 tok/s con MTP) en M4 Pro | Apache 2.0 | Hugging Face, libreria mlx |
+| AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-8bit | 27B (no verificado) | no disponible | 8,2 tok/s | Apache 2.0 | Hugging Face, libreria mlx |
+| AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16 | 27B (no verificado) | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base) |
+| AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED | 27B (no verificado) | no disponible | no disponible | no disponible | Hugging Face (sucesor recomendado) |
+
+La comparativa se limita a variantes del mismo autor y familia, ya que no se dispone de datos de modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se han eliminado los rechazos, por lo que puede generar contenido que el modelo original declinaría. No es adecuado para aplicaciones dirigidas al público sin filtros adicionales.
-- Licencia "other": no es una licencia estándar y las condiciones exactas de uso comercial no están detalladas en la información disponible. Es imprescindible revisar los términos del modelo base Qwen antes de desplegarlo en producción.
-- Solo inglés declarado: no hay soporte multilingüe documentado, a diferencia de otras variantes de la familia Qwen.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual para esta cuantización; la compresión a 4 bits puede degradar sutilmente tareas de razonamiento frente al BF16, aunque el autor no aporta mediciones.
-- Decodificación greedy problemática: el servidor MLX usa greedy por defecto y el autor advierte de bucles en prompts largos; hay que forzar `temperature 1.0` en cada petición.
-- Dependencia de `mlx-vlm` desde `main`: la visión no está en la versión estable 0.6.1, lo que introduce riesgo de roturas por cambios en la rama principal.
-- Ecosistema restringido: el formato MLX solo se ejecuta en Apple Silicon; no hay pesos GGUF, ONNX ni safetensors estándar para vLLM o TGI.
-- Release obsoleta según el autor: la model card recomienda migrar a la línea Qwen3.8 NVFP4-MIXED para nuevos proyectos.
-- Longitud de contexto no documentada: no se puede planificar el uso en tareas de contexto largo sin verificar el límite real del modelo base.
-- Procedencia: es una cuantización de un tercero independiente, no una release oficial de Qwen; no ha pasado por los procesos de evaluación y alineamiento del equipo original.
+- Modelo abliterated/uncensored: se han eliminado los mecanismos de rechazo, lo que implica mayor riesgo de generar contenido sensible o inapropiado sin filtros; no es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Solo soporta ingles (`language: en`); el rendimiento en castellano no esta garantizado.
+- La cuantizacion a 4 bits puede introducir degradacion de calidad frente al BF16, aunque la model card afirma que se mantiene la coherencia y la abliteration.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- El servidor MLX usa greedy por defecto, lo que puede provocar bucles en prompts largos si no se configura `temperature: 1.0`.
+- Requiere `mlx-vlm` en la rama `main` para el soporte de vision; la version 0.6.1 no lo incluye.
+- La model card indica que el modelo ha sido superado por Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED, con mejor metodologia de cuantizacion mixta (NVFP4 + FP8) y mayores capacidades.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos o VRAM a partir de el.
+- No se menciona soporte de tool calling ni de agentes, por lo que su uso en pipelines de automatizacion con herramientas no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-FP4
+- Hugging Face: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-FP4
 - Modelo base BF16: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16
-- Hermano MLX 8 bits: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-8bit
+- Variante MLX-8bit: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-Multimodal-MLX-8bit
 - Drafter MTP: https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-MLX-MTP-Drafter
-- Sucesor recomendado (Qwen3.8 NVFP4-MIXED): https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED
-- Repositorio de recetas del autor: https://github.com/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED
-- mlx-vlm (librería de inferencia): https://github.com/Blaizzy/mlx-vlm
-- uv (gestor de Python usado en el quickstart): https://docs.astral.sh/uv/
-- Contenedor de despliegue en NVIDIA: `ghcr.io/aeon-7/aeon-vllm-ultimate:latest` (Spark / GB10) y `ghcr.io/aeon-7/aeon-vllm-ultimate-rtx:latest` (RTX discretas)
+- Sucesor recomendado: https://huggingface.co/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED
+- Repositorio del sucesor: https://github.com/AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED
+- mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Documentacion de uv: https://docs.astral.sh/uv/
+- Contenedor vLLM (Spark/GB10): ghcr.io/aeon-7/aeon-vllm-ultimate:latest
+- Contenedor vLLM (RTX): ghcr.io/aeon-7/aeon-vllm-ultimate-rtx:latest

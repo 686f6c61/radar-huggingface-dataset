@@ -2,114 +2,119 @@
 
 ## Resumen
 
-mitsume-v1-medium es un modelo neuronal especializado en conversión kana-kanji (la transformación de lectura fonética japonesa en texto con caracteres kanji) para motores de entrada (IME) en japonés. Lo desarrolla sizumita y forma parte de la familia mitsume-v1, que incluye variantes xsmall (27,6 M de parámetros) y small (47,7 M). El modelo está pensado para ejecutarse localmente en macOS, Linux y Windows mediante el motor mitsume-engine, sin depender de servicios en la nube.
+`mitsume-v1-medium` es un modelo neuronal de conversion kana-kanji para japones, desarrollado por el usuario sizumita como parte de la familia `mitsume-v1` de modelos de conversion para IME (Input Method Editor) disenados para ejecutarse en local. Con 252,5 millones de parametros totales y un peso en disco de 422,5 MB en FP16, es la variante de mayor precision de la familia y esta pensada para su uso en CPU de escritorio y en Apple Silicon.
 
-Con 252,5 M de parámetros totales y 422,5 MB en pesos FP16, el modelo combina un pruner basado en un CRF semi-Markov auto-condicionado con tres niveles de fusión de CharLM bidireccional sobre un lattice unificado de diccionarios Mozc y Sudachi. Su objetivo es maximizar la precisión de conversión en CPU de escritorio y hosts con Apple Silicon o GPU, manteniendo latencias interactivas (33,5 ms de mediana en CPU Apple M4).
+El modelo resuelve un problema muy concreto: convertir texto en kana (silabario japones) en la representacion correcta en kanji y kana mixto, una tarea que tradicionalmente se ha abordado con diccionarios y reglas, pero que requiere modelos neuronales para resolver ambiguedades de segmentacion y contexto. La propuesta combina un pruner basado en CRF semi-Markov con dos CharLMs bidireccionales sobre una lattice unificada de diccionarios Mozc y Sudachi.
 
-La relevancia actual del modelo radica en que alcanza un 95,5 % de Acc@1 en AJIMEE Bench con un tamaño menor que alternativas como zenz-v2.5-medium (309,5 M, 88,5 %), lo que lo sitúa como una opción eficiente para IME neuronales en dispositivos, un nicho donde tradicionalmente dominaban modelos más grandes o servicios remotos.
+Su relevancia actual radica en que ofrece una precision del 95,5% en AJIMEE Bench (Acc@1) con una latencia de 33,5 ms en CPU M4 y 41,3 ms en CPU Intel, lo que lo hace viable para su integracion en IME de escritorio sin depender de la nube. La licencia Apache 2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pruner CRF semi-Markov auto-condicionado (Transformer de 3 capas + EdgeStack de 2 capas) con fusión de CharLM bidireccional en 3 niveles |
-| Parametros totales | 252.462.013 (5,9 M neuronales del pruner + 65,0 M embeddings hasheados + 181,6 M CharLM) |
+| Arquitectura | Hibrida: Pruner (Transformer de 3 capas + EdgeStack de 2 capas) con Self-Conditioned Semi-Markov CRF y 3-Tier Bidirectional CharLM Fusion (Forward + Reverse CharLM) |
+| Parametros totales | 252,5 M (252.462.013 segun metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Contexto izquierdo máximo de 120 caracteres; contexto inverso de 32 caracteres |
-| Tipos de cuantizacion | FP16 (pesos principales) + INT8 (embeddings hasheados); edición MLX pre-cuantizada a INT4 disponible por separado |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | Apache 2.0 (pesos, config y vocab); léxico empaquetado bajo BSD-3-Clause (Mozc) y Apache-2.0 (SudachiDict) |
-| Formato de pesos | safetensors (model.safetensors), más config.json, vocab.json, lexicon.dict y english.dat |
+| Longitud de contexto | 120 caracteres de contexto izquierdo maximo; 32 caracteres de contexto inverso |
+| Tipos de cuantizacion | FP16 (pesos), INT8 (hashed word embeddings); existe edicion pre-cuantizada INT4 en `mitsume-v1-medium-mlx` (189,6 MB) |
+| Idiomas soportados | Japones (`ja`) |
+| Licencia | Apache 2.0 (pesos y configuracion); el lexico incluido `lexicon.dict` deriva de Mozc (BSD-3-Clause) y SudachiDict (Apache-2.0) |
+| Formato de pesos | `safetensors` (model.safetensors, 422,5 MB) |
 
 ## Arquitectura y entrenamiento
 
-mitsume-v1-medium no es un transformer generativo al uso, sino un sistema de conversión kana-kanji estructurado en dos componentes. El primero es un pruner que combina un Transformer de 3 capas (d_model=256, 4 cabezas, auto-condicionado en la capa 2) con un EdgeStack de 2 capas (ffn=512) y embeddings de palabras hasheados en INT8 de dimensión 1.000.003 × 64. Este pruner opera sobre un lattice unificado construido a partir de los diccionarios Mozc y Sudachi. El segundo componente son dos CharLM separados (directo e inverso), cada uno de 12 capas con d_model=768, 12 cabezas y ffn=3072, que aportan contexto lingüístico al pruner mediante una fusión en tres niveles.
+`mitsume-v1-medium` combina dos componentes principales. El primero es un **Pruner** con Self-Conditioned Semi-Markov CRF que opera sobre una lattice unificada construida a partir de los diccionarios Mozc y Sudachi. El Pruner consta de un Transformer de 3 capas con `d_model=256`, 4 cabezas de atencion y self-conditioning en la capa 2, acompanado de un EdgeStack de 2 capas (`ffn=512`) y embeddings de palabras hasheados en INT8 (`1.000.003 × 64`). Este componente suma 5,9 M de parametros neuronales mas 65,0 M de embeddings hasheados.
 
-El modelo incorpora funciones de personalización orientadas a producción: preferencias de estilo de escritura en cuatro ejes (numerales, anchura alfanumérica, anchura de símbolos y contadores nativos), historial de las últimas 7 entradas del usuario, léxico personalizado y diccionarios extra `.mdict` con acceso zero-copy. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos no están disponibles.
+El segundo componente es un **CharLM** con dos modelos separados, Forward y Reverse, de 12 capas cada uno, `d_model=768`, 12 cabezas y `ffn=3072`. El CharLM forward procesa hasta 120 caracteres de contexto izquierdo y el reverse hasta 32 caracteres de contexto inverso, sumando 181,6 M de parametros (90,8 M por direccion). La fusion de tres niveles (3-Tier) entre el Pruner y los CharLM es la innovacion tecnica central del modelo.
+
+La model card no proporciona detalles sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si se emplearon tecnicas de RLHF o DPO. Esta informacion no esta disponible en la documentacion publicada.
 
 ## Capacidades
 
-- Conversión kana-kanji de alta precisión: transforma lectura fonética japonesa en texto con kanji, con un 95,5 % de acierto exacto a nivel de frase en AJIMEE Bench.
-- Conversión sobre lattice de diccionario: integra Mozc y SudachiDict para resolver ambigüedades léxicas.
-- Personalización de estilo de escritura: cuatro ejes configurables (numerales, anchura alfanumérica, anchura de símbolos, contadores nativos).
-- Historial de entrada reciente: utiliza las últimas 7 entradas del usuario como contexto para mejorar la coherencia.
-- Léxico personalizado y diccionarios extra: soporta vocabulario de usuario y diccionarios `.mdict` adicionales.
-- Léxico de inglés romanizado: incluye `english.dat` para entradas en romaji de términos ingleses.
-- Ejecución en dispositivo: pensado para CPU y Apple Silicon/GPU mediante mitsume-engine.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido; es un modelo especializado en una única tarea.
+- Conversion neuronal kana-kanji para japones con alta precision (95,5% Acc@1 en AJIMEE Bench).
+- Segmentacion y desambiguacion sobre lattice de diccionarios (Mozc + Sudachi).
+- Personalizacion mediante 4 ejes de preferencia de estilo de escritura: numerales, ancho alfanumerico, ancho de simbolos y contadores nativos.
+- Historial de entradas recientes de 7 columnas para mejorar la coherencia contextual.
+- Soporte de lexico personalizado del usuario.
+- Soporte de diccionarios extra `.mdict` con copia cero (zero-copy).
+- Reconocimiento de palabras en ingles escritas en romaji mediante el archivo `english.dat`.
+- No es un modelo generativo de texto general: no soporta tool calling, agentes, razonamiento multi-paso ni vision.
 
 ## Casos de uso
 
-- IME de escritorio en local: integrar el modelo en un motor de entrada japonés que se ejecute íntegramente en el equipo del usuario, sin enviar pulsaciones a la nube, usando mitsume-engine en macOS, Linux o Windows.
-- Sustitución de IME basados en reglas: reemplazar la conversión de diccionario tradicional por una conversión neuronal que mejora la precisión en frases ambiguas, con 33,5 ms de mediana en CPU Apple M4.
-- Aplicaciones de escritura para Apple Silicon: desplegar la variante MLX INT4 (189,6 MB, 95,0 % Acc@1) en portátiles y equipos de sobremesa con chip M-series, donde el consumo de memoria es crítico.
-- Entornos con requisitos de privacidad: procesar texto japonés sensible (documentación médica, legal o interna) en local, sin salida de datos a servicios externos.
-- Herramientas de accesibilidad: ofrecer entrada de texto japonés asistida en dispositivos de gama baja o sin conexión, gracias al tamaño reducido del modelo y su ejecución en CPU.
-- Personalización por usuario en productos ofimáticos: adaptar el estilo de conversión (numerales, anchura de símbolos, contadores) y el léxico a cada usuario dentro de un editor o suite de productividad.
-- Investigación en IME neuronales: usar el modelo como referencia reproducible con mitsume-ggml-eval para comparar técnicas de conversión kana-kanji sobre AJIMEE Bench.
+- **IME de escritorio en macOS, Linux y Windows**: el modelo se integra con `mitsume-engine` para ofrecer conversion kana-kanji local con latencias de 33,5 ms (CPU M4) y 41,3 ms (CPU Intel), sin depender de servicios en la nube.
+- **Procesamiento de texto japones en pipelines de busqueda**: la conversion precisa de consultas en kana a kanji permite normalizar entradas de usuario antes de indexar o buscar en motores de recuperacion.
+- **Transcripcion y subtitulado**: en flujos donde el reconocimiento de voz produce kana o romaji, el modelo puede convertir la salida a texto japones con kanji correctos para subtitulos o documentos.
+- **Aplicaciones de escritura asistida**: editores de texto y herramientas de productividad pueden usar el modelo para autocompletar o corregir conversiones en tiempo real aprovechando el historial de entradas recientes.
+- **Sistemas de atencion al cliente en japones**: en formularios y chats donde el usuario escribe en kana, el modelo normaliza la entrada para su posterior procesamiento por otros componentes del sistema.
+- **Diccionarios y glosarios personalizados**: el soporte de lexico personalizado y diccionarios `.mdict` permite adaptar la conversion a terminologia especifica de dominios como medicina, derecho o tecnologia.
+- **Evaluacion y benchmarking de IME**: el modelo sirve como referencia para comparar sistemas de conversion kana-kanji mediante AJIMEE Bench en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre las 200 frases de AJIMEE Bench (JWTD_v2/v1) con coincidencia exacta a nivel de frase (Acc@1):
+Resultados en AJIMEE Bench (200 items, `JWTD_v2/v1`, coincidencia exacta a nivel de frase Top-1):
 
-| Modelo | Familia | Parámetros totales | AJIMEE Bench (Acc@1) |
+| Modelo | Familia | Parametros totales | AJIMEE Bench (Acc@1) |
 |---|---|---:|---:|
-| mitsume-v1-medium | mitsume-v1 | 252,5 M | 95,5 % |
-| mitsume-v1-small | mitsume-v1 | 47,7 M | 91,0 % |
-| mitsume-v1-xsmall | mitsume-v1 | 27,6 M | 90,0 % |
-| sweet-zenz-v1.2-small | sweet-zenz | 90,5 M | 89,0 % |
-| zenz-v2.5-medium | zenz | 309,5 M | 88,5 % |
-| zenz-v3.1-small | zenz | 90,5 M | 87,0 % |
-| nagamochi-v1 (stage2) | nagamochi | 99,6 M | 86,5 % |
-| zenz-v3.2-small | zenz | 90,5 M | 85,0 % |
-| zenz-v2.5-small | zenz | 90,5 M | 84,5 % |
-| kanakanji-edge-33m | kanakanji-edge | 33,5 M | 80,5 % |
-| jinen-v2-small | jinen | 109,5 M | 80,5 % |
-| shuntelligence-M5 | shuntelligence | 15,8 M | 77,5 % |
-| jinen-v2-xsmall | jinen | 35,7 M | 73,5 % |
-| sweet-zenz-v1.2-xsmall | sweet-zenz | 22,5 M | 72,5 % |
-| zenz-v3.2-xsmall | zenz | 22,5 M | 71,5 % |
-| zenz-v3.1-xsmall | zenz | 22,5 M | 69,5 % |
+| **mitsume-v1-medium** | mitsume-v1 | 252,5 M | **95,5%** |
+| mitsume-v1-small | mitsume-v1 | 47,7 M | 91,0% |
+| mitsume-v1-nano | mitsume-v1 | 9,95 M | 90,0% |
+| mitsume-v1-xsmall | mitsume-v1 | 27,6 M | 90,0% |
+| sweet-zenz-v1.2-small | sweet-zenz | 90,5 M | 89,0% |
+| zenz-v2.5-medium | zenz | 309,5 M | 88,5% |
+| zenz-v3.1-small | zenz | 90,5 M | 87,0% |
+| nagamochi-v1 (stage2) | nagamochi | 99,6 M | 86,5% |
+| zenz-v3.2-small | zenz | 90,5 M | 85,0% |
+| zenz-v2.5-small | zenz | 90,5 M | 84,5% |
+| kanakanji-edge-33m | kanakanji-edge | 33,5 M | 80,5% |
+| jinen-v2-small | jinen | 109,5 M | 80,5% |
+| shuntelligence-M5 | shuntelligence | 15,8 M | 77,5% |
+| jinen-v2-xsmall | jinen | 35,7 M | 73,5% |
+| sweet-zenz-v1.2-xsmall | sweet-zenz | 22,5 M | 72,5% |
+| zenz-v3.2-xsmall | zenz | 22,5 M | 71,5% |
+| zenz-v3.1-xsmall | zenz | 22,5 M | 69,5% |
 
-Métricas adicionales de la familia mitsume-v1: tasa de error de caracteres (CER) del 0,49 % para medium, 1,09 % para small y 1,33 % para xsmall. Latencia p50 en CPU Apple M4: 33,5 ms (medium), 18,3 ms (small) y 10,7 ms (xsmall). La edición MLX INT4 de medium alcanza un 95,0 % de Acc@1 con 189,6 MB.
+Metricas adicionales del modelo: CER de 0,49%, latencia p50 de 33,5 ms en CPU M4 y 41,3 ms en CPU Intel con F16C. La edicion MLX INT4 alcanza 95,0% en AJIMEE Bench con 189,6 MB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo en FP16 ocupa 422,5 MB; con embeddings hasheados en INT8, el peso total en memoria ronda los 0,5 GB. La edición MLX INT4 reduce el peso a 189,6 MB.
-- GPU recomendadas: no se especifican GPU dedicadas; el modelo está optimizado para CPU y Apple Silicon. La edición MLX está pensada para chips M-series.
-- GPU de consumo: cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.), aunque el caso de uso principal es CPU.
-- Despliegue: mitsume-engine (Rust, binario mitsume-ggml-eval) para CPU; edición MLX para Apple Silicon. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 33,5 ms de mediana por conversión en CPU Apple M4 con el modelo medium; 18,3 ms para small y 10,7 ms para xsmall.
+- **VRAM estimada**: el modelo no esta pensado para GPU como requisito principal; en FP16 ocupa 422,5 MB de pesos y en la edicion MLX INT4 ocupa 189,6 MB.
+- **GPU recomendadas**: no aplica como requisito; el modelo esta disenado para CPU de escritorio y Apple Silicon. La edicion MLX esta orientada a Apple Silicon.
+- **Consumer GPU**: cabe en cualquier GPU consumer moderna por su reducido tamano, aunque el caso de uso principal es CPU.
+- **Opciones de despliegue**: `mitsume-engine` (Rust, con binario `mitsume-ggml-eval` y backend `mitsume-ggml`), y la edicion `mitsume-v1-medium-mlx` para Apple Silicon con MLX.
+- **Latencia y throughput**: 33,5 ms p50 en CPU M4 y 41,3 ms p50 en CPU Intel con F16C. No se proporcionan datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | AJIMEE Bench (Acc@1) | Licencia | Disponibilidad |
+| Modelo | Parametros | AJIMEE Bench (Acc@1) | Licencia | Disponibilidad |
 |---|---:|---:|---|---|
-| mitsume-v1-medium | 252,5 M | 95,5 % | Apache 2.0 | Hugging Face + mitsume-engine |
-| zenz-v2.5-medium | 309,5 M | 88,5 % | No disponible en la información | Hugging Face |
-| sweet-zenz-v1.2-small | 90,5 M | 89,0 % | No disponible en la información | Hugging Face |
-| nagamochi-v1 (stage2) | 99,6 M | 86,5 % | No disponible en la información | Hugging Face |
+| **mitsume-v1-medium** | 252,5 M | 95,5% | Apache 2.0 | Hugging Face |
+| zenz-v2.5-medium | 309,5 M | 88,5% | No disponible en la informacion | Hugging Face |
+| sweet-zenz-v1.2-small | 90,5 M | 89,0% | No disponible en la informacion | Hugging Face |
+| nagamochi-v1 (stage2) | 99,6 M | 86,5% | No disponible en la informacion | Hugging Face |
+| jinen-v2-small | 109,5 M | 80,5% | No disponible en la informacion | Hugging Face |
 
-mitsume-v1-medium ofrece la mayor precisión de la comparativa con un tamaño intermedio entre zenz-v2.5-medium y sweet-zenz-v1.2-small, y una licencia Apache 2.0 explícita para los pesos. Las condiciones de licencia de los modelos zenz, sweet-zenz y nagamochi no se detallan en la información proporcionada.
+`mitsume-v1-medium` supera a todos los modelos comparables en AJIMEE Bench pese a tener menos parametros que `zenz-v2.5-medium` (252,5 M frente a 309,5 M). La licencia Apache 2.0 es una ventaja frente a los modelos comparables, cuyas licencias no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: solo realiza conversión kana-kanji en japonés; no es un modelo generativo de propósito general ni admite otras tareas.
-- Idioma único: no soporta otros idiomas; el léxico inglés se limita a entradas romanizadas.
-- Sesgos: no se documentan sesgos conocidos en la información disponible, pero el modelo hereda las distribuciones de los diccionarios Mozc y SudachiDict y de sus datos de entrenamiento (no detallados).
-- Alucinación: al operar sobre un lattice de diccionario, el riesgo se manifiesta como conversiones incorrectas o poco naturales, no como texto inventado; la tasa de error de caracteres es del 0,49 % en la evaluación publicada.
-- Contexto limitado: 120 caracteres de contexto izquierdo y 32 de contexto inverso; frases muy largas o dependencias lejanas pueden degradar la precisión.
-- Licencia: los pesos son Apache 2.0, pero el léxico empaquetado combina BSD-3-Clause (Mozc) y Apache-2.0 (SudachiDict); conviene revisar las obligaciones de atribución al redistribuir el bundle.
-- Dependencia de herramienta: la inferencia requiere mitsume-engine; no hay soporte documentado para stacks estándar como transformers, vLLM o llama.cpp.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía inexistente.
+- **Idioma unico**: solo soporta japones; no es un modelo multilingue ni generativo de texto general.
+- **Tarea especifica**: esta disenado exclusivamente para conversion kana-kanji; no sirve para generacion de texto, codigo, matematicas ni razonamiento general.
+- **Contexto limitado**: 120 caracteres de contexto izquierdo y 32 de contexto inverso, insuficiente para documentos largos.
+- **Riesgo de alucinacion**: no aplica en el sentido generativo, pero el modelo puede producir conversiones incorrectas en entradas ambiguas o fuera de dominio.
+- **Dependencia del lexico**: el rendimiento depende del lexico Mozc + Sudachi incluido; terminos especializados requieren lexico personalizado o diccionarios `.mdict`.
+- **Licencia del lexico**: aunque los pesos son Apache 2.0, `lexicon.dict` incorpora componentes de Mozc (BSD-3-Clause) y SudachiDict (Apache-2.0), por lo que hay que respetar ambas licencias en redistribuciones.
+- **Documentacion incompleta**: no se publican datos de entrenamiento, composicion del dataset ni detalles de RLHF/DPO.
+- **Ecosistema de despliegue reducido**: requiere `mitsume-engine` o la edicion MLX; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sizumita/mitsume-v1-medium
-- Variante xsmall: https://huggingface.co/sizumita/mitsume-v1-xsmall
-- Variante small: https://huggingface.co/sizumita/mitsume-v1-small
-- Edición MLX INT4: https://huggingface.co/sizumita/mitsume-v1-medium-mlx
-- Motor de inferencia mitsume-engine: https://github.com/sizumita/mitsume-engine
-- AJIMEE Bench: https://github.com/azooKey/AJIMEE-Bench
+- Edicion MLX INT4: https://huggingface.co/sizumita/mitsume-v1-medium-mlx
+- Familia mitsume-v1 (nano): https://huggingface.co/sizumita/mitsume-v1-nano
+- Familia mitsume-v1 (xsmall): https://huggingface.co/sizumita/mitsume-v1-xsmall
+- Familia mitsume-v1 (small): https://huggingface.co/sizumita/mitsume-v1-small
+- Motor de inferencia: https://github.com/sizumita/mitsume-engine
+- Benchmark AJIMEE: https://github.com/azooKey/AJIMEE-Bench
 - Diccionario Mozc: https://github.com/google/mozc
-- SudachiDict: https://github.com/WorksApplications/SudachiDict
+- Diccionario Sudachi: https://github.com/WorksApplications/SudachiDict

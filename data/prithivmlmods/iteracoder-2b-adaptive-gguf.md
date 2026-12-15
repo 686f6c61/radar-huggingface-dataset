@@ -2,93 +2,93 @@
 
 ## Resumen
 
-IteraCoder-2B-Adaptive-GGUF es la distribucion cuantizada en formato GGUF del modelo IteraCoder-2B-Adaptive, un modelo multimodal de codigo y uso de herramientas de 2B parametros desarrollado por IteraCompute. Parte del modelo base Qwen/Qwen3.5-2B y se ha afinado mediante un pipeline de dos etapas: un ajuste supervisado con LoRA (`r=16, alpha=32`) seguido de una optimizacion de preferencias ORPO (Odds Ratio Preference Optimization) sobre el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO.
+IteraCoder-2B-Adaptive-GGUF es la distribucion en formato GGUF del modelo IteraCoder-2B-Adaptive, un modelo multimodal de 2.000 millones de parametros orientado a generacion de codigo y uso de herramientas (tool calling), desarrollado por IteraCompute y cuantizado por el usuario prithivMLmods. Parte de Qwen/Qwen3.5-2B como modelo base y se afina mediante un pipeline de dos etapas: ajuste supervisado con LoRA y posteriormente ORPO (Odds Ratio Preference Optimization) sobre el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO.
 
-El modelo esta disenado especificamente para tareas de agente de software (SWE-agent), tool calling, function calling y razonamiento adaptativo. Su innovacion principal es el "adaptive reasoning": aprende a cerrar la etiqueta think de forma temprana en invocaciones directas de herramientas de un solo paso, reduciendo en un 1,1% los tokens de razonamiento en tareas de nivel "fast" manteniendo un 91,7% de precision en uso estructurado de herramientas y un 38,9% de Pass@1 global en un benchmark deterministico de 36 tareas.
+La relevancia de esta publicacion radica en que incluye variantes GGUF con soporte de Multi-Token Prediction (MTP), una extension del formato que integra decodificacion especulativa directamente en los pesos del modelo, acelerando la inferencia local sin necesidad de un modelo borrador separado. Ademas, el autor ha publicado variantes de 4 bits NVFP4 (Blackwell) y MXFP4 (OCP), y la cuantizacion GGUF cubre desde BF16 completo (3,9 GB) hasta IQ3_XXS (1,01 GB), lo que permite desplegar el modelo en hardware muy modesto.
 
-Esta version GGUF, mantenida por prithivMLmods, conserva los 297 tensores de vision (`model.visual.*`) y los 15 tensores de Multi-Token Prediction (`mtp.*`) para decodificacion especulativa integrada, lo que permite acelerar la inferencia local sin necesidad de un modelo borrador separado. Se distribuye bajo licencia Apache 2.0 en multiples cuantizaciones, desde IQ3_XXS (1,01 GB) hasta BF16 (3,9 GB).
+El modelo esta liberado bajo licencia Apache 2.0 y soporta los idiomas ingles y chino. Su pipeline declarado es image-text-to-text, por lo que conserva capacidad multimodal (vision) heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Qwen3.5-2B, con cabezales de vision y Multi-Token Prediction (MTP) |
-| Parametros totales | 1.942.653.248 (~1,94B) |
+| Arquitectura | Transformer multimodal basada en Qwen3.5-2B, con cabezas MTP de decodificacion especulativa |
+| Parametros totales | 2B (segun nombre del modelo; no verificado) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, IQ3_M, IQ3_S, IQ3_XS, IQ3_XXS, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q4_0, Q4_1, Q4_K_M, Q4_K_S, Q4_K_XL |
+| Tipos de cuantizacion | BF16, IQ3_M, IQ3_S, IQ3_XS, IQ3_XXS, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q4_0, Q4_1, Q4_K_M, Q4_K_S, Q4_K_XL (y variantes NVFP4 y MXFP4 en el modelo base) |
 | Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien disponible en BF16, NVFP4 y MXFP4 en el modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3.5-2B, un transformer multimodal con backbone de lenguaje y torre de vision. El fine-tuning se realizo en dos etapas sobre el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, compuesto por 1.199 ventanas de SFT y 505 pares contrastivos de eficiencia de longitud. La primera etapa aplica LoRA (`r=16, alpha=32`) sobre las 150 proyecciones del backbone de lenguaje; la segunda aplica ORPO monolitico para alinear preferencias hacia respuestas mas concisas en tareas de invocacion directa de herramientas. Los deltas LoRA se fusionaron directamente sobre los shards de Safetensors en bruto, preservando intactos los 297 tensores de vision y los 15 tensores MTP (632 tensores totales, 4,24 GiB).
+El modelo se construye sobre Qwen/Qwen3.5-2B, un transformer multimodal con 297 tensores de vision (`model.visual.*`) y 15 tensores de Multi-Token Prediction (`mtp.*`), que suman 632 tensores y 4,24 GiB en total. El ajuste se realizo en dos etapas: primero un LoRA con rango 16 y alpha 32 sobre las 150 proyecciones del backbone de lenguaje, y despues un ORPO monolitico sobre el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, compuesto por 1.199 ventanas de SFT y 505 pares contrastivos de eficiencia de longitud.
 
-La innovacion tecnica mas destacable es la integracion de Multi-Token Prediction (MTP) como mecanismo de decodificacion especulativa embebido en los propios pesos: cabezales adicionales predicen multiples tokens futuros en una sola pasada, eliminando la necesidad de un modelo borrador externo. El modelo conserva ademas capacidad de vision (pipeline image-text-to-text) y soporta el parser de tool calling `qwen3_xml` y el parser de razonamiento `qwen3` en vLLM.
+La innovacion principal del ajuste consiste en fusionar los deltas LoRA directamente sobre los shards de safetensors, preservando bit a bit tanto los tensores de vision como los de MTP. El objetivo del entrenamiento es que el modelo cierre rapidamente la etiqueta think en invocaciones de herramientas de un solo paso: segun la model card, se reduce un 1,1% el numero de tokens think en tareas de nivel fast, manteniendo un 91,7% de precision en uso estructurado de herramientas y un 38,9% de Pass@1 global en un benchmark determinista de 36 tareas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento adaptativo con cierre temprano de la etiqueta think en tareas directas.
-- Generacion y edicion de codigo orientada a agentes de software (SWE-agent).
-- Tool calling y function calling estructurado (91,7% de precision reportada).
-- Razonamiento multi-paso para agentes.
-- Capacidades multimodales de imagen a texto (image-text-to-text).
-- Decodificacion especulativa integrada via MTP.
-- Soporte bilingue: ingles y chino.
-- Modo de razonamiento adaptativo segun la dificultad de la tarea (niveles "fast" y otros).
+- Generacion de texto y codigo en ingles y chino.
+- Razonamiento adaptativo con etiquetas think, con cierre rapido en tareas de un solo paso.
+- Tool calling y function calling estructurado (precision reportada del 91,7%).
+- Soporte de agentes SWE (swe-agent) y razonamiento multi-paso.
+- Capacidad multimodal de entrada image-text-to-text (vision) heredada del modelo base.
+- Decodificacion especulativa integrada mediante cabezas MTP.
+- Compatible con llama.cpp, llama-cli y servidores compatibles con GGUF.
+- En el modelo base (safetensors) se indica compatibilidad con Transformers y vLLM usando `--tool-call-parser qwen3_xml --reasoning-parser qwen3`.
 
 ## Casos de uso
 
-- Agente de resolucion de incidencias en repositorios: el modelo puede interpretar issues, localizar ficheros relevantes e invocar herramientas de edicion y test en un bucle multi-paso, apoyado por su entrenamiento especifico en SWE-agent y su tool calling estructurado.
-- Asistente de CI/CD con function calling: integrado en pipelines para invocar comandos de build, parsear salidas y proponer correcciones, con el parser `qwen3_xml` de vLLM gestionando las llamadas.
-- Automatizacion de tareas de refactorizacion local: su tamano de 2B permite ejecutarlo en portatiles con cuantizacion IQ4_XS (~1,27 GB) para sugerencias de codigo en el editor sin conexion.
-- Procesamiento de capturas de pantalla o diagramas de arquitectura: gracias a los tensores de vision preservados, puede describir imagenes tecnicas y traducirlas a codigo o documentacion.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q3_K_S (1,05 GB) e IQ3_XXS (1,01 GB) permiten inferencia en dispositivos con poca RAM o GPUs de gama baja.
-- Generacion de codigo bilingue (ingles/chino): util para equipos que trabajan con documentacion o bases de codigo en ambos idiomas.
-- Prototipado rapido de agentes de razonamiento adaptativo: el modo de cierre temprano de la etiqueta think reduce latencia y coste en invocaciones simples de herramientas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar sistemas internos (pedidos, tickets) gracias a su soporte de function calling estructurado.
+- Generacion de codigo asistida en local: al caber en GPUs de consumo en cuantizacion Q4_K_M (1,32 GB), permite autocompletado y generacion de codigo en estaciones de trabajo sin conexion.
+- Agentes de resolucion de incidencias (SWE-agent): el ajuste especifico en tareas de agente y su Pass@1 del 38,9% en el benchmark de 36 tareas lo hacen adecuado para pipelines de reparacion automatica de issues.
+- Clasificacion y extraccion multimodal: su pipeline image-text-to-text permite procesar capturas, diagramas o imagenes junto con texto para extraer informacion estructurada.
+- Asistente de documentacion tecnica bilingue: con soporte de ingles y chino, puede traducir y resumir documentacion tecnica en ambos idiomas.
+- Prototipado rapido en entornos con poca VRAM: las variantes IQ3 (1,01-1,13 GB) permiten ejecutar el modelo en portatiles o CPUs con RAM limitada.
+- Evaluacion de inferencia especulativa: las cabezas MTP integradas permiten medir y comparar aceleraciones de decodificacion especulativa sin modelo borrador externo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+Los unicos datos publicados en la informacion disponible son los del benchmark determinista de 36 tareas del modelo base:
+
+| Metrica | Valor |
 |---|---|
-| Precision en tool use estructurado | 91,7% |
-| Pass@1 global (benchmark deterministico de 36 tareas) | 38,9% |
-| Reduccion de tokens think en tareas "fast" | -1,1% |
+| Pass@1 global (36 tareas) | 38,9% |
+| Precision en uso estructurado de herramientas | 91,7% |
+| Reduccion de tokens think en tareas fast | -1,1% |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~1,1 GB (IQ3_XXS) hasta ~4 GB (BF16), incluyendo overhead de contexto y vision.
-- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos profesionales, A100 o H100 no son necesarias por el reducido tamano.
-- Cabe holgadamente en GPUs consumer; las cuantizaciones de 3-4 bits caben incluso en iGPU y CPU.
-- Opciones de despliegue: llama.cpp, llama-cli, Ollama, vLLM (con `--tool-call-parser qwen3_xml --reasoning-parser qwen3`), Transformers, text-generation-inference.
-- Latencia y throughput: no disponibles de forma explicita; el MTP integrado acelera la decodificacion especulativa respecto a un modelo de 2B sin MTP.
+- VRAM estimada para inferencia: aproximadamente 1,0-1,5 GB en cuantizaciones de 3-4 bits (IQ3_XXS a Q4_K_XL), y unos 4 GB en BF16.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; las variantes NVFP4 requieren NVIDIA Blackwell y las MXFP4 son compatibles con hardware OCP.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores en cuantizacion Q4; en GPUs integradas o portatiles con 1-2 GB dedicados solo en cuantizaciones IQ3.
+- Opciones de despliegue: llama.cpp, llama-cli, Ollama (formato GGUF), y en el modelo base Transformers y vLLM.
+- Latencia y throughput estimados: no disponibles; el autor indica que los XL GGUFs estan calibrados para rendir mejor con longitudes de contexto minimas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| IteraCoder-2B-Adaptive-GGUF | ~1,94B | no disponible | Apache 2.0 | GGUF | Multimodal, MTP, tool use |
-| Qwen3.5-2B (base) | ~2B | no disponible | no disponible | Safetensors | Modelo base sin fine-tuning de agente |
-| Modelos de codigo 2B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
-
-No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| IteraCoder-2B-Adaptive-GGUF | 2B | No disponible | Apache 2.0 | Multimodal, MTP, tool calling, en/zh |
+| Qwen3.5-2B (base) | 2B | No disponible | Apache 2.0 | Modelo base sin ajuste de agente |
+| Alternativas de 2B para codigo | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; el rendimiento en castellano no esta garantizado.
-- Pass@1 global del 38,9% en el benchmark de 36 tareas: adecuado para asistencia, no para autonomia total en produccion sin supervision.
-- Riesgo de alucinacion inherente a modelos de 2B, especialmente en tareas de razonamiento complejo.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la procedencia del modelo base Qwen3.5-2B.
-- El cierre temprano de la etiqueta think puede degradar el razonamiento en tareas que requieren analisis profundo si se fuerza el modo "fast".
-- El repo ocupa 37,5 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
-- Los tensores de vision y MTP deben preservarse para mantener las capacidades multimodales y de decodificacion especulativa.
+- El modelo solo soporta ingles y chino; no hay soporte declarado de castellano.
+- Riesgo de alucinacion inherente a modelos de 2B parametros, especialmente en tareas de razonamiento complejo.
+- El Pass@1 global del 38,9% en el benchmark de 36 tareas indica un rendimiento moderado en tareas de agente.
+- Los XL GGUFs estan calibrados para contexto minimo; usar contextos largos puede degradar la calidad.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-2B.
+- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El tamano del repositorio (37,5 GB) incluye todas las variantes de cuantizacion; descargar solo el archivo necesario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/prithivMLmods/IteraCoder-2B-Adaptive-GGUF
 - Modelo base: https://huggingface.co/IteraCompute/IteraCoder-2B-Adaptive
 - Dataset: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
-- Modelo Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo origen (Qwen3.5-2B): https://huggingface.co/Qwen/Qwen3.5-2B

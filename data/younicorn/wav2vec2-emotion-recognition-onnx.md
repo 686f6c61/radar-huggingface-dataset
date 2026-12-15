@@ -2,104 +2,94 @@
 
 ## Resumen
 
-wav2vec2-emotion-recognition-ONNX es una redistribucion en formato ONNX del modelo onnx-community/wav2vec2-emotion-recognition-ONNX, publicada por el usuario Younicorn. Se trata de un clasificador de emociones a partir de audio basado en la arquitectura wav2vec2, convertido a grafos ONNX en multiples precisiones para su despliegue en distintos backends (ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, NPU). El repositorio no entrena un modelo nuevo: empaqueta los grafos ya existentes en un unico repositorio con pesos externos.
+`Younicorn/wav2vec2-emotion-recognition-ONNX` es un repositorio de grafos ONNX derivados de `onnx-community/wav2vec2-emotion-recognition-ONNX`, un modelo de reconocimiento de emociones en audio basado en la arquitectura wav2vec2. Lo publica el usuario Younicorn con licencia MIT y su proposito es ofrecer el modelo en multiples precisiones (fp16, fp8, int16 y q4f16) dentro de un unico repositorio, de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlo directamente sin conversion previa.
 
-La relevancia practica esta en la variedad de precisiones disponibles (fp16, fp8, int16, q4f16, q8f16) y en sus tamanos reducidos, que van de 67 MB a 189 MB, lo que permite ejecutar el modelo en GPU de consumo, WebGPU o incluso NPU. El autor proporciona mediciones de calidad y velocidad realizadas sobre una NVIDIA RTX 4070 Ti con ONNX Runtime 1.29.
+El modelo resuelve la tarea de clasificacion de emociones a partir de clips de voz, con evaluaciones reportadas sobre dos conjuntos: emodb-de (aleman) y jl-en (ingles). La relevancia practica esta en el empaquetado: los grafos van acompanados de pesos externos (`*.onnx_data`) y cubren desde GPU con CUDA y TensorRT hasta CPU, NPU, WebNN, WASM y WebGPU, con tamanos que van de 67 MB a 189 MB.
 
-El modelo resuelve la tarea de reconocimiento de emociones en voz (emotion recognition) sobre dos conjuntos de evaluacion citados: emodb en aleman y jl en ingles. No se dispone de informacion sobre arquitectura interna detallada, numero de parametros ni contexto de entrenamiento mas alla de su base wav2vec2.
+El repositorio ocupa 0,7 GB en total y no incluye los grafos float32 de referencia, que el autor indica que no se publican. No se dispone de informacion sobre parametros, longitud de contexto ni idiomas soportados mas alla de lo que sugieren los conjuntos de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (clasificacion de emociones en audio) |
+| Arquitectura | wav2vec2 (modelo base: onnx-community/wav2vec2-emotion-recognition-ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), q4f16, q8f16 |
-| Idiomas soportados | no disponibles (evaluado en aleman y en ingles) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4f16 (pesos de 4 bits, computo fp16) |
+| Idiomas soportados | no disponible (evaluado en emodb-de y jl-en) |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repositorio | 0,6 GB |
 | Libreria | onnx |
-
-Tabla de precisiones publicada por el autor:
-
-| Precision | Tamano | Ejecuta en | Calidad | Velocidad | VRAM |
-|---|---|---|---|---|---|
-| fp16 | 189 MB | GPU, WebGPU | emodb-de 64,62 % · jl-en 71,50 % | 43,7 items/s | 672 MB |
-| fp8 | 100 MB | CUDA, TensorRT | emodb-de 64,10 % · jl-en 73,00 % | no disponible | no disponible |
-| int16 | 123 MB | NPU | emodb-de 64,62 % · jl-en 71,50 % | no disponible | no disponible |
-| q4f16 | 67 MB | GPU, WebGPU | emodb-de 65,64 % · jl-en 70,50 % | 44,3 items/s | 463 MB |
-| q8f16 | 109 MB | GPU, wasm | emodb-de 64,62 % · jl-en 71,50 % | 44,1 items/s | 543 MB |
+| Tamano del repositorio | 0,7 GB |
+| Descargas | 35 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es wav2vec2, un modelo de representacion auto-supervisada de audio que en este caso se emplea como extractor de caracteristicas seguido de una cabeza de clasificacion de emociones. El repositorio no documenta el proceso de entrenamiento, el numero de tokens de audio, la composicion del dataset ni si hubo ajuste fino supervisado o RLHF; toda esa informacion corresponde al modelo base onnx-community/wav2vec2-emotion-recognition-ONNX y no se detalla en la model card.
+El modelo sigue la arquitectura wav2vec2, un transformer preentrenado de forma auto-supervisada sobre audio y adaptado aqui a clasificacion de emociones. El repositorio no documenta el proceso de entrenamiento, el numero de tokens de audio, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO; toda esa informacion figura como no disponible.
 
-La innovacion tecnica de esta publicacion es la conversion y cuantizacion a ONNX en varias precisiones, con pesos externos almacenados junto a cada grafo (`onnx/{componente}_{precision}.onnx`). El autor indica que las variantes que perdian calidad fueron eliminadas y que los grafos float32 de referencia no se publican. La calidad se mide con la metrica propia de la tarea (porcentaje de acierto en emocion) o con fidelidad al float32 mediante similitud coseno.
+Lo destacable del repositorio es el trabajo de exportacion y cuantizacion: se publican cuatro precisiones en formato `onnx/{componente}_{precision}.onnx` con sus pesos externos, y el autor indica que las variantes que perdian calidad o no aportaban nada fueron eliminadas. La fidelidad se mide como similitud coseno frente al grafo float32 de referencia sobre entradas reales. Los grafos float32 no se publican.
 
 ## Capacidades
 
-- Clasificacion de emociones a partir de audio (reconocimiento de emocion en voz).
+- Clasificacion de emociones en audio: el modelo predice la emocion dominante de un clip de voz.
 - Ejecucion multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js.
-- Despliegue en GPU, WebGPU, wasm y NPU segun la precision elegida.
-- Variantes cuantizadas de bajo consumo de memoria (desde 67 MB en q4f16).
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni agentes; es un modelo discriminativo de audio, no un LLM.
-- Capacidades multilingues: no disponibles como dato formal; las evaluaciones citadas cubren aleman e ingles.
+- Soporte de aceleracion en GPU (CUDA, TensorRT), CPU, NPU, WebNN, WASM y WebGPU segun la precision elegida.
+- Precisiones optimizadas para distintos entornos: fp16 para proposito general, fp8 para TensorRT/CUDA, int16 para NPU/CPU/WebNN/WASM y q4f16 para entornos con poca memoria.
+- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio generativo: es un modelo discriminativo de clasificacion, no un modelo generativo.
 
 ## Casos de uso
 
-- Analisis de sentimiento en llamadas de atencion al cliente: el modelo puede clasificar la emocion del interlocutor en cada turno de audio y alimentar paneles de calidad, aprovechando su bajo consumo (463-672 MB de VRAM) para ejecutarse junto a otros servicios en la misma GPU.
-- Moderacion de contenido en plataformas de voz: deteccion de emociones negativas o alteradas en grabaciones subidas por usuarios, con la variante q8f16 ejecutable en wasm para procesamiento en el navegador.
-- Investigacion en psicologia y linguistica: etiquetado automatico de corpus de audio en aleman (emodb) e ingles (jl), usando fp16 como referencia de calidad.
-- Asistentes de voz en el borde (edge): la variante q4f16 de 67 MB cabe en dispositivos con recursos limitados y permite inferencia local sin enviar audio a la nube.
-- Monitorizacion de experiencia de usuario en videojuegos o aplicaciones con chat de voz: clasificacion en tiempo real de la emocion del usuario para adaptar la interfaz.
-- Pipelines de accesibilidad: transcripcion enriquecida con etiquetas emocionales para subtitulado o resumenes de reuniones.
-- Despliegue en NPU para dispositivos empotrados: la variante int16 esta pensada para aceleradores neuronales con soporte de activaciones int16.
+- Analisis de sentimiento en llamadas de atencion al cliente: el modelo clasifica la emocion de cada segmento de audio y permite generar metricas agregadas de satisfaccion sin almacenar transcripciones.
+- Moderacion de contenido en plataformas de audio: deteccion de clips con carga emocional negativa o agresiva en pipelines de revision automatica, ejecutando la variante q4f16 (67 MB) en CPU o WebGPU.
+- Investigacion en psicologia y ciencias sociales: etiquetado automatico de corpus de voz en estudios de emociones, usando la variante fp16 (189 MB) y los conjuntos emodb-de y jl-en como referencia de calibracion.
+- Integracion en aplicaciones web mediante transformers.js: la variante fp16 o q4f16 puede cargarse en el navegador con WASM/WebGPU para analisis de voz local sin enviar audio a servidores.
+- Sistemas de interaccion por voz en tiempo real: con 44,7 clips/s en GPU (fp16) o 54,6 clips/s con fp8 en TensorRT, es adecuado para clasificar turnos de conversacion en un asistente de voz.
+- Despliegue en dispositivos con NPU: la variante int16 (123 MB) esta pensada para NPU, CPU, WebNN y WASM, lo que permite llevar la clasificacion de emociones a hardware de bajo consumo.
+- Analisis de grabaciones en lote en entornos sin GPU: la variante q4f16 o int16 reduce el consumo de memoria a 361 MB en el caso de q4f16, viable en servidores CPU modestos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (porcentaje de acierto en emocion):
+El autor publica metricas de calidad (exactitud de clasificacion) y de rendimiento de inferencia medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | emodb-de (acierto) | jl-en (acierto) | Velocidad (items/s) | VRAM |
-|---|---|---|---|---|
-| fp16 | 64,62 % | 71,50 % | 43,7 | 672 MB |
-| fp8 | 64,10 % | 73,00 % | no disponible | no disponible |
-| int16 | 64,62 % | 71,50 % | no disponible | no disponible |
-| q4f16 | 65,64 % | 70,50 % | 44,3 | 463 MB |
-| q8f16 | 64,62 % | 71,50 % | 44,1 | 543 MB |
+| Precision | Tamano | Plataformas | emodb-de (exactitud) | jl-en (exactitud) | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| fp16 | 189 MB | GPU, CPU, WebGPU, WASM | 64,62 % | 71,50 % | 44,7 clips/s (GPU) | 581 MB |
+| fp8 | 100 MB | TensorRT, CUDA | 64,10 % | 73,00 % | 54,6 clips/s | 453 MB |
+| int16 | 123 MB | NPU, CPU, WebNN, WASM | 64,62 % | 71,50 % | no disponible | no disponible |
+| q4f16 | 67 MB | GPU, CPU, WebGPU, WASM | 65,64 % | 70,50 % | 43,3 clips/s (GPU) | 361 MB |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+Notas del autor: la velocidad y memoria de fp8 son su ganancia sobre fp16 en TensorRT aplicada a la fila de fp16; la memoria corresponde al proceso en carga ligera, y un batch mayor o el pool de memoria por defecto de ONNX Runtime consumen mas. Las celdas vacias no se midieron en las condiciones de esa precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 463 MB (q4f16) y 672 MB (fp16) en GPU, segun mediciones del autor sobre RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; el autor midio sobre RTX 4070 Ti (12 GB). Para fp8 se requiere hardware con soporte FP8 (CUDA o TensorRT).
-- Cabe en GPU de consumo: si, con margen amplio; las variantes q4f16 y q8f16 son las mas ligeras.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, WebGPU, wasm y NPU (int16).
-- Latencia y throughput: 43,7 items/s en fp16, 44,3 items/s en q4f16 y 44,1 items/s en q8f16, medidos en RTX 4070 Ti con ONNX Runtime 1.29. No hay datos de latencia por item ni de CPU.
+- VRAM estimada: entre 361 MB (q4f16) y 581 MB (fp16) de memoria de proceso en carga ligera; un batch mayor incrementa el consumo.
+- GPU recomendadas: el autor valida en una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU con CUDA es apta para fp16, y TensorRT/CUDA para fp8.
+- Cabe en GPU de consumo: si, con margen amplio en tarjetas de 4 GB o superiores; fp8 requiere soporte de FP8 en TensorRT/CUDA.
+- CPU: validado en un Intel i7-8700K; las variantes int16 y q4f16 estan orientadas tambien a CPU.
+- Otras plataformas: NPU, WebNN, WASM y WebGPU segun la precision.
+- Opciones de despliegue: cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 44,7 clips/s con fp16 en GPU, 54,6 clips/s con fp8 en TensorRT y 43,3 clips/s con q4f16 en GPU; no hay datos de throughput en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (emodb-de / jl-en) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/wav2vec2-emotion-recognition-ONNX | no disponible | no disponible | 64,62 % / 71,50 % (fp16) | MIT | ONNX, varias precisiones |
-| onnx-community/wav2vec2-emotion-recognition-ONNX | no disponible | no disponible | no disponible | MIT | ONNX (modelo base) |
-| Otros clasificadores de emocion en audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Younicorn/wav2vec2-emotion-recognition-ONNX | no disponible | no disponible | 64,62 % emodb-de / 71,50 % jl-en (fp16) | MIT | Hugging Face, ONNX |
+| onnx-community/wav2vec2-emotion-recognition-ONNX (modelo base) | no disponible | no disponible | no disponible en la informacion proporcionada | MIT | Hugging Face, ONNX |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoria.
+No se dispone de datos de otros modelos comparables de reconocimiento de emociones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo discriminativo de audio, no un LLM: no genera texto ni razona; no debe evaluarse con benchmarks de lenguaje.
-- La calidad reportada se limita a dos conjuntos (emodb en aleman y jl en ingles); el rendimiento en otros idiomas o dominios no esta documentado.
-- No se detallan sesgos conocidos, pero al ser un clasificador de emociones puede presentar sesgos de genero, edad, acento o cultura no evaluados.
-- Riesgo de clasificacion erronea en audio con ruido, solapamiento de hablantes o emociones mixtas; no hay datos de robustez.
-- La licencia MIT permite uso comercial, pero se hereda del modelo base y no cubre posibles derechos sobre los datasets de evaluacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir las mediciones de fidelidad.
-- No se documentan requisitos de preprocesado (frecuencia de muestreo, normalizacion) en la model card.
+- No se documentan sesgos conocidos ni la composicion del dataset de entrenamiento, por lo que no es posible evaluar sesgos por idioma, acento, genero o edad.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de clasificacion erronea: la exactitud reportada ronda el 64-73 %, lo que implica un porcentaje significativo de errores en produccion.
+- Los idiomas soportados no estan declarados; las unicas evaluaciones son sobre emodb-de (aleman) y jl-en (ingles), y no hay garantia de generalizacion a otros idiomas o acentos.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el modelo base ni sobre los datos de entrenamiento originales.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la medicion de fidelidad coseno declarada.
+- Las metricas de velocidad y memoria se midieron en un hardware concreto (RTX 4070 Ti, i7-8700K) con ONNX Runtime 1.29; otros entornos pueden variar.
+- El repositorio tiene 35 descargas y 0 likes, lo que indica un uso muy limitado y poca validacion comunitaria.
 
 ## Enlaces
 

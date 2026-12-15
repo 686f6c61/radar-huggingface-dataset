@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/star-sft-intellect-1-GGUF",
+  "slug": "mradermacher-star-sft-intellect-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/star-sft-intellect-1-GGUF",
+  "created_at": "2024-12-23T23:48:16.000Z",
+  "updated_at": "2026-12-14T21:36:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:neginashz/star-sft-intellect-1",
+    "base_model:quantized:neginashz/star-sft-intellect-1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 149,
+  "trending_score": 0,
+  "parameters": 10211389440,
+  "parameters_human": "10.21B",
+  "storage_bytes": 90975091776,
+  "storage_human": "91.0 GB",
+  "context_length": 8192,
+  "base_model": "neginashz/star-sft-intellect-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

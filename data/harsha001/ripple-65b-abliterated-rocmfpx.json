@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/Ripple-65B-abliterated-ROCmFPX",
   "created_at": "2026-11-06T07:17:04.000Z",
-  "updated_at": "2026-12-13T02:28:53.000Z",
+  "updated_at": "2026-12-14T22:44:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,13 +22,10 @@
     "base_model:orcarouter/Ripple-65B-abliterated-GGUF",
     "base_model:quantized:orcarouter/Ripple-65B-abliterated-GGUF",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 33,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 64782690001,
   "parameters_human": "64.78B",
@@ -39,7 +36,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": true,
   "disabled": false,
   "removed": false,

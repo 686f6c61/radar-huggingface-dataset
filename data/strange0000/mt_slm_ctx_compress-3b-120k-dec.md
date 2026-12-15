@@ -2,88 +2,85 @@
 
 ## Resumen
 
-`mt_slm_ctx_compress-3b-120k-dec` es un ajuste fino supervisado del modelo `ibm-granite/granite-4.0-h-micro` de IBM, desarrollado por el usuario `strange0000` para la arena `ctx_compress-3b-120k-dec` de Microtensor (Bittensor SN129). La tarea es la compactación de sesiones de agentes de programación: el modelo recibe una sesión de hasta aproximadamente 120.000 tokens y genera un resumen estructurado con nueve encabezados fijos. Con 3.191.396.096 parámetros totales, se posiciona como un modelo pequeno especializado en una única tarea de compresión de contexto.
+`mt_slm_ctx_compress-3b-120k-dec` es un ajuste fino (fine-tuning) de `ibm-granite/granite-4.0-h-micro`, un modelo de arquitectura híbrida GraniteMoeHybrid de IBM, orientado a la tarea de compresión de contexto dentro de la arena Microtensor (subnet 129 de Bittensor). Lo publica el usuario `strange0000` en Hugging Face y conserva la misma arquitectura, configuración y tokenizador que el modelo base, con pesos en bfloat16.
 
-El modelo parte de la arquitectura híbrida `granitemoehybrid` del base (combinación de atención y capas Mamba), y se ha entrenado mediante LoRA de rango 64 y alpha 128 fusionado en los pesos base (`merge_and_unload`), guardado en safetensors bf16. El entrenamiento se realizó en diez etapas secuenciales con AdamW, sumando 8.149 ejemplos y 8.149 actualizaciones, sin ningún ejemplo saltado.
+El modelo se ha entrenado mediante LoRA supervisado sobre las proyecciones de atención y Mamba en 14 etapas con arranque en caliente, fusionando finalmente el adaptador en los pesos base. Su relevancia radica en que es un ejemplo de modelo especializado en una tarea concreta (compresión de contexto) derivado de un modelo pequeño de IBM, con licencia específica de la plataforma Microtensor y no la licencia Apache 2.0 del modelo base.
 
-Su relevancia es acotada pero clara: cubre una necesidad concreta de los pipelines de agentes (reducir sesiones largas a resúmenes manejables) y demuestra cómo un modelo de 3B puede especializarse en una tarea de contexto largo mediante SFT por etapas. La licencia es `microtensor-submission`, restringida por los términos de Microtensor, lo que limita su uso comercial genérico.
+Con 3.191.396.096 parámetros totales y un repositorio de 25,5 GB, el modelo está pensado para entornos donde se necesita reducir o condensar contexto de forma eficiente, aunque la información pública disponible sobre sus capacidades concretas y rendimiento es escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `granitemoehybrid` (híbrida atención + Mamba), base `ibm-granite/granite-4.0-h-micro` |
+| Arquitectura | GraniteMoeHybrid (híbrida, con proyecciones de atención y Mamba) |
 | Parametros totales | 3.191.396.096 |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta ~120.000 tokens de entrada (sesión de agente) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | `microtensor-submission` (license: other; enlace a términos de Microtensor) |
-| Formato de pesos | safetensors (bf16) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | no disponibles |
+| Licencia | microtensor-submission (términos en https://www.microtensor.cloud/terms); modelo base Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura `granitemoehybrid` de `ibm-granite/granite-4.0-h-micro` en la revisión `d5f01a3ea75f088947be3aae039f4ad52837dfde`, que combina capas de atención con capas Mamba. El ajuste se aplicó mediante LoRA de rango 64, alpha 128 y dropout 0, con módulos objetivo en atención y Mamba: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj` y `out_proj` (88 módulos en total). El adaptador se fusionó en los pesos base con `merge_and_unload` de `peft` y se guardó en bf16 safetensors. El tokenizador y la plantilla de chat no se modificaron respecto al base.
+El modelo hereda la arquitectura GraniteMoeHybrid de `ibm-granite/granite-4.0-h-micro`, que combina mecanismos de atención con capas de tipo Mamba (state space model) en un diseño híbrido. El ajuste fino se realizó con LoRA supervisado sobre las proyecciones de atención y Mamba en 14 etapas con arranque en caliente: dos cadenas de etapas desde el modelo base, una media exacta de sus adaptadores finales (etapas 2 y 11), y tres etapas adicionales. El adaptador final se fusionó en los pesos base.
 
-El entrenamiento consistió en diez etapas secuenciales de SFT con AdamW, una muestra por actualización, sin recorte de gradiente y semilla 0. La etapa 0 partió del base con lr 1e-4 y 1.600 ejemplos; las etapas 1 a 9 se reiniciaron desde los pesos del adaptador de la etapa anterior con estado del optimizador nuevo, con lr entre 1,5e-5 y 6e-5 y entre 240 y 1.917 ejemplos por etapa. En total se entrenaron 8.149 filas del dataset `microtensor-io/ctx-compress-3b-120k` (revisión `2d574cba39a1ca4ac0c5c29174dde94e047bbd24`), equivalentes a 3.867.474 tokens supervisados. Los ejemplos siguen el formato de la arena: instrucción de compactación como mensaje de sistema y la sesión dentro de etiquetas `session` como mensaje de usuario; la completación es el resumen de nueve encabezados.
+Los datos de entrenamiento incluyen el dataset público de la arena, las entradas de la Ronda 1 publicadas por la subnet tras cerrarse esa ronda, y sesiones sintéticas generadas por el autor. El repositorio incluye `training/recipe.json` con la receta (modelo base, método, etapas y ajustes de la etapa final), `training/data/sources.json` con las fuentes y sus licencias, y `training/runs/e49df3875ba1/metrics.jsonl` con el registro de entrenamiento de la etapa final. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Compresión de contexto de sesiones de agentes de programación de hasta ~120.000 tokens en un resumen estructurado de nueve encabezados.
-- Generación de resúmenes jerárquicos y concisos orientados a la continuidad de sesiones de agente.
-- Procesamiento de entradas de contexto largo gracias a la ventana de ~120k tokens del base.
-- Formato de salida fijo y predecible (nueve encabezados), adecuado para consumo automático por otros agentes.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso más allá de la tarea de compactación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan modos especiales (thinking, visión ni audio).
+- Generación de texto y procesamiento de contexto, heredadas del modelo base Granite 4.0.
+- Especialización en la tarea de compresión de contexto de la arena `ctx_compress-3b-120k-dec`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Compactación de sesiones de agentes de código: el modelo recibe una sesión larga de un agente de programación y devuelve un resumen de nueve encabezados que permite continuar la sesión sin arrastrar los 120k tokens originales, reduciendo coste y latencia en llamadas posteriores.
-- Memoria a largo plazo en pipelines de agentes: integrar el modelo como paso de "resumen y descarte" entre turnos de un agente, de modo que el estado persistente sea el resumen compacto y no el histórico completo.
-- Traspaso de contexto entre agentes: un agente planificador puede delegar en un agente ejecutor pasando el resumen generado por este modelo en lugar de la sesión completa, con un formato estable de nueve secciones.
-- Registro y auditoría de sesiones: generar resúmenes normalizados de sesiones de desarrollo para almacenarlos en un sistema de trazas, facilitando búsquedas y revisiones posteriores.
-- Preprocesado para fine-tuning: usar los resúmenes como entradas compactas de otros modelos en un pipeline de datos, reduciendo la longitud efectiva de las muestras.
-- Evaluación en la arena Microtensor: el modelo está entrenado específicamente para el formato de la arena `ctx_compress-3b-120k-dec`, por lo que sirve como candidato directo en esa competición y como referencia para comparar variantes de compactación.
-- Prototipado local de compactadores: al ser un modelo de 3B en bf16, permite experimentar con la tarea en entornos con recursos moderados antes de escalar a modelos mayores.
+- Compresión de contexto en pipelines de recuperación aumentada (RAG): el modelo se ha ajustado específicamente para condensar contexto, por lo que puede emplearse para reducir documentos recuperados antes de pasarlos a un modelo mayor, disminuyendo el coste en tokens.
+- Resumen de conversaciones largas: en sistemas de atención al cliente con historiales extensos, el modelo puede comprimir el diálogo previo manteniendo la información relevante para turnos posteriores.
+- Preprocesado de prompts en producción: integrado como etapa previa a un LLM mayor, permite recortar o condensar entradas largas y reducir la latencia y el consumo de memoria del modelo principal.
+- Experimentación en la arena Microtensor: el modelo está pensado para participar en la tarea `ctx_compress-3b-120k-dec` de la subnet 129 de Bittensor, por lo que sirve como referencia para comparar estrategias de compresión.
+- Investigación sobre ajuste fino con LoRA en arquitecturas híbridas: el repositorio incluye receta y métricas de entrenamiento, lo que facilita reproducir o estudiar el proceso de ajuste sobre Granite 4.0 h-micro.
+- Despliegue en entornos con recursos limitados: con ~3,2 mil millones de parámetros, el modelo puede ejecutarse en GPU de consumo si se cuantiza, aunque no se publican cuantizaciones oficiales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta métricas de entrenamiento (8.149 ejemplos, 8.149 actualizaciones, 0 saltados, 3.867.474 tokens supervisados) y hashes de los manifiestos, sin cifras de evaluación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 6,4 GB solo para pesos (3,19B parámetros × 2 bytes), más memoria para el contexto; con 120k tokens de entrada el coste de activaciones y caché KV es significativo y puede requerir 20-40 GB según implementación y longitud efectiva.
-- Cuantización: no se publican versiones GGUF ni cuantizadas; habría que generarlas a partir de los safetensors bf16.
-- GPU recomendadas: A100 40/80 GB o H100 para aprovechar la ventana completa de ~120k tokens; en RTX 4090 (24 GB) cabe en bf16 para contextos moderados, pero probablemente no para los 120k tokens completos sin técnicas de atención eficiente o cuantización.
-- Cabe en GPU de consumo: sí en bf16 para contextos cortos; para contextos largos conviene cuantizar o usar atención con memoria eficiente.
-- Opciones de despliegue: vLLM o TGI para servir el modelo en bf16; llama.cpp u Ollama requerirían convertir los pesos a GGUF, conversión no publicada por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de ~3,2 mil millones de parámetros en bfloat16 requiere del orden de 6-7 GB de VRAM solo para los pesos, más memoria para el contexto y las activaciones.
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPU de consumo como RTX 4090 (24 GB) en bfloat16, y en GPU profesionales (A100, H100) sin problema.
+- Cabe en consumer GPU: previsiblemente sí en tarjetas con 8 GB o más si se cuantiza, aunque no se publican cuantizaciones oficiales.
+- Opciones de despliegue: no disponible en la información proporcionada. Al ser safetensors en bfloat16, sería compatible con frameworks estándar (transformers, vLLM, TGI) siempre que soporten la arquitectura GraniteMoeHybrid.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `mt_slm_ctx_compress-3b-120k-dec` | 3,19B | ~120k tokens | Compactación de sesiones de agente | `microtensor-submission` | Hugging Face (0 descargas) |
-| `ibm-granite/granite-4.0-h-micro` (base) | ~3B (micro) | no disponible en la información | Propósito general | Apache 2.0 | Hugging Face |
-| Alternativas especializadas en compactación | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mt_slm_ctx_compress-3b-120k-dec | 3.191.396.096 | no disponible | microtensor-submission | Hugging Face (24 descargas) |
+| ibm-granite/granite-4.0-h-micro (modelo base) | no disponible en la información | no disponible | Apache 2.0 | Hugging Face (IBM) |
+| Alternativas de ~3B para compresión de contexto | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+El modelo base `ibm-granite/granite-4.0-h-micro` es el comparable más directo, ya que comparte arquitectura, configuración y tokenizador. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una única tarea (compactación de sesiones de agente); su rendimiento fuera de ese formato no está documentado y probablemente sea pobre.
-- Licencia `microtensor-submission` con términos propios en `https://www.microtensor.cloud/terms`: revisar antes de cualquier uso comercial; no es una licencia de código abierto estándar.
-- Riesgo de alucinación: al ser un modelo de resumen generativo, puede inventar detalles no presentes en la sesión original; conviene validar los resúmenes en producción.
-- Idiomas soportados no documentados; el entrenamiento se realizó sobre un dataset específico de Microtensor, lo que puede limitar el rendimiento en idiomas distintos del inglés.
-- Ventana de ~120k tokens: entradas más largas requerirán truncado o división, con pérdida de información.
-- Sin benchmarks publicados ni descargas ni likes en Hugging Face; madurez y validación externa muy limitadas.
-- El entrenamiento usó una muestra por actualización y sin recorte de gradiente; no se documentan curvas de pérdida ni evaluación de retención de capacidades del base.
-- El tokenizador y la plantilla de chat deben usarse exactamente como en el base; desviaciones pueden degradar la calidad del resumen.
+- Licencia restrictiva: se publica bajo los términos de Microtensor (`microtensor-submission`), no bajo la Apache 2.0 del modelo base; es necesario revisar https://www.microtensor.cloud/terms antes de cualquier uso comercial.
+- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente al comprimir contexto.
+- Idiomas soportados: no se especifican; no se garantiza un rendimiento multilingüe.
+- Longitud de contexto: no se indica; no se debe asumir que soporte contextos largos pese a la tarea de compresión.
+- Sesgos conocidos: no disponibles.
+- Repositorio de 25,5 GB: el tamaño es considerable para un modelo de ~3,2B parámetros, lo que puede indicar la inclusión de artefactos de entrenamiento además de los pesos.
+- Modelo con pocas descargas (24) y sin likes: no hay evidencia pública de validación por la comunidad.
+- No se publican cuantizaciones oficiales ni benchmarks, lo que dificulta evaluar su rendimiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/strange0000/mt_slm_ctx_compress-3b-120k-dec
+- Hugging Face: https://huggingface.co/strange0000/mt_slm_ctx_compress-3b-120k-dec
+- Términos de licencia Microtensor: https://www.microtensor.cloud/terms
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.0-h-micro
 - Dataset de entrenamiento: https://huggingface.co/datasets/microtensor-io/ctx-compress-3b-120k
-- Términos de licencia de Microtensor: https://www.microtensor.cloud/terms

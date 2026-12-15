@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Boltz-2 es un modelo de predicción de estructura biomolecular y de afinidad de unión proteína-ligando desarrollado originalmente por Saro Passaro, Gabriele Corso, Jeremy Wohlwend y colaboradores (MIT, Recursion, entre otras instituciones). La variante `oteam/boltz2-affinity` es una implementación no oficial publicada por el equipo OFoldX que empaqueta el flujo compuesto de estructura y afinidad para complejos proteína-ligando. El modelo aborda dos problemas centrales en descubrimiento de fármacos: predecir la conformación tridimensional de un complejo y estimar su afinidad de unión con precisión útil para cribado virtual.
+Boltz2-affinity es un modelo de predicción de estructura biomolecular y afinidad de unión proteína-ligando, distribuido por el equipo OFoldX (oteam) como implementación no oficial de Boltz-2, desarrollado originalmente por Saro Passaro, Gabriele Corso, Jeremy Wohlwend y colaboradores del MIT y Recursion. El modelo combina un predictor de estructura all-atom basado en Pairformer con un cabezal de afinidad que puntúa complejos proteína-ligando en dos etapas: primero predice y ordena estructuras, y después remuestrea y puntúa el complejo seleccionado.
 
-La arquitectura se basa en un trunk Pairformer reciclado con atención atómica, codificadores de plantillas y MSA, y difusión de coordenadas EDM para la generación de estructura. Sobre esa base se añade un modelo de afinidad separado con cabezas pairwise. El scorer de afinidad cuenta con 515,088 millones de parámetros, 64 bloques Pairformer, 8 bloques de confianza y 12 bloques de afinidad (8 + 4), con tamaño single de 384 y pair de 128 y 6 pasadas de trunk.
-
-Es relevante ahora porque la predicción de afinidad de unión con precisión cercana a métodos de física computacional, pero con coste de inferencia mucho menor, es un cuello de botella histórico en el diseño de fármacos asistido por IA. La licencia AGPL-3.0 y la dependencia de la librería `ofoldx` condicionan su adopción en entornos comerciales.
+Con 515 millones de parámetros en su variante de afinidad (506,7 M en la de estructura) y un tamaño de repositorio de 4,1 GB en formato safetensors, el modelo se distribuye a través de la librería `ofoldx` bajo licencia AGPL-3.0. Su relevancia actual radica en que aborda una tarea crítica en drug discovery —estimar la afinidad de unión de candidatos a fármaco— con un enfoque de co-diseño estructura-afinidad, lo que permite filtrar compuestos antes de recurrir a métodos experimentales costosos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pairformer con atención atómica, codificadores de plantillas y MSA, difusión de coordenadas EDM y cabezas de afinidad pairwise |
-| Parametros totales | 515,088 millones (variante affinity scorer); 506,762 millones (variante structure) |
+| Arquitectura | Pairformer (attention atomica, encoders de template y MSA, tronco Pairformer con reciclaje, difusion de coordenadas EDM) con cabezales de afinidad pairwise |
+| Parametros totales | 515,088 M (variante de afinidad); 506,762 M (variante de estructura) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo biológico, no lingüístico) |
+| Idiomas soportados | no disponible (modelo no linguistico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Boltz-2 emplea un trunk Pairformer reciclado con atención atómica, codificadores de plantillas y de MSA, y un módulo de difusión de coordenadas EDM para la predicción de estructura al-átomo. La variante de afinidad añade un modelo separado con cabezas pairwise que opera en dos etapas: primero predice y clasifica estructuras, y después remuestrea y puntúa el complejo seleccionado. La especificación técnica indica 64 bloques Pairformer, 8 bloques de confianza, 12 bloques de afinidad (8 + 4), tamaño single de 384, tamaño pair de 128 y 6 pasadas de trunk para el scorer de afinidad.
+Boltz-2 emplea una arquitectura Pairformer con 64 bloques en el tronco, 2 bloques de template (0 en la variante de afinidad), 8 bloques de confianza y, en la variante de afinidad, 8 + 4 bloques de afinidad adicionales. El tamaño de representaciones single es de 384 y el de pair de 128, con 4 pasadas de tronco para la variante de estructura y 6 para la de afinidad. La predicción de estructura all-atom se realiza mediante difusión de coordenadas EDM, y el modelo de afinidad añade cabezales pairwise en un flujo de dos etapas que primero predice y ordena estructuras y después remuestrea y puntúa el complejo seleccionado. Soporta guiado por potenciales físicos y Feynman-Kac durante el muestreo mediante `use_potentials=True`.
 
-El entrenamiento descrito en el informe original usa estructuras PDB anteriores al 2023-06-01, datos de RMN, trayectorias de dinámica molecular, destilación de monómeros de AlphaFold 2 y destilación de complejos de Boltz-1. Los datos de afinidad provienen de PubChem, ChEMBL, BindingDB y fuentes de ensayo filtradas, con generación de decoys y filtrado por confianza estructural. Los objetivos de afinidad incluyen pérdidas Huber absolutas y de diferencia con trunk desconectado, junto con un objetivo binario focal para clasificación de binders. La implementación de OFoldX expone únicamente el objetivo de denoising de coordenadas y no reproduce el entrenamiento por etapas de confianza y afinidad ni los pipelines de datos y generación de decoys.
+El entrenamiento se realizó con estructuras del PDB publicadas antes del 1 de junio de 2023 (incluyendo ensamblajes NMR), trayectorias de dinámica molecular, destilación de monómeros de AlphaFold 2 y destilación de complejos de Boltz-1. Los datos de afinidad provienen de PubChem, ChEMBL, BindingDB y fuentes de ensayos filtradas, con generación de decoys y filtrado por confianza estructural. El entrenamiento es por etapas: estructura, estimación de confianza y afinidad, con un objetivo separado para afinidad que no propaga gradientes al tronco de estructura.
 
 ## Capacidades
 
-- Predicción de estructura biomolecular al-átomo para proteínas, ARN, ADN y complejos proteína-ligando.
-- Predicción de afinidad de unión proteína-ligando mediante un flujo de dos etapas (predicción y ranking de estructuras, remuestreo y puntuación).
-- Predicción de confianza estructural asociada a las conformaciones generadas.
-- Soporte de guiado físico durante el muestreo mediante potenciales geométricos y de van der Waals, requiriendo números atómicos conocidos y radios tabulados soportados.
-- Flujo compuesto estructura-afinidad que selecciona la estructura de mayor confianza y la repuntúa con el modelo de afinidad.
-- No dispone de capacidades de generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-step en el sentido de los modelos de lenguaje.
+- Predicción de estructura all-atom de proteínas, ARN, ADN y complejos biomoleculares.
+- Predicción de afinidad de unión proteína-ligando en dos etapas (predicción, ordenado, remuestreo y puntuación).
+- Estimación de confianza de las estructuras predichas.
+- Soporte de contactos, pockets y templates como entradas del pipeline (`Boltz2Contact`, `Boltz2Pocket`, `Boltz2Template`).
+- Guiado por potenciales físicos y Feynman-Kac durante el muestreo.
+- Generación de representaciones internas mediante el método `representations`.
+- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingüismo: es un modelo numérico específico de biología estructural.
 
 ## Casos de uso
 
-- Cribado virtual en descubrimiento de fármacos: el modelo puntúa la afinidad de complejos proteína-ligando tras predecir su estructura, lo que permite priorizar compuestos candidatos antes de ensayos experimentales y reducir el coste de validación in vitro.
-- Repuntuación de poses de docking: partiendo de complejos generados por herramientas de docking clásico, el flujo de afinidad remuestrea y puntúa la estructura seleccionada, ofreciendo una estimación complementaria a las funciones de scoring empíricas.
-- Predicción de estructura de complejos proteína-ligando para validación de hipótesis: el modelo genera conformaciones al-átomo con valores de confianza, útiles para inspeccionar interacciones en el sitio de unión antes de diseñar mutantes o análogos.
-- Análisis de selectividad frente a dianas relacionadas: ejecutando el pipeline sobre complejos de un mismo ligando con distintas proteínas, se pueden comparar afinidades predichas y detectar riesgos de off-target en etapas tempranas.
-- Modelado de complejos con ácidos nucleicos: la variante de estructura cubre ARN y ADN, lo que permite estudiar interacciones proteína-ácido nucleico y complejos mixtos en contextos de biología estructural.
-- Integración en pipelines de diseño molecular generativo: el scorer de afinidad puede conectarse como módulo de evaluación en bucles de generación de moléculas, filtrando candidatos por afinidad predicha antes de síntesis.
-- Docencia e investigación metodológica en biología computacional: al ser una implementación abierta bajo AGPL-3.0, permite reproducir experimentos y comparar contra el repositorio oficial de Boltz-2.
+- Cribado virtual de fármacos: el modelo puntúa la afinidad de complejos proteína-ligando en dos etapas, permitiendo priorizar compuestos de una librería antes de ensayos experimentales.
+- Optimización de leads en drug discovery: al combinar predicción de estructura y afinidad, se puede evaluar cómo modificaciones químicas afectan a la unión con la diana.
+- Análisis de interacciones proteína-ARN y proteína-ADN: la predicción all-atom cubre ácidos nucleicos, útil para estudiar complejos de regulación génica.
+- Predicción de estructura de complejos multiproteicos: el soporte de templates y MSA permite modelar ensamblajes con información homóloga.
+- Validación de resultados estructurales: los valores de confianza permiten filtrar predicciones antes de integrarlas en pipelines de análisis.
+- Investigación en dinámica conformacional: el guiado por potenciales físicos y Feynman-Kac permite explorar estados alternativos durante el muestreo.
+- Integración en pipelines computacionales de biología estructural mediante la librería `ofoldx` y su API de pipeline (`fold` y `score`).
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 4.1 GB, lo que da una referencia del peso de los artefactos, pero no se detalla el consumo en ejecución.
-- GPU recomendadas: no disponible. No se especifican modelos concretos (A100, H100, RTX 4090) en la documentación.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 4,1 GB en safetensors, lo que da una cota inferior del espacio en disco necesario.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la única vía documentada es la librería `ofoldx` mediante `pip install ofoldx`, con pipelines `fold` y `score`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Opciones de despliegue: la única vía documentada es la librería `ofoldx` (instalable con `pip install ofoldx`), que expone pipelines `fold` y `score`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oteam/boltz2-affinity | 515,088 M | no disponible | Estructura + afinidad proteína-ligando | AGPL-3.0 | Hugging Face (implementación no oficial) |
-| oteam/boltz2 | 506,762 M | no disponible | Estructura y confianza biomolecular | AGPL-3.0 | Hugging Face (implementación no oficial) |
-| Boltz-2 oficial (jwohlwend/boltz) | no disponible en la información | no disponible | Estructura + afinidad | no disponible en la información | GitHub oficial |
-| AlphaFold 2 (referencia de destilación) | no disponible en la información | no disponible | Estructura de proteínas | no disponible en la información | no disponible |
+| Boltz2-affinity (este) | 515,1 M | no disponible | Estructura + afinidad | AGPL-3.0 | Hugging Face (oteam/boltz2-affinity) |
+| Boltz-2 oficial (jwohlwend/boltz) | no disponible en la informacion | no disponible | Estructura + afinidad | no disponible en la informacion | GitHub oficial |
+| Boltz-1 (destilacion citada) | no disponible en la informacion | no disponible | Estructura de complejos | no disponible en la informacion | no disponible en la informacion |
+| AlphaFold 2 (destilacion citada) | no disponible en la informacion | no disponible | Estructura de monomeros | no disponible en la informacion | no disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: el equipo original de Boltz-2 no escribió esta model card ni validó necesariamente esta variante; los resultados pueden diferir del repositorio oficial.
-- La implementación de OFoldX no reproduce el entrenamiento por etapas de confianza y afinidad ni los pipelines de datos y generación de decoys del modelo original, lo que puede afectar a la fidelidad de las predicciones de afinidad.
-- El guiado físico requiere números atómicos conocidos y radios tabulados soportados; los elementos no soportados provocan errores. Una distribución suave de elementos no determina un radio único.
-- Los potenciales empíricos de guiado orientan el muestreo y no establecen identidad ni validez química.
-- Riesgo de alucinación estructural: las conformaciones generadas son predicciones, no observaciones, y deben validarse experimentalmente.
-- Sesgos de los datos de entrenamiento: PDB anterior a 2023-06-01, PubChem, ChEMBL y BindingDB condicionan la cobertura química y biológica; ligandos o dianas poco representados pueden degradar la precisión.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y el servicio en red, lo que restringe su uso en productos comerciales cerrados sin revisión legal.
-- OFoldX no redistribuye los datasets de entrenamiento, lo que limita la reproducibilidad completa del entrenamiento.
-- No se documentan límites de contexto, cuantización ni idiomas, por lo que no es posible evaluar su comportamiento en esos ejes.
+- Implementación no oficial: el equipo de Boltz-2 no escribió esta model card; el mantenimiento corresponde a OFoldX (OTeam-AI4S), por lo que puede divergir del comportamiento del modelo original.
+- Licencia AGPL-3.0: impone obligaciones de copyleft que pueden restringir el uso comercial cerrado; conviene revisar compatibilidad antes de integrarlo en productos propietarios.
+- Datos de entrenamiento con corte temporal: las estructuras del PDB son anteriores al 1 de junio de 2023, lo que puede limitar el rendimiento en dianas o complejos descubiertos con posterioridad.
+- Riesgo de predicciones erróneas en complejos sin homología o con ligandos novedosos: los datos de afinidad provienen de fuentes con filtrado y generación de decoys, pero no se documentan métricas de error en la información disponible.
+- Dependencia de la librería `ofoldx`: no se documentan formatos alternativos de despliegue ni cuantizaciones, lo que limita la portabilidad.
+- No se dispone de información sobre sesgos, idiomas ni comportamiento en dominios fuera de biología estructural.
+- El repositorio tiene pocas descargas (11) y ningún like, lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oteam/boltz2-affinity
-- Variante de estructura: https://huggingface.co/oteam/boltz2
-- Paper: https://doi.org/10.1101/2025.06.14.659707
-- Repositorio oficial de Boltz-2: https://github.com/jwohlwend/boltz
-- Código de OFoldX para Boltz-2: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/boltz2
-- Guía de pipelines de OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
-- Sitio de OFoldX: https://ofoldx.valtech.ai/
+- Hugging Face: https://huggingface.co/oteam/boltz2-affinity
+- Paper Boltz-2: https://doi.org/10.1101/2025.06.14.659707
+- Repositorio oficial Boltz-2: https://github.com/jwohlwend/boltz
+- Código OFoldX (modelo boltz2): https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/boltz2
+- Librería OFoldX: https://ofoldx.valtech.ai/
+- Issues OFoldX: https://github.com/OTeam-AI4S/OFoldX/issues
+- PDB: https://www.rcsb.org/

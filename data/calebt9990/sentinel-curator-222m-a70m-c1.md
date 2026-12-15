@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Sentinel-Curator-222M-A70M-C1 es un modelo de clasificación y puntuación de calidad de datos de preentrenamiento, desarrollado por el usuario independiente calebt9990. No es un modelo generativo: se trata de un cabezal de regresión construido sobre el backbone causal SentinelLooped-MoE-222M-A70M, al que se le ha eliminado el `lm_head`, se le ha preservado la atención causal y se le ha añadido un cabezal de regresión `concat[masked_mean, last_nonpad]`. Su función es puntuar cualquier documento en una escala de 0 a 10 sobre cinco ejes de calidad educativa y de razonamiento.
+Sentinel-Curator-222M-A70M-C1 es un modelo de clasificación de calidad de datos de preentrenamiento, desarrollado por el usuario calebt9990 y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un fine-tuning del backbone causal SentinelLooped-MoE-222M-A70M (un transformer con arquitectura MoE y bucles de repetición) al que se le ha eliminado la cabeza de lenguaje (`lm_head`) y se le ha añadido una cabeza de regresión que combina un `masked_mean` y el último token no relleno. El modelo puntúa documentos en una escala de 0 a 10 en cinco ejes: profundidad de razonamiento, importancia del conocimiento, transferencia procedimental, densidad de señal y utilidad general tipo IQ.
 
-El modelo resuelve un problema concreto del pipeline de curación de corpus: decidir qué documentos aportan densidad de razonamiento y conocimiento frente a texto de baja utilidad, antes de entrenar un LM. Según la model card, alcanza un AUROC de 0,9786 en la detección fuera de distribución de documentos de alto valor intelectual y un Spearman de 0,9469 frente a ModernBERT-149M en 800 documentos no vistos, con un throughput de 63,5 documentos por segundo en una RTX 3060 con `bs=32`.
-
-La arquitectura es un transformer MoE con bucles (looped transformer) de 222,5 millones de parámetros totales y 70 millones activos, distribuido con licencia Apache-2.0 y pesos en safetensors. Su ventana efectiva es de solo 768 tokens (3.200 caracteres), lo que condiciona fuertemente su ámbito de aplicación.
+Su relevancia radica en que ofrece una alternativa ligera (222M parámetros totales, 70M activos) para curar corpus de preentrenamiento con métricas de densidad educativa y de razonamiento, con un AUROC de 0,9786 en la detección de documentos de alto IQ fuera de dominio frente a ModernBERT-base de 149M (0,9638). El modelo solo procesa los primeros 3.200 caracteres (768 tokens) de cada documento y está entrenado exclusivamente en inglés, por lo que su uso está acotado a la fase de scoring y ranking de corpus, no a filtrado de seguridad, PII o factualidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucles (looped transformer), backbone causal con cabezal de regresión |
+| Arquitectura | Transformer causal con MoE y bucles (sentinel-looped-moe) |
 | Parametros totales | 222.568.389 |
-| Parametros activos | 70M (aproximado, segun nomenclatura A70M) |
+| Parametros activos | 70M (A70M, según el nombre del modelo) |
 | Longitud de contexto | 768 tokens (3.200 caracteres) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (custom_code, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (custom_code, requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone preentrenado SentinelLooped-MoE-222M-A70M, un transformer de mezcla de expertos con mecanismo de bucles iterativos (looped transformer). Para esta variante de curador se elimina el `lm_head` generativo, se conserva la atención causal y se añade un cabezal de regresión que concatena el pooling enmascarado medio (`masked_mean`) con el último token no padding (`last_nonpad`). La inferencia admite un parámetro `num_loops` (K), evaluándose con K=1 y K=3; K=3 mejora la calidad de las puntuaciones a costa de throughput.
+El modelo parte del backbone causal SentinelLooped-MoE-222M-A70M, una arquitectura MoE con mecanismo de bucles (looped transformer) en la que el bloque se ejecuta varias veces (K=1 o K=3 en inferencia). Para la tarea de scoring se descarta la cabeza de lenguaje, se conserva la atención causal y se añade una cabeza de regresión que concatena una media enmascarada (`masked_mean`) con la representación del último token no relleno (`last_nonpad`). La salida son cinco puntuaciones continuas en el rango 0-10 correspondientes a los ejes `reasoning_depth`, `knowledge_importance`, `procedural_transfer`, `signal_density` y `overall_iq_utility`.
 
-El entrenamiento se realizó sobre aproximadamente 13.000 documentos en inglés etiquetados por un profesor (teacher-labeled), con composición de STEM, matemáticas, código y web. El modelo puntúa cinco ejes: `reasoning_depth`, `knowledge_importance`, `procedural_transfer`, `signal_density` y `overall_iq_utility`. Requiere el formato `[TRACK]\n<texto>`, gestionado automáticamente por `score_texts()`, y dispone de la opción `strip_latex=True` para eliminar preámbulos LaTeX que deprimen las puntuaciones. No se detalla en la información disponible si hubo RLHF, DPO ni el número exacto de tokens de entrenamiento.
+El fine-tuning se realizó sobre aproximadamente 13.000 documentos etiquetados por un profesor, en inglés y de dominios STEM, matemáticas, código y web. No se dispone de información sobre el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es el uso de un backbone MoE con bucles de repetición como extractor de características para regresión de calidad, junto con la cabeza de agregación `concat[masked_mean, last_nonpad]` que combina información global y local del documento. El modelo espera el formato `[TRACK]\n<texto>`, que la función `score_texts()` aplica automáticamente.
 
 ## Capacidades
 
-- Puntuación de calidad de documentos en escala 0-10 sobre cinco ejes independientes.
-- Clasificación de densidad de razonamiento y utilidad educativa para curación de corpus de preentrenamiento.
-- Detección fuera de distribución de documentos de alto valor intelectual (AUROC 0,9786).
-- Ranking y filtrado de corpus por eje o por puntuación global.
-- Soporte de modo cascada junto al modelo rápido de etapa 1 `sentinel-curator-34m-a19m-c1`.
-- Procesamiento por lotes con throughput medido de 155,5 docs/s (K=1) y 63,5 docs/s (K=3) en RTX 3060.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un regresor de calidad.
-- Capacidad multilingüe limitada al inglés; texto en otros idiomas no está calibrado.
+- Puntuación de calidad de documentos en una escala 0-10 en cinco ejes independientes: profundidad de razonamiento, importancia del conocimiento, transferencia procedimental, densidad de señal y utilidad general tipo IQ.
+- Ranking y filtrado de corpus de preentrenamiento según densidad educativa y de razonamiento.
+- Procesamiento por lotes (`score_texts`) con soporte de `num_loops` configurable (K=1 o K=3) para equilibrar precisión y rendimiento.
+- Eliminación automática de preámbulos LaTeX mediante `strip_latex=True`.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe: no disponible; el modelo está entrenado y calibrado solo en inglés.
+- Detección de documentos de alto IQ fuera de dominio (AUROC 0,9786 en el conjunto `s1K+LIMO` frente a `pile-dedup`).
 
 ## Casos de uso
 
-- Curación de corpus de preentrenamiento: puntuar millones de documentos web y filtrar por `overall_iq_utility` antes de entrenar un LM, reduciendo el ruido y el texto de baja densidad.
-- Selección de datos STEM y matemáticos: usar el eje `reasoning_depth` para priorizar explicaciones paso a paso frente a enunciados sueltos o stubs de una línea.
-- Cascada de filtrado a gran escala: ejecutar primero el modelo de 34M en etapa 1 y reservar el de 222M con K=3 para la reordenación final de los documentos más prometedores, optimizando coste por documento.
-- Detección de boilerplate y cabeceras: aplicar `strip_latex=True` y descartar documentos cuyo contenido útil queda por debajo del umbral tras eliminar preámbulos y licencias.
-- Construcción de datasets de instrucciones: puntuar candidatos por `procedural_transfer` para quedarse con documentos que enseñan procedimientos transferibles.
-- Auditoría de mezclas de datos: comparar la distribución de puntuaciones entre fuentes (arXiv, código, web) para ajustar los pesos de mezcla antes del entrenamiento.
-- Investigación sobre calidad de datos: usar el modelo como etiquetador automático en estudios de ablación sobre qué tipo de texto mejora el rendimiento downstream.
+- Filtrado de corpus de preentrenamiento en inglés: el modelo permite puntuar y ordenar documentos de un dataset tipo FineWeb o Pile para retener los de mayor densidad educativa y descartar los de baja señal. Es adecuado porque su AUROC de 0,9786 en detección de alto IQ y su Spearman de +0,8989 en validación indican una buena correlación con juicios humanos.
+- Curación de datasets STEM y matemáticas: al puntuar `reasoning_depth` y `procedural_transfer`, se pueden priorizar explicaciones paso a paso y problemas resueltos sobre material descriptivo o superficial. El eje `reasoning_depth` alcanza un Spearman de +0,9205, el más alto de los cinco.
+- Pipeline de dos etapas con Sentinel-Curator-34M-A19M-C1: el modelo de 222M actúa como etapa de scoring fino tras un cribado rápido con el modelo de 34M, reduciendo el coste computacional en corpus de miles de millones de documentos.
+- Detección de boilerplate y preámbulos LaTeX: con `strip_latex=True` y el formato `[TRACK]\n<texto>`, el modelo evita que cabeceras de arXiv o licencias depriman artificialmente las puntuaciones, lo que resulta útil en corpus académicos.
+- Análisis de diversidad de un corpus existente: puntuar una muestra de 14,87M documentos (como el dataset público `sentinel-fineweb10bt-scores`) permite caracterizar la distribución de calidad por dominio y decidir qué subconjuntos reentrenar o ampliar.
+- Evaluación comparativa de fuentes de datos: al puntuar con los mismos ejes documentos de distintas fuentes (web, código, matemáticas), se puede decidir qué fuente aporta más densidad de conocimiento por token antes de invertir en su ingesta.
+- Monitorización de drift en corpus de entrenamiento: ejecutando el scorer periódicamente sobre nuevas muestras se detectan cambios en la distribución de calidad y se ajustan los umbrales de filtrado.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Sentinel-Curator-222M (K=3) | Sentinel-Curator-222M (K=1) | ModernBERT-base (149M) |
+| Métrica | Sentinel-Curator-222M (K=3) | Sentinel-Curator-222M (K=1) | ModernBERT-base (149M) |
 |---|---:|---:|---:|
-| Val-1.473 Spearman rho (mayor mejor) | +0,8989 | +0,8828 | +0,9041 |
-| Val-1.473 MAE (menor mejor) | 0,3721 | 0,4096 | 0,3776 |
-| Val `reasoning_depth` rho (mayor mejor) | +0,9205 | no disponible | +0,9202 |
-| External Pile-200 rho (mayor mejor) | +0,9066 | +0,8898 | +0,9133 |
-| Blind Human-200 vs Human rho (mayor mejor) | +0,5803 | +0,5942 | +0,5667 |
-| OOD High-IQ AUROC (s1K+LIMO vs pile-dedup) | 0,9786 | no disponible | 0,9638 |
-| OOD Spearman rho vs ModernBERT (n=800) | +0,9469 | no disponible | +1,0000 |
-| Throughput RTX 3060, `bs=32` | 63,5 docs/s | 155,5 docs/s | 101,7 docs/s |
+| Val-1,473 Spearman ρ ↑ | +0.8989 | +0.8828 | +0.9041 |
+| Val-1,473 MAE ↓ | 0.3721 | 0.4096 | 0.3776 |
+| Val `reasoning_depth` ρ ↑ | +0.9205 | — | +0.9202 |
+| External Pile-200 ρ ↑ | +0.9066 | +0.8898 | +0.9133 |
+| Blind Human-200 vs Human ρ ↑ | +0.5803 | +0.5942 | +0.5667 |
+| OOD High-IQ AUROC (`s1K+LIMO` vs `pile-dedup`) ↑ | 0.9786 | — | 0.9638 |
+| OOD Spearman ρ vs ModernBERT (n=800 unseen) ↑ | +0.9469 | — | +1.0000 |
+| Throughput (RTX 3060, bs=32) | 63.5 docs/s | 155.5 docs/s | 101.7 docs/s |
+
+Los datos muestran que el modelo con K=3 supera a ModernBERT-base en MAE de validación (0,3721 frente a 0,3776), en AUROC OOD de alto IQ (0,9786 frente a 0,9638) y en correlación con humanos en el conjunto ciego Human-200 (0,5803 frente a 0,5667). ModernBERT-base mantiene ventaja en Spearman de validación (0,9041 frente a 0,8989) y en el conjunto externo Pile-200 (0,9133 frente a 0,9066). En rendimiento, la configuración K=1 alcanza 155,5 docs/s en una RTX 3060, por encima de ModernBERT (101,7 docs/s), mientras que K=3 cae a 63,5 docs/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 222,5M de parámetros en fp16 el peso ronda los 0,45 GB, por lo que en la práctica cabe en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: RTX 3060 (medido a 63,5 docs/s con K=3 y `bs=32`), RTX 4090, A100 y H100 para mayor throughput por lote.
-- Cabe en GPU consumer: sí, incluidas RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por el código personalizado); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 63,5 docs/s con K=3 y 155,5 docs/s con K=1 en RTX 3060 con `bs=32`; el coste escala con `num_loops`.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 222M parámetros en fp16 el peso ocupa aproximadamente 0,45 GB, y en cuantización de 8 bits o 4 bits sería aún menor, pero no se han publicado cifras oficiales.
+- GPU recomendadas: no se especifican; el benchmark de throughput se realizó en una RTX 3060 con `bs=32`.
+- Cabe en GPU de consumo: sí, según el dato de throughput medido en RTX 3060 (63,5 docs/s con K=3 y 155,5 docs/s con K=1).
+- Opciones de despliegue: carga mediante `transformers` con `AutoModel` y `AutoTokenizer`, `trust_remote_code=True` y `custom_code`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 63,5 docs/s (K=3) y 155,5 docs/s (K=1) en RTX 3060 con `bs=32`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Spearman val | OOD AUROC | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Sentinel-Curator-222M (K=3) | 222,5M (70M activos) | 768 tokens | +0,8989 | 0,9786 | Apache-2.0 | Hugging Face |
-| Sentinel-Curator-34M-A19M-C1 | 34M (19M activos) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face (etapa 1 de cascada) |
-| ModernBERT-base | 149M | 8.192 tokens (referencia) | +0,9041 | 0,9638 | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Val Spearman ρ | OOD High-IQ AUROC | Throughput RTX 3060 | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| Sentinel-Curator-222M-A70M-C1 (K=3) | 222M totales / 70M activos | 768 tokens | +0.8989 | 0.9786 | 63.5 docs/s | Apache-2.0 |
+| Sentinel-Curator-222M-A70M-C1 (K=1) | 222M totales / 70M activos | 768 tokens | +0.8828 | — | 155.5 docs/s | Apache-2.0 |
+| ModernBERT-base | 149M | no disponible | +0.9041 | 0.9638 | 101.7 docs/s | no disponible en la información |
+| Sentinel-Curator-34M-A19M-C1 | 34M totales / 19M activos (según nombre) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente a ModernBERT-base, el curador de 222M pierde ligeramente en Spearman de validación (0,8989 frente a 0,9041) pero gana en AUROC fuera de distribución (0,9786 frente a 0,9638) y en MAE (0,3721 frente a 0,3776). Su ventaja práctica es el coste: 70M activos frente a 149M y una arquitectura pensada para cascada con el modelo de 34M.
+El modelo de 34M se presenta como socio de etapa 1 para cribado rápido y throughput en 3 GPU, pero no se han publicado sus métricas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Ventana capada a 3.200 caracteres (768 tokens): solo se puntúa el inicio de cada documento; el contenido posterior no influye en la puntuación.
-- Los preámbulos y cabeceras de boilerplate (por ejemplo, preámbulos LaTeX de arXiv) deprimen las puntuaciones si no se eliminan con `strip_latex=True`.
-- No es un filtro de seguridad, toxicidad, PII ni factualidad: mide únicamente densidad educativa y de razonamiento bajo la rúbrica C1; debe combinarse con filtros dedicados de deduplicación, canarios, PII y seguridad.
-- Entrenado solo con documentos en inglés (STEM, matemáticas, código y web); las puntuaciones en otros idiomas no están calibradas.
-- Los prompts ultracortos de una línea suelen puntuar por debajo de explicaciones completas, lo que puede sesgar el filtrado contra documentos breves pero válidos.
-- Requiere el formato `[TRACK]\n<texto>`; llamar a `forward()` con tokens sin formato puede descalibrar las puntuaciones.
-- Depende de `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar el código antes de usarlo en producción.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo no incluye garantías ni datos de entrenamiento publicados.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de calibración errónea fuera de la distribución de entrenamiento.
+- Ventana limitada a 3.200 caracteres (768 tokens): solo se puntúa el inicio de cada documento; documentos largos con información relevante al final pueden quedar subestimados.
+- No es un filtro de seguridad, PII ni factualidad: mide únicamente densidad educativa y de razonamiento bajo la rúbrica C1; debe combinarse con filtros dedicados de deduplicación, eliminación de canarios, PII y seguridad antes de entrenar.
+- Sesgo de formato: cabeceras de boilerplate (por ejemplo, preámbulos `\documentclass` de arXiv) deprimen las puntuaciones si no se eliminan; se recomienda `strip_latex=True`.
+- Requisito de formato: espera `[TRACK]\n<texto>`; llamar a `forward()` directamente sobre tokens sin formatear puede descalibrar las puntuaciones.
+- Alcance de dominio e idioma: entrenado solo en inglés y en dominios STEM, matemáticas, código y web; las puntuaciones en texto no inglés o en prompts de una sola línea no están calibradas.
+- Riesgo de alucinación: no aplica como generador de texto, pero las puntuaciones son aproximaciones de un modelo de regresión y pueden desviarse en documentos atípicos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y aviso de cambios; conviene revisar las obligaciones de la licencia en el despliegue.
+- Dependencia de `custom_code` y `trust_remote_code=True`: la carga requiere ejecutar código del repositorio, lo que implica revisar la implementación antes de usarla en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/calebt9990/sentinel-curator-222m-a70m-c1
-- Modelo de etapa 1 en cascada: https://huggingface.co/calebt9990/sentinel-curator-34m-a19m-c1
 - Repositorio de código y CLI: https://github.com/calebtt/sentinel-looped-moe
+- Modelo asociado de etapa 1 (34M): https://huggingface.co/calebt9990/sentinel-curator-34m-a19m-c1
+- Dataset público de puntuaciones FineWeb-10BT: https://huggingface.co/datasets/calebt9990/sentinel-fineweb10bt-scores

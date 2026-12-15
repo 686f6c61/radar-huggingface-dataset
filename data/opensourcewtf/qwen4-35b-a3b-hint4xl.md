@@ -2,105 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-HINT4XL es un pack cuantizado del modelo Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) desarrollado por el equipo Qwen. El pack lo publica OpensourceWTF, un tercero independiente, y no el autor original del modelo base. La cuantizacion emplea los formatos propietarios HINT4XL (4 bits para los expertos enrutados) y HINT8 (8 bits para el tronco), generados con la libreria TurboNAX del mismo autor.
+Qwen4-35B-A3B-HINT4XL es un pack cuantizado del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) desarrollado por el equipo Qwen. Lo publica el usuario OpensourceWTF y utiliza los formatos propios HINT4XL (4 bits para los expertos enrutados) y HINT8 (8 bits para el tronco y la cabeza MTP), ambos basados en rotación de Hadamard y tablas de búsqueda. El proceso de cuantización emplea GPTQ para seleccionar los códigos a partir de las matrices hessianas del modelo BF16 sobre texto de RedPajama.
 
-El modelo base es un MoE de 35.000 millones de parametros totales con 3.000 millones activos, segun la nomenclatura A3B del identificador. El pack resultante ocupa 64,44 GB en disco, de los cuales 40,96 GB corresponden a una tabla de embedding n-gram en BF16 que no se ha cuantizado. Sin esa tabla, el pack pesa 23,48 GB. La cuantizacion deja los pesos lineales en 4,857 bits por peso de media.
-
-La relevancia de este pack es acotada: esta disenado exclusivamente para mlx-serve, un servidor de inferencia para Apple silicon, mediante el plugin CommunityServe `qwen4_hint8`, que aprovecha los aceleradores neuronales (NAX) de los chips Apple M5. En el momento de la publicacion el repositorio solo contenia la model card y la licencia, con los archivos del pack aun en proceso de subida.
+El pack está diseñado para ejecutarse en Apple Silicon mediante mlx-serve y el plugin CommunityServe `qwen4_hint8`, que aprovecha los aceleradores neuronales (NAX) de los chips M5. El repositorio ocupa 23,83 GB en disco sin la tabla n-gram, que se ha movido a un repositorio separado de 12,16 GB. La precisión frente al modelo BF16 es alta: KLD media de 0,0358 y coincidencia del token más probable en el 92,54 % de las posiciones. Es relevante porque permite ejecutar un MoE de 35.000 millones de parámetros en hardware de consumo Apple con una degradación mínima respecto al BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, segun el modelo base Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (aproximado, segun el identificador del modelo base) |
-| Parametros activos | 3.000 millones (aproximado, segun el identificador A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | HINT4XL (4 bits, expertos enrutados) y HINT8 (8 bits, tronco); 4,857 bits por peso de media en pesos lineales |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE), transformer, con cabeza MTP (multi-token prediction) |
+| Parametros totales | 35.000 millones (según el nombre del modelo base, no verificado) |
+| Parametros activos | 3.000 millones (según el nombre del modelo base, no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | HINT4XL (4 bits, expertos enrutados) y HINT8 (8 bits, tronco y cabeza MTP); 4,625 bits por peso en expertos, 8,125 en tronco, 4,936 de media en pesos lineales |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (33 archivos), con tabla n-gram en BF16 |
-| Tamano en disco | 64,44 GB (23,48 GB sin la tabla n-gram) |
-| Bits por peso (expertos) | 4,625 |
-| Bits por peso (tronco) | 8,125 |
-| Id de formato HINT4XL | `hint4l-g16-m8` |
-| Runtime soportado | mlx-serve con plugin CommunityServe `qwen4_hint8` |
+| Formato de pesos | safetensors (formato HINT4XL/HINT8 propio, requiere plugin CommunityServe) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token. Incluye una cabeza MTP (multi-token prediction), ya que el pack cuantiza dos bancos de expertos y 16 matrices del tronco pertenecientes a esa cabeza. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token (cifras tomadas del nombre del modelo, no verificadas en la información disponible). Incluye una cabeza MTP (multi-token prediction) y una tabla de búsqueda n-gram por capa de embedding con 20.480 millones de valores, que en el release BF16 ocupa 40,96 GB y en formato HINT4XL se reduce a 12,16 GB.
 
-La innovacion tecnica de este pack reside en los formatos de cuantizacion. HINT8 aplica a cada bloque de 256 pesos una rotacion de Hadamard con signo de 256 puntos, almacena un codigo int8 por peso y una escala f32 por bloque (`s = max(a / 127, 1e-20)`, donde `a` es el mayor valor absoluto del bloque); los kernels aplican la misma rotacion a las activaciones de entrada para preservar el producto. HINT4XL reutiliza la rotacion y la escala por bloque de 256 pesos, pero anade un selector de 8 bits por cada grupo de 16 pesos que elige una de las 256 filas de una tabla int8 fija, y un codigo de 4 bits que elige uno de los 16 valores de esa fila; las tablas residen en los kernels TurboNAX y no se almacenan en el pack. Los codigos GPTQ se seleccionaron a partir de las matrices de Hessian del modelo BF16 sobre texto de RedPajama.
+La cuantización HINT8 multiplica cada bloque de 256 pesos por una matriz de Hadamard firmada de 256 puntos, almacena un código int8 por peso y una escala f32 por bloque. HINT4XL aplica la misma rotación, añade una escala f32 por bloque de 256 pesos ajustada por el cuantizador a los pesos reales, y almacena un código de 4 bits por peso más un selector de 8 bits por cada grupo de 16 pesos que elige una de las 256 filas de una tabla int8 fija incluida en los kernels TurboNAX. GPTQ selecciona los códigos usando las matrices hessianas del modelo BF16 sobre texto de RedPajama. No se dispone de datos sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen4-35B-A3B, aunque la model card del pack no las detalla.
-- Codigo y matematicas: no documentadas de forma especifica en la informacion disponible.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidad especial: cabeza MTP (multi-token prediction) presente en el modelo base y cuantizada parcialmente en el pack.
-- Modo thinking: no disponible.
+- Generación de texto y razonamiento: el modelo base es un LLM de propósito general, aunque la model card no detalla capacidades específicas.
+- Predicción multi-token (MTP): incluye una cabeza MTP cuantizada en HINT8.
+- Tabla n-gram en el embedding: el modelo base incorpora una tabla de búsqueda n-gram por capa de embedding de 20.480 millones de valores, distribuida en un repositorio separado.
+- Ejecución en Apple Silicon: soporte mediante mlx-serve y el plugin CommunityServe `qwen4_hint8`, con kernels int8 en los aceleradores neuronales de chips M5.
+- Tool calling, agentes, visión, audio y modo thinking: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple silicon de gama alta: el pack esta pensado para ejecutarse en mlx-serve sobre chips Apple M5, aprovechando los aceleradores neuronales mediante el plugin `qwen4_hint8`. Es adecuado para desarrolladores que quieran servir un MoE de 35.000 millones de parametros en hardware de escritorio Apple sin depender de GPUs dedicadas.
-- Despliegue con restricciones de memoria en Mac: con 23,48 GB sin la tabla n-gram, el pack permite cargar el modelo en equipos con memoria unificada moderada, a costa de la tabla de embedding en BF16 que eleva el total a 64,44 GB.
-- Evaluacion de tecnicas de cuantizacion: el pack incluye metricas de divergencia KL frente al modelo BF16 (KLD medio 0,034452, misma prediccion top-1 en el 92,59 % de posiciones), lo que lo hace util como referencia para estudiar el impacto de la cuantizacion de 4 y 8 bits en modelos MoE.
-- Investigacion sobre formatos de tabla de consulta (lookup table): el esquema HINT4XL con selectores de 8 bits por grupo de 16 pesos y tablas embebidas en los kernels es un caso practico para comparar con GPTQ, AWQ o tecnicas de rotacion tipo QuaRot.
-- Prototipado de servidores LLM en macOS: la integracion con mlx-serve y el plugin CommunityServe permite montar un endpoint compatible con OpenAI en un Mac para pruebas de integracion antes de migrar a produccion.
-- Analisis de compromiso precision-almacenamiento: la combinacion de 4,625 bits por peso en expertos y 8,125 en el tronco sirve para estudiar estrategias de cuantizacion mixta por tipo de capa.
+- Inferencia local en Mac con Apple Silicon: el pack está diseñado para ejecutarse en mlx-serve con el plugin `qwen4_hint8` en chips M5, aprovechando los kernels int8 en los aceleradores neuronales. Es adecuado porque reduce un MoE de 35.000 millones a 23,83 GB en disco con una KLD media de 0,0358 frente al BF16.
+- Despliegue de bajo coste en hardware de consumo: al ocupar 23,83 GB sin la tabla n-gram, cabe en Mac con memoria unificada de 32 GB o superior, evitando GPUs de datacenter.
+- Evaluación de técnicas de cuantización: el repositorio incluye métricas detalladas de KLD, coincidencia top-1 y ratio de perplejidad frente al BF16, útil para investigar formatos de cuantización de 4 y 8 bits con rotación de Hadamard.
+- Servicio de generación de texto en entornos Apple: mediante mlx-serve se puede exponer un servidor LLM local para aplicaciones internas que requieran privacidad de datos.
+- Integración en pipelines de investigación: el formato HINT4XL/HINT8 con kernels TurboNAX permite experimentar con cuantización post-entrenamiento y comparar contra el modelo BF16 de referencia.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial sin restricciones de atribución más allá de las habituales, siempre que se respete la licencia del modelo base.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Si incluye metricas de fidelidad frente al modelo BF16:
+| Pack | KLD media ± EE | Mismo token top-1 ± EE | Ratio PPL ± EE | KLD p99 | KLD máx |
+|---|---:|---:|---:|---:|---:|
+| HINT4XL con tabla n-gram de 4 bits (actual) | 0,035759 ± 0,000832 | 92,54 ± 0,12 % | 1,000282 ± 0,000682 | 0,3971 | 7,446 |
+| HINT4XL con tabla n-gram BF16 (anterior) | 0,034452 ± 0,000777 | 92,59 ± 0,11 % | 0,998728 ± 0,000626 | 0,3773 | 8,613 |
 
-| Metrica | HINT4XL |
-|---|---|
-| KLD medio ± error estandar | 0,034452 ± 0,000777 |
-| Misma prediccion top-1 ± error estandar | 92,59 ± 0,11 % |
-| Ratio de perplejidad ± error estandar | 0,998728 ± 0,000626 |
-| KLD p99 | 0,3773 |
-| KLD maximo | 8,613 |
-
-La medicion se realizo sobre el conjunto de test de Wikitext-2, preparado como en el codigo de OPTQ (GPTQ), en 36 ventanas de 8.192 tokens y evaluando 294.876 posiciones sobre el vocabulario completo. La referencia fue la release BF16 de Qwen4-35B-A3B ejecutada en oMLX 0.8.5, y el pack se ejecuto en el plugin `qwen4_hint8` en el commit `0ffd0893` con TurboNAX en `13e349fc`. La velocidad no se midio.
+Mediciones realizadas sobre el conjunto de test Wikitext-2 en 36 ventanas de 8.192 tokens (294.876 posiciones evaluadas), comparando las distribuciones del siguiente token frente al modelo BF16 ejecutado en oMLX 0.8.5. La velocidad no fue medida.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 64,44 GB para cargar el pack completo con la tabla n-gram en BF16; 23,48 GB si se omite la tabla.
-- Hardware objetivo: chips Apple M5 de la familia M5 (M5, M5 Pro, M5 Max, M5 Ultra), que disponen de aceleradores neuronales (NAX) requeridos por los kernels TurboNAX.
-- Equipo de medida declarado: Apple M5 Ultra con 512 GB de memoria unificada.
-- GPU dedicadas (NVIDIA, AMD): no soportadas segun la informacion disponible, ya que el runtime es mlx-serve.
-- Cabe en GPU de consumo: no aplica; el pack no esta pensado para GPUs dedicadas.
-- Opciones de despliegue: mlx-serve con el plugin CommunityServe `qwen4_hint8`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: 23,83 GB en disco sin la tabla n-gram; con la tabla n-gram HINT4XL (12,16 GB) el total ronda los 36 GB. En Apple Silicon la memoria es unificada.
+- GPU recomendadas: chips Apple M5 (M5, M5 Pro, M5 Max, M5 Ultra) con aceleradores neuronales NAX; la medición de KLD se realizó en un M5 Ultra.
+- Cabe en GPU de consumo: sí, en Mac con Apple Silicon y memoria unificada suficiente (32 GB o más para el pack sin tabla n-gram; 48 GB o más con la tabla).
+- Opciones de despliegue: mlx-serve con el plugin CommunityServe `qwen4_hint8` (commit `a17e8340` o posterior) y TurboNAX. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-HINT4XL (este pack) | 35B totales / 3B activos | no disponible | HINT4XL + HINT8 (4,857 bits/peso) | Apache 2.0 | mlx-serve (Apple M5) |
-| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 | Multiples (oMLX, etc.) |
-| Otros packs cuantizados de Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-HINT4XL (este) | 35B totales / 3B activos (según nombre) | No disponible | Apache 2.0 | Hugging Face, requiere mlx-serve + plugin |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos (según nombre) | No disponible | Apache 2.0 | Hugging Face, formato BF16 estándar |
+| Qwen4-35B-A3B-NGRAM-HINT4XL | Tabla n-gram de 20,48B valores | No aplica | Apache 2.0 | Hugging Face, repositorio complementario |
 
-No se dispone de informacion sobre otros packs cuantizados del mismo modelo base ni sobre alternativas de tamano similar con las que comparar rendimiento de forma directa.
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo contenia la model card y la licencia en el momento de la publicacion (2026-12-11); los archivos del pack estaban en proceso de subida, por lo que no era posible descargar los pesos.
-- El pack esta atado al runtime mlx-serve y al plugin `qwen4_hint8`; no es portable a vLLM, llama.cpp u otros servidores sin trabajo adicional.
-- Requiere chips Apple M5 con aceleradores neuronales (NAX); no funciona en generaciones anteriores de Apple silicon ni en GPUs dedicadas.
-- La tabla de embedding n-gram en BF16 (40,96 GB) representa aproximadamente dos tercios del tamano del pack y no esta cuantizada, lo que limita el ahorro de memoria.
-- La fidelidad frente al modelo BF16 no es perfecta: KLD maximo de 8,613 y KLD p99 de 0,3773 indican que algunas posiciones se desvian notablemente de la distribucion original.
-- La evaluacion de calidad se limita a Wikitext-2; no hay datos sobre rendimiento en codigo, matematicas, razonamiento o tareas multilingues.
-- No se han publicado mediciones de velocidad ni de latencia.
-- Los sesgos conocidos del modelo base no se documentan en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del runtime mlx-serve.
-- El autor del pack es un tercero (OpensourceWTF), no el equipo Qwen; la responsabilidad sobre la calidad de la cuantizacion recae en el publicador del pack.
+- Requiere hardware Apple Silicon M5 y el plugin CommunityServe `qwen4_hint8` en commit `a17e8340` o posterior; no es portable a GPUs NVIDIA ni a otros runtimes.
+- La tabla n-gram no está incluida en este repositorio; debe descargarse por separado (12,16 GB) y colocarse junto al pack.
+- La velocidad de inferencia no ha sido medida, por lo que no hay garantías de throughput en producción.
+- La KLD máxima alcanza 7,446 en algunas posiciones, lo que indica divergencias puntuales frente al BF16.
+- Los parámetros totales y activos provienen del nombre del modelo y no están verificados.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero debe respetarse también la licencia del modelo base Qwen/Qwen4-35B-A3B.
+- El pack se actualizó el 2026-12-13 para retirar la tabla n-gram del repositorio principal; versiones anteriores incluían la tabla BF16.
 
 ## Enlaces
 
-- Repositorio del pack: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT4XL
+- Repositorio Hugging Face: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-HINT4XL
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Tabla n-gram HINT4XL: https://huggingface.co/OpensourceWTF/Qwen4-35B-A3B-NGRAM-HINT4XL
+- mlx-serve: https://github.com/ddalcu/mlx-serve
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Runtime mlx-serve: https://github.com/ddalcu/mlx-serve

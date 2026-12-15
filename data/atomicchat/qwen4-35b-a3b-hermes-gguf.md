@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Hermes-GGUF es una distribucion cuantizada en formato GGUF del modelo Qwen4-35B-A3B de Qwen, al que el equipo de Atomic Chat ha incorporado (fusionado) un adaptador LoRA propio denominado Hermes, orientado a tareas de codigo y comportamiento de agente. El resultado es un unico fichero GGUF autocontenido que puede ejecutarse directamente con llama.cpp sin necesidad de cargar el adaptador por separado. El modelo base es una arquitectura Mixture of Experts (MoE) con 56.376.690.560 parametros totales y 35B de parametros activos por token (denominacion A3B), segun los metadatos del repositorio.
+Qwen4-35B-A3B-Hermes-GGUF es una cuantizacion GGUF publicada por AtomicChat sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun indica el propio nombre del identificador. La ficha corresponde a una distribucion lista para usar con llama.cpp que incorpora fusionado el adaptador Hermes de Atomic Chat en la base cuantizada AD-IQ4_XS, de modo que basta un unico fichero para ejecutar el modelo ajustado.
 
-La relevancia de esta publicacion es practica: elimina la friccion de desplegar base y adaptador en dos pasos, y demuestra una tecnica de fusion cuidadosa que preserva las actualizaciones de bajo rango en las proyecciones query y value de la capa 39, almacenandolas en F32 para evitar que una segunda cuantizacion Q8_0 las redondee a cero. El resto de tensores (910 de 912) mantiene sus tipos y bytes originales del base AD-IQ4_XS.
+El modelo esta orientado a generacion de texto y tareas de codigo, con soporte de conversacion multi-turno y plantilla de chat incluida en los metadatos del GGUF. La relevancia practica de esta publicacion reside en que empaqueta un ajuste de refuerzo (etiquetado como reinforcement-learning y hermes-agent) dentro de un formato cuantizado de 35,5 GB, verificado por el autor en una NVIDIA A100 SXM4 de 40 GB con una ventana de contexto de 65.536 tokens.
 
-La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales mas alla de las del modelo base. El repositorio tiene 35,5 GB y fue verificado por el autor en una NVIDIA A100 SXM4 de 40 GB con una ventana de contexto de 65.536 tokens.
+La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas, y el repositorio incluye tambien el adaptador Hermes por separado en formato GGUF y PEFT para quien prefiera cargarlo sobre el modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, segun denominacion A3B del modelo base |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | 35B (segun nomenclatura A3B del base) |
-| Longitud de contexto | 65.536 tokens (verificado por el autor en A100 40 GB) |
-| Tipos de cuantizacion | AD-IQ4_XS (base), Q8_0 (proyecciones q/v de capa 39), F32 (matrices fusionadas); adaptador en F16 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun el identificador del modelo base |
+| Parametros totales | 35B (35.000 millones, segun nombre del modelo base) |
+| Parametros activos | 3B (aproximadamente, segun el sufijo A3B del nombre) |
+| Longitud de contexto | 65.536 tokens (verificado por el autor en A100 SXM4 40 GB) |
+| Tipos de cuantizacion | AD-IQ4_XS (base); proyecciones query y value de la capa 39 almacenadas en Q8_0 en la base y en F32 tras la fusion del adaptador; factores del adaptador en F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero principal); safetensors para el adaptador PEFT |
+| Formato de pesos | GGUF (llama.cpp); el adaptador tambien en PEFT safetensors |
+| Tamano del repositorio | 35,5 GB |
+| Fichero GGUF principal | 35.482.583.328 bytes (SHA-256: faf54e0648d0a6025ca4fc71497a515db81bbb8f887d30439bfdf24023a7e437) |
+| Adaptador GGUF | 205.792 bytes |
+| Adaptador PEFT | 410.152 bytes |
+| Rank del adaptador | 8 (alpha 16, escala de ejecucion 1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es una arquitectura Mixture of Experts con 56.376 millones de parametros totales y 35B activos por token. Sobre ese base, Atomic Chat entrena un adaptador LoRA (rank 8, alpha 16) mediante aprendizaje por refuerzo (tag reinforcement-learning) orientado a comportamiento de agente Hermes y generacion de codigo. El adaptador se distribuye en dos formatos: GGUF para llama.cpp y PEFT (safetensors + config) para Transformers.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion del modelo base.
 
-La innovacion tecnica destacable esta en el proceso de fusion. En lugar de cuantizar de nuevo el modelo fusionado completo (lo que borraria las actualizaciones pequenas del LoRA), el autor decodifica las matrices del base en las proyecciones query y value de la capa 39, suma 2 x B x A procedente de los factores F16 del adaptador y almacena el resultado en F32. Los 910 tensores restantes conservan sus tipos y bytes originales. El autor verifico con un decodificador Q8_0 independiente que cada valor F32 almacenado se reproduce exactamente. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el detalle del pipeline de RLHF/DPO.
+Sobre ese base, AtomicChat aplica un adaptador Hermes entrenado mediante aprendizaje por refuerzo (tags reinforcement-learning, hermes-agent y harness-adapter). El adaptador tiene rank 8 con alpha 16 y se ha fusionado en las proyecciones query y value de la capa 39: la matriz base se decodifica, se le suma 2 x B x A de los factores F16 del adaptador y el resultado se almacena en F32 para evitar que una segunda cuantizacion Q8_0 elimine actualizaciones pequenas. Los otros 910 de los 912 tensores conservan tipo y bytes originales, y los metadatos del GGUF (tokenizador y plantilla de chat) son identicos a los del base. El autor advierte que cargar el adaptador externo sobre el GGUF fusionado aplicaria la actualizacion dos veces.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de codigo, segun la orientacion del adaptador Hermes.
-- Comportamiento de agente (hermes-agent): razonamiento multi-paso y ejecucion de tareas encadenadas.
-- Aprendizaje por refuerzo aplicado al adaptador para mejorar la eficiencia de generacion (reduccion del 9,8% en tokens generados y 7,6% en tiempo de pared en las pruebas pareadas del autor).
-- Compatibilidad con la API de Chat Completions de llama.cpp (endpoints_compatible), lo que facilita integracion con clientes OpenAI-like.
-- Soporte de plantilla de chat Jinja (`--jinja`) para formateo correcto de turnos.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o thinking mode: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional con plantilla de chat incluida en el GGUF.
+- Enfoque principal en tareas de codigo, segun la model card ("Qwen4 coding model").
+- Razonamiento y resolucion de problemas aritmeticos basicos (el smoke test del autor verifica la respuesta a "What is 17 plus 25?" con decodificacion greedy).
+- Soporte de conversaciones multi-turno con ventana de hasta 65.536 tokens.
+- Compatibilidad con endpoints estilo OpenAI Chat Completions a traves de llama-server.
+- Integracion con el ecosistema Atomic Chat y su adaptador Hermes para agentes.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede ejecutarse en una unica GPU de 40 GB (A100) con llama.cpp y servir respuestas de programacion a traves de la API Chat Completions en `http://localhost:1369/v1`, sin depender de servicios en la nube.
-- Agente autonomo de desarrollo: gracias al entrenamiento con RL orientado a hermes-agent, puede encadenar pasos de razonamiento y ejecutar tareas multi-paso como refactorizaciones o correccion de tests.
-- Despliegue en estaciones de trabajo con GPU consumer de gama alta: al estar cuantizado en AD-IQ4_XS (35,5 GB), es viable en GPUs con 24-48 GB de VRAM, aunque el autor solo verifico A100 40 GB.
-- Integracion en pipelines de CI/CD: la API compatible con Chat Completions permite invocar el modelo desde scripts de revision de codigo o generacion de parches automaticos.
-- Evaluacion de adaptadores LoRA en produccion: el repositorio incluye el adaptador en formato PEFT y GGUF, lo que permite comparar el modelo fusionado frente al base con adaptador externo en el mismo entorno.
-- Prototipado de agentes conversacionales con contexto largo: la ventana de 65.536 tokens permite mantener historiales extensos de conversacion o documentos de codigo completos en memoria.
-- Investigacion en fusion de LoRA: el metodo de preservacion en F32 de las proyecciones q/v de la capa 39 es un caso de estudio reproducible para quienes trabajan en tecnicas de merge sin perdida.
+- Asistencia a la programacion en local: el modelo puede ejecutarse con llama.cpp en una A100 de 40 GB con contexto de 65.536 tokens, lo que permite mantener en memoria ficheros de codigo extensos y conversaciones largas sobre un mismo repositorio sin truncar el contexto.
+- Agentes de codigo con el adaptador Hermes: el ajuste de refuerzo esta disenado para un harness de agente; en las nueve ejecuciones pareadas del autor, el adaptador redujo un 9,8% los tokens generados de media y un 7,6% el tiempo de pared, lo que se traduce en menor coste por tarea en pipelines agenticos.
+- Despliegue self-hosted con API compatible con OpenAI: el servidor llama-server expone /v1 y el alias qwen4-hermes, de modo que un cliente Chat Completions existente puede apuntar a localhost:1369 sin cambios de codigo.
+- Generacion de codigo en pipelines de CI/CD: al ser un unico fichero GGUF con licencia Apache 2.0, puede versionarse por checksum SHA-256 y desplegarse en runners con GPU para tareas de revision o generacion de parches.
+- Prototipado de asistentes conversacionales: la ventana de 65.536 tokens y la plantilla de chat integrada permiten construir chatbots multi-turno con historial extenso sin infraestructura adicional.
+- Evaluacion comparativa de ajustes: el repositorio incluye el adaptador en GGUF y PEFT, lo que permite reproducir la comparacion base frente a base+LoRA con el mismo harness y medir el efecto del ajuste antes de adoptarlo en produccion.
+- Uso en entornos con requisitos de soberania de datos: al ejecutarse integramente en local con llama.cpp, no requiere enviar prompts a servicios externos.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de pruebas pareadas con el adaptador externo (no con el GGUF fusionado, que solo paso una prueba de carga y generacion):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta una evaluacion interna de nueve ejecuciones pareadas sobre tres tareas de desarrollo:
 
 | Metrica | Base AD-IQ4_XS | Base + LoRA Hermes (escala 1) | Variacion |
 |---|---|---|---|
-| Sesiones superadas (3 tareas de desarrollo) | 9/9 | 9/9 | sin cambio |
-| Tokens generados medios | referencia | -9,8% | mejora |
-| Tiempo de pared medio | referencia | -7,6% | mejora |
+| Sesiones superadas | 9/9 | 9/9 | sin cambio |
+| Tokens generados (media) | referencia | -9,8% | mejora |
+| Tiempo de pared (media) | referencia | -7,6% | mejora |
 
-Prueba de humo del GGUF fusionado: respondio correctamente "42" a la pregunta "What is 17 plus 25?" con decodificacion greedy, y el inventario de adaptadores del servidor reporto cero adaptadores cargados. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El orden de ejecucion fue siempre base primero en cada par. El GGUF fusionado solo paso una prueba de carga y generacion (smoke test), no la evaluacion pareada completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero GGUF ocupa 35.482.583.328 bytes (unos 35,5 GB); se necesita al menos esa cantidad de VRAM para cargar todos los pesos en GPU con `-ngl 99`, mas overhead de contexto (65.536 tokens requieren memoria adicional para KV cache).
-- GPU verificada por el autor: NVIDIA A100 SXM4 40 GB, con contexto de 65.536 tokens.
-- GPUs consumer: no verificadas por el autor; por tamano, encajaria en GPUs de 48 GB (RTX 6000 Ada, A6000) y quedaria justa en 24 GB (RTX 4090) solo con offload parcial a CPU o contexto reducido.
-- Despliegue: llama.cpp con la revision especifica `c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06` (compatible con Qwen4), compilada con `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=80` para A100. El autor usa `llama-server` con `--jinja -ngl 99 -c 65536 -np 1`.
-- Otras opciones de despliegue (vLLM, TGI, Ollama): no disponibles en la informacion proporcionada; el autor solo documenta llama.cpp.
-- Latencia y throughput: no disponibles mas alla de la reduccion relativa del 7,6% en tiempo de pared reportada en las pruebas pareadas con adaptador externo.
+- VRAM estimada para inferencia: el fichero GGUF principal ocupa 35,48 GB, por lo que se necesita al menos esa cantidad de memoria mas el espacio para la cache KV del contexto. Con 65.536 tokens de contexto y -ngl 99, el autor lo verifico en una A100 SXM4 de 40 GB.
+- GPU recomendadas: NVIDIA A100 SXM4 40 GB (configuracion verificada por el autor, con CMAKE_CUDA_ARCHITECTURES=80). Por tamano de pesos, tambien encajaria en H100 80 GB, A100 80 GB o GPUs con 48 GB o mas, aunque no se han verificado en la informacion proporcionada.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en tarjetas de 16 GB con la cuantizacion AD-IQ4_XS de 35,5 GB; haria falta una cuantizacion de menor precision no publicada en este repositorio o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp con la revision concreta del commit c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06 (compatible con Qwen4), compilada con GGML_CUDA=ON; el servidor se lanza con llama-server -m ... --alias qwen4-hermes -c 65536 -np 1 --jinja -ngl 99. No se mencionan otras opciones como vLLM, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponible. Solo se reporta una reduccion del 7,6% en tiempo de pared medio con el adaptador externo en las nueve ejecuciones pareadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Hermes (este) | 56,4B | 35B | 65.536 | Apache 2.0 | GGUF | Fusionado con LoRA Hermes, verificado en A100 40 GB |
-| Qwen4-35B-A3B (base) | 56,4B | 35B | no disponible | Apache 2.0 | safetensors | Sin adaptador; requiere carga separada del LoRA |
-| Qwen4-35B-A3B + Hermes LoRA (runtime) | 56,4B | 35B | 65.536 | Apache 2.0 | GGUF + LoRA | Mismo comportamiento, pero con dos ficheros y posible doble aplicacion si se confunde |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Hermes-GGUF (este) | 35B totales / ~3B activos | 65.536 | Apache 2.0 | GGUF | Adaptador Hermes fusionado; verificado en A100 40 GB |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | no disponible | safetensors | Modelo base sin adaptador; referencia de comparacion |
+| Base AD-IQ4_XS + LoRA externo | 35B totales / ~3B activos | 65.536 | Apache 2.0 | GGUF + adaptador | Mismo modelo con adaptador cargado en tiempo de ejecucion; resultados pareados publicados |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos de otros modelos comparables de la misma categoria (mismo tamano MoE o misma tarea) para ampliar la tabla.
 
 ## Limitaciones y advertencias
 
-- El GGUF fusionado solo paso una prueba de carga y generacion; los resultados pareados de eficiencia (9,8% menos tokens, 7,6% menos tiempo) se midieron con el adaptador externo en runtime, no con el fichero fusionado.
-- Aplicar de nuevo el adaptador Hermes sobre el GGUF fusionado duplicaria la actualizacion; el autor lo advierte explicitamente.
-- El redondeo y las secuencias generadas pueden diferir entre el fichero fusionado y el base con adaptador en runtime, porque el fusionado usa una unica matriz almacenada por proyeccion.
-- Requiere una revision concreta de llama.cpp (`c1ba741d...`); otras versiones pueden no cargar el modelo correctamente.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue mas alla del ingles implicito en los ejemplos.
-- No hay benchmarks estandar publicados (MMLU, HumanEval, GSM8K); la evaluacion es limitada y de desarrollo interno.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base Qwen4-35B-A3B, no evaluados aqui.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Uso comercial permitido por Apache 2.0, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B por si impone condiciones adicionales.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; el unico smoke test verifica una suma aritmetica simple.
+- Idiomas soportados: no disponibles; no se puede garantizar el rendimiento en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen4-35B-A3B, cuya licencia no se detalla en la informacion proporcionada.
+- Doble aplicacion del adaptador: cargar el adaptador Hermes externo sobre el GGUF fusionado aplicaria la actualizacion dos veces; usar uno u otro.
+- Diferencias de redondeo: el GGUF fusionado almacena una unica matriz por proyeccion, por lo que el redondeo y las secuencias generadas pueden diferir respecto al adaptador en tiempo de ejecucion; los resultados pareados se midieron con LoRA en runtime.
+- Revision de llama.cpp obligatoria: el modelo requiere el commit c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06; versiones anteriores pueden no cargar la arquitectura Qwen4.
+- Huella de memoria: 35,5 GB de pesos mas cache KV hacen inviable el despliegue en GPUs de consumo de 24 GB o menos con esta cuantizacion.
+- Verificacion de integridad: el autor publica SHA-256 del GGUF; conviene comprobarlo antes de desplegar en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Hermes-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision concreta del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
 - Evaluacion pareada del adaptador: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Hermes-RL-Step-003/blob/9c79b025d08ef1a60f1dfca358bed12a3da63e8b/README.md
-- Revision de llama.cpp compatible: https://github.com/ggml-org/llama.cpp/commit/c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06
+- Revision de llama.cpp compatible con Qwen4: https://github.com/ggml-org/llama.cpp/commit/c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06
 - Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
 - Atomic Chat: https://atomic.chat/
-- GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- Discord: https://discord.gg/8wGSsvmg4V
-- X (Twitter): https://x.com/atomic_chat_hq
+- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- Discord de Atomic Chat: https://discord.gg/8wGSsvmg4V
+- Cuenta de X de Atomic Chat: https://x.com/atomic_chat_hq

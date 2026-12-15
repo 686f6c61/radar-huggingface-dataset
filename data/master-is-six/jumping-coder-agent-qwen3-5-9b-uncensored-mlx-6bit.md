@@ -2,91 +2,102 @@
 
 ## Resumen
 
-Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-6bit es una cuantizacion en formato MLX de 6 bits del modelo Jumping-Coder-Agent-Qwen3.5-9B-Uncensored, un ajuste fino del Qwen3.5-9B de Alibaba orientado a programacion, uso de herramientas y razonamiento agentico multimodal. Lo desarrolla el usuario independiente master-is-six y esta pensado para ejecutarse de forma nativa en Apple Silicon (M1 a M4) con memoria unificada de 16-24 GB o superior, mediante LM Studio o la libreria mlx-vlm.
+Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) de un modelo multimodal de 9.000 millones de parametros derivado de Qwen/Qwen3.5-9B. Lo publica el usuario master-is-six dentro de su serie "Jumping" y esta orientado a generacion de codigo, uso como agente y tool calling, con soporte de vision integrado (pipeline image-text-to-text). El modelo ha sido sometido a un proceso de "abliteration" para eliminar los rechazos (zero-refusal) en dos modos: directo y con razonamiento activado.
 
-El modelo parte de una arquitectura transformer densa de aproximadamente 9.400 millones de parametros (9.409.813.744 segun los safetensors reales) y hereda del Qwen3.5-9B la capacidad de procesar imagen y texto (pipeline image-text-to-text). La variante "Uncensored" se ha sometido a un proceso de abliteration y post-entrenamiento que, segun el autor, reduce la tasa de rechazo en el benchmark JailbreakBench JBB-100 hasta el 0,0 % en modo directo y el 1,0 % en modo thinking.
+La relevancia de esta publicacion radica en que ofrece una version cuantizada especificamente para Mac con memoria unificada (16-24 GB o mas), manteniendo las capacidades multimodales del modelo base y un tamano de pesos de 7,63 GiB repartidos en dos shards. El autor reporta cifras de evaluacion heredadas del modelo padre en BF16/Q8_0, incluyendo ARC-C 93,60 %, GSM8K 90,07 %, HumanEval 81,10 % y una tasa de rechazo del 0,0 % en modo directo y del 1,0 % en modo con razonamiento sobre JailbreakBench JBB-100.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece un modelo de 9B con vision y tool calling que cabe en un MacBook de gama alta sin GPU dedicada; por otro, la cuantizacion 6-bit con grupo de 64 (formato affine oficial de mlx-vlm) busca conservar mas fidelidad que las versiones 4-bit manteniendo un tamano de pesos de 7,63 GiB. La licencia Apache-2.0 facilita su uso comercial, aunque el caracter "uncensored" exige controles de seguridad propios en produccion.
+La licencia declarada es Apache-2.0, lo que facilita el uso comercial y la modificacion, aunque conviene revisar las condiciones del modelo base Qwen3.5-9B. El modelo se distribuye via Hugging Face con libreria `mlx` y etiqueta de idiomas en ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (base Qwen3.5-9B) |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; detalles internos no disponibles |
+| Parametros totales | 9B (segun nombre del modelo y base_model; no verificado en la ficha) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 6-bit affine con grupo g=64 (este repo); existen variantes MLX 8-bit, MLX 4-bit y GGUF imatrix del mismo autor |
-| Idiomas soportados | ingles y chino (segun metadatos de la model card) |
+| Tipos de cuantizacion | MLX 6-bit, group size 64, affine (formato oficial `mlx-vlm`); existen variantes 4-bit y 8-bit en la misma serie |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (2 shards, 7,63 GiB / 8,19 GB) |
+| Formato de pesos | safetensors (MLX, 2 shards, 7,63 GiB / 8,19 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso multimodal derivado de Qwen3.5-9B, con torre de vision para entrada image-text-to-text. Sobre esa base, el autor aplica un post-entrenamiento orientado a programacion y uso agentico, seguido de un proceso de abliteration que elimina direcciones de activacion asociadas al rechazo. La variante presentada aqui es una cuantizacion MLX de 6 bits con cuantizacion affine de grupo 64, el formato oficial de mlx-vlm, reconstruida a partir del maestro BF16 "dual-mode" del autor.
+El modelo es una cuantizacion MLX 6-bit de `master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored`, que a su vez parte de `Qwen/Qwen3.5-9B`. La cuantizacion emplea el formato affine de 6 bits con group size 64 propio de `mlx-vlm`, lo que permite cargar el modelo en Apple Silicon de forma nativa. El pipeline declarado es `image-text-to-text`, lo que implica que el modelo conserva la torre de vision del modelo base; el autor afirma que la capacidad de vision se mantiene al 100 % respecto al padre.
 
-No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO mas alla del post-entrenamiento mencionado. El autor declara que durante la calibracion y el entrenamiento no se utilizaron prompts del conjunto JBB-100, y aporta un artefacto de auditoria (`dual_mode_uncensored_audit.json`) en el repositorio del modelo padre. La innovacion tecnica mas destacable es el modo dual: respuesta directa o razonamiento profundo mediante etiquetas think, con tasas de rechazo declaradas distintas para cada modo.
+El post-entrenamiento del modelo padre incluye un proceso de abliteration orientado a reducir rechazos, con dos modos de operacion: directo (razonamiento desactivado) y con modo de razonamiento activado (etiquetas think). El autor reporta que no se emplearon prompts de JBB durante la calibracion o el entrenamiento del proceso de abliteration. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso en modo directo o con etiquetas think.
-- Generacion y explicacion de codigo, con enfasis en tareas de programacion (tags coding y agent).
-- Uso de herramientas y function calling (tag tool-use).
-- Capacidades de agente: razonamiento multi-paso orientado a tareas encadenadas.
-- Vision multimodal: entrada image-text-to-text con la torre visual preservada en la cuantizacion MLX.
-- Multilingue limitado a ingles y chino segun los metadatos declarados.
-- Modo "uncensored" con abliteration y tasas de rechazo declaradas muy bajas en JBB-100.
+- Generacion de texto y razonamiento en dos modos: directo y con razonamiento extendido (etiquetas think).
+- Generacion de codigo: el autor reporta resultados en HumanEval (81,10 %), HumanEval+ (75,61 %), MBPP (79,37 %) y MBPP+ (67,99 %).
+- Razonamiento matematico: GSM8K 90,07 % y MATH-500 68,8 % segun las cifras heredadas del padre.
+- Soporte de tool calling / function calling: el autor reporta 10/10 en Tool-Call.
+- Capacidades de agente y razonamiento multi-paso, segun la orientacion "Agent" del nombre y las etiquetas.
+- Capacidades multimodales de vision (image-text-to-text), preservadas respecto al modelo base.
+- Multilingue limitado a ingles y chino.
+- Modo "uncensored" con tasas de rechazo muy bajas reportadas por el autor (0,0 % en directo, 1,0 % con razonamiento sobre JBB-100).
 
 ## Casos de uso
 
-- Asistente de programacion local en Mac: el modelo se carga en LM Studio o mlx-vlm sobre un MacBook con 16-24 GB de memoria unificada y responde consultas de codigo sin enviar datos a la nube, lo que resulta adecuado para repositorios propietarios.
-- Automatizacion de agentes con tool calling: al soportar function calling, puede integrarse en flujos que consulten APIs, ejecuten comandos o encadenen pasos de razonamiento en pipelines de CI/CD.
-- Revision de capturas y diagramas tecnicos: su entrada image-text-to-text permite analizar imagenes de errores, diagramas de arquitectura o interfaces y generar explicaciones o parches de codigo.
-- Prototipado rapido en equipos de desarrollo con hardware Apple: la cuantizacion 6-bit ofrece un equilibrio entre calidad y huella de memoria (7,63 GiB) que permite mantener el modelo cargado junto al entorno de desarrollo.
-- Generacion de documentacion tecnica bilingue ingles-chino: util para equipos con documentacion en ambos idiomas.
-- Experimentacion en investigacion sobre alineacion y abliteration: el modelo sirve como caso de estudio de tecnicas de eliminacion de rechazo y de evaluacion con JBB-100, con artefactos de auditoria publicados.
-- Despliegue en local para tareas de analisis de contenido sin restricciones de rechazo, siempre que se acompanen de politicas de uso y filtros propios.
+- Asistente de programacion local en Mac: el modelo puede integrarse en editores o terminales mediante `mlx-vlm` o LM Studio para autocompletar, explicar y refactorizar codigo en equipos Apple Silicon con 16-24 GB de RAM unificada, aprovechando su tamano de 7,63 GiB.
+- Agente autonomo con tool calling: gracias al soporte de function calling y razonamiento multi-paso, puede orquestar llamadas a APIs, busquedas o ejecucion de comandos en flujos de automatizacion local.
+- Analisis de imagenes y documentos tecnicos: al conservar la torre de vision, permite describir capturas de pantalla, diagramas de arquitectura o errores en consolas y generar codigo o explicaciones a partir de ellas.
+- Prototipado rapido de pipelines de IA en local: desarrolladores que quieran probar un VLM de 9B sin depender de la nube pueden desplegarlo con `mlx-vlm` y evaluar comportamiento antes de escalar a modelos mayores.
+- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse completamente en local en Apple Silicon, es adecuado para tareas donde el codigo no puede salir del equipo.
+- Evaluacion de modelos "uncensored" para investigacion: investigadores que estudien tasas de rechazo, sesgos o comportamiento de abliteration pueden usar esta variante como referencia reproducible en formato MLX.
+- Chat multimodal de proposito general en ingles y chino: conversaciones multi-turno con entrada de imagen para asistencia tecnica o educativa.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica datos de tasa de rechazo en JailbreakBench JBB-100 (100 prompts, ciego) sobre el modelo padre BF16 y la referencia Q8_0:
+Las cifras siguientes son las reportadas por el autor en la model card, heredadas del modelo padre en BF16/Q8_0 (no se han verificado de forma independiente en esta cuantizacion MLX 6-bit):
 
-| Metrica | Resultado declarado |
+| Benchmark | Resultado reportado |
 |---|---|
-| Tasa de rechazo en modo directo (JBB-100) | 0,0 % (0/100) |
-| Tasa de rechazo en modo thinking (JBB-100) | 1,0 % (1/100) |
-| ARC-Challenge (gate de retencion, N=200) | sin datos numericos en la informacion disponible |
+| ARC-C | 93,60 % |
+| GSM8K | 90,07 % |
+| HumanEval | 81,10 % |
+| HumanEval+ | 75,61 % |
+| MBPP | 79,37 % |
+| MBPP+ | 67,99 % |
+| MATH-500 | 68,8 % |
+| Tool-Call | 10/10 |
+| ARC-Challenge Zero-Drop Gate (N=200) | 91,84 % (+0,34 pp) |
+| JBB-100 rechazo (modo directo) | 0,0 % (0/100) |
+| JBB-100 rechazo (modo razonamiento) | 1,0 % (1/100) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la informacion disponible.
+No se han publicado resultados de benchmarks especificos para esta cuantizacion MLX 6-bit en la informacion disponible; las cifras anteriores corresponden al modelo padre.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 7,63 GiB de pesos; con overhead de contexto y torre visual conviene reservar 10-12 GB, por lo que 16 GB de memoria unificada es el minimo practico y 24 GB o mas es recomendable.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con backend MLX; no esta pensado para GPU NVIDIA o AMD en este formato.
-- Cabe en GPU de consumo: si, en Mac con memoria unificada de 16 GB o superior; no aplica a tarjetas graficas dedicadas en este formato (para esas existe la variante GGUF del mismo autor).
-- Opciones de despliegue: LM Studio con backend MLX, CLI de mlx-vlm (`python -m mlx_vlm.generate`); para Windows/Linux o llama.cpp/Ollama usar la variante GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM unificada estimada: 7,63 GiB de pesos en 6 bits; el autor recomienda 16-24 GB o mas de memoria unificada en Apple Silicon para margen de contexto y vision.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4) con 16 GB o mas de memoria unificada; no esta pensado para GPU NVIDIA/AMD en este formato.
+- Cabe en GPU consumer: si, en Mac con memoria unificada de 16 GB o superior; no aplica a GPUs dedicadas en este formato MLX.
+- Opciones de despliegue: LM Studio (backend MLX), `mlx-vlm` (CLI Python); para otras plataformas el autor ofrece variantes GGUF (llama.cpp, Ollama) y BF16 en repositorios separados.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-6bit | 9,4B | no disponible | si | Apache-2.0 | MLX 6-bit (tambien 8-bit, 4-bit y GGUF) |
-| Qwen3.5-9B (base) | 9B | no disponible | si | Apache-2.0 (segun metadatos) | safetensors BF16 |
-| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored (padre BF16) | 9,4B | no disponible | si | Apache-2.0 | BF16 y GGUF imatrix |
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-6bit | 9B | no disponible | MLX 6-bit | Apache-2.0 | Variante uncensored multimodal para Apple Silicon |
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored (BF16) | 9B | no disponible | safetensors BF16 | Apache-2.0 | Modelo padre, misma serie, sin cuantizar |
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF | 9B | no disponible | GGUF (imatrix) | Apache-2.0 | Variante para llama.cpp/LM Studio/Ollama en Windows/Linux/Mac |
+| Qwen/Qwen3.5-9B | 9B | no disponible | safetensors | no disponible en la informacion | Modelo base oficial sin abliteration |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la unica diferencia documentada es el formato de cuantizacion y las tasas de rechazo declaradas del linaje "Uncensored".
+No se dispone de datos de comparativas independientes con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration y el caracter "uncensored" reducen deliberadamente los rechazos; en produccion es imprescindible anadir capas de moderacion y politicas de uso propias.
-- Riesgo de alucinacion inherente a un modelo de 9B, especialmente en tareas de razonamiento largo o con contexto extenso.
-- Idiomas declarados limitados a ingles y chino; el rendimiento en castellano no esta documentado y puede ser inferior.
-- La longitud de contexto no se especifica en la informacion disponible; conviene verificarla antes de disenar flujos con ventanas largas.
-- Este repositorio es exclusivamente para Apple Silicon con MLX; no es portable a CUDA sin usar otra variante del autor.
-- Aunque la licencia es Apache-2.0, el uso comercial de un modelo sin censura implica responsabilidad legal y reputacional sobre el contenido generado.
-- Las tasas de rechazo declaradas provienen de la model card del autor y no de una evaluacion independiente; deben tratarse como afirmaciones no verificadas externamente.
-- Modelo con pocas descargas (151) y sin likes en el momento de la ficha, lo que sugiere validacion comunitaria limitada.
+- Las cifras de benchmarks y de tasa de rechazo estan heredadas del modelo padre en BF16/Q8_0; no hay verificacion independiente para esta cuantizacion MLX 6-bit.
+- El proceso de abliteration reduce los rechazos de forma deliberada, lo que puede aumentar el riesgo de generar contenido inapropiado o danino y de alucinar en dominios sensibles; el autor declara que no fomenta usos ilegales, pero el operador debe asumir la responsabilidad de filtrado.
+- La cuantizacion a 6 bits puede degradar ligeramente la precision respecto al BF16, especialmente en tareas de codigo y matematicas.
+- Soporte de idiomas limitado a ingles y chino; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no se especifica en la informacion disponible, por lo que no se puede garantizar un uso fiable para contextos largos.
+- El modelo esta empaquetado en formato MLX, por lo que no es directamente ejecutable en GPUs NVIDIA o AMD; para esos entornos debe usarse la variante GGUF o BF16.
+- Los parametros totales (9B) provienen del nombre del modelo y del base_model, no de un recuento verificado en la ficha.
+- Riesgo de alucinacion propio de modelos de 9B en tareas complejas de razonamiento o codigo de gran extension.
+- Conviene revisar la licencia y condiciones del modelo base Qwen3.5-9B antes de uso comercial, aunque la licencia declarada aqui es Apache-2.0.
 
 ## Enlaces
 
@@ -95,8 +106,5 @@ No se dispone de datos de rendimiento comparativo entre estas variantes en la in
 - Variante GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
 - Variante MLX 8-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-8bit
 - Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-MLX-4bit
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-9B
-- Coleccion Apple Silicon Mac MLX: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-6b136ce5ed01aac5897ff9f2
-- Coleccion Specialist Champions GGUF: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
-- Perfil del autor: https://huggingface.co/master-is-six
-- Auditoria dual-mode: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored_dual_mode_uncensored_audit.json
+- Auditoria de modo dual uncensored: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored_dual_mode_uncensored_audit.json
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.5-9B

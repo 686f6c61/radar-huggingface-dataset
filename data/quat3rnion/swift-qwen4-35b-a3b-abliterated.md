@@ -2,87 +2,95 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-abliterated es un derivado no oficial del modelo ukisai/Swift-Qwen4-35B-A3B, publicado por el usuario Quat3rnion en Hugging Face. Se trata de una variante "abliterated", es decir, una edicion de pesos orientada a eliminar o atenuar el comportamiento de rechazo (refusal) aprendido durante el alineamiento del modelo original, manteniendo la arquitectura y capacidades de la base. El modelo hereda las etiquetas qwen4 y moe, lo que indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, ademas de capacidades multimodales de imagen a texto.
+Swift-Qwen4-35B-A3B-abliterated es una variante no oficial del modelo Swift-Qwen4-35B-A3B de UkisAI, publicada por el usuario Quat3rnion en Hugging Face. Se trata de un modelo de arquitectura Qwen4 MoE (mixture of experts) con capacidad image-text-to-text, es decir, admite entrada de imagen y texto, y ha sido sometido a una edicion de pesos de tipo "abliterated" destinada a reducir los rechazos en las respuestas.
 
-La relevancia de esta ficha es limitada en el momento actual: la model card indica explicitamente que el modelo esta "en preparacion" y que no hay pesos disponibles. No se han publicado resultados de evaluacion, detalles de la edicion de pesos, sumas de verificacion ni instrucciones de carga. La licencia declarada es Apache 2.0.
+La edicion aplica una reflexion sobre las proyecciones de salida de atencion y de los expertos enrutados y compartidos de las capas 0 a 39, afectando a 120 de los 1.466 tensores del modelo. El resultado es un modelo derivado que conserva la estructura del original pero con un comportamiento de rechazo reducido, a costa de un ligero incremento de perplejidad. Se distribuye en dos formatos: Transformers en BF16 y un formato cuantizado propietario denominado Halogen HT4.
 
-A dia de hoy, cualquier evaluacion practica del modelo es imposible porque no existen artefactos descargables. La informacion disponible se limita a metadatos de Hugging Face y a la declaracion de intenciones del autor sobre los formatos que planea publicar (BF16 SafeTensors para Transformers y HT4 para Halogen).
+Su relevancia actual es limitada pero especifica: interesa a desarrolladores que necesitan un modelo multimodal MoE de gran tamano sin filtros de rechazo excesivos para tareas de investigacion o generacion creativa, siempre asumiendo que el autor advierte explicitamente de que no debe usarse para decisiones de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, segun etiquetas del autor; detalles no disponibles |
-| Parametros totales | 35B (segun nombre del modelo; no confirmado en la model card) |
-| Parametros activos | 3B (segun sufijo A3B; no confirmado en la model card) |
+| Arquitectura | Qwen4 MoE (mixture of experts), multimodal image-text-to-text |
+| Parametros totales | 35B (segun el nombre del modelo; no verificado) |
+| Parametros activos | 3B (segun el nombre del modelo; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 SafeTensors planificado; HT4 para Halogen planificado; no disponibles |
+| Tipos de cuantizacion | BF16 (Transformers), Halogen HT4 con codebook pk16 e IQ4_NL |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | BF16 SafeTensors (Transformers) y HT4 (Halogen) planificados; no disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16, 34 archivos), Halogen .hgn |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineamiento del modelo base. Las etiquetas indican que se trata de un modelo MoE con capacidades multimodales (pipeline image-text-to-text) y que deriva de ukisai/Swift-Qwen4-35B-A3B. La tecnica de "abliteration" consiste en una edicion de pesos que modifica las direcciones de activacion asociadas al comportamiento de rechazo, sin reentrenamiento completo; sin embargo, el autor no documenta el metodo concreto, las capas afectadas ni las metricas de validacion.
+El modelo hereda la arquitectura Qwen4 MoE del modelo base Swift-Qwen4-35B-A3B de UkisAI, con un total de 1.466 tensores y pesos en BF16. Incluye torre de vision para entrada de imagenes y pesos MTP (multi-token prediction), que permanecen sin cambios tras la edicion. La model card indica que la evaluacion se realizo con un commit concreto de Transformers (`c7dbc44b01662fbf53f9e39bd0ab1902f3e4a20c`).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El autor menciona que tras la validacion publicara los detalles de la edicion de pesos y los resultados de evaluacion, pero en la fecha de creacion y ultima actualizacion del repositorio (2026-12-11) esa informacion no estaba disponible.
+La edicion "abliterated" se construyo ajustando una direccion sobre el modelo Swift con 256 prompts en cada uno de dos grupos. Se sumaron los cuatro flujos residuales en la capa 12 en el ultimo token del prompt y se normalizo la diferencia de medias. Despues se aplico la reflexion `W' = W - 2 r (r^T W)` a la salida de atencion y a las proyecciones down de los expertos compartidos y enrutados en las capas 0 a 39, modificando exactamente 120 de los 1.466 tensores. El resto, incluidos los pesos MTP, quedan intactos. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades heredadas del modelo base Qwen4, no verificadas en esta variante.
-- Procesamiento de imagen a texto: el pipeline declarado es image-text-to-text, lo que sugiere soporte multimodal de entrada de imagen.
-- Mezcla de expertos: activacion de aproximadamente 3B parametros por token segun el sufijo del nombre, lo que en teoria reduce el coste de inferencia frente a un modelo denso de 35B.
-- Comportamiento de rechazo atenuado: la edicion abliterated busca reducir las negativas del modelo a peticiones que el modelo original rechazaria; el alcance real no esta documentado.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: vision probable por el pipeline; el resto no disponible.
+- Generacion de texto y conversacion multi-turno.
+- Procesamiento multimodal image-text-to-text: admite imagenes como entrada junto con texto.
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base Qwen4, no verificadas en esta variante).
+- Comportamiento "abliterated": reduccion de rechazos en respuestas, incluidos rechazos que podrian ser apropiados.
+- Arquitectura MoE con 3B parametros activos sobre 35B totales, lo que reduce el coste computacional por token.
+- Soporte de prediccion multi-token (MTP) segun los pesos conservados.
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de investigacion sobre alineamiento: el modelo permite estudiar como la edicion abliterated afecta a la tasa de rechazo y a la calidad general, comparando con el modelo base ukisai/Swift-Qwen4-35B-A3B en tareas controladas.
-- Experimentacion con modelos MoE de gran tamano en hardware limitado: si se confirma la activacion de 3B parametros por token, podria desplegarse en configuraciones donde un denso de 35B no cabria, aunque los pesos completos siguen requiriendo memoria para todos los expertos.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permitiria extraer y razonar sobre contenido visual en flujos de digitalizacion, siempre que se publiquen los pesos.
-- Generacion de texto sin restricciones para pruebas de robustez: util en entornos de red teaming para medir la eficacia de los filtros de seguridad propios frente a un modelo con rechazo atenuado.
-- Fine-tuning posterior sobre dominios especificos: al ser Apache 2.0 y estar en formato SafeTensors, podria servir de base para ajuste supervisado en nichos concretos, una vez disponibles los pesos.
-- Despliegue en Halogen: el autor planea un formato HT4 con tabla de n-gramas, orientado a un runtime especifico; podria interesar a quien ya use ese ecosistema.
-- Comparativas de derivados comunitarios: como ejemplo de modelo derivado no oficial, sirve para estudiar la trazabilidad y reproducibilidad en el ecosistema de Hugging Face.
+- Investigacion sobre alineacion y rechazos: el modelo permite estudiar como la edicion de una direccion en capas concretas modifica la tasa de rechazo, con metricas documentadas de perplejidad y acuerdo top-1.
+- Generacion creativa sin filtros: para proyectos de escritura o generacion de contenido donde los rechazos del modelo base resultan limitantes, con la advertencia de que no debe usarse para decisiones de seguridad.
+- Experimentos multimodales: al admitir image-text-to-text, sirve para prototipos de descripcion de imagenes o razonamiento visual en entornos de investigacion.
+- Evaluacion de cuantizacion: el formato Halogen HT4 con codebook pk16 y tabla IQ4_NL permite comparar el impacto de la cuantizacion frente a BF16 en un modelo MoE de 35B.
+- Despliegue en infraestructura con memoria limitada: gracias a los 3B parametros activos, la inferencia MoE reduce el coste frente a un modelo denso de 35B, aunque el peso total sigue siendo elevado.
+- Estudio de derivados no oficiales: como caso practico de finetune y edicion de pesos sobre un modelo base, con trazabilidad de los 120 tensores modificados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Perplejidad BF16 en WikiText-2 test (32.752 tokens) | 6,8104 antes de la edicion; 6,8695 despues (+0,87%) |
+| Primer token "I" en 64 prompts orientados a rechazo | 64/64 antes; 0/64 despues |
+| Control de primer token | 2/64 en ambos casos |
+| Acuerdo top-1 Halogen HT4 vs BF16 editado | 89,58% (384 posiciones, 12 ventanas) |
+| Divergencia KL media BF16 a HT4 | 0,10575 nats |
+| Ratio de perplejidad HT4/BF16 | 0,98334 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que estas comprobaciones no establecen el rendimiento en los benchmarks originales de Swift.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; como referencia, un modelo MoE de 35B parametros totales en BF16 requiere aproximadamente 70 GB solo para pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: no disponible; por tamano, un despliegue en BF16 requeriria GPUs con 80 GB (A100, H100) o multiples GPUs menores.
-- Cabe en consumer GPU: no confirmado; en cuantizacion de 4 bits podria aproximarse a 20 GB de pesos, lo que encajaria en una RTX 4090 de 24 GB, pero no hay pesos publicados ni confirmacion de cuantizaciones.
-- Opciones de despliegue: Transformers (BF16 SafeTensors planificado) y Halogen (HT4 planificado); vLLM, llama.cpp, Ollama o TGI no estan confirmados.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 144,5 GB, lo que da una referencia del espacio en disco necesario para BF16; la VRAM depende del formato y del motor de inferencia.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del repositorio, el BF16 completo no cabe en GPU de consumo.
+- Cabe en GPU de consumo: no disponible; el formato Halogen HT4 con IQ4_NL esta pensado para reducir el peso, pero no se documenta VRAM minima.
+- Opciones de despliegue: Transformers con un build compatible con Qwen4 MoE (commit `c7dbc44b01662fbf53f9e39bd0ab1902f3e4a20c`); Halogen 0.23.1 con las variables `HALOGEN_CHECKPOINT`, `HALOGEN_NGRAM_TABLE`, `HALOGEN_TOKENIZER`, `HALOGEN_VISION_TOWER` y `HALOGEN_CK_OVERLAY=none`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Quat3rnion/Swift-Qwen4-35B-A3B-abliterated | 35B totales / 3B activos (segun nombre) | no disponible | Apache 2.0 | Pesos no publicados |
-| ukisai/Swift-Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos (segun nombre) | no disponible | no disponible | Referenciado como base |
-| Qwen4-35B-A3B (familia original, si existe) | 35B totales / 3B activos | no disponible | no disponible | no disponible |
+| Swift-Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | Apache-2.0 | Derivado abliterated, multimodal |
+| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Modelo base del que deriva |
+| Quat3rnion/Qwen4-35B-A3B-abliterated-Halogen | 35B totales / 3B activos | no disponible | no disponible | Release previo en Halogen; fuente de la tabla IQ4_NL y la torre de vision |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pesos no disponibles: la model card indica "In preparation. No model weights are available yet", por lo que el modelo no es usable.
-- Sin evaluacion publicada: no hay benchmarks, checksums ni resultados de validacion de la edicion abliterated.
-- Riesgo de degradacion por abliteration: la edicion de pesos puede reducir la coherencia, aumentar la toxicidad o afectar a tareas que dependen del alineamiento original; no hay datos que lo cuantifiquen.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluacion especifica no puede acotarse.
-- Sesgos conocidos: no documentados; se heredarian los del modelo base, que tampoco estan descritos.
-- Idiomas soportados: no disponibles; no puede garantizarse un rendimiento multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la cadena de derivacion (modelo base ukisai) deberia verificarse antes de produccion.
-- Trazabilidad: al ser un derivado no oficial sin documentacion de la edicion, la reproducibilidad es nula.
-- Advertencia de produccion: no debe desplegarse en entornos reales sin pesos publicados, evaluacion independiente y revision de seguridad.
+- La edicion abliterated reduce rechazos, incluidos rechazos apropiados; el autor indica explicitamente que no debe usarse para decisiones de seguridad.
+- Es un derivado no oficial y no esta respaldado por UkisAI ni por Qwen.
+- Aumento de perplejidad del 0,87% en WikiText-2 tras la edicion.
+- La metrica de rechazo es un proxy de primer token, no una tasa de rechazo de respuesta completa.
+- El acuerdo top-1 de Halogen HT4 frente a BF16 es del 89,58%, con divergencia KL de 0,10575 nats; la cuantizacion introduce desviacion.
+- No se documentan idiomas soportados ni longitud de contexto.
+- No se documentan benchmarks estandar de rendimiento.
+- El recuento de parametros del nombre del modelo no esta verificado.
+- Licencia Apache-2.0, pero las restricciones de uso comercial del modelo base no se detallan en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Quat3rnion/Swift-Qwen4-35B-A3B-abliterated
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/tree/b4be5d497ee6c2ac6312aa32f88fdfead364422e
-- Paper, blog, repositorio o demo: no disponible
+- Release previo en Halogen: https://huggingface.co/Quat3rnion/Qwen4-35B-A3B-abliterated-Halogen

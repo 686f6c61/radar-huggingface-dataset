@@ -2,91 +2,94 @@
 
 ## Resumen
 
-RAIW Factual AI Text Humanizer 9B es un modelo de reescritura de texto orientado a transformar prosa generada por IA en texto con cadencia humana, preservando la fidelidad de los datos numericos. Lo desarrolla el usuario wiltodelta y deriva del modelo base `wiltodelta/raiw-text-rewriter-9b`, a su vez construido sobre `Qwen/Qwen3.5-9B` (licencia Apache-2.0). Esta publicacion concreta son las cuantizaciones GGUF oficiales pensadas para Ollama, llama.cpp y LM Studio.
+`wiltodelta/ai-text-humanizer` es un modelo de generación de texto orientado a la reescritura estilística de prosa generada por IA para acercarla a una cadencia humana. Lo publica el usuario de Hugging Face `wiltodelta` y se distribuye como cuantizaciones GGUF del modelo base `wiltodelta/raiw-text-rewriter-9b`, que a su vez deriva de `Qwen/Qwen3.5-9B` (familia Qwen3.5, Apache-2.0). El objetivo declarado es la "humanización factual": reescribir texto manteniendo la fidelidad de los datos, con especial énfasis en la preservación exacta de cifras.
 
-El modelo resuelve un problema especifico: reescribir texto en un solo paso ("1 shot") en nueve idiomas (EN, RU, DE, FR, ES, PT, ZH, JA, KO) manteniendo el 97,2% de las cifras exactas segun el autor. Segun la model card, alcanza 69/69 (100%) de tasa humana en GPTZero Model 5.0b con una probabilidad mediana de IA de 0,0002.
+El modelo se presenta como un rewriter de un solo paso ("1 shot") para 9 idiomas (inglés, ruso, alemán, francés, español, portugués, chino, japonés y coreano) y 35 dominios de uso cotidiano, empresarial, legal, técnico y de formato largo. Se distribuye en formato GGUF para ejecutarse con Ollama, `llama.cpp` y LM Studio, con cuantizaciones Q4_K_M (5,3 GiB) y Q8_0 (8,9 GiB).
 
-Con 8.953.803.264 parametros totales (aproximadamente 9B) y un peso de repositorio de 15,2 GB, es relevante para equipos que necesitan normalizar o humanizar contenido multilingue en local con hardware de consumo, sin depender de APIs externas.
+Su relevancia actual radica en el auge de detectores de texto generado por IA (como GPTZero) y en la necesidad, por parte de desarrolladores y equipos editoriales, de controlar el estilo de salida de los LLM sin perder precisión factual. El autor declara métricas propias de fidelidad numérica (98,3 %) y de tasa de "humano" en GPTZero (95,5 %), no verificadas de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-9B, segun la model card) |
-| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-9B); detalles internos no disponibles |
+| Parametros totales | 9B (según el nombre del modelo base; recuento no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 4096 tokens (recomendado en la model card) |
-| Tipos de cuantizacion | Q4_K_M (4-bit), Q8_0 (8-bit); pesos bf16 en el repo base; MLX 4-bit en repo separado |
+| Longitud de contexto | hasta 4096 tokens (recomendado por el autor) |
+| Tipos de cuantizacion | Q4_K_M (4-bit), Q8_0 (8-bit); también existe versión MLX 4-bit y GGUF 4B en repos separados |
 | Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (esta publicacion); safetensors bf16 en el repo base |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (principal); bf16 en el repo base; MLX 4-bit en repo separado |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como derivado de `Qwen/Qwen3.5-9B`, una arquitectura transformer de aproximadamente 9B parametros. La variante se denomina internamente `qwen35-9b-v5-dpo`, lo que sugiere un ajuste fino con optimizacion por preferencias (DPO) sobre el modelo base, aunque la informacion proporcionada no detalla el volumen de tokens de entrenamiento ni la composicion del dataset.
+El modelo es una cuantización GGUF de `wiltodelta/raiw-text-rewriter-9b`, que a su vez se basa en `Qwen/Qwen3.5-9B`. La model card no detalla la arquitectura interna más allá de la pertenencia a la familia Qwen3.5, ni especifica número de capas, dimensión de atención o mecanismos de atención concretos. El sufijo `qwen35-9b-v9-dpo` en el título sugiere una versión 9 del ajuste con DPO (Direct Preference Optimization), aunque no se aportan detalles del dataset de preferencias ni del pipeline de alineamiento.
 
-La tarea esta formulada como "factual style transfer": reescritura de estilo preservando hechos y cifras. La model card recomienda plantilla ChatML, desactivar el modo de razonamiento (`enable_thinking=false`), temperatura 0,7, top_p 0,9 y contexto de hasta 4096 tokens. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El autor indica que el modelo está entrenado para reescritura factual en un solo paso, preservando cifras exactas y fidelidad semántica. No se publican datos sobre volumen de tokens de entrenamiento, composición del dataset ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La recomendación de uso incluye plantilla ChatML con el modo de razonamiento desactivado (`enable_thinking=false`), `temperature=1.0`, `top_p=0.95` y contexto máximo de 4096 tokens.
 
 ## Capacidades
 
-- Reescritura de texto generado por IA hacia un estilo con cadencia humana en un solo paso.
-- Preservacion de fidelidad numerica: 97,2% de cifras exactas en 9 idiomas y 98,3% en ingles amplio (datos declarados por el autor).
-- Transferencia de estilo factual ("factual style transfer") y parafraseo.
-- Soporte multilingue en 9 idiomas: ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano.
-- Ejecucion local mediante llama.cpp, Ollama y LM Studio gracias al formato GGUF.
-- Compatibilidad con plantilla ChatML y modo conversacional.
-- No se documenta soporte de tool calling, agentes, vision ni audio en la informacion disponible.
+- Reescritura estilística de texto generado por IA para aproximarlo a cadencia humana, en un solo paso.
+- Preservación de fidelidad factual y numérica (el autor declara 98,3 % de fidelidad exacta en cifras).
+- Soporte multilingüe en 9 idiomas: inglés, ruso, alemán, francés, español, portugués, chino, japonés y coreano.
+- Cobertura de 35 dominios declarados: cotidiano, empresarial, legal, técnico y formato largo.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Modo de razonamiento desactivable mediante plantilla ChatML (`enable_thinking=false`); la model card menciona etiquetas think en la configuración de Qwen3.5.
+- No se declaran capacidades de visión, audio, tool calling ni uso como agente.
 
 ## Casos de uso
 
-- Normalizacion de contenido editorial: reescribir borradores generados por IA antes de publicarlos en blogs o webs, manteniendo cifras y datos intactos gracias a la fidelidad numerica declarada.
-- Localizacion multilingue: procesar el mismo texto en espanol, frances, aleman o japones con un unico modelo, reduciendo la necesidad de pipelines separados por idioma.
-- Generacion de resenas y descripciones de producto: transformar textos de catalogo generados automaticamente en prosa mas natural para e-commerce.
-- Preparacion de material academico o divulgativo: reformular borradores asistidos por IA preservando porcentajes, fechas y estadisticas citadas.
-- Despliegue en local con Ollama: `ollama run hf.co/wiltodelta/ai-text-humanizer:Q4_K_M` permite integrar la reescritura en flujos internos sin enviar datos a terceros, util para contenido confidencial.
-- Prototipado en Apple Silicon: la variante MLX 4-bit permite probar el flujo en portatiles Mac antes de escalar a servidores.
-- Integracion en pipelines de publicacion: via llama.cpp o LM Studio, insertar un paso de humanizacion entre la generacion y la revision humana.
+- Reescritura editorial de borradores generados por LLM: el modelo transforma texto producido por otro modelo en prosa con cadencia humana manteniendo las cifras y hechos, útil en redacciones que quieren reducir la huella estilística de IA en contenidos publicables.
+- Localización multilingüe de contenidos: al cubrir 9 idiomas, permite humanizar textos en español, francés, alemán, ruso, chino, japonés o coreano sin cambiar de modelo, integrándose en pipelines de traducción y post-edición.
+- Documentación técnica y legal: los 35 dominios declarados incluyen textos legales y técnicos, donde la preservación exacta de números (98,3 % declarado) es crítica para no alterar cláusulas, importes o especificaciones.
+- Marketing y comunicación corporativa: reescritura de copys y publicaciones para que suenen menos "generados" y más humanos, con control de temperatura y muestreo recomendados (`temperature=1.0`, `top_p=0.95`).
+- Investigación sobre detección de texto IA: el modelo sirve como generador adversario para evaluar la robustez de detectores como GPTZero, comparando tasas de detección antes y después de la reescritura.
+- Despliegue local en estaciones de trabajo: con cuantización Q4_K_M (5,3 GiB) corre en equipos con 8 GB de RAM/VRAM mediante Ollama o `llama.cpp`, lo que permite procesar documentos sensibles sin enviarlos a la nube.
+- Integración en flujos de publicación con LM Studio o `llama.cpp`: el contexto de 4096 tokens permite reescribir secciones completas de artículos o informes en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor en el `model-index` de la model card (no verificados de forma independiente):
 
 | Metrica | Dataset | Valor |
 |---|---|---|
-| Tasa humana en GPTZero 5.0b (EN + no EN, N=69) | Broad 180-Passage 9-Language Held-Out Benchmark | 100% (69/69) |
-| Fidelidad numerica exacta (9 idiomas, N=180) | Broad 180-Passage 9-Language Held-Out Benchmark | 97,2% |
-| Fidelidad numerica exacta (EN amplio, N=60) | Broad 180-Passage 9-Language Held-Out Benchmark | 98,3% |
+| Strict LLM Fact Judge Pass Rate (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 93,9 % |
+| Exact Numeric Fidelity (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 98,3 % |
+| Live GPTZero 5.0b Human Rate (12 dominios EN, N=22) | Evaluación en vivo con GPTZero 5.0b | 95,5 % (21/22) |
 
-La model card indica ademas 100% de fidelidad numerica en DE/ES/PT/FR/ZH/KO y una probabilidad mediana de IA de 0,0002 en GPTZero Model 5.0b. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card añade un dato adicional: mediana de probabilidad de IA de 0,0001 según GPTZero 5.0b. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 8 GB o mas para Q4_K_M (5,3 GiB de pesos); 12 GB o mas para Q8_0 (8,9 GiB).
-- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4070, RTX 4090 y similares con Q4_K_M; Q8_0 requiere 12 GB o mas.
-- Apple Silicon: variante MLX 4-bit disponible en repo separado.
-- Opciones de despliegue: Ollama, llama.cpp y LM Studio; el repo base ofrece pesos bf16 para otros runners.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: 8 GB o más para Q4_K_M (5,3 GiB de pesos); 12 GB o más para Q8_0 (8,9 GiB de pesos).
+- Versión MLX 4-bit para Apple Silicon: 4,69 GiB.
+- Versión compacta 4B GGUF: 2,6 GiB, apta para equipos con 4 GB de RAM/VRAM.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, cabe en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090 y en Apple Silicon con memoria unificada de 8 GB o más. Para Q8_0 se recomienda al menos 12 GB.
+- Opciones de despliegue: Ollama (`ollama run hf.co/wiltodelta/ai-text-humanizer:Q4_K_M`), `llama.cpp`, LM Studio y MLX en Apple Silicon. Compatible con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de reescritura o humanizacion de texto con los que contrastar parametros, contexto, rendimiento y licencia.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo deriva de `Qwen/Qwen3.5-9B` (Apache-2.0, 9B parámetros) y comparte licencia Apache-2.0 con su base. Existe una variante compacta del mismo autor, `wiltodelta/raiw-text-rewriter-4b-GGUF` (2,6 GiB), y una versión MLX 4-bit (`wiltodelta/raiw-text-rewriter-9b-mlx-4bit`, 4,69 GiB). No se han encontrado en la información disponible otros modelos de humanización de texto con los que comparar parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- El uso orientado a eludir detectores de IA (GPTZero) plantea implicaciones eticas y puede contravenir politicas de plataformas o instituciones academicas.
-- La ventana de contexto recomendada es de 4096 tokens, insuficiente para documentos largos sin troceado.
-- La fidelidad numerica del 97,2% implica que una parte de las cifras puede alterarse; requiere revision en contextos criticos (finanzas, salud, legal).
-- No se documentan sesgos especificos, pero al derivar de un modelo base multilingue puede heredar sesgos de este.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base Qwen3.5-9B antes de uso comercial.
-- El modelo esta especializado en reescritura; no debe emplearse como modelo generalista de razonamiento o codigo.
+- Las métricas de fidelidad factual (93,9 %) y de tasa "humano" en GPTZero (95,5 %) son declaradas por el autor y no están verificadas de forma independiente; deben tratarse con cautela en evaluación de producción.
+- El modelo está orientado explícitamente a evadir detectores de texto IA (tags `ai-watermark-removal`, `gptzero`, `remove-ai-watermarks`). Su uso puede entrar en conflicto con políticas editoriales, académicas o legales sobre transparencia en el uso de IA.
+- Riesgo de alucinación y de deriva semántica en reescrituras: aunque se declara 98,3 % de fidelidad numérica, el 6,1 % de fallo en el juez factual estricto implica que una parte de las reescrituras puede alterar matices o hechos.
+- Contexto limitado a 4096 tokens recomendados: no apto para documentos muy largos en una sola pasada.
+- Cobertura lingüística declarada en 9 idiomas, sin evaluación detallada por idioma en la información disponible; el benchmark de GPTZero se limita a 12 dominios en inglés (N=22).
+- Licencia Apache-2.0: permite uso comercial, pero el usuario debe asumir las implicaciones éticas y legales de la humanización de texto IA en su jurisdicción.
+- El recuento de parámetros (9B) proviene del nombre del modelo base y no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- No se declaran capacidades de tool calling, agentes ni visión; no es adecuado para tareas que requieran esas funciones.
 
 ## Enlaces
 
-- Hugging Face (esta publicacion GGUF): https://huggingface.co/wiltodelta/ai-text-humanizer
-- Modelo base con pesos bf16 y benchmarks: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
-- Repo GGUF canonico: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-GGUF
-- Variante Apple Silicon MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-mlx-4bit
-- GitHub (CLI y ejemplos): https://github.com/wiltodelta/ai-text-humanizer
+- Hugging Face (repo principal): https://huggingface.co/wiltodelta/ai-text-humanizer
+- Modelo base bf16: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
+- GGUF canónico: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-GGUF
+- Versión MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-mlx-4bit
+- Versión compacta 4B GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-GGUF
+- Repositorio GitHub (CLI y ejemplos): https://github.com/wiltodelta/ai-text-humanizer
 - Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B

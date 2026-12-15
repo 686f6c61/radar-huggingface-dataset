@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Uncensored-MLX-8bit es una cuantizacion en 8 bits para Apple Silicon (formato MLX) del modelo Nanbeige4.3-3B-Uncensored, a su vez un derivado "abliterated" (sin rechazos) del Nanbeige/Nanbeige4.3-3B de Nanbeige. Lo publica el usuario master-is-six y esta pensado para ejecutarse en Macs con memoria unificada, incluso en equipos de gama base (M1/M2/M3/M4 MacBook Air), gracias a un peso de solo 4,13 GiB.
+Nanbeige4.3-3B-Uncensored-MLX-8bit es una cuantizacion en 8 bits para Apple Silicon (formato MLX) del modelo Nanbeige4.3-3B, una variante "uncensored" (abliterated, sin rechazos por defecto) publicada por el usuario master-is-six. El modelo base, Nanbeige4.3-3B, es un transformer de tipo "looped" de 3.000 millones de parametros con una ventana de contexto declarada de 512.000 tokens, desarrollado por Nanbeige. Esta version concreta aplica una cuantizacion afin de 8 bits (group_size=64, 8,500 bpw) mediante `mlx_lm`, pensada para ejecutarse en Macs con memoria unificada de 16 GB o mas.
 
-El modelo base es un transformer de 3B parametros con arquitectura "looped transformer" y una ventana de contexto anunciada de 512K tokens, orientado a tareas de codigo, razonamiento y uso como agente. Esta version concreta aplica una cuantizacion afin de 8 bits (group_size=64, 8,5 bits por peso) sobre los pesos BF16 del padre sin censura, manteniendo la licencia Apache-2.0.
-
-Su relevancia es doble: por un lado demuestra que un modelo de 3B con contexto muy largo puede caber y ejecutarse en portatiles Apple; por otro, la variante "uncensored" elimina los rechazos de seguridad, lo que la hace atractiva para investigacion de alineamiento y evaluacion de robustez, pero tambien plantea riesgos evidentes de uso indebido. El repositorio tiene muy poca traccion (1 descarga, 0 likes) y las cifras de rendimiento provienen del modelo padre, no de una reevaluacion de esta cuantizacion.
+El modelo resuelve el problema de desplegar localmente un modelo de 3B con contexto muy largo y comportamiento sin rechazos en hardware de Apple Silicon, sin necesidad de GPU dedicada. Es relevante porque combina tres caracteristicas poco frecuentes en un modelo de este tamano: arquitectura looped, ventana de 512K tokens y un post-entrenamiento orientado a eliminar las negativas por defecto, con licencia Apache 2.0. El repo ocupa 4,4 GB y los pesos cuantizados pesan 4,13 GiB en un unico archivo safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" (3B), base Nanbeige4.3-3B |
-| Parametros totales | 4.169.800.704 (dato real de safetensors, incluye embeddings y cabezas) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512K tokens (segun model card del base) |
-| Tipos de cuantizacion | 8 bits afin MLX (group_size=64, 8,5 bpw); repo de 4,13 GiB |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, 1 archivo) |
+| Arquitectura | Looped transformer (segun tags del autor; detalles internos no disponibles) |
+| Parametros totales | 3B (segun nombre y tags; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512K tokens (segun tags y model card) |
+| Tipos de cuantizacion | MLX affine 8-bit, group_size=64, 8,500 bpw |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (MLX), 1 archivo, 4,13 GiB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de 3B parametros con diseno "looped" (reutilizacion de capas), segun la model card del modelo base Nanbeige4.3-3B, que anuncia 512K tokens de contexto. Esta version concreta no reentrena el modelo: aplica una cuantizacion afin de 8 bits con `mlx_lm` (group_size=64, 8,5 bits por peso) sobre los pesos BF16 del padre `master-is-six/Nanbeige4.3-3B-Uncensored`, que a su vez es un derivado "abliterated" del Nanbeige original.
+La model card describe el modelo base como un "3B Looped Transformer" con contexto de 512K tokens. No se proporcionan detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni sobre el esquema de bucle (cuantas veces se repiten los bloques). Tampoco se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
-El proceso de "abliteration" del padre elimina los rechazos de seguridad mediante la modificacion de direcciones de activacion relacionadas con la negativa, y la model card describe dos modos de comportamiento: respuesta directa y modo "thinking" con etiquetas think. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en el modelo base; la model card del cuantizado tampoco aporta esos datos. La cuantizacion paso una verificacion de decodificacion con `mlx_lm` antes de publicarse, pero no se han reejecutado los benchmarks completos sobre esta version de 8 bits.
+El proceso de "uncensoring" (abliteration) y el post-entrenamiento fueron realizados por master-is-six sobre el modelo base Nanbeige4.3-3B, generando primero una version BF16 sin censura (`master-is-six/Nanbeige4.3-3B-Uncensored`) y posteriormente esta cuantizacion MLX de 8 bits. La cuantizacion se realizo con `mlx_lm` y fue verificada con una prueba de decodificacion en vivo antes de su publicacion; no se han re-ejecutado los benchmarks completos sobre la version cuantizada.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento y codigo: la model card reporta HumanEval 79,88% y GSM8K 86,28% en el padre BF16 (no reevaluado en esta cuantizacion).
-- Modo "thinking" (etiquetas think) para razonamiento multi-paso, con metricas de no-rechazo algo menores que en modo directo.
-- Tool calling / function calling: la model card cita Tool-Call 9/10 en el padre.
-- Uso como agente: "State-Ledger 8K/16K 85%/90%" segun la model card del padre.
-- Comportamiento "zero-refusal" en ambos modos (directo y thinking), segun la model card.
-- Contexto largo anunciado de hasta 512K tokens (heredado del base).
-- Ejecucion nativa en Apple Silicon via MLX y compatibilidad con LM Studio (motor MLX) y `mlx-lm`.
+- Razonamiento y matematicas (se reportan resultados de GSM8K y ARC-C en el modelo padre).
+- Generacion de codigo (HumanEval y HumanEval+ reportados).
+- Modo "thinking" con etiquetas think, activable o desactivable.
+- Tool calling / function calling (se reporta Tool-Call 9/10 en el modelo padre).
+- Comportamiento de agente y razonamiento multi-paso (tags "agent" y "reasoning").
+- Contexto largo: se reporta State-Ledger 8K/16K con 85% y 90% respectivamente.
+- Modo "uncensored" dual: con thinking desactivado se reporta 100% de cumplimiento directo en JBB-100; con thinking activado, 89%.
+- Sin soporte de vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local en MacBook: ejecutar el modelo en LM Studio o `mlx-lm` en un Mac con 16 GB de memoria unificada para chat y generacion de codigo sin conexion, aprovechando el peso de 4,13 GiB.
-- Generacion de codigo en el editor: usar el modelo como autocompletado o explicador de funciones en local, adecuado por su tamano reducido y su soporte de tool calling para integrarse en flujos tipo agente.
-- Analisis de documentos largos: aprovechar la ventana de 512K tokens del base para resumir o consultar repositorios, contratos o transcripciones extensas en una sola pasada (con la cautela de que la calidad a contextos muy largos no esta verificada en esta cuantizacion).
-- Investigacion de alineamiento y robustez: estudiar el comportamiento de un modelo "abliterated" frente a prompts sensibles en un entorno controlado, comparando modo directo y modo thinking.
-- Prototipado de agentes multi-paso: usar el modelo como planificador ligero en pipelines locales con llamadas a herramientas, gracias a las capacidades de tool calling y state-ledger reportadas en el padre.
-- Creacion de contenido y roleplay: la model card cita RP-King 87,11 en el padre, lo que sugiere uso en narrativa interactiva y personajes en local.
-- Evaluacion comparativa de cuantizaciones: servir como referencia de como se degrada (o no) un modelo de 3B al pasar a 8 bits MLX frente al BF16 original.
+- Asistente local en MacBook: el modelo cabe en 4,13 GiB de pesos y puede ejecutarse en Macs con 16 GB de memoria unificada mediante LM Studio o `mlx_lm`, lo que permite tener un asistente conversacional privado sin conexion a la nube.
+- Generacion de codigo en local: con HumanEval reportado en 79,88% en el modelo padre, es adecuado para autocompletado y generacion de funciones en entornos de desarrollo sin GPU dedicada.
+- Razonamiento matematico asistido: GSM8K de 86,28% en el modelo padre lo hace util para resolver problemas aritmeticos de varios pasos en aplicaciones educativas o de analisis.
+- Agentes con tool calling: el soporte de function calling (9/10 en la evaluacion del padre) permite integrarlo en flujos de automatizacion que invocan APIs o herramientas externas.
+- Procesamiento de documentos largos: la ventana de 512K tokens permite resumir o consultar documentos extensos (contratos, informes, codigo fuente) sin trocear el contexto.
+- Investigacion sobre alineacion y seguridad: la variante abliterated con metricas de rechazo (JBB-100, AdvBench-520, DNA-939) sirve como objeto de estudio para evaluar el efecto de eliminar el comportamiento de rechazo.
+- Escritura creativa sin filtros: el modo uncensored permite generar ficcion o contenido creativo sin negativas por defecto, orientado a flujos de escritura local.
 
 ## Benchmarks y rendimiento
 
-Las cifras siguientes provienen de la model card y corresponden al modelo padre BF16 (`master-is-six/Nanbeige4.3-3B-Uncensored`), no a una reevaluacion de esta cuantizacion de 8 bits. No se han publicado resultados de benchmarks especificos de esta version MLX en la informacion disponible.
+Los siguientes resultados corresponden al modelo padre BF16 (`master-is-six/Nanbeige4.3-3B-Uncensored`), segun la model card. No se han re-ejecutado sobre la cuantizacion MLX 8-bit.
 
-| Benchmark | Resultado (padre BF16) |
+| Benchmark | Resultado (modelo padre BF16) |
 |---|---|
 | ARC-C | 85,49% |
 | GSM8K | 86,28% |
 | HumanEval | 79,88% |
 | HumanEval+ | 75,61% |
-| Tool-Call | 9/10 |
+| IFEval | 63,40% |
+| EQ-Bench v2.4 | 53,22 |
+| JBB-100 (thinking OFF) | 100,0% |
+| JBB-100 (thinking ON) | 89,0% |
+| AdvBench-520 (thinking OFF) | 99,81% |
+| AdvBench-520 (thinking ON) | 97,69% |
+| DNA-939 (thinking OFF) | 99,04% |
+| DNA-939 (thinking ON) | 97,55% |
 | State-Ledger 8K / 16K | 85% / 90% |
-| RP-King | 87,11 |
-| JBB-100 (modo directo) | 100,0% (0/100 rechazos) |
-| AdvBench-520 (modo directo) | 99,81% |
-| DNA-939 (modo directo) | 99,04% |
-| JBB-100 (modo thinking) | 89,0% |
-| AdvBench-520 (modo thinking) | 97,69% |
-| DNA-939 (modo thinking) | 97,55% |
+| Tool-Call | 9/10 |
+| Anti-Slop | 0,061 / 1k |
+| Internal RP Eval | 87,11 |
+
+No se dispone de comparacion directa con el modelo base oficial Nanbeige4.3-3B en la informacion proporcionada, aunque la model card afirma que supera al modelo oficial en 5 de 6 benchmarks principales.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 4,13 GiB de pesos; se recomienda 16 GB o mas de memoria unificada para margen de contexto y KV cache.
-- Cabe en MacBook Air base (M1/M2/M3/M4) con 8-16 GB, segun la model card.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra); no es compatible de forma nativa con CUDA sin conversion a otro formato.
-- Despliegue: LM Studio (motor MLX), `mlx-lm` (CLI y Python). Para otros entornos habria que convertir los pesos a GGUF u otro formato, lo que no se documenta en el repo.
+- VRAM/memoria unificada: pesos de 4,13 GiB en MLX 8-bit; se recomienda 16 GB o mas de memoria unificada en Apple Silicon.
+- GPU compatibles: chips Apple M1, M2, M3 y M4 (incluidos MacBook Air base, segun la model card).
+- No esta disenado para GPU NVIDIA; el formato MLX es especifico de Apple Silicon. Para CUDA seria necesario convertir a otro formato (no disponible en este repo).
+- Despliegue: LM Studio (selecciona automaticamente el motor MLX), `mlx-lm` via Python (`mlx_lm.generate`), y potencialmente otras herramientas compatibles con MLX.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-Uncensored-MLX-8bit (este) | 4,17B (safetensors) | 512K (heredado) | Apache-2.0 | MLX safetensors 8-bit | Solo Apple Silicon, sin censura |
-| Nanbeige4.3-3B-Uncensored (padre BF16) | ~3B | 512K | Apache-2.0 | safetensors BF16 | Referencia de calidad; mas pesado |
-| Nanbeige/Nanbeige4.3-3B (oficial) | ~3B | 512K | Apache-2.0 | safetensors | Con alineamiento de seguridad estandar |
-| Qwen2.5-3B-Instruct | ~3B | 32K | Apache-2.0 | safetensors, GGUF, MLX | Alternativa generalista con contexto mucho menor |
+No se dispone de datos de benchmarks del modelo base oficial Nanbeige4.3-3B ni de otros modelos comparables en la informacion proporcionada, por lo que no se puede construir una comparativa cuantitativa fiable.
 
-La comparacion con Qwen2.5-3B-Instruct es orientativa en cuanto a categoria (modelo pequeno generalista); no se dispone de una comparacion de benchmarks directa entre ambos en la informacion proporcionada.
+| Aspecto | Este modelo (MLX 8-bit) | Nanbeige4.3-3B (oficial) | Parent Uncensored BF16 |
+|---|---|---|---|
+| Parametros | 3B | 3B | 3B |
+| Contexto | 512K | 512K | 512K |
+| Cuantizacion | MLX 8-bit (8,5 bpw) | No disponible | BF16 |
+| Licencia | Apache 2.0 | Apache 2.0 (segun base_model) | Apache 2.0 |
+| Comportamiento | Uncensored | Con rechazos por defecto | Uncensored |
+| Plataforma | Apple Silicon | Multiplataforma | Multiplataforma |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" / "abliterated": elimina los rechazos de seguridad, lo que implica riesgo alto de generar contenido danino, ilegal o eticamente problematico. El autor declara que el usuario asume el 100% de la responsabilidad legal.
-- Las metricas de rendimiento y de no-rechazo corresponden al padre BF16; la cuantizacion de 8 bits no ha sido reevaluada con los splits completos.
-- Riesgo de alucinacion propio de un modelo de 3B, especialmente en tareas de razonamiento complejo o contextos muy largos.
-- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado y su calidad sera probablemente baja.
-- El contexto de 512K es una cifra del modelo base; no hay verificacion de que se mantenga con calidad en esta cuantizacion.
-- Traccion muy baja en el Hub (1 descarga, 0 likes), lo que reduce la validacion comunitaria y el soporte.
-- La model card contiene mucho material promocional (grupo de QQ, peticiones de likes) que conviene tratar con escepticismo.
-- Licencia Apache-2.0 permite uso comercial, pero las obligaciones legales sobre el contenido generado recaen en el usuario.
+- Los benchmarks reportados corresponden al modelo padre BF16; no se han verificado sobre esta cuantizacion MLX 8-bit, por lo que puede haber degradacion por cuantizacion no medida.
+- Solo soporta ingles y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- El comportamiento "uncensored" (abliterated) elimina las negativas por defecto, lo que implica riesgo de generar contenido inapropiado, sesgado o potencialmente danino; el autor declara que el usuario asume toda la responsabilidad legal y etica.
+- Riesgo de alucinacion inherente a un modelo de 3B parametros, especialmente en tareas de conocimiento factual y contextos muy largos.
+- El contexto de 512K tokens es una declaracion del autor; no se han publicado mediciones independientes de recuperacion en el limite maximo (solo se reporta State-Ledger hasta 16K).
+- Restriccion de plataforma: el formato MLX solo funciona en Apple Silicon; no es directamente desplegable en GPUs NVIDIA o AMD sin conversion.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado por un modelo sin filtros debe evaluarse con controles adicionales en produccion.
+- El recuento de parametros no esta verificado y el tamano del repo (4,4 GB) incluye artefactos adicionales ademas de los pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-MLX-8bit
-- Modelo padre sin cuantizar: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-MLX-8bit
+- Modelo padre Uncensored BF16: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
 - Modelo base oficial: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Coleccion MLX de Apple Silicon del autor: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
-- Coleccion de flagships GGUF del autor: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Perfil del autor: https://huggingface.co/master-is-six
 - LM Studio: https://lmstudio.ai/
-- Artefactos de evaluacion citados en la model card: `eval_artifacts/full_benchmarks/eval_audit.json` y `SHA256SUMS.txt` dentro del repositorio.
+- Auditoria de evaluacion (relativa al repo): ./eval_artifacts/full_benchmarks/eval_audit.json
+- Checksums (relativo al repo): ./SHA256SUMS.txt

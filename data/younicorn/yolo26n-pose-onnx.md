@@ -2,86 +2,92 @@
 
 ## Resumen
 
-yolo26n-pose-ONNX es una exportación a formato ONNX del modelo YOLO26n-pose de Ultralytics, especializado en estimación de pose (detección de puntos clave del cuerpo humano) sobre imágenes. El repositorio, publicado por el usuario Younicorn, contiene los grafos ONNX en precisión fp16, junto con los pesos externos asociados, de modo que cualquier programa compatible con ONNX Runtime puede cargarlos directamente sin necesidad de convertir el modelo original.
+`yolo26n-pose-ONNX` es un repositorio de grafos ONNX derivados del modelo de estimacion de pose `yolo26n-pose.pt` de Ultralytics, publicado por el usuario Younicorn en Hugging Face. No es un modelo entrenado desde cero, sino una conversion a formato ONNX (con pesos externos `.onnx_data`) de un checkpoint de la familia YOLO26 en su variante `n` (nano) para la tarea de pose estimation, ofreciendo dos precisiones: `fp16` y `fp32`.
 
-La relevancia del artefacto reside en su formato: al estar en ONNX, es portable a múltiples lenguajes y entornos (Python, C++, C#, transformers.js, WebGPU) y permite ejecución acelerada por GPU con un consumo de VRAM muy reducido (276 MB medidos en una RTX 4070 Ti). No se trata de un modelo de lenguaje, sino de un modelo de visión por computador para una tarea concreta, por lo que muchas de las especificaciones habituales de las fichas de LLM no aplican.
+El objetivo del repositorio es facilitar el despliegue del modelo en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js) sin depender del ecosistema PyTorch ni de Ultralytics. La variante `fp16` ocupa 7 MB y la `fp32` 13 MB, lo que permite ejecucion en GPU, CPU, WebGPU y WASM con requisitos de memoria muy bajos (285-315 MB en carga ligera).
 
-La información publicada es escasa: no se detallan parámetros totales, contexto, idiomas ni pipeline, y el repositorio tiene un tamaño declarado de 0.0 GB. Los datos de rendimiento se limitan a una tabla de precisiones con una única variante (fp16) medida en hardware concreto.
+Su relevancia es practica: ofrece una version cuantizada (fp16) de un detector de puntos clave corporal con fidelidad medida frente al grafo float32 de referencia, util para aplicaciones de vision en tiempo real en entornos con recursos limitados. El modelo esta bajo licencia AGPL-3.0, heredada del original de Ultralytics.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de visión YOLO para estimación de pose; arquitectura interna no detallada) |
+| Arquitectura | YOLO26 (variante nano) para estimacion de pose, exportada a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | fp16 (float16); el resto de precisiones no se publican |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | fp16, fp32 |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`.onnx_data`) |
+| Tamano del repositorio | 0.0 GB segun metadatos de Hugging Face (pesos en ficheros externos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación ONNX del checkpoint `yolo26n-pose.pt` publicado por Ultralytics. La arquitectura subyacente es la de YOLO26 en su variante "n" (nano) para la tarea de pose, es decir, un detector de objetos de una sola etapa que además predice puntos clave del esqueleto humano. La model card no detalla la composición interna de la red, el número de capas ni los datos de entrenamiento empleados por Ultralytics.
+El modelo subyacente es `yolo26n-pose.pt`, un checkpoint de la familia YOLO26 de Ultralytics especializado en estimacion de pose (deteccion de personas y puntos clave corporales). La arquitectura concreta (backbone, neck y cabeza) no se detalla en la informacion proporcionada, aunque por la nomenclatura corresponde a la variante nano de la serie YOLO26, disenada para inferencia de baja latencia.
 
-La innovación del repositorio no está en el entrenamiento, sino en el empaquetado: se ofrecen grafos ONNX con pesos externos separados en archivos `*.onnx_data`, lo que permite cargarlos directamente en ONNX Runtime sin pasos de conversión. Los grafos en float32, según el autor, son la referencia a partir de la cual se construyen las demás precisiones, pero no se publican. Las variantes que perdían calidad fueron eliminadas y no se listan.
+No se proporcionan datos sobre el entrenamiento original: numero de tokens o imagenes, composicion del dataset, tecnicas de aumento de datos ni si hubo etapas de ajuste fino. La conversion a ONNX se realizo exportando el grafo a dos precisiones (`fp16` y `fp32`), con pesos almacenados en ficheros externos `*.onnx_data`. Se indica que las variantes que perdian calidad o no aportaban ganancia fueron eliminadas y no se listan. La fidelidad de `fp16` frente al grafo float32 se mide como similitud coseno de las salidas sobre entradas reales (91,46 % en el benchmark coco-pose).
 
 ## Capacidades
 
-- Estimación de pose: detección de puntos clave del cuerpo humano sobre imágenes.
-- Detección de personas junto con sus keypoints, propia de la tarea pose de YOLO.
-- Ejecución en GPU y WebGPU mediante ONNX Runtime.
-- Carga directa desde múltiples lenguajes y entornos (Python, C++, C#, transformers.js).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
-- No se documentan capacidades adicionales como segmentación, clasificación o visión multimodal.
+- Estimacion de pose humana: deteccion de personas y prediccion de puntos clave corporales (keypoints) sobre imagenes.
+- Inferencia en multiples precisiones: `fp16` (pesos y computo en float16) y `fp32` (referencia).
+- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
+- Compatibilidad con GPU (CUDA) y CPU.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues, al ser un modelo de vision puro.
+- No se menciona soporte de vision multimodal ni audio.
 
 ## Casos de uso
 
-- Análisis de movimiento deportivo: el modelo puede extraer keypoints de atletas en vídeo o imágenes para calcular ángulos articulares y detectar posturas incorrectas, gracias a su bajo coste computacional (44.4 items/s en RTX 4070 Ti).
-- Monitorización de ergonomía en puestos de trabajo: integrado en una cámara fija, permite estimar la postura de los empleados y generar alertas cuando se detectan posiciones de riesgo, con un consumo de VRAM de 276 MB que deja margen para otros procesos en la misma GPU.
-- Aplicaciones web de realidad aumentada: al ejecutarse en WebGPU, puede desplegarse en el navegador para superponer esqueletos o efectos sobre la persona detectada sin backend dedicado.
-- Control de gestos en interfaces: los keypoints de brazos y manos permiten construir interfaces gestuales en tiempo real en aplicaciones de escritorio o web.
-- Análisis de vídeo de seguridad: detección de personas y posturas (caídas, agachamientos) en flujos de vigilancia, aprovechando la portabilidad de ONNX Runtime en C++ o C#.
-- Prototipado rápido en investigación: al ser un grafo ONNX autocontenido, permite integrar estimación de pose en pipelines experimentales sin depender del framework Ultralytics, facilitando la comparación con otros exportadores.
+- Analisis de movimiento deportivo: el modelo detecta puntos clave corporales en frames de video para calcular angulos articulares y trayectorias; su tamano reducido (7-13 MB) permite procesar video en tiempo real en equipos modestos.
+- Seguridad y ergonomia en el puesto de trabajo: integrado en una camara industrial para detectar posturas de riesgo o caidas, ejecutando inferencia en CPU o GPU local sin enviar video a la nube.
+- Control de calidad en linea de produccion: verificacion de gestos o posiciones de operarios en celdas de montaje mediante inferencia ONNX embebida en un sistema C++ o C#.
+- Aplicaciones web en el navegador: gracias al soporte de WebGPU y WASM, puede ejecutarse en el cliente para estimacion de pose en tiempo real sin backend, usando transformers.js o ONNX Runtime Web.
+- Prototipado rapido en investigacion: como baseline ligero de pose estimation en pipelines de vision por computador, al estar ya exportado a ONNX y ser cargable desde Python sin dependencias de PyTorch.
+- Sistemas de interaccion gestual: deteccion de gestos y posturas para interfaces hombre-maquina en kioscos o dispositivos empotrados con recursos limitados.
+- Analisis de video archivado: procesamiento por lotes de grabaciones para extraer esqueletos y alimentar modelos posteriores de reconocimiento de acciones.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden a la variante fp16, medidos en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA:
+Datos medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Calidad | Velocidad | VRAM |
+| Precision | Tamano | Plataformas | Calidad (fidelidad) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 7 MB | GPU, WebGPU | vision coco-pose: fidelidad 91.46 % | 44.4 items/s | 276 MB |
+| `fp16` | 7 MB | GPU, CPU, WebGPU, WASM | coco-pose: fidelidad 91,46 % | 42,0 imagenes/s (GPU) | 315 MB |
+| `fp32` | 13 MB | GPU, CPU, WebGPU, WASM | referencia (float32) | 47,2 imagenes/s (GPU) | 285 MB |
 
-La métrica de calidad es la fidelidad al grafo float32, definida como la similitud coseno de las salidas sobre entradas reales (1 = idéntico). No se publican resultados de métricas de tarea (mAP, OKS, etc.) ni comparaciones con otros modelos.
+La fidelidad se define como la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). La memoria corresponde al proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo. No se han publicado resultados de benchmarks estandar (mAP, OKS, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 276 MB en fp16 según la medición del autor en RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU compatible con CUDA para la variante fp16; también ejecutable en WebGPU.
-- Cabe en GPU de consumo: sí, con 276 MB de VRAM es compatible con prácticamente cualquier GPU consumer moderna; el autor no especifica modelos concretos más allá de la RTX 4070 Ti.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js) y WebGPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 44.4 items/s medidos en RTX 4070 Ti con ONNX Runtime 1.29 y CUDA.
+- VRAM estimada: no se reporta VRAM dedicada; el consumo de proceso medido es de 315 MB (`fp16`) y 285 MB (`fp32`) en carga ligera.
+- GPU recomendadas: el autor midio sobre NVIDIA RTX 4070 Ti (12 GB) con CUDA; por el tamano del modelo, cabe en cualquier GPU consumer con CUDA.
+- Cabe en GPU consumer: si, practicamente cualquier GPU moderna; tambien en CPU (i7-8700K usado en las mediciones) y en WebGPU/WASM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, WASM.
+- Latencia y throughput: 42,0 imagenes/s en GPU con `fp16` y 47,2 imagenes/s en GPU con `fp32` (RTX 4070 Ti, ONNX Runtime 1.29).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor no incluye comparaciones con otras exportaciones ONNX de YOLO-pose ni con alternativas de estimación de pose (MediaPipe, OpenPose, etc.).
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yolo26n-pose-ONNX (fp16) | no disponible | no aplica | 44.4 items/s, fidelidad 91.46 % vs fp32 | AGPL-3.0 | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `yolo26n-pose-ONNX` (este) | no disponible | no aplica | 42-47 img/s en RTX 4070 Ti; fidelidad fp16 91,46 % | AGPL-3.0 | Hugging Face, ONNX |
+| `yolo26n-pose.pt` (Ultralytics) | no disponible | no aplica | no disponible en la informacion | AGPL-3.0 | GitHub releases de Ultralytics |
+| Otras variantes YOLO-pose (p. ej. YOLO11-pose, YOLOv8-pose) | no disponible | no aplica | no disponible | AGPL-3.0 (Ultralytics) | Ultralytics / Hugging Face |
+
+No se dispone de datos comparativos de rendimiento frente a alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 es copyleft fuerte: el uso comercial en servicios en red puede obligar a liberar el código fuente derivado; conviene revisar las implicaciones antes de integrarlo en producción.
-- Solo se publica la variante fp16; no hay grafos float32 de referencia ni otras precisiones, lo que limita la comparación y el ajuste fino de calidad.
-- La fidelidad del 91.46 % respecto a float32 implica una pérdida no despreciable de precisión en las salidas; no se documenta el impacto en métricas de tarea como OKS o mAP.
-- No se detallan sesgos del modelo subyacente ni limitaciones de dominio (iluminación, oclusiones, diversidad de cuerpos), aunque son riesgos habituales en estimación de pose.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño declarado de 0.0 GB, lo que puede indicar que los pesos externos no están efectivamente alojados o que la métrica no los contabiliza.
-- No se especifican requisitos de versiones de ONNX Runtime más allá de la 1.29 usada en las mediciones.
+- Licencia AGPL-3.0: uso comercial permitido solo si se cumple la obligacion de liberar el codigo fuente derivado bajo la misma licencia; es una restriccion importante para productos propietarios.
+- Modelo de vision puro: no soporta texto, razonamiento ni tareas generativas.
+- No se detallan sesgos del dataset de entrenamiento original; al depender de coco-pose, puede heredar sesgos de representacion de personas (pose, genero, etnia, condiciones de iluminacion).
+- Riesgo de falsos positivos y falsos negativos en escenas con oclusion, multitudes o condiciones de baja luz, como es habitual en detectores de pose.
+- La fidelidad `fp16` es del 91,46 % frente al float32, lo que implica una perdida de precision no despreciable en las salidas; conviene validar en el dominio de aplicacion antes de usar en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no consta pipeline declarado; la madurez y el mantenimiento no estan garantizados.
+- Los pesos se almacenan en ficheros externos `.onnx_data`; es necesario descargar el par completo (grafo + datos) para cargar el modelo.
+- No se proporcionan datos de parametros, entrenamiento ni benchmarks estandar, lo que limita la evaluacion objetiva frente a alternativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/yolo26n-pose-ONNX
+- Modelo en Hugging Face: https://huggingface.co/Younicorn/yolo26n-pose-ONNX
 - Checkpoint original de Ultralytics: https://github.com/ultralytics/assets/releases/latest/download/yolo26n-pose.pt

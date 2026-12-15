@@ -5,7 +5,7 @@
   "author": "Asukaa02",
   "url": "https://huggingface.co/Asukaa02/MisconStyle",
   "created_at": "2026-11-07T14:23:21.000Z",
-  "updated_at": "2026-11-07T14:27:24.000Z",
+  "updated_at": "2026-12-13T15:57:47.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-to-image",
@@ -15,7 +15,6 @@
   ],
   "tags": [
     "diffusers",
-    "not-for-all-audiences",
     "anime",
     "text-to-image",
     "en",
@@ -24,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ASUKA KITAKAZE (@asukaa02) • Instagram photos and videos",
-      "url": "https://www.instagram.com/asukaa02/",
-      "snippet": "205K Followers, 893 Following, 614 Posts - ASUKA KITAKAZE (@asukaa02) on Instagram: \"Acka. Director / Designer ⠀⠀ ⠀ @acka_official @acka_edition @acka_kids\""
-    }
-  ]
+  "sources": []
 }

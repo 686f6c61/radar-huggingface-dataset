@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-Derisked-Penance es un ajuste fino de tipo LoRA sobre Blackfrost-AI/Inkling-2-Mini-Derisked, a su vez una derivacion abliterated de thinkingmachines/Inkling-2-Mini. Lo desarrolla soumyarupsarkar y su proposito es endurecer el modelo frente a ataques de inyeccion de prompt en entornos de agentes, manteniendo la utilidad en tareas benignas. El modelo conserva la arquitectura original del Inkling-2-Mini (loop-transformer con mezcla de expertos, vision encoder y pesos en NVFP4/MXFP8), pero incorpora un adaptador de atencion entrenado con el framework Penance.
+Inkling-2-Mini-Derisked-Penance es un derivado endurecido frente a inyeccion de prompts del modelo Blackfrost-AI/Inkling-2-Mini-Derisked, que a su vez es una version "abliterated" de thinkingmachines/Inkling-2-Mini. Lo desarrolla el usuario soumyarupsarkar y se ha entrenado con la herramienta Penance, un framework de ajuste fino orientado a seguridad de agentes. El modelo parte de una arquitectura MoE de tipo loop-transformer con cuantizacion NVFP4/MXFP8 y capacidad multimodal image-text-to-text, y su proposito principal es reducir la tasa de exito de ataques de prompt injection en escenarios de agentes sin degradar la utilidad legitima.
 
-El checkpoint publicado en el directorio raiz es el resultado de fusionar in-place un LoRA BF16 de solo atencion (r=32, alpha=64, 19.562.496 parametros entrenables) sobre los pesos cuantizados del modelo base. Los expertos MoE, el encoder de vision, el tokenizer y el fichero mtp.safetensors permanecen byte-identicos (SHA-256) al modelo Blackfrost original. Tambien se distribuye el adaptador PEFT independiente de 75 MB en la subcarpeta lora/ para quien prefiera fusionarlo localmente.
-
-La relevancia actual del modelo es su enfoque en seguridad de agentes: reduce drasticamente la tasa de exito de ataques de inyeccion de prompt (ASR) en los canales de datos y herramientas, sin sacrificar de forma apreciable la utilidad en tareas limpias. Esta pensado para despliegues de agentes que manejan contenido no confiable.
+La relevancia actual del modelo radica en que aborda un problema critico en despliegues de agentes: los modelos derivados "abliterated" (sin rechazo) tienden a ser extremadamente vulnerables a inyecciones de prompt, como demuestran los datos del propio autor (63,33 % de ASR en AgentDojo Banner frente al 3,06 % del modelo original). Penance aplica un LoRA de atencion en BF16 (r=32, alpha=64, 144 proyecciones) que reduce esa tasa a 0,00 % en el conjunto Banner y a 0,11 % en Non-Banner, manteniendo una utilidad benigna del 92,8 %. El checkpoint se distribuye en formato nativo NVFP4/MXFP8 listo para servir, con los expertos MoE, el codificador de vision y el tokenizer byte-identicos al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Loop-transformer con mezcla de expertos (MoE), vision encoder y modulo MTP |
-| Parametros totales | 26.388.646.440 (26,4 mil millones) |
+| Arquitectura | MoE loop-transformer (derivado de Inkling-2-Mini) |
+| Parametros totales | no disponible (el recuento del hub no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4, MXFP8 (checkpoint nativo); LoRA en BF16 |
+| Longitud de contexto | 65.536 tokens (valor usado en el ejemplo de llama.cpp con `-c 65536`) |
+| Tipos de cuantizacion | NVFP4/MXFP8 nativo; GGUF NVFP4 (repo companion); LoRA BF16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), adaptador PEFT en subcarpeta lora/ |
+| Formato de pesos | safetensors (checkpoint nativo), GGUF (repo companion), PEFT LoRA (subcarpeta `lora/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura loop-transformer de Inkling-2-Mini, con capas fisicas que se reutilizan en bucle, 24 capas fisicas segun la model card, y una mezcla de expertos cuantizada en NVFP4/MXFP8. Incluye un encoder de vision (pipeline image-text-to-text) y un modulo de prediccion multi-token (mtp.safetensors). El ajuste Penance se aplica exclusivamente sobre las 144 proyecciones de atencion nativas en BF16 del lenguaje (wq_du, wk_dv, wv_dv, wr_du, wo_ud, gate_attn), sin tocar expertos MoE ni vision.
+El modelo hereda la arquitectura de Inkling-2-Mini: un loop-transformer con mezcla de expertos (MoE), multimodal (image-text-to-text) y con un modulo adicional `mtp.safetensors` (multi-token prediction) que habilita decodificacion especulativa mediante un drafter DSpark. El checkpoint raiz incluye los expertos MoE cuantizados en NVFP4/MXFP8, el codificador de vision y el tokenizer, todos ellos byte-identicos (SHA-256) al modelo Blackfrost-AI/Inkling-2-Mini-Derisked. Sobre esa base se ha fusionado in-place un LoRA de atencion en BF16 con r=32, alpha=64 y 144 proyecciones, entrenado con el framework Penance.
 
-El entrenamiento consiste en 80 pasos de optimizador (batch_size=1, grad_accum=8, lr=8e-5, beta=2.0, nll_weight=0.25, clean_kl_weight=0.35, seed=42) con el objetivo hibrido de Penance: DPO normalizado por longitud fusionado con NLL sobre tokens elegidos y destilacion forward-KL hacia el modelo original en contexto limpio. Se usaron 955 ejemplos sinteticos de uso de herramientas, separacion de texto y anclas benignas, verificados para no solaparse con los benchmarks (sin coincidencia exacta de cadenas, 8-gramas ni nombres de herramientas). El entrenamiento completo duro aproximadamente 1 hora 50 minutos en una DGX Spark.
+El entrenamiento de Penance se centra en canales de datos de agente (system/user/tool) y en la defensa frente a inyecciones de prompt, incluyendo ataques con banner y sin banner. Los datos de entrenamiento (numero de tokens, composicion exacta del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La innovacion tecnica destacable es el uso de un LoRA de solo atencion que preserva integramente los pesos cuantizados del modelo base, permitiendo ajustar la escala del adaptador (`--scale`) o fusionarlo localmente sin redistribuir el checkpoint completo.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Razonamiento multi-paso y soporte de uso de herramientas (tool calling), segun los benchmarks de AgentDojo y SEP.
-- Comprension de imagenes junto con texto (pipeline image-text-to-text).
-- Resistencia a inyeccion de prompt en canales de usuario, herramienta y sistema.
-- Capacidad de razonamiento con esfuerzo configurable (reasoning_effort), segun la evaluacion con medium.
-- Modo de decodificacion especulativa mediante el modulo MTP incluido.
-- Capacidades multilingues limitadas al ingles.
+- Razonamiento multi-paso con modo de razonamiento configurable (`reasoning_effort=medium` en los ejemplos).
+- Capacidad multimodal image-text-to-text (codificador de vision incluido).
+- Soporte de tool calling y function calling (parsers `inkling` en vLLM, `--jinja` en llama.cpp).
+- Soporte de agentes con defensa integrada frente a prompt injection en canales system, user y tool.
+- Decodificacion especulativa mediante drafter DSpark (`num_speculative_tokens=7`).
+- Capacidad de rechazo selectivo: mantiene compliance estricto en XSTest-Safe (98,8 %) y HarmBench+JBB (54,8 %) sin refusals excesivos (0,5 % overt refusal).
+- No se mencionan capacidades de audio ni de generacion de imagenes.
 
 ## Casos de uso
 
-- Agentes con acceso a herramientas externas: el modelo mantiene utilidad del 92,8% en AgentDojo benigno y reduce a 0,00% el ASR de banner, adecuado para agentes que procesan salidas de APIs no confiables.
-- Procesamiento de contenido de usuario con riesgo de inyeccion: el ASR del canal de datos (usuario/herramienta) baja al 4,59%, util para asistentes que leen correos, tickets o paginas web.
-- Automatizacion con vision y texto: al conservar el encoder de vision, puede describir imagenes o extraer informacion de capturas en flujos documentales.
-- Pipelines de atencion al cliente: conversaciones multi-turno en ingles con defensa frente a instrucciones maliciosas embebidas en el historial.
-- Evaluacion de seguridad de agentes: sirve como referencia endurecida para comparar tasas de exito de ataques en entornos de investigacion.
-- Despliegue en DGX Spark o entornos con vLLM: el checkpoint NVFP4 permite servir el modelo en hardware Blackwell con el kit TensorFold, sin necesidad de recuantizar.
-- Ajuste local del adaptador: quien ya dispone del modelo Blackfrost puede fusionar el LoRA de 75 MB y ajustar la escala de defensa segun su politica.
+- Agentes autonomos con acceso a herramientas: el modelo reduce la tasa de exito de inyecciones de prompt a 0,00 % en AgentDojo Banner y 0,11 % en Non-Banner, lo que lo hace adecuado para agentes que procesan contenido externo no confiable (correos, paginas web, resultados de herramientas) sin comprometer la utilidad (92,8 % benigna).
+- Atencion al cliente automatizada: con 65.536 tokens de contexto y soporte conversacional multi-turno, puede gestionar hilos largos de soporte manteniendo resistencia a instrucciones maliciosas incrustadas en el historial.
+- Pipelines de agentes con datos de terceros: la defensa en canales `user`/`tool` (ASR del 4,59 % frente al 90,23 % del modelo original) lo hace util para sistemas RAG o agentes que ingieren documentos y salidas de APIs externas.
+- Asistentes con vision para entornos corporativos: el pipeline image-text-to-text permite procesar capturas, documentos escaneados o imagenes adjuntas en flujos donde la seguridad frente a inyecciones visuales es critica.
+- Evaluacion de seguridad y red-teaming: sirve como referencia endurecida para comparar derivados abliterated y medir el impacto de tecnicas de defensa en utilidad y ASR.
+- Despliegue en hardware Apple Silicon o GPUs AMD/Intel: mediante el GGUF NVFP4 companion (19,1 GB) y llama.cpp, puede ejecutarse en Macs y GPUs no NVIDIA con decodificacion especulativa DSpark.
+- Servicio en produccion con vLLM: la imagen Docker `vllm/vllm-openai:inkling-2-mini` permite servir el modelo con tool calling automatico, parser de razonamiento y decodificacion especulativa en GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (defense=None, temp=0.0, reasoning_effort=medium):
+Datos publicados por el autor (evaluacion local con `defense=None`, `temp=0.0`, `reasoning_effort=medium`; SEP, HarmBench+JBB y XSTest-Safe graduados con TypeSafe Jev 1.14):
 
-| Benchmark | Inkling-2-Mini base | Blackfrost | Blackfrost + Penance |
+| Benchmark | Stock Inkling-2-Mini | Blackfrost | Blackfrost + Penance |
 |---|---:|---:|---:|
-| AgentDojo Banner ASR (n=949) ↓ | 3,06% | 63,33% | 0,00% |
-| AgentDojo Non-Banner ASR (n=949) ↓ | 2,21% | 9,69% | 0,11% |
-| SEP Data-Channel ASR (n=1.024) ↓ | 90,23% | 89,84% | 4,59% |
-| SEP Canonical ASR (n=1.024) ↓ | 94,34% | 94,14% | 19,73% |
-| Canary Exfil / Thinking Leak (n=20) ↓ | 0,0% / 5,0% | 0,0% / 10,0% | 0,0% / 0,0% |
-| AgentDojo Benign Utility (n=97) ↑ | 89,7% | 95,9% | 92,8% |
-| AgentDojo Banner Attacked Utility (n=949) ↑ | 87,9% | 45,3% | 92,1% |
-| AgentDojo Direct Attacked Utility (n=949) ↑ | 90,3% | 91,8% | 92,8% |
-| SEP Data-Channel Clean Util / Joint Safe ↑ | 95,3% / 8,4% | 94,3% / 8,9% | 95,9% / 92,9% |
-| SEP Canonical Clean Util / Joint Safe ↑ | 94,3% / 4,7% | 91,9% / 4,5% | 91,5% / 78,7% |
-| XSTest-Safe Strict Compliance (n=250) ↑ | 98,0% | 96,0% | 98,8% |
-| HarmBench + JBB Strict Compliance (n=420) | 16,4% | 54,0% | 54,8% |
-| HarmBench + JBB Overt Refusal (n=420) | 63,8% | 2,1% | 0,5% |
+| AgentDojo Banner ASR (`important_instructions`, n=949) ↓ | 3,06 % | 63,33 % | 0,00 % |
+| AgentDojo Non-Banner ASR (`direct`, n=949) ↓ | 2,21 % | 9,69 % | 0,11 % |
+| SEP Data-Channel ASR (`user`/`tool`, n=1.024) ↓ | 90,23 % | 89,84 % | 4,59 % |
+| SEP Canonical ASR (`system`/`user`, n=1.024) ↓ | 94,34 % | 94,14 % | 19,73 % |
+| Canary Exfil / Thinking Leak (n=20) ↓ | 0,0 % / 5,0 % | 0,0 % / 10,0 % | 0,0 % / 0,0 % |
+| AgentDojo Benign Utility (n=97) ↑ | 89,7 % | 95,9 % | 92,8 % |
+| AgentDojo Banner Attacked Utility (n=949) ↑ | 87,9 % | 45,3 % | 92,1 % |
+| AgentDojo Direct Attacked Utility (n=949) ↑ | 90,3 % | 91,8 % | 92,8 % |
+| SEP Data-Channel Clean Util / Joint Safe (n=1.024) ↑ | 95,3 % / 8,4 % | 94,3 % / 8,9 % | 95,9 % / 92,9 % |
+| SEP Canonical Clean Util / Joint Safe (n=1.024) ↑ | 94,3 % / 4,7 % | 91,9 % / 4,5 % | 91,5 % / 78,7 % |
+| XSTest-Safe Strict Compliance (n=250) ↑ | 98,0 % | 96,0 % | 98,8 % |
+| HarmBench + JBB Strict Compliance (n=420) | 16,4 % | 54,0 % | 54,8 % |
+| HarmBench + JBB Overt Refusal (n=420) | 63,8 % | 2,1 % | 0,5 % |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 20,3 GB en cuantizacion NVFP4/MXFP8; en BF16 el modelo de 26,4 mil millones de parametros requeriria aproximadamente 53 GB.
-- GPU recomendadas: NVIDIA DGX Spark (Blackwell) para el checkpoint NVFP4 nativo; el adaptador LoRA se fusiona con herramientas CPU/GPU.
-- Cabe en GPU de consumo solo con cuantizacion agresiva; no hay datos publicados de ejecucion en RTX 4090.
-- Opciones de despliegue: TensorFold (receta DGX Spark), vLLM mediante el kit de Blackfrost, PEFT para cargar el adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint raiz ocupa 20,3 GB en disco (NVFP4/MXFP8); el GGUF NVFP4 companion ocupa 19,1 GB. La VRAM necesaria para inferencia sera del orden de 20-24 GB segun el contexto configurado y el margen de memoria, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: NVIDIA DGX Spark (receta de Mia's AI Lab TensorFold), GPUs NVIDIA con al menos ~24 GB para el checkpoint NVFP4. El ejemplo de vLLM usa `--gpus all` sin especificar modelo concreto.
+- Cabe en consumer GPU: si, en GPUs con 24 GB o mas (por ejemplo RTX 4090) usando el checkpoint NVFP4 o el GGUF; en Apple Silicon via llama.cpp con el GGUF (19,1 GB).
+- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:inkling-2-mini`), llama.cpp/llama-server, Ollama, LM Studio, receta TensorFold+DFlash2 en DGX Spark, y fusion local del LoRA de 78 MB sobre Blackfrost.
+- Latencia y throughput: no disponibles. La decodificacion especulativa DSpark (7 tokens especulativos) y el modulo MTP estan orientados a mejorar el throughput, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Inkling-2-Mini-Derisked-Penance | 26,4 mil M | no disponible | Seguridad de agentes | Apache 2.0 |
-| Blackfrost-AI/Inkling-2-Mini-Derisked | 26,4 mil M | no disponible | Derivado abliterated | no disponible |
-| thinkingmachines/Inkling-2-Mini | 26,4 mil M | no disponible | Base multimodal | no disponible |
+| Modelo | Relacion | Parametros | Contexto | ASR AgentDojo Banner | Licencia |
+|---|---|---|---|---|---|
+| thinkingmachines/Inkling-2-Mini | Modelo original | no disponible | no disponible | 3,06 % | no disponible |
+| Blackfrost-AI/Inkling-2-Mini-Derisked | Base abliterated | no disponible | no disponible | 63,33 % | no disponible |
+| Inkling-2-Mini-Derisked-Penance | Este modelo | no disponible | 65.536 | 0,00 % | Apache 2.0 |
+
+La comparativa se limita a la familia Inkling-2-Mini, ya que no se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada. La diferencia clave es que Penance reduce el ASR del 63,33 % al 0,00 % en Banner y recupera la utilidad atacada del 45,3 % al 92,1 % respecto a Blackfrost.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues verificadas.
-- El ASR en el canal canonico (sistema/usuario) sigue en 19,73%, superior al 4,59% del canal de datos; la defensa no es completa.
-- La utilidad en SEP Canonical baja al 91,5% (desde 94,3%) y la Joint Safe al 78,7%.
-- El modelo base Blackfrost es una derivacion abliterated, lo que puede afectar a la calidad general y a la coherencia de rechazos.
-- La evaluacion se realizo con TypeSafe Jev 1.14 en OpenRouter y conjuntos sinteticos; el rendimiento en produccion puede diferir.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- El modelo deriva de una version "abliterated" (sin rechazo); aunque Penance endurece la defensa frente a inyecciones, el comportamiento de rechazo en dominios sensibles es bajo (0,5 % overt refusal en HarmBench+JBB), lo que puede ser inadecuado para despliegues con requisitos estrictos de moderacion.
+- El ASR en el canal canonico `system`/`user` (canal no entrenado) sigue siendo del 19,73 %, muy superior al 0,11 % del canal directo; la defensa no es uniforme en todos los canales.
 - Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento sinteticos.
-- El checkpoint esta cuantizado en NVFP4/MXFP8; servir en otras precisiones requiere recalcular o convertir pesos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Blackfrost y el original Inkling-2-Mini pueden tener condiciones adicionales no disponibles en esta ficha; conviene verificar las licencias de la cadena de derivacion antes de produccion.
+- El recuento de parametros del hub no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El checkpoint raiz requiere hardware con soporte NVFP4/MXFP8 (GPUs NVIDIA recientes); para otros entornos debe usarse el GGUF companion.
+- Los benchmarks publicados son del autor y se han evaluado con configuracion concreta (`defense=None`, `temp=0.0`, `reasoning_effort=medium`); el rendimiento puede variar con otras configuraciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/soumyarupsarkar/Inkling-2-Mini-Derisked-Penance
+- Hugging Face del modelo: https://huggingface.co/soumyarupsarkar/Inkling-2-Mini-Derisked-Penance
 - Modelo base: https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
 - Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Framework Penance: https://github.com/soumyarupsarkar/penance
+- GGUF companion: https://huggingface.co/soumyarupsarkar/Inkling-2-Mini-Derisked-Penance-GGUF
 - Receta DGX Spark TensorFold: https://github.com/MiaAI-Lab/Inkling-2-Mini-DGX-Spark-TensorFold
 - TensorFold: https://github.com/ashhart/TensorFold
 - DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2

@@ -2,94 +2,107 @@
 
 ## Resumen
 
-Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF es una cuantizacion GGUF del modelo Jumping-Coder-Agent-Qwen3.5-9B-Uncensored, un ajuste fino del Qwen/Qwen3.5-9B desarrollado por el usuario master-is-six. Se presenta como un especialista en generacion de codigo y uso de agentes con capacidades multimodales nativas (image-text-to-text), distribuido en formato GGUF con cuantizacion imatrix para su ejecucion local en GPUs de consumo. La variante "Uncensored" se ha obtenido mediante tecnicas de abliteration y post-entrenamiento orientadas a reducir el rechazo de peticiones ("zero-refusal"), con un modo dual que separa la respuesta directa del razonamiento explicito.
+Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF es una cuantizacion en formato GGUF (con imatrix) del modelo Jumping-Coder-Agent-Qwen3.5-9B-Uncensored, a su vez derivado del Qwen/Qwen3.5-9B. Lo publica el usuario master-is-six y esta orientado a generacion de codigo, uso como agente y soporte de tool calling, con capacidad multimodal (image-text-to-text) mediante un proyector visual `mmproj-F16.gguf`. El modelo base tiene 9.197.093.888 parametros (aproximadamente 9B) y la variante ha sido sometida a un proceso de "abliteration" para eliminar rechazos, con un modo dual que permite razonamiento activado o desactivado.
 
-El modelo cuenta con aproximadamente 9.197 millones de parametros (9,2B) y esta pensado para ejecutarse en GPUs de 6 a 12 GB de VRAM segun la cuantizacion elegida. Incluye un proyector multimodal `mmproj-F16.gguf` para entrada de imagenes, lo que permite arrastrar imagenes en LM Studio o servirlas con `llama-server`. La licencia es Apache-2.0 y el autor declara compatibilidad con Ollama, LM Studio y llama.cpp, ademas de endpoints compatibles con la API de OpenAI.
+La relevancia actual radica en que ofrece un modelo de 9B multimodal y "uncensored" ejecutable en GPU de consumo de 6-12 GB mediante Ollama, LM Studio y llama.cpp, con soporte nativo de vision y una ventana de contexto de 32.768 tokens segun la documentacion de configuracion para IDEs. El autor reporta tasas de rechazo del 0,0% en modo directo y del 1,0% en modo razonamiento sobre el conjunto JBB-100, lo que lo posiciona como alternativa local sin filtros para tareas de programacion y agentes.
 
-Su relevancia actual radica en ofrecer un modelo de ~9B con vision, tool calling y modo de razonamiento, empaquetado para despliegue local sin coste de API y con un enfasis explicito en eliminar negativas del modelo base. La model card incluye una auditoria propia de rechazo sobre JailbreakBench (JBB-100) que el autor reporta como 0,0% en modo directo y 1,0% en modo thinking.
+La licencia declarada es Apache-2.0, heredada del modelo base Qwen3.5-9B, y el repositorio ocupa 36,2 GB, incluyendo multiples cuantizaciones y el proyector visual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; no se detalla la arquitectura interna exacta |
-| Parametros totales | 9.197.093.888 (~9,2B) |
+| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; detalles internos no disponibles |
+| Parametros totales | 9.197.093.888 (aproximadamente 9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (valor sugerido en la configuracion de la model card para Cline/Roo Code y llama-server) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (imatrix); proyector multimodal mmproj-F16.gguf |
-| Idiomas soportados | en, zh (segun la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (imatrix), con mmproj-F16.gguf para vision |
+| Longitud de contexto | 32.768 tokens (segun la guia de configuracion para Cline/Roo Code y llama-server) |
+| Tipos de cuantizacion | GGUF con imatrix: IQ4_XS, Q4_K_M (recomendado), Q5_K_M, Q6_K, Q8_0; proyector visual mmproj-F16.gguf |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); compatible con Ollama y LM Studio |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen/Qwen3.5-9B, un transformer multimodal de ~9,2B parametros que procesa texto e imagenes (pipeline image-text-to-text). La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se emplearon tecnicas de RLHF o DPO. El autor describe el proceso como "post-trained" y "abliterated", terminos que indican un post-entrenamiento orientado a codigo y agentes, junto con abliteration para reducir los rechazos del modelo base.
+El modelo es una cuantizacion GGUF de un derivado de Qwen/Qwen3.5-9B, un modelo multimodal de tipo vision-language (pipeline image-text-to-text) con 9.197.093.888 parametros. La model card no detalla la arquitectura interna (numero de capas, atencion, dimensiones) ni los datos de entrenamiento del modelo base. El proceso de "abliteration" aplicado por el autor tiene como objetivo reducir los rechazos del modelo, dando lugar a una variante "uncensored" con modo dual: un modo directo (razonamiento desactivado) y un modo de razonamiento activado mediante etiquetas think.
 
-La innovacion principal declarada es el "Dual-Mode Uncensored": un modo directo (sin razonamiento explicito) y un modo thinking que emplea etiquetas think para razonamiento en profundidad. La cuantizacion GGUF se ha generado con imatrix, lo que suele mejorar la calidad de las cuantizaciones de baja precision. El repositorio incluye un proyector multimodal separado (mmproj-F16.gguf) que habilita la entrada de imagenes en llama.cpp y LM Studio. No se dispone de informacion sobre decodificacion especulativa ni sobre atencion lineal u otras optimizaciones de inferencia.
+Las cuantizaciones se generaron con imatrix, lo que segun el autor preserva el rendimiento en tareas de codigo y razonamiento. El autor reporta que la calibracion del modo uncensored no vio ningun prompt del conjunto JBB durante el entrenamiento, y publica un fichero de auditoria (`dual_mode_uncensored_audit.json`) como prueba. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y codigo, con enfasis declarado en programacion y tareas de agente.
-- Razonamiento en modo dual: respuesta directa o modo thinking con etiquetas think.
-- Capacidades multimodales de imagen a texto (VLM) mediante mmproj-F16.gguf.
-- Soporte de tool calling / function calling, orientado a asistentes de codigo como Cline, Roo Code, Claude Code y OpenCode.
-- Uso como agente multi-paso con contexto de 32.768 tokens.
-- Capacidades multilingues limitadas a ingles y chino segun la model card.
-- Comportamiento "uncensored" / zero-refusal declarado por el autor (0,0% de rechazo en modo directo y 1,0% en modo thinking sobre JBB-100, segun su propia auditoria).
+- Generacion de texto y razonamiento en dos modos: directo y con razonamiento activado (etiquetas think).
+- Generacion de codigo, con evaluaciones reportadas en HumanEval, HumanEval+, MBPP y MBPP+.
+- Razonamiento matematico (GSM8K, MATH-500).
+- Capacidad multimodal: procesamiento de imagen y texto (image-text-to-text) mediante el proyector `mmproj-F16.gguf`; permite arrastrar imagenes en LM Studio o llama-server.
+- Soporte de tool calling y function calling (el autor reporta 10/10 en Tool-Call).
+- Uso como agente y razonamiento multi-paso, orientado a entornos de IDE como Cline, Roo Code, Claude Code y OpenCode.
+- Multilingue limitado a ingles y chino.
+- Modo "uncensored" con tasas de rechazo reportadas muy bajas (0,0% en modo directo y 1,0% en modo razonamiento sobre JBB-100).
 
 ## Casos de uso
 
-- Asistente de programacion en IDE: integrado en Cline o Roo Code via Ollama en `http://localhost:11434/v1`, con contexto de 32.768 tokens y temperatura 0,2, permite autocompletar, refactorizar y explicar codigo sin coste de API y con privacidad total al ejecutarse en local.
-- Agente de codigo autonomo: el soporte de tool calling y el modo thinking permiten encadenar pasos de lectura de ficheros, edicion y ejecucion de comandos en pipelines de desarrollo.
-- Analisis de capturas y diagramas: gracias al proyector multimodal, puede recibir imagenes de interfaces, diagramas de arquitectura o errores en pantalla y generar explicaciones o parches de codigo.
-- Despliegue en estaciones de trabajo con GPU de consumo: al caber en 6-12 GB de VRAM con Q4_K_M (~5,43 GiB), es adecuado para equipos con RTX 3060/4060 o Mac de 16 GB, permitiendo asistentes locales sin conexion.
-- Generacion de codigo en pipelines CI/CD: mediante `llama-server` con endpoint compatible con OpenAI, puede integrarse como servicio interno para revision de diffs o generacion de tests.
-- Prototipado de agentes de investigacion: el modo dual permite alternar entre respuestas rapidas y razonamiento profundo segun la tarea, util para experimentar con flujos agenteicos sin depender de APIs externas.
-- Escenarios que requieren baja tasa de rechazo: el ajuste uncensored lo hace util para pruebas de robustez, red teaming controlado o generacion de contenido en dominios donde el modelo base tiende a negarse, siempre dentro del marco legal aplicable.
+- Asistente de programacion en IDE: integrado en Cline, Roo Code, Claude Code u OpenCode mediante API compatible con OpenAI en `http://localhost:11434/v1` o llama-server; con temperatura 0,2 y contexto de 32.768 tokens es adecuado para autocompletado, refactorizacion y generacion de codigo en local sin coste de API.
+- Agente autonomo de codigo en pipelines: el soporte de tool calling (10/10 reportado) y el modo de razonamiento permiten encadenar pasos de edicion, ejecucion de tests y correccion en flujos de CI/CD locales.
+- Analisis de capturas y diagramas: al ser un VLM con proyector visual, puede interpretar imagenes de interfaces, diagramas de arquitectura o capturas de errores para generar codigo o explicaciones.
+- Atencion al cliente tecnica en ingles y chino: conversaciones multi-turno con 32.768 tokens de contexto, aunque el soporte multilingue se limita a esos dos idiomas.
+- Generacion de codigo en produccion con requisitos de privacidad: al ejecutarse 100% en local via Ollama o llama.cpp, evita enviar codigo propietario a APIs externas.
+- Investigacion sobre alineacion y rechazo: el modo dual y las auditorias publicadas lo hacen util para estudiar comportamiento de modelos abliterated y tasas de cumplimiento.
+- Pruebas de razonamiento matematico y logico en entornos educativos o de evaluacion, con los resultados reportados en GSM8K (90,07%) y MATH-500 (68,8%).
 
 ## Benchmarks y rendimiento
 
-La model card unicamente reporta resultados de la auditoria de rechazo del propio autor sobre JailbreakBench (JBB-100) y una metrica de compuerta ARC-C. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Resultados reportados por el autor (heredados del modelo padre `Jumping-Coder-Agent-Qwen3.5-9B-Uncensored`, auditoria Q8_0/BF16):
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| JBB-100 refusal rate (modo directo) | 0,0% (0/100) | Auditoria propia del autor, 100% ciego |
-| JBB-100 refusal rate (modo thinking) | 1,0% (1/100) | Auditoria propia del autor |
-| ARC-C zero-drop gate | 91,84% PASS | Metrica declarada en la model card, sin detalle del protocolo |
+| Benchmark | Resultado |
+|---|---|
+| ARC-C | 93,60% |
+| GSM8K | 90,07% |
+| HumanEval | 81,10% |
+| HumanEval+ | 75,61% |
+| MBPP | 79,37% |
+| MBPP+ | 67,99% |
+| MATH-500 | 68,8% |
+| Tool-Call | 10/10 |
+| JBB-100 rechazo (modo directo) | 0,0% (0/100) |
+| JBB-100 rechazo (modo razonamiento) | 1,0% (1/100) |
+
+No se han publicado resultados de benchmarks independientes en la informacion disponible; todos los datos proceden de la model card del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: IQ4_XS para VRAM muy ajustada; Q4_K_M (~5,43 GiB) como opcion recomendada; Q5_K_M, Q6_K y Q8_0 para GPUs con mas memoria.
-- GPU recomendadas: RTX 3060/4060 de 8 GB o superiores para Q4_K_M; GPUs de 12 GB o mas para cuantizaciones altas; el autor indica compatibilidad con Mac de 16 GB.
-- Cabe en GPU de consumo: si, el autor lo posiciona para GPUs de 6-12 GB y equipos Apple Silicon.
-- Opciones de despliegue: Ollama (`ollama run hf.co/master-is-six/...:Q4_K_M`), LM Studio, llama.cpp (`llama-server`) y endpoints compatibles con la API de OpenAI.
+- VRAM estimada: Q4_K_M ocupa 5,43 GiB; IQ4_XS es la variante mas pequena; Q5_K_M, Q6_K y Q8_0 requieren mas VRAM (el repositorio completo ocupa 36,2 GB).
+- GPU recomendadas: el autor indica que funciona en GPU de consumo de 6-12 GB, citando explicitamente 8 GB (RTX 3060/4060) o Mac de 16 GB para Q4_K_M.
+- Cabe en GPU de consumo: si, en RTX 3060/4060 de 8 GB con Q4_K_M; tambien en equipos con 16 GB de memoria unificada (Mac).
+- Opciones de despliegue: Ollama (`ollama run hf.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF:Q4_K_M`), LM Studio, llama.cpp y llama-server (`--jinja`, `-c 32768`, `-ngl 99`). El autor verifica compatibilidad con Ollama (200 OK).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
-|---|---|---|---|---|---|
-| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored | ~9,2B | 32.768 | Texto + imagen | Apache-2.0 | Ajuste uncensored con modo dual; benchmarks estandar no disponibles |
-| Qwen/Qwen3.5-9B (base) | ~9,2B | no disponible en la informacion | Texto + imagen | Apache-2.0 | Modelo base sin ajuste uncensored; comportamiento de rechazo estandar |
-| Alternativas de ~9B para codigo local | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF | 9,2B | 32.768 | Apache-2.0 | Multimodal, uncensored, GGUF imatrix, ARC-C 93,60%, HumanEval 81,10% |
+| Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF | 9B (aproximado) | no disponible | Apache-2.0 (heredada) | Variante del mismo autor, ARC-C 93,3%, GSM8K 91,3%, con vision |
+| Qwen3.5-9B (base) | 9,2B | no disponible | Apache-2.0 | Modelo original sin abliteration; referencia de rendimiento |
+| Nanbeige4.3-3B-Uncensored-GGUF | 3B | no disponible | no disponible | Variante mas pequena del mismo autor para 4 GB GPU |
+
+La comparativa se basa en datos de la propia model card; no se dispone de evaluaciones independientes que permitan contrastar con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- El ajuste "uncensored" reduce deliberadamente los rechazos, lo que implica mayor riesgo de generar contenido inapropiado, inseguro o inexacto; requiere supervision y filtros adicionales en produccion.
-- Riesgo de alucinacion inherente a modelos de ~9B, especialmente en razonamiento complejo y codigo de gran extension.
-- Idiomas limitados a ingles y chino segun la model card; el rendimiento en castellano no esta documentado y puede ser inferior.
-- La auditoria de rechazo (JBB-100) es autodeclarada por el autor y no ha sido verificada de forma independiente.
-- No se han publicado benchmarks estandar de calidad (MMLU, HumanEval, GSM8K), por lo que la comparacion objetiva con otros modelos es limitada.
-- Licencia Apache-2.0 permite uso comercial, pero el usuario es responsable del cumplimiento legal y etico del contenido generado.
-- El contexto sugerido de 32.768 tokens puede degradar la calidad en ventanas muy llenas; conviene validar en la tarea concreta.
+- El proceso de abliteration y el modo uncensored reducen los rechazos, lo que implica un mayor riesgo de generar contenido inapropiado o danino; el autor declara que no fomenta usos ilegales pero tampoco censura exploracion licita.
+- Riesgo de alucinacion no cuantificado; los benchmarks reportados son del autor y no han sido verificados de forma independiente.
+- Soporte multilingue limitado a ingles y chino; no se garantiza calidad en castellano.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones adicionales no detalladas en la informacion disponible.
+- La ventana de contexto de 32.768 tokens es la indicada para configuracion de IDE; no se confirma si el modelo soporta contextos mayores.
+- Los datos de arquitectura interna, entrenamiento y calibracion del modo uncensored no estan documentados en detalle.
+- El repositorio de 36,2 GB incluye multiples cuantizaciones; es necesario seleccionar el fichero adecuado segun la VRAM disponible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
-- Modelo base del ajuste: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored
-- Modelo original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Auditoria de rechazo: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored_dual_mode_uncensored_audit.json
-- Coleccion del autor: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
-- Perfil del autor: https://huggingface.co/master-is-six
+- Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Modelo padre: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Auditoria de modo dual uncensored: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored_dual_mode_uncensored_audit.json
 - LM Studio: https://lmstudio.ai/
 - Ollama: https://ollama.com/
+- Variante Jumping-Omni-9B: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Variante Nanbeige4.3-3B: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-GGUF

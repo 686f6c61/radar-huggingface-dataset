@@ -2,99 +2,94 @@
 
 ## Resumen
 
-`strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage` es un checkpoint derivado del modelo de reconocimiento de voz en neerlandés de Jonatas Grosman (`jonatasgrosman/wav2vec2-large-xlsr-53-dutch`), reconvertido a safetensors en FP16 por Strange Lab. No es un modelo de transcripción autónomo pensado para uso general, sino un modelo de alineación forzada (*forced alignment*) para WhisperX: recibe audio y una transcripción ya existente y devuelve las marcas temporales a nivel de palabra.
+`strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage` es un checkpoint de alineamiento forzado de palabras en neerlandes, derivado del modelo `jonatasgrosman/wav2vec2-large-xlsr-53-dutch`, pensado para usarse como modelo de alineamiento dentro de WhisperX. Su proposito no es transcribir audio, sino asignar marcas temporales de inicio y fin a cada palabra a partir de una transcripcion ya conocida, algo necesario para subtitulado, diarizacion y sincronizacion fina.
 
-El problema que resuelve es el de la sincronización fina entre texto y audio en neerlandés dentro de pipelines de WhisperX. WhisperX usa modelos wav2vec2 CTC como alineadores por idioma; este checkpoint conserva el vocabulario y los 24 bloques del encoder del alineador neerlandés por defecto, pero almacena los pesos en FP16, lo que reduce el tamaño en disco de 1,26 GB a 631,01 MB.
+El cambio respecto al modelo original es exclusivamente de almacenamiento: los pesos se convierten a FP16 en formato safetensors, reduciendo el tamano de los ficheros de 1,26 GB a 631,01 MB sin modificar el vocabulario ni los 24 bloques del encoder. Segun las mediciones del autor sobre 64 grabaciones en neerlandes del corpus IFA, los tiempos devueltos son identicos a los del modelo de referencia en las 792 palabras evaluadas, con un error mediano de 35 ms y un percentil 90 de 96 ms frente a etiquetas humanas.
 
-Es relevante por dos motivos prácticos: permite desplegar el alineador neerlandés con la mitad de espacio de almacenamiento y mantiene exactamente la misma salida temporal que el checkpoint original en las pruebas del autor. El repositorio es de tamaño reducido (0,6 GB), con 315.478.695 parámetros reales según safetensors, licencia Apache 2.0 y soporte exclusivo del idioma neerlandés (`nl`).
+Es relevante ahora porque WhisperX depende de modelos de alineamiento especificos por idioma y su descarga puede ser un cuello de botella en despliegues con recursos limitados; este checkpoint ofrece el mismo comportamiento de alineamiento con aproximadamente la mitad del peso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (encoder transformer, 24 bloques de encoder) con cabeza CTC |
+| Arquitectura | Wav2Vec2 (encoder transformer con cabeza CTC), 24 bloques de encoder |
 | Parametros totales | 315.478.695 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo acústico de alineación; no se especifica ventana máxima en la información disponible) |
-| Tipos de cuantizacion | pesos almacenados en FP16 (safetensors); en inferencia WhisperX los cargó como FP32 en la prueba en CPU; el ejemplo del autor usa `compute_type int8` |
-| Idiomas soportados | neerlandés (`nl`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Pesos almacenados en FP16; el autor reporta carga en FP32 en WhisperX 3.8.6 sobre CPU y uso con `--compute_type int8` |
+| Idiomas soportados | Neerlandes (nl) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (FP16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un wav2vec2-large XLSR-53 adaptado al neerlandés por Jonatas Grosman y posteriormente reconvertido por Strange Lab. La arquitectura es la de wav2vec2: un extractor de características convolucional seguido de un encoder transformer de 24 bloques, con una cabeza de clasificación CTC sobre el vocabulario de fonemas/caracteres del alineador. El checkpoint derivado mantiene el vocabulario y los 24 bloques de encoder del modelo de alineación neerlandés por defecto de WhisperX.
+El modelo es un Wav2Vec2 large de XLSR-53, es decir, un encoder transformer de 24 bloques entrenado originalmente con aprendizaje auto-supervisado multilingue sobre 53 idiomas y afinado despues para reconocimiento de voz en neerlandes por Jonatas Grosman. La cabeza de salida es CTC, lo que permite obtener alineamientos por fotograma y, a partir de ellos, marcas temporales de palabras cuando se dispone de la transcripcion.
 
-No se dispone en la información proporcionada de datos sobre el volumen de tokens de audio, la composición del corpus de entrenamiento original, ni si hubo etapas de ajuste fino adicionales más allá de la adaptación de Grosman. La modificación introducida por Strange Lab es exclusivamente de almacenamiento: conversión de los pesos a FP16 en safetensors, sin cambios en la arquitectura ni en la topología. Según la model card, WhisperX 3.8.6 cargó los pesos como FP32 en la prueba realizada en CPU, lo que indica que la conversión afecta al almacenamiento y no necesariamente al tipo de cómputo en tiempo de inferencia.
+Este checkpoint concreto no ha sido reentrenado: Strange Lab tomo los pesos del checkpoint original y los convirtio a FP16 en safetensors para reducir el espacio de almacenamiento. Se conservan el vocabulario y los 24 bloques del encoder del modelo de alineamiento por defecto de WhisperX para neerlandes. No se documentan datos de entrenamiento adicionales, tecnicas de RLHF ni innovaciones de decodificacion; la unica modificacion es la precision de almacenamiento.
 
 ## Capacidades
 
-- Alineación forzada de palabras en audio neerlandés a partir de una transcripción suministrada.
-- Generación de marcas temporales de inicio y fin por palabra (*word timestamps*) para WhisperX.
-- Clasificación CTC sobre el vocabulario del alineador neerlandés.
-- Integración directa en WhisperX 3.8.6 mediante `whisperx.load_align_model` o la CLI con `--align_model`.
-- Ejecución en CPU con `compute_type int8` según el ejemplo del autor.
-- No realiza transcripción autónoma de audio a texto: requiere el texto de entrada.
-- No soporta tool calling, function calling, agentes, visión ni audio más allá de la propia tarea de alineación.
-- Capacidad multilingüe: no; únicamente neerlandés.
+- Alineamiento forzado de palabras en neerlandes: asigna tiempos de inicio y fin a cada palabra a partir de una transcripcion y de limites de frase proporcionados.
+- Generacion de marcas temporales a nivel de palabra para WhisperX (`whisperx.load_align_model`).
+- Integracion directa como modelo de alineamiento mediante el ID del repositorio en el Hub.
+- Funcionamiento en CPU con cuantizacion int8 y en FP32 tras la carga, segun las pruebas del autor.
+- Salida CTC compatible con el pipeline de WhisperX 3.8.6.
+- No incluye transcripcion autonoma de audio, traduccion, vision, audio generativo ni tool calling.
 
 ## Casos de uso
 
-- Subtitulado de vídeo en neerlandés: dado un audio y su transcripción, el modelo devuelve los tiempos por palabra necesarios para generar subtítulos SRT/VTT sincronizados, con un error mediano de frontera de 35 ms según las pruebas del autor.
-- Sincronización de transcripciones en pipelines de WhisperX: se usa como `--align_model` para obtener timestamps precisos tras la fase de transcripción, reduciendo el coste de almacenamiento del alineador a la mitad (631,01 MB frente a 1,26 GB).
-- Análisis lingüístico y corpus orales: alineación de grabaciones con transcripciones humanas para estudios fonéticos o de duración de segmentos, con error de percentil 90 de 96 ms frente a etiquetas humanas.
-- Indexación y búsqueda en archivos de audio neerlandeses: los timestamps por palabra permiten construir índices que localizan términos concretos dentro de horas de grabación.
-- Despliegue en entornos con recursos limitados: al ocupar 0,6 GB el repositorio y poder ejecutarse en CPU con int8, encaja en servidores sin GPU o en contenedores pequeños.
-- Evaluación de calidad de transcripciones: comparar los límites de palabra alineados con los esperados para detectar desalineaciones sistemáticas en un pipeline ASR existente.
-- Procesamiento por lotes en CPU: con un tiempo mediano de alineación en caliente de unos 282 ms en un Apple M4, es viable procesar lotes moderados sin acelerador dedicado.
+- Subtitulado en neerlandes: WhisperX transcribe el audio y este modelo alinea cada palabra con su instante exacto, lo que permite generar subtitulos con tiempos por palabra o por frase.
+- Sincronizacion de transcripciones con audio en archivos de video: util para editoras que necesitan cortar o resaltar fragmentos a partir de texto ya transcrito.
+- Diarizacion de hablantes: las marcas temporales por palabra sirven de entrada a herramientas de separacion de hablantes que asignan segmentos a cada voz.
+- Evaluacion de calidad de ASR: comparar los tiempos generados con etiquetas humanas para medir deriva temporal en un sistema de reconocimiento.
+- Indexacion y busqueda sobre audio: almacenar transcripciones con tiempos por palabra permite saltar al instante exacto de una consulta en un archivo largo.
+- Despliegue en entornos con almacenamiento o ancho de banda limitados: al ocupar 631,01 MB frente a 1,26 GB, reduce el coste de descarga en contenedores, nodos edge o pipelines de CI.
+- Procesamiento por lotes en CPU: el autor reporta un tiempo mediano de alineamiento en caliente de unos 282 ms en un Apple M4, adecuado para tareas offline.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Grabaciones evaluadas | 64 grabaciones en neerlandés del IFA Spoken Language Corpus, con transcripciones y límites de frase suministrados |
-| Palabras comparadas | 792 |
-| Coincidencia de tiempos con el checkpoint original | Idénticos tiempos de inicio y fin en las 792 palabras |
-| Error mediano de frontera frente a etiquetas humanas | 35 ms |
-| Error de percentil 90 frente a etiquetas humanas | 96 ms |
-| Tiempo mediano de alineación en caliente | Aproximadamente 282 ms en CPU Apple M4 |
+Datos declarados por el autor sobre el conjunto "Strange Lab test — Dutch WhisperX. 64 IFA recordings with human timing labels" (transcripciones y limites de frase proporcionados):
 
-No se han publicado en la información disponible resultados de benchmarks estándar de ASR (WER, MMLU, HumanEval, GSM8K u otros), lo cual es coherente con la naturaleza del modelo: es un alineador, no un transcriptor.
+| Metrica | Valor |
+|---|---|
+| Ficheros del modelo (MB) | 631,01 |
+| Ficheros del modelo de referencia (GB) | 1,26 |
+| Error mediano de frontera (ms) | 35 |
+| Error en el percentil 90 (ms) | 96 |
+| Palabras con inicio y fin identicos al modelo de referencia | 792 de 792 |
+
+Estos resultados no estan verificados de forma independiente (`verified: false` en el model-index). El autor indica que el tiempo mediano de alineamiento en caliente fue de aproximadamente 282 ms en una CPU Apple M4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 315 millones de parámetros, los pesos en FP16 ocupan aproximadamente 0,63 GB y en FP32 alrededor de 1,26 GB, por lo que la huella de memoria es reducida.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 2-4 GB de memoria libre debería ser suficiente para el modelo en FP16 o FP32.
-- Cabe en GPU de consumo: sí, por tamaño (por ejemplo, RTX 3060, RTX 4060 o superiores), aunque el autor no documenta pruebas en GPU.
-- Despliegue: WhisperX 3.8.6 es la vía documentada, tanto por CLI como por API Python (`whisperx.load_align_model`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no son adecuadas para un modelo CTC de alineación.
-- Latencia y throughput: mediana de aproximadamente 282 ms por alineación en caliente en CPU Apple M4; no se proporcionan datos de throughput por lote ni latencias en GPU.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 315 millones de parametros, el modelo en FP16 ocupa alrededor de 0,6 GB de pesos y en FP32 alrededor de 1,2 GB, a lo que hay que sumar activaciones y el resto del pipeline de WhisperX.
+- GPU recomendadas: no disponibles; el autor valida el uso en CPU.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos unos pocos GB de memoria libre, aunque no se documentan pruebas concretas.
+- Opciones de despliegue: WhisperX 3.8.6 (CLI y API de Python), biblioteca `transformers` y el Hub de Hugging Face; el autor usa `--device cpu --compute_type int8`.
+- Latencia y throughput: mediana de unos 282 ms por alineamiento en caliente sobre CPU Apple M4; no se publican datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage | 315.478.695 | no disponible | nl | Apache 2.0 | safetensors FP16 | Alineador para WhisperX; 631,01 MB en disco |
-| jonatasgrosman/wav2vec2-large-xlsr-53-dutch | no disponible en la informacion | no disponible | nl | Apache 2.0 (modelo base citado) | no disponible en la informacion | Modelo original del que deriva; 1,26 GB según la model card |
-| Alineador neerlandés por defecto de WhisperX | no disponible en la informacion | no disponible | nl | no disponible en la informacion | no disponible en la informacion | Referencia de comportamiento; según el autor, tiempos idénticos en la prueba realizada |
-
-No se dispone de datos de benchmarks comparativos adicionales ni de otras alternativas de alineación neerlandesa en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento en alineamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage` | 315.478.695 | no disponible | Error mediano 35 ms, p90 96 ms (64 grabaciones IFA) | Apache 2.0 | Hugging Face, 631,01 MB |
+| `jonatasgrosman/wav2vec2-large-xlsr-53-dutch` | no disponible en la informacion | no disponible | Identico en las 792 palabras evaluadas | Apache 2.0 | Hugging Face, 1,26 GB |
+| Otros modelos de alineamiento para WhisperX en neerlandes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo neerlandés: no es utilizable para otros idiomas sin un alineador específico.
-- No transcribe: requiere una transcripción previa; los errores en el texto de entrada degradan la alineación.
-- La evaluación se limita a 64 grabaciones del IFA Spoken Language Corpus y 792 palabras; no hay validación publicada en dominios ruidosos, acentos regionales o audio telefónico.
-- El almacenamiento en FP16 puede implicar pérdida de precisión numérica frente al original en FP32; el autor no documenta diferencias de precisión más allá de la coincidencia de tiempos observada.
-- WhisperX 3.8.6 cargó los pesos como FP32 en la prueba en CPU, por lo que el ahorro de memoria en ejecución no está garantizado y depende del backend.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero una alineación forzada puede producir fronteras erróneas si el audio y el texto no coinciden.
-- Sesgos: no se documentan sesgos específicos; al derivar de un corpus de entrenamiento no detallado en la información disponible, su cobertura de variedades dialectales es desconocida.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del corpus IFA empleado en la evaluación.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de adopción por parte de la comunidad.
+- El modelo solo alinea; no transcribe. Requiere una transcripcion previa y, en las pruebas del autor, tambien limites de frase.
+- Solo soporta neerlandes; no hay cobertura multilingue en este checkpoint.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- La evaluacion se limita a 64 grabaciones del corpus IFA; el comportamiento en otros dominios, acentos o condiciones de ruido no esta documentado.
+- Al almacenarse en FP16, la carga en WhisperX 3.8.6 se realiza en FP32 segun el autor; no se documenta el impacto de precision en otros entornos.
+- Licencia Apache 2.0: permite uso comercial con atribucion y conservacion del aviso de licencia; no se documentan restricciones adicionales.
+- No se documentan sesgos especificos ni tasas de alucinacion, aunque al tratarse de un modelo de alineamiento el riesgo principal es la deriva temporal en audio atipico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage
-- Modelo base original: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-dutch
-- Revisión concreta del checkpoint original citada por el autor: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-dutch/tree/46f221381d200f7bef268309b3f02023ccf11fcc
-- IFA Spoken Language Corpus: https://www.fon.hum.uva.nl/IFA-SpokenLanguageCorpora/IFAcorpus/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Hugging Face: https://huggingface.co/strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage
+- Modelo base: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-dutch/tree/46f221381d200f7bef268309b3f02023ccf11fcc
+- Mediciones y limitaciones del autor: https://huggingface.co/strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage/blob/378b62983e2ccf6f726b179e83cb894965b13710/README.md
+- Corpus IFA Spoken Language: https://www.fon.hum.uva.nl/IFA-SpokenLanguageCorpora/IFAcorpus/
+- Licencia: https://huggingface.co/strangelab/wav2vec2-large-xlsr-53-dutch-whisperx-fp16-storage/blob/main/LICENSE

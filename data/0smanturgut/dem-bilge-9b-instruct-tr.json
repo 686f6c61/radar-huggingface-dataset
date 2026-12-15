@@ -5,7 +5,7 @@
   "author": "0smanturgut",
   "url": "https://huggingface.co/0smanturgut/Dem-Bilge-9B-Instruct-TR",
   "created_at": "2026-12-13T10:23:17.000Z",
-  "updated_at": "2026-12-13T20:19:59.000Z",
+  "updated_at": "2026-12-14T23:41:49.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",

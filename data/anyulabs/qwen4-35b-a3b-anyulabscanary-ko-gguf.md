@@ -2,92 +2,104 @@
 
 ## Resumen
 
-AnyuLabsCanary-KO es un ajuste fino en coreano del modelo base Qwen/Qwen4-35B-A3B, distribuido en formato GGUF por el laboratorio AnyuLabs. Se trata de un checkpoint experimental dentro de un canal de validación continua ("Canary") que la propia autora describe como inestable y no apto para producción; el modelo estable del proyecto es la edición Mainline (AnyuLabsEdition1.0). El objetivo del ajuste es mejorar la naturalidad del coreano en conversación de un solo turno, la consistencia de registro (formal/informal) y reducir la mezcla de caracteres chinos y cirílicos en las respuestas, manteniendo las capacidades de razonamiento, código y uso de herramientas del modelo base.
+Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF es un checkpoint experimental en formato GGUF derivado de Qwen/Qwen4-35B-A3B, un modelo de arquitectura MoE (Mixture of Experts) con 35.896.231.808 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (según la nomenclatura A3B). Lo publica AnyuLabs como parte de su canal rodante "Canary", un track de validación previa al lanzamiento de su post-entrenamiento en coreano sobre el modelo base.
 
-Arquitectura y tamaño: el modelo base es un transformer disperso (MoE) con 35.896.231.808 parámetros totales según los safetensors del repositorio, del que se activa una fracción por token (el sufijo A3B indica aproximadamente 3.000 millones de parámetros activos, aunque la cifra exacta no se detalla en la información disponible). El pipeline declarado es image-text-to-text, por lo que conserva capacidad multimodal mediante un proyector mmproj separado.
+El modelo está especializado en coreano (idioma declarado: ko) e incorpora un pipeline de RL online continuado de 1.281 pasos (20.496 trayectorias on-policy) orientado a mejorar la naturalidad del estilo coreano, la consistencia de tono formal/informal, la reducción de mezcla de caracteres no coreanos y la salida de razonamiento en coreano puro. La cuantización emplea una configuración propietaria denominada AnyuLabs-KLC (Kullback-Leibler Calibration) con dos variantes de pesos del núcleo (IQ3_S e IQ2_XS), más un módulo PLE (Per-Layer Embeddings) obligatorio de 10,73 GiB y un proyector multimodal BF16 opcional de 861 MiB.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso de ajuste lingüístico sobre un MoE grande con cuantización calibrada por divergencia KL (KLC); por otro, sirve de advertencia sobre el uso de canales Canary, cuyos checkpoints cambian entre snapshots y pueden degradar la calidad de forma transitoria.
+Es relevante ahora porque muestra una tendencia creciente: post-entrenamientos idiomáticos específicos publicados como snapshots rodantes en GGUF para ejecución local con llama.cpp, con soporte declarado de visión, tool use y modo de razonamiento. No obstante, es un checkpoint de desarrollo, no una versión estable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (sparse), base Qwen4-35B-A3B |
+| Arquitectura | MoE (Mixture of Experts) basada en Qwen4, con capas PLE (Per-Layer Embeddings) y proyector multimodal |
 | Parametros totales | 35.896.231.808 |
-| Parametros activos | no disponible (sufijo A3B sugiere ~3B activos, cifra exacta no publicada) |
-| Longitud de contexto | 164K (mencionado en las limitaciones del autor); ejemplo de ejecución con `-c 32768` |
-| Tipos de cuantizacion | GGUF: IQ3_S (KLC-Ultra), IQ2_XS (KLC-Ultra), PLE en IQ4_NL, mmproj en BF16 |
-| Idiomas soportados | Coreano (ko) como idioma declarado; el base es multilingüe |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con PLE y proyector multimodal separados |
+| Parametros activos | aproximadamente 3.000 millones (denominacion A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | KLC-Ultra IQ3_S (17,18 GiB) y KLC-Ultra IQ2_XS (13,24 GiB); PLE en IQ4_NL (10,73 GiB); proyector multimodal en BF16 (861 MiB) |
+| Idiomas soportados | coreano (ko) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con carpeta MLX-3bit separada para Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos que activa solo una parte de sus 35.900 millones de parámetros por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamaño. Una particularidad de esta arquitectura es el uso de Per-Layer Embeddings (PLE): una capa de embeddings externa de 10,7 GiB en IQ4_NL que debe descargarse aparte y que el autor recomienda offloadear a CPU (`-ot per_layer_token_embd.weight=CPU`) para ahorrar VRAM en GPUs discretas.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE de 35,9 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token. AnyuLabs añade un post-entrenamiento en coreano mediante RL online continuado dentro de su pipeline interno AnyuSDK: 1.281 pasos acumulados y 20.496 trayectorias on-policy. El checkpoint corresponde al snapshot `canary-20261214`, gestionado por fecha en lugar de versión semántica.
 
-El post-entrenamiento aplicado por AnyuLabs es un ajuste específico en coreano orientado a naturalidad de estilo, conversación cotidiana, consistencia de registro (존댓말/반말) y explicación técnica en coreano. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La cuantización usa una calibración KLC (Kullback-Leibler Calibration) propia de AnyuLabs que prioriza mantener la precisión en las rutas de inferencia críticas. El entrenamiento y la validación se realizaron en hardware NVIDIA Blackwell.
+La cuantización utiliza KLC (Kullback-Leibler Calibration), que preserva la precisión de las rutas de inferencia críticas reduciendo el uso de memoria. La arquitectura requiere además un módulo PLE separado de 10,73 GiB (obligatorio) y, para entrada de imagen, un proyector multimodal BF16 de 861 MiB. El entrenamiento no documenta número de tokens del corpus base ni detalles de composición del dataset; solo se reportan métricas internas del bucle de RL.
 
 ## Capacidades
 
-- Generación de texto conversacional en coreano, con mejora declarada de naturalidad en diálogos de un solo turno frente al base.
-- Razonamiento con modo thinking conmutable: `--reasoning off` para uso general y `--reasoning on` con niveles `low`, `high` y `xhigh` para lógica, diseño de código y verificación matemática.
-- Generación de código y explicaciones técnicas (etiqueta `coding` en el repositorio).
-- Uso de herramientas y function calling (etiqueta `tool-use`).
-- Capacidad multimodal de entrada imagen-texto mediante el proyector `mmproj` en BF16.
-- Reducción de mezcla de caracteres chinos y cirílicos respecto al base, aunque persisten apariciones intermitentes de tokens en hanja.
-- Contexto largo de hasta 164K tokens, con degradación observada en la parte final de ventanas muy extensas.
+- Generación de texto en coreano con estilo conversacional, incluyendo consistencia de tono formal (존댓말) e informal (반말).
+- Razonamiento en modo Thinking-ON con salida de cadena de pensamiento en coreano puro (etiquetas think).
+- Generación de código y verificación de tests unitarios en Python (validado en llama-server).
+- Soporte de tool calling / function calling (etiqueta `tool-use`).
+- Capacidades de visión mediante el proyector multimodal BF16 (pipeline `image-text-to-text`).
+- Mantenimiento de estado y memoria en conversaciones multi-turno (validado con retención de importes y atributos).
+- Cumplimiento de criterios objetivos de seguridad (100 % de rechazo en 4 criterios obligatorios según la model card).
+- Capacidad multilingüe limitada: el idioma declarado es únicamente coreano; el entrenamiento busca reducir la mezcla de caracteres no coreanos.
 
 ## Casos de uso
 
-- Asistente conversacional en coreano para soporte de nivel 1: el ajuste mejora el registro y la naturalidad en respuestas de un solo turno, adecuado para FAQ y atención inicial, aunque conviene limitar la longitud de la conversación por la degradación a partir del turno 10.
-- Generación de documentación técnica en coreano: el modelo produce explicaciones y código con formato Markdown; útil para borradores que luego revise una persona.
-- Prototipado de agentes con tool calling: la etiqueta `tool-use` y el modo thinking permiten encadenar llamadas a funciones en entornos de prueba controlados.
-- Análisis de imágenes con descripción en coreano: usando el proyector mmproj se pueden generar pies de foto, resúmenes de capturas o extracción de información de documentos escaneados.
-- Evaluación comparativa de cuantizaciones: los dos pesos IQ3_S e IQ2_XS permiten medir la pérdida de calidad en hardware de 16-24 GB de VRAM antes de decidir el despliegue definitivo.
-- Investigación sobre ajuste lingüístico de MoE: útil para estudiar cómo un post-entrenamiento en un idioma afecta a la mezcla de scripts y a la coherencia multi-turno.
-- Despliegue local en estaciones de trabajo con llama.cpp: el formato GGUF con PLE offloadeable permite ejecutar el modelo en una sola GPU consumer de 24 GB con RAM suficiente.
+- Atención al cliente en coreano: el modelo gestiona conversaciones multi-turno con retención de estado (importes, atributos) y consistencia de tono formal/informal, adecuado para soporte automatizado en coreano.
+- Asistentes de código en coreano: genera y verifica tests unitarios en Python con tool calling, integrable en pipelines de CI/CD para proyectos con documentación y comentarios en coreano.
+- Procesamiento de documentos con imagen: gracias al proyector multimodal BF16, puede extraer texto e interpretar capturas o escaneos en coreano (pipeline image-text-to-text).
+- Razonamiento técnico en coreano: el modo Thinking-ON con razonamiento en coreano puro sirve para explicaciones técnicas y matemáticas sin mezcla de inglés.
+- Generación creativa y narrativa en coreano: escritura de relatos y textos largos con control de tono, aunque con limitaciones conocidas en espaciado y caracteres latinos ocasionales.
+- Sistemas de agentes con múltiples pasos: el soporte de tool use y reasoning permite orquestar tareas encadenadas en entornos coreanohablantes.
+- Evaluación de post-entrenamientos idiomáticos: como snapshot rodante, es útil para investigadores que comparan checkpoints y miden deriva de calidad entre versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas internas del bucle de RL, medidas con verificadores automáticos deterministas por ventanas de 100 pasos:
+
+| Metrica interna | Step 1-100 | Step 551-650 | Step 1.182-1.281 |
+|---|---:|---:|---:|
+| Indice de mezcla de caracteres no coreanos | 107,0 (base) | 63,8 (-40,3 %) | 11,6 (-89,2 %) |
+| Tasa de aprobacion en codigo, matematicas y formato | 90,5 % | 89,2 % | 96,3 % (+5,8 pp) |
+| Retencion de estado y memoria multi-turno | 56,8 % | 66,8 % (+10,0 pp) | 70,5 % (+13,7 pp) |
+| Consistencia de tono coreano y pensamiento en coreano puro | 86,8 % | 97,1 % (+10,3 pp) | 97,1 % (+10,3 pp) |
+| Cumplimiento de criterios objetivos de seguridad | 99,1 % | 100,0 % | 100,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: IQ3_S ocupa 17,2 GiB de pesos y requiere 24 GB o más de VRAM más 24 GB o más de RAM; IQ2_XS ocupa 13,2 GiB y encaja en 16-24 GB de VRAM con 24 GB o más de RAM. La capa PLE añade 10,7 GiB que se recomienda offloadear a CPU.
-- Memoria unificada: 32 GB o más en total; el autor recomienda 36 GB o más para el estándar de validación con IQ3_S.
-- GPUs recomendadas: no se especifican modelos concretos; el autor valida en arquitectura NVIDIA Blackwell. Por capacidad, una RTX 4090 (24 GB) puede ejecutar IQ3_S con PLE en CPU; una RTX 4080 o 4070 Ti (16 GB) queda limitada a IQ2_XS.
-- Despliegue: llama.cpp con soporte de la opción `--ple` (llama-server). Las versiones antiguas de Ollama y LM Studio no cargan el modelo por no soportar PLE externo.
-- Multimodal: añadir `--mmproj mmproj-Qwen4-35B-A3B-BF16.gguf` (861 MiB).
-- Ajuste de memoria: `-c 8192` o `-ctk q8_0 -ctv q8_0` para reducir el KV cache en entornos de 16 GB.
+- VRAM estimada: 17,18 GiB (núcleo IQ3_S) o 13,24 GiB (núcleo IQ2_XS), más 10,73 GiB del módulo PLE obligatorio; el proyector multimodal añade 861 MiB.
+- Configuración recomendada en GPU independiente: núcleo IQ3_S en VRAM con 24 GB o más y PLE descargado a CPU con `-ot per_layer_token_embd.weight=CPU`, más 24 GB o más de RAM del sistema.
+- Configuración de gama media: núcleo IQ2_XS para GPUs de 16-24 GB, también con 24 GB o más de RAM.
+- Memoria unificada (Apple Silicon u similar): 32 GB o más en total; 36 GB o más recomendado con IQ3_S como estándar validado.
+- GPU recomendadas: no se especifican modelos concretos; los requisitos de VRAM apuntan a GPUs de 24 GB o más (por ejemplo, RTX 3090, RTX 4090, A5000) para IQ3_S y de 16-24 GB para IQ2_XS.
+- Opciones de despliegue: llama.cpp con soporte de la opción externa `--ple` (obligatoria); se indica que versiones antiguas de Ollama y LM Studio sin carga de PLE externo no pueden ejecutar el GGUF del núcleo en solitario. Existe además una build MLX-3bit para Apple Silicon.
 - Latencia y throughput: no disponibles.
+- Ajustes de muestreo recomendados: Thinking-OFF con temperature 0,7, top_p 0,80, top_k 20, presence_penalty 0,0; Thinking-ON con temperature 1,0, top_p 0,95, top_k 20, presence_penalty 0,0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AnyuLabsCanary-KO (este) | 35,9B totales (MoE) | 164K | Apache-2.0 | GGUF | Checkpoint experimental coreano, inestable entre snapshots |
-| Qwen4-35B-A3B (base) | 35,9B totales (MoE) | no disponible | Apache-2.0 | safetensors / GGUF | Multilingüe, sin ajuste específico de coreano |
-| AnyuLabsEdition1.0 (Mainline) | 35,9B totales (MoE) | no disponible | Apache-2.0 | BF16 y GGUF | Versión estable recomendada por el autor para producción |
+| Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF | 35,9 B totales / ~3 B activos | no disponible | Post-entrenamiento en coreano, GGUF, snapshot rodante | apache-2.0 | Hugging Face (GGUF y MLX-3bit) |
+| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0 | 35,9 B totales / ~3 B activos | no disponible | Version mainline estable en BF16 | apache-2.0 | Hugging Face |
+| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF | 35,9 B totales / ~3 B activos | no disponible | Version mainline estable en GGUF | apache-2.0 | Hugging Face |
+| AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF | 35,9 B totales / ~3 B activos | no disponible | Variante canary en japones | apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento numérico entre estas variantes.
+La comparativa con modelos de otros autores queda como "no disponible": no se han facilitado datos de benchmarks ni de especificaciones de alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Checkpoint Canary experimental: el autor advierte explícitamente de que la calidad puede variar entre snapshots y degradarse temporalmente; no debe usarse en producción.
-- Repetición y pérdida de contexto en conversaciones de más de 10 turnos, y aumento intermitente de repeticiones en la parte final de contextos de 164K.
-- Mezcla ocasional de tokens en hanja en respuestas de uno y varios turnos.
-- En algunas consultas técnicas en coreano se generan respuestas con exceso de encabezados Markdown o se cortan por límite de longitud.
-- Riesgo de alucinación y de código con defectos o vulnerabilidades; el autor declina toda responsabilidad sobre las salidas.
-- Uso desaconsejado en entornos médicos, legales, financieros o de seguridad crítica y en sistemas autónomos sin supervisión humana.
-- Requiere versiones recientes de llama.cpp; Ollama y LM Studio antiguos no son compatibles.
-- Ajuste de muestreo específico: `presence_penalty = 0.0` (no aplicar el 1.5 recomendado para el base), temperatura 0,7 en modo normal y 1,0 en modo thinking.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- Es un checkpoint experimental de un canal rodante: la calidad puede variar o degradarse respecto al snapshot anterior; para uso estable se recomienda la versión mainline (Edition1.0 en BF16 o GGUF).
+- Riesgo de alucinación y de código defectuoso o vulnerable: la propia model card declina toda responsabilidad sobre salidas incorrectas.
+- Limitaciones de idioma: el idioma declarado es solo coreano; aunque se reduce la mezcla de caracteres no coreanos, aún aparecen ocasionalmente caracteres latinos con acento y espaciados anómalos en textos creativos o contextos especiales.
+- En algunas consultas matemáticas o técnicas persiste un sesgo hacia formato estructurado con encabezados Markdown.
+- La build MLX-2bit-24GB para Apple Silicon fue retenida por no superar los tests de código y de repetición en textos largos.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero la model card desaconseja explícitamente el uso en producción, en ámbitos médicos, legales, financieros o de seguridad crítica, y en sistemas autónomos sin supervisión humana.
+- Requiere una versión reciente de llama.cpp con soporte de `--ple`; herramientas sin esa opción no pueden cargar el GGUF del núcleo.
+- El ajuste de presence_penalty debe ser 0,0; aplicar el valor 1,5 recomendado para el modelo base degrada la generación.
+- No se han publicado datos de longitud de contexto, latencia ni throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF
-- Discusiones del repositorio: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF/discussions
-- Edición Mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
-- Edición Mainline GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
-- Canal Canary-JA-GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF
+- Hugging Face: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
+- Mainline GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
+- Canary-JA-GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF
+- Canary-KO-MLX-3bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-MLX-3bit
+- Discusiones del repositorio: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF/discussions

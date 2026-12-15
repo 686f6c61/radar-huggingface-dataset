@@ -2,90 +2,100 @@
 
 ## Resumen
 
-`Sor0ush/table4-grpo-qwen3-0.6b` es un ajuste fino del modelo Qwen3-0.6B de Alibaba, publicado por el usuario Sor0ush. Se trata de un modelo de generacion de texto de pequeno tamano (596.049.920 parametros, aproximadamente 0,6 mil millones) obtenido mediante aprendizaje por refuerzo con el algoritmo GRPO (Group Relative Policy Optimization), la tecnica introducida en DeepSeekMath para mejorar el razonamiento matematico en modelos de lenguaje abiertos. El entrenamiento se realizo con la libreria TRL (version 1.20.0) sobre hardware `a10g-small` gestionado mediante Hugging Face Jobs.
+`table4-grpo-qwen3-0.6b` es un ajuste fino del modelo base `Qwen/Qwen3-0.6B` (596.049.920 parametros) realizado por el usuario Sor0ush mediante GRPO (Group Relative Policy Optimization) con la libreria TRL sobre un entorno OpenEnv alojado en Maritime. El entorno entrega al agente un contenedor Linux sin red con el repositorio `TLCQM` fijado en el commit `428dfc0`, donde cada llamada a herramienta es un comando bash y el comando `submit` ejecuta un verificador oculto de 13 comprobaciones que puntua la reproduccion de la Tabla 4 del articulo *Transfer Learning Through Conditional Quantile Matching* (arXiv:2602.02358).
 
-El modelo parte de la arquitectura transformer densa de Qwen3-0.6B, un modelo compacto disenado para despliegue en entornos con recursos limitados. Al aplicar GRPO sobre esta base, el autor busca reforzar capacidades de razonamiento y respuesta conversacional mediante optimizacion directa de recompensas, en lugar de un ajuste supervisado clasico. El repositorio tiene un tamano de 2,4 GB y los pesos se distribuyen en formato safetensors.
+El propio autor lo describe explicitamente como una "wiring run, not a trained policy": el objetivo del experimento era validar la cadena completa entrenador de GPU en Hugging Face ↔ entorno Maritime ↔ facturacion de HF Jobs, no obtener una politica competente. La recompensa del verificador se mantuvo en 0.0 durante los 6 pasos de entrenamiento, y la unica senal de recompensa registrada (0.0125–0.0575) proviene de un termino de shaping puramente exploratorio (`0.02 × min(commands, 5)`).
 
-La relevancia de esta ficha es doble: por un lado, documenta un experimento de ajuste con GRPO sobre un modelo de menos de mil millones de parametros, un escenario poco frecuente en la literatura publicada; por otro, sirve como referencia de lo que se puede y no se puede afirmar sobre un modelo con informacion muy escasa. La model card no incluye datos de evaluacion, composicion del dataset de entrenamiento ni detalles sobre la funcion de recompensa utilizada, por lo que muchas especificaciones quedan marcadas como no disponibles.
+Es relevante ahora como artefacto reproducible de infraestructura de RL con tool calling sobre entornos aislados, y como caso documentado de por que un modelo de 0.6B no puede resolver una tarea de reproduccion numerica multi-paso sin un entrenamiento sustancial. No debe emplearse como modelo de proposito general ni como sustituto del base `Qwen/Qwen3-0.6B`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-0.6B) |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica un campo `licence: license` sin especificar terminos) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 596.049.920 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors en precision completa) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-0.6B, un transformer denso de la familia Qwen3 con aproximadamente 0,6 mil millones de parametros. No se dispone de informacion detallada en la model card sobre el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni la longitud de contexto nativa del modelo base; estos datos habria que consultarlos en la model card oficial de Qwen/Qwen3-0.6B, que no forma parte de la informacion proporcionada.
+El modelo parte de `Qwen/Qwen3-0.6B` y se ajusta con GRPO usando TRL 1.20.0 mediante un script (`train_grpo_maritime.py`) que emplea `environment_factory` y un rollout con tool calling. El entrenamiento se ejecuto en 1× A10G (`a10g-small`), con 8m08s de tiempo total de pared y 341.5 s de entrenamiento efectivo, completando 6 de 6 pasos. La configuracion de rollout fue de 8 generaciones por paso, hasta 512 tokens de completion y hasta 4 rondas de herramienta bash por rollout. Se registraron entre 2.25 y 2.875 llamadas a herramienta por rollout, sin fallos de herramienta.
 
-El entrenamiento se realizo con GRPO, un algoritmo de aprendizaje por refuerzo sin modelo critico (critic-free) que estima la ventaja de cada respuesta comparandola con un grupo de respuestas generadas para el mismo prompt. Segun la model card, el ajuste se ejecuto con TRL 1.20.0, Transformers 5.27.1, PyTorch 2.15.0, Datasets 5.2.0 y Tokenizers 0.23.3, sobre hardware `a10g-small` mediante Hugging Face Jobs. No se especifica el numero de pasos de entrenamiento, el tamano del dataset, la composicion de los prompts ni la funcion de recompensa empleada (por ejemplo, verificador de respuestas, recompensa basada en modelo o recompensa por formato). Tampoco se documenta si hubo una fase previa de SFT, ni si se aplicaron tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La recompensa del entorno se define como `reward = passed / 13` sobre un verificador oculto que comprueba la recuperacion del offset historico del simulador, la agregacion de medias por (tamano objetivo × semilla) y la comparacion de alineamiento y MSE. Durante el run, la recompensa del verificador fue 0.0 en todos los pasos; la recompensa de entrenamiento oscilo entre 0.0125 y 0.0575, correspondiente integramente al termino de shaping `0.02 × min(commands, 5)` anadido para que los rollouts dentro de un episodio tuvieran gradiente no nulo. `train_loss` vario entre −0.20 y −0.54 sin tendencia, consistente con ruido de GRPO sobre una recompensa plana. No se aplico RLHF ni DPO; el unico mecanismo de optimizacion fue GRPO sobre la recompensa del entorno.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline de ejemplo de la model card usa el formato de mensajes con rol `user`, lo que indica soporte para plantillas de chat.
-- Razonamiento y matematicas: el uso de GRPO sugiere un enfasis en tareas de razonamiento verificable, aunque no se aportan resultados que lo confirmen.
-- Generacion de codigo: capacidad heredada del modelo base Qwen3-0.6B; no se documenta un ajuste especifico para codigo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; no se documenta ninguna.
+- Generacion de texto en el dominio general heredado de Qwen3-0.6B (capacidad no evaluada en este ajuste).
+- Tool calling mediante comandos bash ejecutados en un contenedor Linux aislado sin red: el modelo emite llamadas que hacen round-trip al contenedor del entorno Maritime.
+- Razonamiento multi-paso limitado a un maximo de 4 rondas de herramienta por rollout y 512 tokens de completion.
+- Interaccion con un verificador externo que devuelve una puntuacion escalar (0 a 1 en pasos de 1/13).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se documentan capacidades de vision, audio, modo thinking ni function calling generico fuera del entorno de entrenamiento.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: al ser un modelo de 0,6 mil millones de parametros, puede ejecutarse en una unica GPU consumer y servir para validar flujos de chat multi-turno antes de escalar a modelos mayores.
-- Experimentacion academica con GRPO: el modelo sirve como referencia reproducible para estudiar como afecta el aprendizaje por refuerzo a un modelo pequeno, comparando su comportamiento con el Qwen3-0.6B original.
-- Generacion de texto en entornos con recursos limitados: su tamano permite desplegarlo en dispositivos con poca VRAM o incluso en CPU con cuantizacion, aunque no se publican pesos cuantizados oficiales.
-- Tareas de razonamiento de un solo paso: preguntas de logica o aritmetica sencilla donde el modelo pueda responder en pocos tokens, aprovechando el ajuste con recompensas.
-- Base para nuevos ajustes: al estar publicado en safetensors y ser compatible con Transformers, puede usarse como punto de partida para SFT o RL adicional sobre dominios concretos.
-- Evaluacion de tecnicas de RLHF/RLVR: util para investigadores que quieran comparar la estabilidad y el rendimiento de GRPO frente a DPO u otras alternativas en modelos de menos de mil millones de parametros.
-- Generacion de respuestas en aplicaciones de bajo coste: chatbots internos, clasificacion de texto o resumenes cortos donde la latencia y el coste por token sean criticos.
+- Validacion de infraestructura de RL con tool calling: el modelo sirve como sujeto de prueba para verificar que la cadena entrenador de HF ↔ entorno OpenEnv en Maritime ↔ facturacion de HF Jobs funciona de extremo a extremo, tal como demuestra este run con 6 pasos completados y cero fallos de herramienta.
+- Reproduccion de experimentos de investigacion en entornos aislados: permite probar entornos con verificadores ocultos y contenedores sin red antes de escalar a modelos mayores, usando el modelo como politica de referencia barata.
+- Pruebas de resistencia a reward hacking: el entorno incluye comprobaciones anti-trampa (el verificador recalcula `w1_ratio30` desde `repro/repro_raw.csv`, de modo que copiar cifras del articulo puntua cerca de 0.0), y este modelo permite ejercitar esas defensas con bajo coste computacional.
+- Desarrollo de scripts de entrenamiento GRPO con TRL: el script `train_grpo_maritime.py` y la configuracion de rollout (8 generaciones, 512 tokens, 4 rondas bash) sirven como plantilla reproducible para otros entornos OpenEnv.
+- Benchmarking de modelos pequenos en tareas de reproduccion numerica: el resultado de 0.0 en el verificador de 13 comprobaciones establece una linea base honesta frente a la cual medir modelos de mayor tamano o entrenamientos mas largos.
+- Analisis de senales de recompensa en RL: el run documenta como un termino de shaping exploratorio (`0.02 × min(commands, 5)`) produce gradiente no nulo con recompensa del verificador plana, util para disenar funciones de recompensa en entornos similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones con el modelo base Qwen3-0.6B.
+Evaluacion en el verificador oculto de 13 comprobaciones de la Tabla 4 (`reward = passed / 13`):
+
+| Modelo | Recompensa del verificador en held-out | Notas |
+|---|---:|---|
+| Base `Qwen/Qwen3-0.6B` | 0.0 | No completa la reproduccion numerica multi-paso sin entrenamiento |
+| `table4-grpo-qwen3-0.6b` (6 pasos GRPO) | 0.0 | Run de cableado: recompensa de shaping exploratorio 0.0125–0.0575 (`0.02 × min(commands, 5)`), recompensa del verificador 0.0 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1,2 GB solo para los pesos, mas overhead de activaciones y cache KV; en la practica, entre 2 y 3 GB para contextos moderados.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,6-0,8 GB para los pesos; en 4 bits, alrededor de 0,3-0,4 GB. No se publican pesos cuantizados oficiales, por lo que habria que generarlos con herramientas como llama.cpp o bitsandbytes.
-- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; en entornos profesionales, A10G, L4 o A100 funcionan sin problema.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU dedicada de los ultimos anos, e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: Transformers con `pipeline`, vLLM, TGI (el tag `text-generation-inference` y `endpoints_compatible` sugiere compatibilidad), llama.cpp u Ollama tras conversion a GGUF, y TRL para reentrenamiento.
-- Latencia y throughput estimados: no disponibles; no se aportan mediciones.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio es de 2.4 GB, lo que da una cota superior para pesos en precision completa.
+- GPU empleada en entrenamiento: 1× A10G (`a10g-small`), con 341.5 s de entrenamiento efectivo y 8m08s de tiempo total de pared para 6 pasos.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado en la informacion proporcionada; por el tamano de pesos (596M parametros, repo de 2.4 GB) es plausible en GPUs de consumo con suficiente VRAM, pero no hay dato explicito.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles (tags del Hub). No se mencionan llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Sor0ush/table4-grpo-qwen3-0.6b | 596 M | no disponible | no disponible | Hugging Face | Ajuste GRPO sobre Qwen3-0.6B; sin benchmarks publicados |
-| Qwen/Qwen3-0.6B | ~0,6 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Modelo base; referencia directa para comparar el efecto del GRPO |
-| DeepSeek-R1-Distill-Qwen-1.5B | ~1,5 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Alternativa de razonamiento destilado de mayor tamano |
-| SmolLM2-1.7B-Instruct | ~1,7 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Alternativa conversacional de tamano similar, con licencia Apache-2.0 |
+| Modelo | Parametros | Contexto | Rendimiento en Tabla 4 | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| `Sor0ush/table4-grpo-qwen3-0.6b` | 596.049.920 | No disponible | 0.0 (verificador de 13 checks) | Apache 2.0 | Hugging Face Hub |
+| `Qwen/Qwen3-0.6B` (base) | 596.049.920 | No disponible | 0.0 (verificador de 13 checks) | Apache 2.0 | Hugging Face Hub |
+| Otros modelos de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion con Qwen3-0.6B es la mas relevante, ya que permite aislar el efecto del ajuste con GRPO. Para el resto de alternativas, los datos de contexto y licencia deberian consultarse en sus respectivas model cards, que no forman parte de la informacion proporcionada.
+La unica comparacion documentada por el autor es frente al modelo base, con resultado identico de 0.0 en el verificador. No se proporcionan datos de modelos alternativos de 0.6B ni de otros ajustes GRPO sobre el mismo entorno.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste con GRPO mejore al modelo base en ninguna tarea medible.
-- Sesgos conocidos: no documentados; al derivar de Qwen3-0.6B, hereda los sesgos del modelo base y de los datos de entrenamiento originales, pero no se especifica nada al respecto.
-- Riesgo de alucinacion: alto en un modelo de 0,6 mil millones de parametros, especialmente en tareas de conocimiento factual y razonamiento complejo.
-- Limitaciones de contexto e idioma: no se declara la longitud de contexto ni los idiomas soportados; no se debe asumir multilingusmo sin verificacion.
-- Restricciones de licencia: la licencia no esta especificada, lo que impide confirmar si el uso comercial esta permitido. Antes de usarlo en produccion, es imprescindible contactar con el autor o consultar la licencia del modelo base Qwen3-0.6B.
-- Caveat de produccion: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, y fue creado y actualizado en un intervalo de 12 minutos, lo que sugiere un experimento puntual sin validacion externa.
-- Funcion de recompensa desconocida: al no documentarse, no se puede evaluar si el ajuste GRPO introduce sesgos de formato o de estilo (por ejemplo, respuestas excesivamente largas o plantillas repetitivas).
-- Sin garantias de soporte: el autor no ofrece documentacion adicional, demos ni issues conocidos.
+- El autor declara explicitamente que es un "wiring run, not a trained policy": no debe usarse como modelo de proposito general ni como sustituto del base `Qwen/Qwen3-0.6B`.
+- Recompensa del verificador 0.0 en todos los pasos: el modelo no reproduce la Tabla 4 ni completa la tarea de reproduccion numerica multi-paso.
+- La unica senal de recompensa registrada (0.0125–0.0575) proviene de un termino de shaping exploratorio, no de exito real en la tarea; `train_loss` sin tendencia entre −0.20 y −0.54 indica ruido de GRPO sobre recompensa plana.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; por el tamano (0.6B) y la ausencia de entrenamiento efectivo, es esperable un riesgo alto en tareas numericas y de razonamiento.
+- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no es funcional para tareas reales segun la propia documentacion.
+- Caveat para produccion: el entorno de entrenamiento es un contenedor Linux sin red con verificador oculto; el modelo no ha sido evaluado fuera de ese entorno.
+- Los tags incluyen referencias a `neurips-2026` y `arxiv:2602.02358`; la fecha de creacion del repositorio (2026-12-11) y el contexto del experimento deben tenerse en cuenta al citarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sor0ush/table4-grpo-qwen3-0.6b
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio TRL: https://github.com/huggingface/trl
-- Panel de entrenamiento en Trackio: https://Sor0ush-table4-openenv-grpo-trackio.hf.space?project=table4-openenv-grpo&runs=Sor0ush-1797033151&sidebar=collapsed
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Entorno OpenEnv (Space): https://huggingface.co/spaces/Sor0ush/table4-repro-gym
+- Space de reproduccion (organizacion): https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/repro-2602-02358-tlcqm
+- Space OpenEnv (organizacion): https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/openenv-2602-02358-tlcqm
+- Dataset de la Tabla 4: https://huggingface.co/datasets/Sor0ush/tlcqm-table4-repro
+- Traza del agente Cursor: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/trace-2602-02358-tlcqm-cursor
+- Articulo *Transfer Learning Through Conditional Quantile Matching*: https://arxiv.org/abs/2602.02358
+- Articulo referenciado en tags (GRPO): https://arxiv.org/abs/2402.03300
+- Dashboard de metricas (Trackio): https://Sor0ush-table4-openenv-grpo-trackio.hf.space?project=table4-openenv-grpo&runs=Sor0ush-1797033151&sidebar=collapsed
+- Job de entrenamiento: https://huggingface.co/jobs/Sor0ush/6b1c8c5583f78225c49f260d

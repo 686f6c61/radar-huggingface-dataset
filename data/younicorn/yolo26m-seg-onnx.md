@@ -2,95 +2,83 @@
 
 ## Resumen
 
-yolo26m-seg-ONNX es un repositorio de grafos ONNX derivados del modelo de segmentacion de instancias yolo26m-seg, publicado por el usuario Younicorn. No se trata de un modelo entrenado desde cero, sino de una conversion a formato ONNX del checkpoint oficial distribuido por Ultralytics, orientada a su despliegue en entornos de inferencia multiplataforma mediante ONNX Runtime. El repositorio empaqueta las distintas precisiones disponibles en una misma estructura de rutas (`onnx/{component}_{precision}.onnx`), con los pesos externos almacenados en ficheros adyacentes `*.onnx_data`.
+`yolo26m-seg-ONNX` es un repositorio de grafos ONNX del modelo de segmentación de instancias YOLO26m-seg, publicado por el usuario Younicorn. El modelo original procede del proyecto Ultralytics y este repositorio ofrece los pesos convertidos a ONNX en dos precisiones (fp16 y fp32) con pesos externos en archivos `*.onnx_data`. El objetivo es permitir la carga directa de los grafos desde cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js, etc.) sin necesidad de convertir el modelo manualmente.
 
-La relevancia practica del artefacto esta en la portabilidad: al estar en ONNX, cualquier programa que use ONNX Runtime (Python, C++, C#, transformers.js, etc.) puede cargar los grafos sin depender del ecosistema PyTorch ni de las dependencias de Ultralytics. La model card documenta una unica precision publicada, `fp16`, con un tamano de 48 MB, ejecutable en GPU y WebGPU, y una fidelidad del 99,78 % respecto al grafo float32 de referencia sobre el conjunto coco-seg.
-
-El modelo subyacente es un segmentador de instancias de la familia YOLO (tamano "m" segun la nomenclatura de Ultralytics), pero la informacion disponible no detalla la arquitectura interna, el numero de parametros ni el contexto de entrenamiento. La ficha se limita, por tanto, a lo que la model card y los metadatos del repositorio permiten afirmar, marcando como "no disponible" todo aquello que no se explicita.
+El repositorio es relevante porque unifica todas las precisiones disponibles en un único lugar, con métricas medidas de fidelidad, velocidad y memoria. El modelo resuelve tareas de segmentación de instancias sobre imágenes, con una ventana de inferencia de aproximadamente 32-33 imágenes por segundo en una RTX 4070 Ti. El repositorio ocupa 0,1 GB y se distribuye bajo licencia AGPL-3.0, la misma del modelo original de Ultralytics.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de segmentacion de instancias de la familia YOLO, tamano "m") |
+| Arquitectura | YOLO26m-seg (red de deteccion y segmentacion de instancias de la familia YOLO, Ultralytics); grafo exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | fp16 (unica precision publicada); el grafo float32 de referencia no se publica |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidad linguistica) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | fp16 y fp32 (variantes con perdida de calidad o sin ganancia fueron eliminadas) |
+| Idiomas soportados | no disponible (modelo de vision) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | onnx |
+| Descargas | 41 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base yolo26m-seg. Por la nomenclatura de Ultralytics y por la tarea declarada (segmentacion de instancias), se trata de un detector de objetos con rama de segmentacion, pero no se detallan el backbone, la cabeza, el numero de parametros ni la resolucion de entrada. El repositorio no aporta datos sobre el entrenamiento del modelo original: no se indica el numero de tokens o imagenes, la composicion del dataset, ni si hubo etapas de ajuste fino o alineamiento.
+El modelo subyacente es `yolo26m-seg.pt`, un modelo de segmentación de instancias de la familia YOLO de Ultralytics, del cual este repositorio publica los grafos ONNX. La arquitectura es una red convolucional de detección y segmentación de instancias típica de la familia YOLO, aunque la model card no detalla la composición interna de capas, el número de parámetros ni los datos de entrenamiento utilizados por Ultralytics.
 
-Lo que si documenta la model card es el proceso de conversion: se generan grafos ONNX por componente y precision, con pesos externos, y se conserva un grafo float32 de referencia del que derivan las demas precisiones. La unica variante publicada es `fp16`, con pesos y computo en float16, validada por fidelidad coseno frente al float32 sobre entradas reales (99,78 % en coco-seg). Las variantes que perdian calidad fueron descartadas y no se listan.
+La innovación de este repositorio es la exportación a ONNX con pesos externos y la publicación conjunta de dos precisiones: fp16 (pesos y cómputo en float16) y fp32 (pesos y cómputo en float32, referencia). Según la model card, las variantes que perdían calidad o no aportaban ganancia fueron eliminadas. La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales.
 
 ## Capacidades
 
-- Segmentacion de instancias sobre imagenes: el modelo produce mascaras por instancia ademas de las detecciones, segun la tarea declarada por el nombre del checkpoint (`-seg`).
-- Inferencia en GPU y WebGPU: la precision `fp16` esta pensada para ejecutarse tanto en GPU nativa como en navegador mediante WebGPU.
-- Carga directa desde ONNX Runtime en multiples lenguajes: Python, C++, C#, transformers.js y cualquier runtime compatible con ONNX.
-- Pesos externos empaquetados: los ficheros `*.onnx_data` acompanan a cada grafo, lo que facilita el transporte del artefacto completo.
-- Sin soporte documentado de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual y la informacion disponible no menciona ninguna de estas funciones.
+- Segmentación de instancias sobre imágenes: genera máscaras por instancia además de las detecciones.
+- Inferencia en múltiples backends mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM.
+- Ejecución en GPU (CUDA) y en CPU, según la precisión.
+- Dos niveles de precisión intercambiables: fp16 (menor tamaño y memoria) y fp32 (referencia de calidad).
+- No dispone de capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Segmentacion de instancias en produccion sobre GPU: el grafo `fp16` de 48 MB se carga con ONNX Runtime y consume 470 MB de VRAM, lo que permite ejecutarlo en tarjetas de gama media con margen para otros procesos. Es adecuado cuando se quiere evitar la dependencia de PyTorch en el servidor de inferencia.
-- Procesamiento de imagen en el navegador: al soportar WebGPU, el grafo puede desplegarse en aplicaciones web cliente mediante transformers.js u ONNX Runtime Web, sin enviar las imagenes a un servidor. Util para herramientas de anotacion o edicion de imagen que requieren privacidad.
-- Integracion en pipelines en C++ o C#: el formato ONNX con pesos externos se carga directamente desde aplicaciones de escritorio o servicios nativos, lo que encaja en entornos industriales o de vision por computador donde el stack es .NET o C++.
-- Preprocesado para analisis de imagenes medicas o de satelite: la segmentacion por instancia permite separar objetos de interes antes de etapas posteriores de clasificacion o medicion, siempre que el dominio se ajuste a lo que el modelo base haya aprendido.
-- Prototipado rapido de sistemas de conteo y seguimiento: combinado con un tracker externo, el modelo aporta las mascaras por instancia necesarias para contar objetos o seguir su trayectoria en secuencias de video.
-- Despliegue en dispositivos con recursos limitados: con 48 MB de pesos y 470 MB de VRAM en `fp16`, cabe en GPUs de consumo y en entornos edge con aceleracion, lo que permite embeber la segmentacion en aplicaciones locales.
+- Segmentación de objetos en pipelines de visión por computador: el modelo puede cargarse directamente desde ONNX Runtime en Python o C++ para producir máscaras por instancia en aplicaciones de conteo y medición de objetos.
+- Despliegue en navegador con transformers.js o WebGPU: al ser un grafo ONNX con pesos externos, puede ejecutarse en el cliente sin servidor, usando la precisión fp16 para reducir el tamaño de descarga (48 MB).
+- Integración en aplicaciones .NET o C#: cualquier programa ONNX Runtime puede cargar los grafos sin dependencias de PyTorch, lo que simplifica el despliegue en entornos corporativos.
+- Procesamiento en CPU para entornos sin GPU: la model card indica que ambas precisiones se ejecutan en CPU, lo que permite desplegar en servidores sin acelerador.
+- Automatización de anotación de imágenes: el modelo puede generar máscaras preliminares para acelerar el etiquetado de datasets de segmentación.
+- Análisis de imágenes en tiempo casi real: con 32,7 imágenes/s en fp16 sobre una RTX 4070 Ti, es adecuado para aplicaciones de videovigilancia o inspección industrial con requisitos moderados de latencia.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica una medida de calidad y rendimiento para la precision `fp16`, sobre el conjunto coco-seg:
+La model card proporciona métricas medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Metrica | Valor |
-|---|---|
-| Precision | fp16 |
-| Tamano | 48 MB |
-| Calidad (fidelidad coseno a float32 en coco-seg) | 99,78 % |
-| Velocidad | 20,8 items/s |
-| VRAM | 470 MB |
-| Hardware de medida | NVIDIA RTX 4070 Ti (12 GB) |
-| Runtime | ONNX Runtime 1.29, CUDA |
+| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 48 MB | GPU, CPU, WebGPU, WASM | vision coco-seg: fidelidad 99,78 % | 32,7 imagenes/s (GPU) | 439 MB |
+| fp32 | 95 MB | GPU, CPU, WebGPU, WASM | fidelidad a float32: referencia | 33,3 imagenes/s (GPU) | 609 MB |
 
-No se han publicado resultados de benchmarks estandar (mAP, mascaras AP) en la informacion disponible, ni comparaciones con otros modelos. La metrica de fidelidad mide la similitud de las salidas respecto al grafo float32, no la calidad absoluta de la segmentacion.
+No se han publicado resultados de benchmarks estándar (mAP, COCO mask AP, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 470 MB para la precision `fp16`, medidos en una RTX 4070 Ti con ONNX Runtime 1.29 y CUDA.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; la medida de referencia se tomo en una RTX 4070 Ti de 12 GB, pero el consumo real de 470 MB deja mucho margen en tarjetas de gama media y baja.
-- Cabe en GPU de consumo: si, con amplio margen, dado el reducido consumo de VRAM y el tamano de 48 MB de pesos.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), ONNX Runtime Web con WebGPU, transformers.js y cualquier runtime compatible con el formato ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo.
-- Latencia y throughput: 20,8 items/s medidos en la RTX 4070 Ti con ONNX Runtime 1.29 y CUDA para la precision `fp16`. No se aportan datos de latencia por item ni de otras GPU.
+- VRAM estimada: la model card reporta 439 MB de memoria de proceso en fp16 y 609 MB en fp32 en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime consume más.
+- GPU recomendadas: la medición se realizó en una NVIDIA RTX 4070 Ti (12 GB); no se especifican otras GPU.
+- Cabe en GPU de consumo: sí, con un consumo de memoria inferior a 1 GB en carga ligera, por lo que cabe en cualquier GPU consumer moderna con CUDA.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU y WASM.
+- Latencia y throughput: 32,7 imágenes/s en fp16 y 33,3 imágenes/s en fp32 sobre RTX 4070 Ti; no se reportan latencias en CPU.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye comparaciones con otros modelos ni datos de parametros, contexto o rendimiento de alternativas. No es posible construir una comparativa fiable sin inventar cifras.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yolo26m-seg-ONNX (fp16) | no disponible | no aplica | 20,8 items/s, 470 MB VRAM (RTX 4070 Ti) | AGPL-3.0 | ONNX en Hugging Face |
-| Alternativas de segmentacion de instancias | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la información proporcionada. El modelo original `yolo26m-seg.pt` de Ultralytics sería la referencia directa, pero no se incluyen datos de otros modelos de segmentación en la model card.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada. Al ser un modelo visual, hereda los sesgos del dataset de entrenamiento del modelo base, que no se documenta.
-- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe riesgo de falsos positivos y mascaras imprecisas en dominios alejados de los datos de entrenamiento del modelo original.
-- Limitaciones de contexto o idioma: el modelo no procesa texto ni lenguaje natural; cualquier caso de uso linguistico queda fuera de su alcance.
-- Restricciones de licencia: AGPL-3.0, la misma del checkpoint original de Ultralytics. Es una licencia copyleft fuerte que impone obligaciones de liberacion del codigo fuente en determinados escenarios de uso en red, lo que puede ser incompatible con productos comerciales cerrados. Conviene revisar las condiciones antes de un despliegue en produccion.
-- Precision unica: solo se publica `fp16`; no hay variantes int8 ni float32 en el repositorio, y las variantes que perdian calidad fueron eliminadas. Esto limita el ajuste fino entre velocidad y calidad.
-- Artefacto derivado: no es un modelo entrenado por el autor del repositorio, sino una conversion del checkpoint oficial. La responsabilidad sobre el comportamiento del modelo recae en el modelo base de Ultralytics.
-- Repositorio sin adopcion: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas documentados; conviene validar el artefacto antes de usarlo en produccion.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y distribución; es necesario revisar las implicaciones para uso comercial.
+- Modelo de visión: no procesa texto ni lenguaje natural; no es apto para tareas de NLP.
+- La model card no documenta sesgos, riesgos de alucinación (no aplica en el sentido de generación de texto) ni limitaciones de idioma.
+- No se detallan los datos de entrenamiento ni el número de parámetros, lo que limita la evaluación de su comportamiento fuera de los datos de validación.
+- Las métricas de calidad se limitan a la fidelidad frente al grafo float32 en `coco-seg`; no se reportan métricas absolutas de precisión (mAP) en la información disponible.
+- El repositorio tiene muy pocas descargas (41) y ningún like, lo que reduce la evidencia comunitaria sobre su uso en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Younicorn/yolo26m-seg-ONNX
-- Checkpoint original de Ultralytics: https://github.com/ultralytics/assets/releases/latest/download/yolo26m-seg.pt
-- Repositorio de Ultralytics: https://github.com/ultralytics
-- ONNX Runtime: https://onnxruntime.ai/
-- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Hugging Face: https://huggingface.co/Younicorn/yolo26m-seg-ONNX
+- Modelo original: https://github.com/ultralytics/assets/releases/latest/download/yolo26m-seg.pt

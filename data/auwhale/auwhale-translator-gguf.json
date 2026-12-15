@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AuWhale/AuWhale-Translator-GGUF",
+  "slug": "auwhale-auwhale-translator-gguf",
+  "author": "AuWhale",
+  "url": "https://huggingface.co/AuWhale/AuWhale-Translator-GGUF",
+  "created_at": "2026-12-14T22:12:28.000Z",
+  "updated_at": "2026-12-14T22:51:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "translation",
+    "qwen3",
+    "quantized",
+    "en",
+    "ru",
+    "base_model:zhiyi-ime/zhiyi-ime-translator-0.5B",
+    "base_model:quantized:zhiyi-ime/zhiyi-ime-translator-0.5B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 381728768,
+  "parameters_human": "381.7M",
+  "storage_bytes": 245384096,
+  "storage_human": "245 MB",
+  "context_length": 32768,
+  "base_model": "zhiyi-ime/zhiyi-ime-translator-0.5B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

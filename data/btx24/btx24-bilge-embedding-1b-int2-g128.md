@@ -2,59 +2,67 @@
 
 ## Resumen
 
-BTX24-Bilge-Embedding-1B-INT2-G128 es una cuantizacion experimental de 2 bits del modelo de embeddings turco Bilge-embedding-1B, desarrollado originalmente por TUBITAK BILGEM y cuantizado por el usuario BTX24. El modelo transforma texto en turco en vectores densos de 2048 dimensiones, normalizados en L2, y esta pensado para tareas de recuperacion de informacion y busqueda semantica en ese idioma. Su interes principal es el tamano: los pesos ocupan 321,36 MiB, un 86,71 % menos que la version BF16 de origen (2418,64 MiB).
+BTX24-Bilge-Embedding-1B-INT2-G128 es una version cuantizada a 2 bits de pesos del modelo de embeddings en turco BILGEM-AI/Bilge-embedding-1B, desarrollado originalmente por TUBITAK BILGEM. La cuantizacion, producida por BTX24, reduce los pesos a codigos de 2 bits con escalas compartidas por grupos de 128 valores (G128), pasando de 2418,64 MiB en BF16 a 321,36 MiB, una reduccion del 86,71 %. El modelo transforma texto en turco en vectores de 2048 dimensiones normalizados en L2, orientados a tareas de recuperacion de informacion y similitud semantica.
 
-La cuantizacion aplica 2 bits por peso con codigos que seleccionan entre cuatro niveles (-3, -1, +1, +3) y una escala FP16 compartida por grupos de 128 valores consecutivos (G128). Solo se cuantizan las capas lineales y la tabla de embeddings de tokens; el resto de tensores se mantienen en la precision original. El modelo se distribuye con codigo personalizado (`custom_code`) que descomprime las matrices a coma flotante en tiempo de ejecucion.
+El modelo se distribuye como un repositorio de codigo personalizado (`custom_code`) con un modulo `bilge_lowbit` que descomprime las matrices lineales a punto flotante en tiempo de ejecucion y solo materializa las filas de la tabla de embeddings que se usan. El autor lo etiqueta explicitamente como version experimental: en una prueba de recuperacion con cuatro consultas, el documento correcto quedo primero en 2 de 4 casos, frente a 4 de 4 del modelo BF16 original. La licencia es `bilge-community-1.0`, especifica de la comunidad Bilge, con condiciones de atribucion y uso detalladas en el repositorio.
 
-Es relevante ahora porque demuestra un compromiso extremo entre compresion y calidad en el ambito de los embeddings multilingues, aunque con una perdida de rendimiento notable: en la propia evaluacion del autor, solo acierta el primer documento correcto en 2 de 4 consultas, frente a 4 de 4 del modelo BF16. Se trata de una version experimental, no de un sustituto directo del modelo base.
+Su relevancia radica en el compromiso extremo entre huella de memoria y calidad: permite desplegar un encoder de 1B parametros en entornos con menos de 1 GB de pesos en disco, a costa de una degradacion medible en nDCG@10 (27,71 puntos por debajo del BF16 en TQuAD).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder para embeddings (derivada de Bilge-embedding-1B); pesos lineales y tabla de embeddings cuantizados a INT2, resto en precision original |
-| Parametros totales | 1B (modelo base Bilge-embedding-1B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT2 con grupos de 128 valores (G128), escala FP16 por grupo; el autor publica tambien variantes G32, G64 y G256 |
-| Idiomas soportados | turco (tr) |
-| Licencia | bilge-community-1.0 (license: other) |
-| Formato de pesos | safetensors con codigo personalizado (`bilge_lowbit.TextEncoder`); tamano de repo 0,3 GB |
-| Dimension del embedding | 2048, normalizado L2 |
-| Tareas de codificacion | `query` y `document` |
+| Arquitectura | Transformer tipo Llama (encoder de embeddings, base BILGEM-AI/Bilge-embedding-1B) |
+| Parametros totales | 1B (aproximado, segun el nombre del modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (evaluado con limite de 512 tokens en TQuAD) |
+| Tipos de cuantizacion | INT2 con escalas FP16 por grupo de 128 (G128); existen variantes G32, G64 y G256 del mismo autor |
+| Idiomas soportados | Turco (tr) |
+| Licencia | bilge-community-1.0 (etiquetada como "other") |
+| Formato de pesos | Safetensors con codigo personalizado (`custom_code`, modulo `bilge_lowbit`); 321,36 MiB en disco |
+| Dimension del embedding | 2048, normalizado en L2 |
+| Tamano del repositorio | 0,3 GB |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint BILGEM-AI/Bilge-embedding-1B (revision `fe3d333f21dca7dc28d62bffc9d9a8660f2efd16`). La arquitectura subyacente es un transformer encoder de aproximadamente 1000 millones de parametros orientado a generar embeddings de frases en turco, con salida de 2048 dimensiones y normalizacion L2. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion del dataset del modelo base.
+El modelo base es Bilge-embedding-1B, un encoder de la familia Llama entrenado por TUBITAK BILGEM para generar representaciones densas de texto en turco. La cuantizacion de BTX24 aplica codigos de 2 bits a las matrices de las capas lineales y a la tabla de embeddings de tokens: cada peso elige uno de cuatro niveles (-3, -1, +1, +3) y la escala de grupo se determina mediante cuatro actualizaciones de minimos cuadrados. Con G128, cada grupo de 128 valores consecutivos de una fila comparte una unica escala FP16; una fila de 2048 columnas contiene 16 escalas. En un grupo completo, los codigos ocupan 32 bytes y la escala 2 bytes.
 
-La innovacion tecnica esta en el esquema de cuantizacion. Cada peso se representa con un codigo de 2 bits que elige uno de cuatro niveles simetricos (-3, -1, +1, +3). El convertidor determina la escala de cada grupo mediante cuatro actualizaciones de minimos cuadrados. Con G128, cada fila de una matriz de pesos comparte una escala FP16 por cada 128 valores consecutivos; por ejemplo, una fila de 2048 columnas contiene 16 escalas. En un grupo completo, los codigos ocupan 32 bytes y la escala 2 bytes. En inferencia, el valor aproximado de un peso se obtiene multiplicando el nivel elegido por la escala del grupo. La cuantizacion se aplica a las capas lineales y a la tabla de embeddings de tokens; el runtime de PyTorch descomprime cada matriz lineal a coma flotante bajo demanda y, en la tabla de embeddings, solo materializa las filas utilizadas.
+Los tensores restantes (no lineales ni embeddings) se conservan en la precision original. En inferencia, el runtime de PyTorch descomprime cada matriz lineal a punto flotante bajo demanda y, en la tabla de embeddings, solo abre las filas consultadas, lo que explica que el consumo de memoria en ejecucion sea mayor que el tamano en disco. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de embeddings de texto en turco: convierte frases y documentos en vectores de 2048 dimensiones normalizados en L2.
-- Recuperacion de informacion y busqueda semantica: soporta codificacion diferenciada por tarea (`query` frente a `document`) para sistemas de ranking por similitud coseno.
-- Similitud semantica y deduplicacion de textos en turco.
-- Agrupamiento y clasificacion no supervisada de documentos mediante vectores.
-- No soporta generacion de texto, razonamiento generativo, codigo ni matematicas: es un modelo exclusivamente de extraccion de caracteristicas.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de modo thinking, vision ni audio.
+- Generacion de embeddings de texto en turco: vectores de 2048 dimensiones normalizados en L2, con roles diferenciados de consulta (`query`) y documento (`document`).
+- Recuperacion de informacion y busqueda semantica: ranking de documentos por similitud coseno.
+- Similitud semantica entre textos y agrupacion (clustering) de documentos turcos.
+- Soporte de tareas de pregunta-respuesta extractiva y recuperacion sobre corpus (evaluado en TQuAD).
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
 - Capacidad multilingue limitada al turco segun la model card.
 
 ## Casos de uso
 
-- Busqueda semantica en turco con recursos muy limitados: el modelo permite montar un indice vectorial de 2048 dimensiones en entornos con poca memoria, ya que los pesos ocupan unos 321 MiB, y codificar consultas y documentos con las tareas `query` y `document`.
-- Recuperacion en asistentes de atencion al cliente en turco: el autor demuestra su uso sobre un pequeno corpus de FAQs de logistica y cuentas, aunque con aciertos parciales; es adecuado solo como prototipo o con reranking posterior.
-- Deduplicacion de articulos y noticias en turco: comparar embeddings de pares de textos y aplicar un umbral de similitud coseno para detectar contenido repetido.
-- Clasificacion y agrupamiento de tickets de soporte: generar embeddings de cada ticket y aplicar clustering (k-means) o un clasificador ligero sobre los vectores.
-- Filtrado previo en pipelines de RAG en turco: usar el modelo como primera etapa de recuperacion barata en memoria y refinar con un cross-encoder o un modelo de mayor precision.
-- Despliegue en dispositivos de borde o entornos sin GPU: al ocupar 0,3 GB, puede ejecutarse en CPU o en GPUs de consumo modestas para indexar corpus de tamano medio.
-- Experimentacion en investigacion sobre cuantizacion extrema: sirve como referencia para estudiar la degradacion de calidad de embeddings a 2 bits con distintos tamanos de grupo (G32, G64, G128, G256).
+- Busqueda semantica en corpus turcos de baja huella: indexar documentos en un servidor con poca memoria usando los 321,36 MiB de pesos y calcular similitud coseno entre la consulta y los documentos. Adecuado cuando el presupuesto de almacenamiento o VRAM es critico y se tolera cierta perdida de precision en el ranking.
+- Sistemas de preguntas frecuentes para atencion al cliente en turco: codificar las consultas de los usuarios con el rol `query` y las respuestas candidatas con el rol `document`, seleccionando la respuesta mas similar. La prueba del autor con consultas de logistica y soporte muestra el comportamiento esperado, aunque con errores documentados en 2 de 4 casos.
+- Clasificacion y deduplicacion de documentos turcos: agrupar noticias, tickets o registros por similitud de embeddings para reducir costes de procesamiento posterior.
+- Recuperacion aumentada (RAG) en entornos con recursos limitados: usar el modelo como retriever en un pipeline RAG en turco cuando el despliegue debe caber en una GPU consumer o incluso en CPU, aceptando la caida de nDCG@10 frente al BF16.
+- Filtrado previo en pipelines de datos: puntuar pares de textos turcos por similitud para descartar duplicados o detectar contenido relacionado antes de un modelo de mayor tamano.
+- Prototipado e investigacion sobre cuantizacion extrema: el repositorio incluye resultados comparativos de G32, G64, G128 y G256, lo que lo convierte en una referencia practica para estudiar el impacto de la cuantizacion a 2 bits en encoders de embeddings.
+- Evaluacion comparativa de motores de recuperacion: servir como baseline ligero en pruebas de ranking sobre TQuAD u otros conjuntos turcos.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion propia de recuperacion en turco con cuatro consultas y cinco documentos, codificando consultas con `task="query"` y documentos con `task="document"`, y ordenando por similitud coseno:
+Evaluacion en TQuAD: 892 consultas sobre 275 documentos, limite de 512 tokens, medido en Tesla T4. Metricas en escala 0-100.
 
-| Version | Pesos (MiB) | Primer documento correcto | Mismo primer documento que BF16 | Similitud coseno de consultas | Similitud coseno de documentos | MRR@5 |
+| Modelo | Pesos (MiB) | nDCG@10 | Diferencia vs BF16 | Recall@10 | MRR@10 | Hit@1 |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 (fuente) | 2418,64 | 86,4782 | 0,0000 | 97,7578 | 82,8293 | 74,8879 |
+| INT8 | 1211,39 | 86,3481 | -0,1301 | 97,7578 | 82,6620 | 74,6637 |
+| INT3-G32 | 529,20 | 86,3459 | -0,1323 | 98,2063 | no disponible | no disponible |
+| INT2-G128 (este modelo) | 321,36 | no disponible en la tabla | -27,7094 | 80,7175 | no disponible | no disponible |
+
+Prueba de recuperacion con cuatro consultas y cinco documentos:
+
+| Version | Pesos (MiB) | Documento correcto en primer lugar | Mismo primer documento que BF16 | Coseno consulta | Coseno documento | MRR@5 |
 |---|---:|---:|---:|---:|---:|---:|
 | BF16 | 2418,64 | 4/4 | 4/4 | 1,000000 | 1,000000 | no disponible |
 | INT2-G32 | 378,04 | 3/4 | 3/4 | 0,389536 | 0,497616 | 0,875000 |
@@ -62,45 +70,47 @@ El autor publica una evaluacion propia de recuperacion en turco con cuatro consu
 | INT2-G128 | 321,36 | 2/4 | 2/4 | 0,290951 | 0,409074 | 0,750000 |
 | INT2-G256 | 311,91 | 2/4 | 2/4 | 0,238826 | 0,416953 | 0,708333 |
 
-El autor advierte de que se trata de una prueba pequena (cuatro consultas) y que no se incluyen mediciones completas sobre TQuAD ni SciFact-TR. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es esperable en un modelo de embeddings.
+Datos adicionales de la model card: el documento relevante quedo en primera posicion en 344 consultas; Recall@10 fue 85,2018 en G64 frente a 80,7175 en G128; la puntuacion nDCG@10 en TQuAD queda 27,7094 puntos por debajo del BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 321,36 MiB en disco; el runtime descomprime matrices lineales a coma flotante bajo demanda, por lo que el pico de memoria es superior al tamano del fichero, aunque muy por debajo del modelo BF16 (2418,64 MiB).
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el modelo puede ejecutarse en GPUs de consumo como RTX 3060, RTX 4060 o superiores sin problemas.
-- Cabe en GPU de consumo: si, con holgura; tambien es viable en CPU para cargas moderadas.
-- Opciones de despliegue: el autor proporciona un runtime propio en PyTorch (`bilge_lowbit.TextEncoder`) que requiere `transformers==4.57.1`, `accelerate`, `safetensors` y `huggingface_hub<1`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Peso en disco: 321,36 MiB en safetensors.
+- VRAM en inferencia: no disponible de forma explicita; al descomprimir matrices lineales a punto flotante bajo demanda, el consumo en ejecucion supera el tamano en disco y puede acercarse al de un modelo de 1B en FP16 segun el lote y la secuencia. Conviene presupuestar varios GB.
+- GPU recomendadas: el autor evaluo en Tesla T4; cualquier GPU con suficiente VRAM para el modelo descomprimido (por ejemplo T4, RTX 3090, RTX 4090, A100) es apta en principio.
+- GPU consumer: previsiblemente cabe en GPU consumer con 8-16 GB de VRAM, aunque no hay mediciones publicadas.
+- Opciones de despliegue: el codigo de ejemplo usa `transformers==4.57.1`, `accelerate`, `safetensors` y `huggingface_hub<1` con el modulo `bilge_lowbit.TextEncoder`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de embedding | Pesos | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| BTX24-Bilge-Embedding-1B-INT2-G128 | 1B | no disponible | 2048 | 321,36 MiB | bilge-community-1.0 | Cuantizacion experimental INT2; 2/4 aciertos en la prueba del autor |
-| BILGEM-AI/Bilge-embedding-1B (BF16) | 1B | no disponible | 2048 | 2418,64 MiB | bilge-community-1.0 | Modelo base; 4/4 aciertos en la misma prueba |
-| BTX24-Bilge-Embedding-1B-INT2-G32 | 1B | no disponible | 2048 | 378,04 MiB | bilge-community-1.0 | Variante con grupos mas pequenos; 3/4 aciertos y MRR@5 de 0,875 |
+| Modelo | Parametros | Contexto | Rendimiento TQuAD nDCG@10 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BILGEM-AI/Bilge-embedding-1B (BF16) | 1B | no disponible | 86,4782 | bilge-community-1.0 | Hugging Face |
+| Bilge-embedding-1B INT8 | 1B | no disponible | 86,3481 | bilge-community-1.0 | variante del mismo autor |
+| Bilge-embedding-1B INT3-G32 | 1B | no disponible | 86,3459 | bilge-community-1.0 | variante del mismo autor |
+| BTX24-Bilge-Embedding-1B-INT2-G128 | 1B | no disponible | 27,7094 puntos por debajo del BF16 | bilge-community-1.0 | Hugging Face (35 descargas) |
 
-No se dispone de datos sobre otros modelos de embeddings en turco comparables en la informacion proporcionada.
+Frente a las alternativas de cuantizacion del mismo modelo base, INT8 e INT3-G32 conservan practicamente todo el rendimiento del BF16 (perdidas de 0,13 puntos de nDCG@10) con 1211,39 y 529,20 MiB respectivamente, mientras que INT2-G128 reduce el tamano a 321,36 MiB a cambio de una perdida de 27,71 puntos. No se dispone de comparacion con encoders turcos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad significativa: en la prueba del autor, el modelo solo acierta el primer documento correcto en 2 de 4 consultas, frente a 4 de 4 del BF16; la similitud coseno media con los vectores BF16 cae a 0,29 en consultas y 0,41 en documentos.
-- Version experimental: el propio autor la califica como tal y advierte de fallos de ranking; no debe usarse como sustituto directo del modelo base en produccion sin validacion adicional.
-- Evaluacion muy limitada: solo cuatro consultas y cinco documentos; no hay mediciones sobre TQuAD ni SciFact-TR.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de recuperacion incorrecta de documentos relevantes.
-- Cobertura idiomatica restringida al turco; no se garantiza un comportamiento adecuado en otros idiomas.
-- Licencia `bilge-community-1.0`: es una licencia propia con condiciones especificas de uso y atribucion; es necesario revisar `LICENSE`, `NOTICE` y `TRADEMARK.md` antes de un uso comercial.
-- Requiere codigo personalizado (`custom_code`) y versiones concretas de dependencias (`transformers==4.57.1`, `huggingface_hub<1`), lo que complica la integracion en stacks estandar.
-- El pico de memoria en inferencia es mayor que el tamano en disco por la descompresion bajo demanda de las matrices lineales.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta: ausencia de validacion por parte de la comunidad.
+- Version experimental segun el propio autor: en la prueba de cuatro consultas, el documento correcto no quedo primero en 2 de 4 casos.
+- Degradacion notable de calidad: nDCG@10 en TQuAD 27,7094 puntos por debajo del BF16 y Recall@10 de 80,7175 frente a 97,7578 del BF16.
+- Sesgo de ranking observado: en las consultas de ejemplo, un documento sobre envios aparece como primer resultado incluso para consultas sobre contrasenas o devoluciones, lo que sugiere colapso parcial de la representacion con cuantizacion a 2 bits.
+- Solo turco: no hay soporte declarado para otros idiomas.
+- Requiere codigo personalizado (`custom_code` y el modulo `bilge_lowbit`), lo que complica la integracion con frameworks de inferencia estandar y con herramientas que no ejecuten codigo remoto.
+- Consumo de memoria en ejecucion superior al tamano en disco por la descompresion bajo demanda a punto flotante.
+- Licencia `bilge-community-1.0`: condiciones especificas de atribucion y uso recogidas en LICENSE, NOTICE y TRADEMARK.md; revisar antes de uso comercial.
+- No es un modelo generativo: no sirve para chatbots, generacion de codigo ni razonamiento; solo para embeddings.
+- No hay datos publicados de latencia, throughput ni requisitos de VRAM medidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Revision del modelo base utilizada: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B/tree/fe3d333f21dca7dc28d62bffc9d9a8660f2efd16
-- Resultados de recuperacion del autor: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/retrieval_results.json
+- Revision del modelo base usada: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B/tree/fe3d333f21dca7dc28d62bffc9d9a8660f2efd16
 - Licencia Bilge: https://bilge.gov.tr/license/
-- Licencia del modelo: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/LICENSE
-- Aviso de atribucion: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/NOTICE
-- Marcas registradas: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/TRADEMARK.md
+- Resultados de recuperacion (retrieval_results.json): https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/retrieval_results.json
+- Licencia del repositorio (LICENSE): https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/LICENSE
+- Aviso legal (NOTICE): https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/NOTICE
+- Marcas (TRADEMARK.md): https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT2-G128/blob/main/TRADEMARK.md

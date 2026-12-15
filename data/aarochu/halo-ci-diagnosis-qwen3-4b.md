@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Halo CI Diagnosis es un ajuste fino del modelo Qwen3-4B-Instruct-2507 desarrollado por el usuario aarochu, orientado especificamente a la diagnosis automatica de ejecuciones de integracion continua (CI) fallidas. El modelo actua como un agente que lee los logs de build mediante herramientas, identifica la causa raiz del fallo, cita las lineas de log que la evidencian y declara su nivel de confianza en el diagnostico. Se trata de un modelo de 4.022 millones de parametros con licencia Apache 2.0, entrenado mediante aprendizaje por refuerzo online con el algoritmo GRPO.
+Halo CI Diagnosis Qwen3-4B es un ajuste fino del modelo Qwen3-4B-Instruct-2507 orientado a una tarea muy concreta: diagnosticar ejecuciones de integración continua (CI) fallidas. El agente lee los logs de build mediante herramientas, identifica la causa raíz del fallo, cita las líneas del log que la evidencian y declara su nivel de confianza. Lo desarrolla el usuario aarochu y se publica bajo licencia Apache 2.0.
 
-La relevancia de este modelo radica en su especializacion: partiendo de un modelo base generalista de 4B, consigue superar en la tarea concreta de diagnosis de CI a modelos mucho mayores como Qwen3-235B-A22B o Gemma 4 26B-A4B, segun los resultados reportados por el autor. Esto lo convierte en un ejemplo de como el ajuste fino con RL sobre tareas acotadas puede ofrecer rendimiento competitivo con un coste de inferencia muy inferior.
+El entrenamiento se realizó con GRPO en línea (framework Halo) sobre 50 de 100 pasos planificados, con una recompensa binaria emitida por un juez LLM (1.0 si la causa y la evidencia son correctas, 0.5 si la causa es correcta pero la evidencia no, 0.1 por una respuesta bien formada). El modelo tiene 4.022.468.096 parámetros en pesos safetensors y un tamaño de repositorio de 16,1 GB.
 
-El modelo fue creado el 9 de diciembre de 2026 y cuenta con 35 descargas y 2 likes en Hugging Face. El repositorio ocupa 8,1 GB en formato safetensors. La informacion publica sobre idiomas soportados no esta disponible en la model card.
+Su relevancia radica en que un modelo de 4B parámetros iguala o supera en esta tarea especializada a modelos mucho mayores (Qwen3-235B-A22B, GPT-5.4 mini) según los resultados publicados por el autor, lo que lo hace viable en hardware modesto para pipelines de CI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer (Qwen3), ajuste fino con GRPO sobre Qwen3-4B-Instruct-2507 |
 | Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (heredados de Qwen3-4B-Instruct-2507, no documentados en la ficha) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Pipeline | reinforcement-learning |
+| Tamano del repositorio | 16,1 GB |
+| Descargas / likes | 66 / 2 |
+| Fecha de creacion / actualizacion | 2026-12-09 / 2026-12-12 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.022 millones de parametros. Sobre esa base se aplica un ajuste fino con aprendizaje por refuerzo online mediante GRPO (Group Relative Policy Optimization), en el marco que el autor denomina Halo. El entrenamiento se ejecuto durante 50 de 100 pasos previstos, con tasa de aprendizaje 1e-6, coeficiente KL beta de 0.04, 8 generaciones por prompt, hasta 12 turnos de uso de herramientas, semilla 42 y 2 GPU H200.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4B parámetros, y se ajusta mediante GRPO (Group Relative Policy Optimization) en línea con el framework Halo. La configuración de entrenamiento documentada es: 50 de 100 pasos, learning rate 1e-6, coeficiente KL beta 0,04, 8 generaciones por prompt, hasta 12 turnos de herramienta y semilla 42.
 
-La funcion de recompensa es compuesta y evaluada por un grader basado en LLM: 0,1 por formato de respuesta, 0,4 por acertar la causa raiz, 0,3 por evidencia aceptada y 0,1 por calibracion de la confianza. El autor reporta una correccion importante: una version anterior de la model card indicaba un 0% de evidencia aceptada, pero se trataba de un bug del grader (usaba `str.splitlines()`, que rompe con los retornos de carro de las barras de progreso y mostraba extractos erroneos). Los numeros actuales re-evaluan las mismas respuestas guardadas con el grader corregido. Dado que el entrenamiento uso el grader defectuoso, la parte de evidencia de la recompensa estuvo mayormente rota durante el entrenamiento. Un segundo entrenamiento con semilla 1 y paso 100 alcanzo 0,758-0,792, lo que confirma que la mejora sobre el modelo base se replica.
+La recompensa proviene de un juez LLM con esquema binario: 1.0 cuando la causa raíz es correcta y la evidencia citada es aceptada, 0.5 cuando la causa es correcta pero la evidencia no, y 0.1 por una respuesta bien formada independientemente de su corrección. Una corrección importante del grader (versión v9) afecta al numerado de líneas de log: versiones anteriores usaban `str.splitlines()`, que se rompe con los retornos de carro de las barras de progreso, haciendo que el juez viera extractos incorrectos. Este modelo se entrenó con el grader corregido; comparado por caso con el mismo run bajo el grader antiguo, el full pass subió del 56 % al 80 % en la primera evaluación (+24 puntos, intervalo [+9, +43], 9 casos mejores y 0 peores). La segunda evaluación dio 69 %, con una media de 75 %.
 
 ## Capacidades
 
-- Diagnosis de fallos de CI: lee logs de build mediante herramientas y determina la causa raiz del fallo.
-- Citacion de evidencia: identifica y cita las lineas concretas del log que demuestran el diagnostico.
-- Calibracion de confianza: declara un nivel de confianza asociado al diagnostico emitido.
-- Uso de herramientas (tool calling): el agente interactua con herramientas para leer y explorar logs en hasta 12 turnos.
-- Razonamiento multi-paso: encadena lecturas de log y razonamiento hasta emitir el diagnostico final.
-- Generacion de texto y razonamiento general heredados del modelo base Qwen3-4B-Instruct-2507.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: la model card no menciona etiquetas think para este ajuste.
+- Diagnóstico de fallos de CI a partir de logs de build leídos mediante herramientas.
+- Identificación de causa raíz con cita explícita de las líneas de log que la evidencian.
+- Declaración de nivel de confianza en la respuesta.
+- Uso de herramientas (tool calling) en bucle de hasta 12 turnos durante el entrenamiento.
+- Razonamiento multi-paso orientado a agentes sobre logs extensos.
+- Formato de salida estructurado y consistente: 0 % de errores de formato y 100 % de evidencias citadas aceptadas en las respuestas evaluadas.
+- Capacidades generales heredadas de Qwen3-4B-Instruct-2507 (generación de texto, código, matemáticas, multilingüismo), aunque no se documentan específicamente en la ficha.
 
 ## Casos de uso
 
-- Triaje automatico de pipelines CI/CD: el modelo se integra como paso posterior a un fallo de build para leer el log y devolver la causa raiz con evidencia, reduciendo el tiempo de diagnostico manual del equipo de desarrollo.
-- Asistente en pull requests: al fallar los checks de CI, el agente publica un comentario con la causa probable y las lineas de log relevantes, acelerando la revision.
-- Enrutamiento de incidencias: la causa raiz y la confianza declarada permiten clasificar automaticamente el fallo (dependencia, test, compilacion, infraestructura) y asignarlo al equipo correspondiente.
-- Analisis de logs en produccion de builds: dado que el modelo usa herramientas para leer logs por turnos, puede explorar logs extensos sin necesidad de cargarlos completos en el contexto.
-- Reduccion de falsos positivos en alertas: la exigencia de citar evidencia verificable y declarar confianza permite filtrar diagnosticos poco fiables antes de escalar.
-- Base para ajuste fino adicional: al ser un modelo de 4B con licencia Apache 2.0, sirve como punto de partida para especializar la diagnosis en otros dominios de logs (despliegues, tests de integracion, infraestructura).
-- Evaluacion de agentes con herramientas: util como caso de referencia para medir tecnicas de RL con recompensa compuesta en tareas de diagnosis.
+- Triaje automático de pipelines de CI: el agente lee los logs de un job fallido, identifica la causa raíz y cita las líneas relevantes, permitiendo enrutar el fallo al equipo o al componente correcto sin revisión manual inicial.
+- Comentarios automáticos en pull requests: tras un fallo de build, el modelo publica un comentario con la causa, la evidencia y la confianza, acelerando la corrección por parte del desarrollador.
+- Clasificación de fallos para métricas de fiabilidad: al devolver causa raíz y confianza, los resultados se pueden agregar para medir tasas de fallo por tipo (dependencias, tests, infraestructura) en cuadros de mando.
+- Asistente de depuración en el IDE o en la terminal: integrado como herramienta local, el agente analiza los logs de un build fallido bajo demanda del desarrollador, con la ventaja de ejecutarse en hardware modesto.
+- Enrutado de incidencias: la salida estructurada (causa, evidencia, confianza) permite abrir tickets automáticamente en el sistema de seguimiento con la información ya extraída.
+- Evaluación de regresiones en infraestructura: comparando diagnósticos entre ejecuciones, se detectan cambios en los patrones de fallo tras actualizaciones de runners o dependencias.
+- Base para ajustes adicionales en dominios de logs similares: al ser Apache 2.0 y de 4B parámetros, sirve como punto de partida para GRPO en otros dominios de diagnóstico (logs de seguridad, de bases de datos, etc.).
 
 ## Benchmarks y rendimiento
 
-Resultados en 13 casos no vistos x 4 intentos, con juez binario. Un aprobado requiere acertar la causa raiz y citar lineas de log que la evidencien.
+Resultados en 13 casos no vistos, 16 intentos por caso, con intervalos bootstrap del 95 % sobre casos. Un acierto completo exige causa raíz correcta y líneas de log citadas que la evidencien.
 
-| Modelo | Recompensa media | Aprobado completo | Causa correcta | Evidencia aceptada |
-|---|---|---|---|---|
-| Base Qwen3-4B | 0.304 | 25% | 29% | 44% |
-| **Este modelo** | **0.790** | **77%** | 78% | 96% |
-| Qwen3-235B-A22B | 0.773 | 75% | 76% | 100% |
-| Gemma 4 26B-A4B | 0.610 | 60% | 82% | 100% |
-| gpt-oss-20b | 0.492 | 48% | 81% | 97% |
-| Mistral Small 3.2 24B | 0.375 | 33% | 54% | 86% |
+| Modelo | Recompensa media | Full pass |
+|---|---|---|
+| Base Qwen3-4B | 0,391 [0,26-0,53] | 34 % [20-50 %] |
+| Este modelo (media de 2 evaluaciones) | 0,801 (0,823; 0,779) | 75 % (80 %; 69 %) |
+| GPT-5.4 mini | 0,811 [0,67-0,92] | 74 % [56-87 %] |
+| Qwen3-235B-A22B | 0,805 [0,64-0,93] | 78 % [60-92 %] |
+| gpt-oss-20b | 0,605 [0,49-0,70] | 59 % [46-69 %] |
+| Gemma 4 31B | 0,587 [0,43-0,74] | 56 % [39-73 %] |
+| Gemma 4 26B-A4B | 0,561 [0,40-0,71] | 54 % [36-69 %] |
 
-El autor indica que un segundo entrenamiento (semilla 1, paso 100) alcanzo 0,758-0,792, y que las variantes de recompensa binaria y descompuesta acaban siendo aproximadamente equivalentes.
+Errores de formato: 0 %. Evidencia citada aceptada: 100 % de las respuestas evaluadas. Comparación por caso frente al mismo run con el grader antiguo: full pass de 56 % a 80 % en la primera evaluación (+24 puntos, [+9, +43], 9 casos mejores, 0 peores).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16/bf16, aproximadamente 8 GB solo para pesos; en cuantizacion de 8 bits, unos 4-5 GB; en 4 bits, unos 2,5-3 GB (estimaciones a partir de los 4.022 millones de parametros; el autor no publica cifras de VRAM).
-- GPU recomendadas: el entrenamiento se realizo en 2 x H200. Para inferencia, una GPU con 16 GB o mas (RTX 4090, A100, H100) permite ejecutar el modelo en bf16 con margen para el contexto.
-- Cabe en GPU consumer: si, en tarjetas con 8-16 GB de VRAM segun la cuantizacion (por ejemplo, RTX 3060 12 GB en 8 bits o 4 bits, RTX 4090 en bf16).
-- Opciones de despliegue: vLLM y TGI para servido en bf16; llama.cpp u Ollama si se generan cuantizaciones GGUF (no publicadas por el autor, habria que convertirlas). El uso de herramientas requiere un orquestador que gestione los turnos de tool calling.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la ficha. Como referencia por tamaño, un modelo de 4B en bf16 requiere aproximadamente 8-9 GB de VRAM; en cuantización de 4 bits, alrededor de 2,5-3 GB (estimación general, no publicada por el autor).
+- GPU recomendadas: no disponible. Por tamaño, cabe en GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080 en bf16, y en GPUs con 8 GB o menos en cuantización de 4 bits.
+- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU con 8 GB o más en cuantización de 4 bits, y en GPUs de 12-16 GB o más en bf16 (estimación no confirmada por el autor).
+- Opciones de despliegue: no documentadas. Al estar en safetensors y basarse en Qwen3, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF) y Ollama (previa conversión), aunque el autor no publica recetas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Recompensa media (tarea CI) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Halo CI Diagnosis) | 4.022 M | no disponible | 0.790 | Apache 2.0 | Hugging Face |
-| Base Qwen3-4B-Instruct-2507 | 4.022 M | no disponible | 0.304 | Apache 2.0 | Hugging Face |
-| Qwen3-235B-A22B | 235B (MoE) | no disponible | 0.773 | no disponible | Hugging Face |
-| Gemma 4 26B-A4B | 26B (MoE, 4B activos) | no disponible | 0.610 | no disponible | Hugging Face |
-| gpt-oss-20b | 20B | no disponible | 0.492 | no disponible | Hugging Face |
-| Mistral Small 3.2 24B | 24B | no disponible | 0.375 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Recompensa media | Full pass | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Halo CI Diagnosis Qwen3-4B | 4B | no disponible | 0,801 | 75 % | Apache 2.0 | Hugging Face |
+| Base Qwen3-4B-Instruct-2507 | 4B | no disponible | 0,391 | 34 % | Apache 2.0 | Hugging Face |
+| Qwen3-235B-A22B | 235B (22B activos) | no disponible | 0,805 | 78 % | no disponible en la ficha | Hugging Face |
+| GPT-5.4 mini | no disponible | no disponible | 0,811 | 74 % | propietaria | API |
+| gpt-oss-20b | 20B | no disponible | 0,605 | 59 % | no disponible en la ficha | Hugging Face |
 
-La comparativa se limita a los datos de la tarea de diagnosis de CI reportados por el autor; no se dispone de resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este ajuste.
+La comparación se limita a la tarea de diagnóstico de CI evaluada por el autor; no se dispone de comparativas en benchmarks generales (MMLU, HumanEval, GSM8K).
 
 ## Limitaciones y advertencias
 
-- El ajuste esta especializado en diagnosis de fallos de CI; su rendimiento en tareas generales puede degradarse respecto al modelo base.
-- El entrenamiento se detuvo en el paso 50 de 100, por lo que el modelo puede no haber convergido completamente.
-- El grader usado durante el entrenamiento tenia un bug que afecto a la recompensa de evidencia; aunque los resultados se re-evaluaron con el grader corregido, el proceso de entrenamiento no fue optimo en esa componente.
-- La evaluacion se basa en solo 13 casos no vistos x 4 intentos; el tamano muestral es reducido y los intervalos de confianza son amplios.
-- Riesgo de alucinacion: el modelo puede citar lineas de log inexistentes o atribuir causas raiz incorrectas, especialmente en logs con formatos no vistos durante el entrenamiento.
-- La calibracion de confianza depende de la recompensa de calibracion (peso 0.1) y no esta validada de forma independiente.
-- Idiomas soportados no especificados; el modelo base Qwen3 es multilingue, pero el ajuste se entreno presumiblemente con logs en ingles.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
-- No se publican cuantizaciones oficiales ni datos de contexto maximo para este ajuste.
+- Especialización estrecha: el ajuste GRPO se orienta exclusivamente al diagnóstico de fallos de CI; el rendimiento en tareas generales no está documentado y podría degradarse respecto al modelo base.
+- Evaluación con muestra pequeña: los resultados provienen de 13 casos no vistos, con intervalos de confianza amplios (por ejemplo, 69-80 % de full pass), por lo que la estimación es incierta.
+- Dependencia del juez LLM: la recompensa de entrenamiento y la evaluación se basan en un juez automático; sus sesgos y errores no se han caracterizado de forma independiente.
+- Riesgo de alucinación en citas: aunque el 100 % de evidencias citadas fueron aceptadas en la evaluación, fuera de la distribución de entrenamiento el modelo puede citar líneas inexistentes o irrelevantes.
+- Idiomas y contexto: no documentados; se heredan de Qwen3-4B-Instruct-2507 pero no hay verificación específica tras el ajuste.
+- Requisitos de hardware y cuantizaciones no publicados: no hay recetas de despliegue ni pesos cuantizados en el repositorio.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- Estado del entrenamiento: se completaron 50 de 100 pasos planificados; el autor indica que esta versión sustituye a la anterior (v7 decomposed, 78 %).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aarochu/halo-ci-diagnosis-qwen3-4b
+- Hugging Face: https://huggingface.co/aarochu/halo-ci-diagnosis-qwen3-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

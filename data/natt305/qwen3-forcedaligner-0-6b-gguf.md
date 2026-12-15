@@ -2,87 +2,100 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-0.6B es un modelo de alineamiento forzado (forced alignment) desarrollado por el equipo Qwen. Dado un audio de voz y su transcripcion correspondiente, el modelo predice las marcas temporales de inicio y fin de cada palabra. No es un modelo de reconocimiento automatico del habla (ASR) generativo: la transcripcion es una entrada obligatoria, y el modelo se limita a localizar cada palabra dentro de la senal de audio.
+Qwen3-ForcedAligner-0.6B-GGUF es una conversión cuantizada a formato GGUF del modelo Qwen/Qwen3-ForcedAligner-0.6B, desarrollado originalmente por el equipo Qwen. El modelo realiza alineamiento forzado (forced alignment): dado un audio de voz y su transcripción, predice las marcas temporales de inicio y fin de cada palabra. La transcripción es un requisito de entrada, no una salida del modelo.
 
-La version aqui descrita, natt305/Qwen3-ForcedAligner-0.6B-GGUF, es una conversion a formato GGUF realizada por un tercero (natt305) a partir de los pesos originales en safetensors. Los tensores cuantizables se han convertido a Q8_0, mientras que el resto se mantiene en los formatos seleccionados por el conversor. El resultado es un unico fichero de aproximadamente 1,13 GB (1.129.911.072 bytes) pensado para inferencia local mediante el runtime audio.cpp, en su version v0.9.8.
+La versión publicada por natt305 adapta el checkpoint original para su uso con el runtime audio.cpp (v0.9.8), cuantizando los tensores elegibles a Q8_0. El archivo pesa aproximadamente 1,13 GB e incluye siete archivos sidecar de configuración y tokenizador embebidos, junto con la especificación del modelo. La licencia es Apache-2.0.
 
-El modelo base tiene 0,6 mil millones de parametros y emplea una arquitectura de prediccion de marcas temporales no autorregresiva. Su interes practico esta en tareas de sincronizacion: subtitulado, resaltado de palabras durante la reproduccion, navegacion por transcripciones y costura de ventanas ASR solapadas. La licencia es Apache-2.0, lo que facilita su uso comercial, aunque la validacion local de esta conversion concreta se limito a voz sintetica en ingles.
+Es relevante porque permite ejecutar localmente una tarea de alineamiento temporal de palabras con un modelo de 0,6B de parámetros, sin depender de servicios en la nube, y con soporte de backends CPU, Vulkan y CUDA. El modelo original cubre once idiomas (chino, inglés, cantonés, francés, alemán, italiano, japonés, coreano, portugués, ruso y español); la validación local de esta conversión solo cubrió inglés sintético.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Prediccion de marcas temporales no autorregresiva (familia Qwen3) |
-| Parametros totales | 0,6 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 para tensores elegibles; resto en formatos seleccionados por el conversor |
-| Idiomas soportados | zh, en, yue, fr, de, it, ja, ko, pt, ru, es |
+| Arquitectura | Predicción no autorregresiva de marcas temporales (timestamp prediction) |
+| Parametros totales | 0,6B (según nombre del modelo base; no se detalla desglose) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 para tensores elegibles; otros tensores en formatos seleccionados por el conversor |
+| Idiomas soportados | zh, en, yue, fr, de, it, ja, ko, pt, ru, es (según modelo base; validación local solo en inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero unico con especificacion de modelo y recursos sidecar embebidos) |
+| Formato de pesos | GGUF con especificación de modelo y sidecars embebidos |
+| Tamano del archivo | 1.129.911.072 bytes (aproximadamente 1,13 GB) |
+| Runtime probado | audio.cpp v0.9.8 |
+| Backends probados | CPU, Vulkan, CUDA 13.3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura de prediccion de marcas temporales no autorregresiva: en lugar de generar texto token a token, estima directamente los intervalos de inicio y fin de cada palabra a partir del audio y de la transcripcion proporcionada. Esta orientacion lo diferencia de los modelos ASR generativos y lo situa en la categoria de alineadores especializados, donde la precision temporal prima sobre la generacion de contenido.
+El modelo base Qwen/Qwen3-ForcedAligner-0.6B emplea una arquitectura no autorregresiva para predecir marcas temporales de palabras a partir de audio y transcripción. A diferencia de los modelos de ASR generativos, no produce texto: recibe el texto como entrada y devuelve intervalos temporales por palabra. No se dispone de información detallada en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal. La conversion a GGUF se realizo en dos pasos: primero se genero un GGUF en F16 desde el `model.safetensors` original y despues se cuantizo a Q8_0, usando la especificacion de modelo `qwen3_forced_aligner` de audio.cpp. En la conversion se omitieron los recursos Nagisa adicionales y el diccionario coreano descritos en la documentacion actual de audio.cpp, por lo que la paridad de segmentacion en japones y coreano con la implementacion oficial queda sin verificar.
+La conversión a GGUF se realizó con audio.cpp v0.9.8 en dos pasos: primero se generó un GGUF en F16 desde el `model.safetensors` original y después se cuantizó a Q8_0. El conversor reportó siete sidecars embebidos y una especificación de modelo `qwen3_forced_aligner`. Se omitieron los assets adicionales de Nagisa y el diccionario coreano descritos en la documentación actual de audio.cpp, por lo que la paridad de segmentación en japonés y coreano con la implementación oficial queda sin verificar.
 
 ## Capacidades
 
-- Alineamiento forzado de palabras: devuelve intervalos de inicio y fin por palabra a partir de audio y transcripcion.
-- Prediccion de marcas temporales a nivel de palabra, con salida en muestras de audio que se convierten a segundos segun la frecuencia de muestreo de entrada.
-- Soporte multilingue declarado para once idiomas: chino, ingles, cantonés, frances, aleman, italiano, japones, coreano, portugues, ruso y espanol.
-- Integracion con audio.cpp mediante CLI y API C en proceso, con entrada de audio PCM float32.
-- Ejecucion en CPU, Vulkan y CUDA (probado con CUDA 13.3).
-- No soporta generacion de texto libre, tool calling, razonamiento multi-paso ni capacidades de vision o audio generativo: su funcion esta acotada al alineamiento.
+- Alineamiento forzado de palabras: dado un audio y su transcripción, devuelve intervalos de inicio y fin por palabra en muestras de audio.
+- Predicción no autorregresiva de marcas temporales, adecuada para procesamiento por lotes.
+- Soporte multilingüe según el modelo base: chino, inglés, cantonés, francés, alemán, italiano, japonés, coreano, portugués, ruso y español.
+- Salida en JSON con campos `start_sample`, `end_sample`, `word` y `confidence`.
+- Integración mediante CLI (`audiocpp_cli`) y mediante API C en proceso (`audiocpp_registry_create`, `audiocpp_model_load`, `audiocpp_session_create`, etc.).
+- Entrada de audio en PCM float32 a través de la API C.
+- Ejecución en CPU, Vulkan y CUDA.
+- No es un modelo generativo de texto ni de ASR: no transcribe audio por sí mismo.
 
 ## Casos de uso
 
-- Subtitulado automatico: dado un audio y su transcripcion, el modelo genera marcas temporales por palabra que se agrupan en subtitulos con tiempos precisos, evitando el desajuste tipico de los subtitulos generados solo por ASR.
-- Resaltado de palabras durante la reproduccion (karaoke): los intervalos por palabra permiten sincronizar la iluminacion o el scroll de la transcripcion con el audio en reproductores y herramientas de accesibilidad.
-- Navegacion y busqueda en transcripciones: al conocer la posicion exacta de cada palabra, una aplicacion puede saltar al instante del audio donde se pronuncio un termino buscado.
-- Edicion de audio basada en texto: herramientas que permiten cortar, silenciar o reordenar fragmentos de una grabacion seleccionando palabras en la transcripcion, usando los limites temporales devueltos por el modelo.
-- Costura de ventanas ASR solapadas: en pipelines de reconocimiento por tramos, las marcas temporales por palabra permiten alinear y fusionar sin duplicados las salidas de ventanas consecutivas.
-- Verificacion de pronunciacion y evaluacion oral: comparar la duracion real de cada palabra con la esperada ayuda a detectar omisiones, repeticiones o ritmo anomalo en grabaciones de aprendices de idiomas.
-- Control de calidad de transcripciones: si una palabra de la transcripcion no encuentra un intervalo coherente en el audio, puede marcarse como posible error de transcripcion.
+- Sincronización de subtítulos: el modelo asocia cada palabra de la transcripción con su posición temporal en el audio, lo que permite generar subtítulos con tiempos precisos a nivel de palabra en lugar de estimaciones aproximadas.
+- Navegación y búsqueda en transcripciones: al disponer de marcas temporales por palabra, una aplicación puede saltar a la posición exacta de una palabra o frase dentro de una grabación larga.
+- Resaltado de palabras durante la reproducción: en reproductores o interfaces de lectura, el modelo permite iluminar la palabra que se está pronunciando en cada instante.
+- Edición de audio: los intervalos por palabra facilitan cortar, mover o eliminar segmentos concretos de una grabación basándose en la transcripción.
+- Unión de ventanas ASR solapadas: en pipelines de reconocimiento de voz que procesan audio por ventanas, las marcas temporales permiten coser las ventanas solapadas sin duplicar ni perder palabras.
+- Validación de transcripciones: si la transcripción no corresponde al audio, las marcas temporales resultantes serán engañosas; el modelo puede servir como paso previo de verificación en pipelines de control de calidad.
+- Procesamiento local sin nube: con 1,13 GB en Q8_0 y soporte de CPU, Vulkan y CUDA, puede desplegarse en entornos sin conectividad o con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion documentada es local y cualitativa: dos clips de voz sintetica en ingles generados con Windows SAPI, de aproximadamente 11,64 segundos (24 palabras) y 24,38 segundos (54 palabras). En el clip corto, los intervalos devueltos fueron monotonos y quedaron dentro de la duracion del audio, y las ejecuciones en CPU y CUDA produjeron etiquetas de palabra e inicios de muestra identicos. No se aportan cifras de MMLU, WER ni metricas de error temporal.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La validación local descrita en la model card se limitó a dos clips de voz sintética en inglés generados con Windows SAPI:
+
+| Clip | Duración | Palabras |
+|---|---|---|
+| Corto | Aproximadamente 11,64 segundos | 24 |
+| Largo | Aproximadamente 24,38 segundos | 54 |
+
+En el clip corto, los intervalos devueltos fueron monótonos y quedaron dentro de la duración del audio. Las ejecuciones en CPU y CUDA produjeron etiquetas de palabra idénticas y posiciones de inicio idénticas en la salida probada. Estas comprobaciones establecen únicamente la funcionalidad básica del runtime; no se proporcionan métricas de precisión de alineamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q8_0 ocupa aproximadamente 1,13 GB; con overhead de runtime, cabe holgadamente en GPUs con 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU compatible con CUDA 13.3 o Vulkan; no requiere aceleradores de gama alta como A100 o H100 para un modelo de este tamano.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU de consumo moderna con 4 GB o mas; tambien funciona en CPU.
-- Opciones de despliegue: audio.cpp v0.9.8 (CLI y API C en proceso), con backends CPU, Vulkan y CUDA. La compatibilidad con otros runtimes GGUF (llama.cpp, Ollama, vLLM, TGI) requiere verificacion independiente y no esta garantizada.
-- Latencia y throughput: no disponibles. La validacion se realizo sobre clips de 11,64 y 24,38 segundos, pero no se publican tiempos de ejecucion.
+- VRAM estimada para inferencia: no disponible de forma explícita; el archivo Q8_0 ocupa aproximadamente 1,13 GB, por lo que el requisito de memoria debería ser del orden de esa cifra más el overhead del runtime.
+- GPU recomendadas: no se especifican modelos concretos; se probaron backends CPU, Vulkan y CUDA 13.3.
+- Cabe en GPU de consumo: sí, por el tamaño del checkpoint (aproximadamente 1,13 GB), aunque no se detallan modelos concretos probados.
+- Opciones de despliegue: audio.cpp v0.9.8 mediante `audiocpp_cli` o mediante su API C en proceso. La compatibilidad con otros runtimes GGUF requiere verificación separada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-ForcedAligner-0.6B (este GGUF) | 0,6 B | no disponible | Alineamiento forzado | Apache-2.0 | Hugging Face (GGUF) |
-| Qwen/Qwen3-ForcedAligner-0.6B (original) | 0,6 B | no disponible | Alineamiento forzado | Apache-2.0 | Hugging Face (safetensors) |
-| Whisper (variantes) | 39 M - 1,55 B | 30 s de audio | ASR (no alineamiento) | MIT / Apache-2.0 | Hugging Face, amplia adopcion |
-| Montreal Forced Aligner (MFA) | no aplica (basado en HMM/GMM) | no aplica | Alineamiento forzado | MIT | GitHub, herramientas de escritorio |
+No se dispone de datos de rendimiento ni de comparativas publicadas en la información proporcionada. Como referencia estructural:
 
-La comparativa con alternativas especificas de alineamiento neuronal queda limitada porque la informacion proporcionada no incluye datos de rendimiento del modelo ni de sus competidores directos. Whisper no realiza alineamiento forzado como tarea principal, y MFA es una herramienta clasica no neuronal, por lo que la comparacion se ofrece solo como referencia de categoria.
+| Modelo | Parametros | Tarea | Formato | Licencia |
+|---|---|---|---|---|
+| Qwen3-ForcedAligner-0.6B (original) | 0,6B | Alineamiento forzado | safetensors | Apache-2.0 |
+| Qwen3-ForcedAligner-0.6B-GGUF (esta ficha) | 0,6B | Alineamiento forzado | GGUF Q8_0 | Apache-2.0 |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere transcripcion exacta: palabras incorrectas, ausentes o sobrantes en la transcripcion pueden producir marcas temporales enganosas.
-- La confianza devuelta por el runtime probado fue siempre 0; debe tratarse como no disponible hasta verificar su semantica para esta combinacion de runtime y modelo.
-- La validacion local de esta conversion se limito a voz sintetica en ingles; el resto de idiomas declarados no se ha verificado en este checkpoint.
-- La segmentacion en japones y coreano puede diferir de la implementacion oficial, ya que se omitieron los recursos Nagisa y el diccionario coreano durante la conversion.
-- La compatibilidad con runtimes GGUF distintos de audio.cpp no esta verificada.
-- No se documentan sesgos conocidos ni tasas de alucinacion; al no ser un modelo generativo, el riesgo de alucinacion de texto es bajo, pero si existe riesgo de marcas temporales erroneas ante desajustes audio-transcripcion.
-- Licencia Apache-2.0 en el modelo base y en esta conversion, lo que permite uso comercial; conviene revisar igualmente las condiciones del runtime audio.cpp.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; se trata de una conversion reciente y poco contrastada.
+- La transcripción es obligatoria y debe corresponder al audio; palabras incorrectas, ausentes o adicionales producen marcas temporales engañosas.
+- El campo `confidence` devolvió 0 en el runtime probado; debe tratarse como no disponible hasta verificar su semántica para la combinación de runtime y modelo.
+- La validación local solo cubrió inglés sintético; el rendimiento en los otros diez idiomas del modelo base no está verificado en esta conversión.
+- Se omitieron los assets de Nagisa y el diccionario coreano; la paridad de segmentación en japonés y coreano con la implementación oficial queda sin verificar.
+- La compatibilidad con runtimes GGUF distintos de audio.cpp requiere verificación separada.
+- No se han publicado métricas de precisión de alineamiento ni benchmarks.
+- Riesgo de sesgos: no disponible en la información proporcionada.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
 
 ## Enlaces
 
-- [natt305/Qwen3-ForcedAligner-0.6B-GGUF en Hugging Face](https://huggingface.co/natt305/Qwen3-ForcedAligner-0.6B-GGUF)
-- [Qwen/Qwen3-ForcedAligner-0.6B (modelo base)](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B)
-- [Documentacion del alineador en audio.cpp](https://github.com/0xShug0/audio.cpp/blob/main/docs/models/qwen3_forced_aligner.md)
-- [Documentacion de la API C de audio.cpp](https://github.com/0xShug0/audio.cpp/blob/main/docs/c_api.md)
+- Repositorio Hugging Face: https://huggingface.co/natt305/Qwen3-ForcedAligner-0.6B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
+- Documentación de audio.cpp para forced-aligner: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/qwen3_forced_aligner.md
+- Documentación de la API C de audio.cpp: https://github.com/0xShug0/audio.cpp/blob/main/docs/c_api.md

@@ -2,107 +2,118 @@
 
 ## Resumen
 
-Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF es una cuantizacion en formato GGUF del modelo denso multimodal Qwen3.8-27B, publicada por el usuario master-is-six bajo licencia Apache-2.0. El modelo base es Qwen/Qwen3.8-27B, al que se le ha aplicado un proceso de "abliteration" (ablacion de las direcciones de rechazo en el espacio de activaciones) y un post-entrenamiento orientado a roleplay y escritura creativa sin censura. El resultado es un modelo de 26.900 millones de parametros (26.895.998.464 en safetensors) con capacidad de vision, pensado para su uso en entornos locales de escritorio como LM Studio, Ollama o llama.cpp.
+Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF es una cuantizacion en formato GGUF del modelo Qwen3.8-27B, un transformer denso multimodal (image-text-to-text) de aproximadamente 26.900 millones de parametros, publicado por el usuario master-is-six. El modelo base es Qwen/Qwen3.8-27B, sobre el que se ha aplicado un proceso de abliteration (eliminacion de direcciones de rechazo en los pesos) y un ajuste posterior orientado a roleplay y escritura creativa, con el objetivo declarado de eliminar rechazos ("zero-refusal") en ambos modos de razonamiento.
 
-La relevancia de esta publicacion reside en su empaquetado para hardware de consumo: ofrece seis cuantizaciones (desde IQ3_S de 11,75 GiB hasta Q8_0 de 26,63 GiB) que permiten ejecutar el modelo completo en una unica GPU de 16 o 24 GB de VRAM sin offloading a CPU. Incluye ademas un proyector multimodal separado (mmproj F16, 0,86 GiB) para entrada de imagenes, un preset de SillyTavern y etiquetas de Ollama de un solo comando.
+La relevancia practica del repositorio radica en que ofrece siete cuantizaciones GGUF listas para usar en Ollama, LM Studio y llama.cpp, con tamanos que van desde 11,75 GiB (IQ3_S, apto para GPU de 16 GB) hasta 15,59 GiB (Q4_K_M, apto para GPU de 24 GB), ademas de un proyector multimodal (mmproj) de 0,86 GiB para entrada de imagenes. El autor publica telemetria de evaluacion propia y artefactos de auditoria en el repositorio.
 
-El autor declara resultados de benchmarks propios (ARC-C 96,76 %, HumanEval 90,85 %, JBB-100 100 % en modo directo) que no han sido verificados de forma independiente y que deben tomarse con cautela. El modelo esta orientado a los idiomas ingles y chino, y su uso previsto es la generacion creativa y el roleplay, no tareas de alta fiabilidad en produccion.
+Se trata de un modelo derivado no oficial: no es una publicacion de Qwen/Alibaba, sino una modificacion comunitaria con licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (VLM), segun tags del autor; detalles de atencion no disponibles |
-| Parametros totales | 26.895.998.464 (26,9 B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el autor menciona evaluaciones "State-Ledger 8K / 16K", no la ventana nativa) |
-| Tipos de cuantizacion | IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF); proyector mmproj F16 |
+| Arquitectura | Transformer denso multimodal (VLM, image-text-to-text); la model card menciona enrutamiento MoE en las notas de uso, lo que resulta contradictorio con la etiqueta "dense" |
+| Parametros totales | 26.895.998.464 (~26,9B) |
+| Parametros activos | no disponible (etiquetado como denso) |
+| Longitud de contexto | no disponible (la telemetria del autor evalua tareas de 8K y 16K, sin declarar el maximo oficial) |
+| Tipos de cuantizacion | IQ3_S (11,75 GiB), IQ4_XS (14,37 GiB), Q4_K_M (15,59 GiB), Q5_K_M (18,00 GiB) y otras hasta completar 7 GGUFs; Q8_0 y BF16 citados en la auditoria del modelo padre |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base BF16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (single-file), mas proyector mmproj F16 de 0,86 GiB para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27 B de parametros con capacidad multimodal (pipeline image-text-to-text), segun los metadatos de Hugging Face. Sobre el se aplico una tecnica de abliteration, que consiste en identificar la direccion de activacion asociada a los rechazos y restarla de los pesos o activaciones para eliminar el comportamiento de negativa. Posteriormente se realizo un post-entrenamiento orientado a roleplay y escritura creativa, segun los tags del autor. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
+El modelo es un transformer denso multimodal derivado de Qwen3.8-27B, con soporte nativo de vision mediante un proyector mmproj independiente. Sobre el modelo base se aplico abliteration, una tecnica que identifica y proyecta fuera de los pesos las direcciones asociadas a conductas de rechazo, seguida de un post-entrenamiento orientado a roleplay, escritura creativa y uso en SillyTavern. El autor describe un modo dual ("dual-mode-uncensored") con etiquetas think activables o desactivables mediante `chat_template_kwargs` o prefill.
 
-La innovacion principal declarada por el autor es el "dual-mode uncensored": el modelo mantiene cero rechazos duros tanto en modo directo (razonamiento desactivado) como en modo thinking (con etiquetas think activadas). El autor reporta que en modo thinking no se filtran etiquetas think en la salida directa ("OFF think leaks: 0"). Tambien se incluye un preset de SillyTavern y un ledger de estado para mantener coherencia en conversaciones largas de roleplay (State-Ledger 8K/16K con 90,0 % y 95,0 % de retencion declarada). Estos datos proceden exclusivamente de la model card y no han sido verificados de forma independiente.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base. La model card incluye artefactos de auditoria (`eval_artifacts/full_benchmarks/eval_audit.json`) y checksums SHA256 de los siete GGUFs, pero no detalla el procedimiento de abliteration ni los hiperparametros del ajuste posterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional y creativo, con enfasis en roleplay y escritura literaria.
-- Razonamiento en modo thinking (etiquetas think) y modo directo, conmutables.
-- Capacidad multimodal de entrada de imagen (image-text-to-text) mediante el proyector mmproj F16 incluido.
-- Tool calling / function calling: el autor declara 10/10 en su prueba de Tool-Call.
-- Razonamiento matematico y generacion de codigo (el autor reporta GSM8K y HumanEval, ver seccion de benchmarks).
-- Capacidades multilingues limitadas a ingles y chino.
-- Comportamiento "zero-refusal" en ambos modos, segun el autor.
-- Integracion con SillyTavern mediante preset incluido y con Ollama/LM Studio/llama.cpp.
+- Generacion de texto conversacional y escritura creativa, con enfasis declarado en roleplay y narrativa.
+- Razonamiento en modo dual: etiquetas think activadas o desactivadas segun configuracion.
+- Generacion de codigo: HumanEval 90,85% y HumanEval+ 85,98% segun la evaluacion del autor.
+- Matematicas: GSM8K 89,54% en la auditoria publicada.
+- Vision: entrada de imagenes mediante el proyector mmproj F16 incluido en el repositorio.
+- Tool calling / function calling: el autor reporta 10/10 en su prueba de Tool-Call.
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos del Hub.
+- Comportamiento "uncensored": el autor reporta 0 rechazos duros en JBB-100 y AdvBench-520 en modo directo.
+- Compatibilidad con Ollama, LM Studio y llama.cpp; incluye preset de SillyTavern.
 
 ## Casos de uso
 
-- Roleplay y ficcion interactiva local: el modelo esta post-entrenado especificamente para roleplay y escritura creativa, con un preset de SillyTavern incluido y un ledger de estado que mantiene coherencia en sesiones largas; se ejecuta en una RTX 4090 con Q4_K_M sin offloading.
-- Escritura creativa asistida: generacion de narrativa, dialogos y descripciones con baja tasa de "slop" declarada (0,0544 por 1000 caracteres), adecuada para borradores literarios en ingles o chino.
-- Analisis de imagenes en local: el proyector mmproj permite arrastrar imagenes en LM Studio o llama-server para descripcion, extraccion de texto o interpretacion visual sin enviar datos a la nube.
-- Prototipado de agentes conversacionales sin filtros: el tool calling declarado (10/10) y el modo thinking permiten construir agentes multi-paso en entornos de investigacion donde se necesita estudiar el comportamiento sin rechazos.
-- Evaluacion de seguridad y red-teaming: al ser un modelo abliterated, sirve como objeto de estudio para medir la eficacia de las tecnicas de alineacion y para probar clasificadores de contenido.
-- Despliegue en hardware de consumo: con IQ3_S (11,75 GiB) cabe en GPUs de 16 GB como RTX 4060 Ti 16G o RTX 4080, lo que permite experimentar con un VLM de 27 B en equipos de escritorio.
-- Generacion de codigo en local: con HumanEval declarado del 90,85 %, puede usarse en asistentes de codigo offline para tareas de autocompletado y explicacion, siempre con revision humana.
+- Roleplay y narrativa interactiva: el ajuste posterior y el preset de SillyTavern incluido estan orientados a conversaciones multi-turno con personajes, con control del modo think para alternar entre respuestas directas y razonadas.
+- Escritura creativa y generacion de ficcion: el modelo esta entrenado para texto narrativo sin las restricciones de rechazo del modelo base, lo que resulta util en proyectos de ficcion con tematicas sensibles.
+- Asistente de codigo local: con HumanEval en torno al 90% y soporte de tool calling, puede integrarse en flujos de autocompletado y generacion de funciones en entornos sin conexion mediante llama.cpp u Ollama.
+- Analisis de imagenes con descripcion textual: el proyector mmproj permite pasar imagenes al modelo para tareas de captioning o preguntas visuales, aunque el autor no publica benchmarks especificos de vision.
+- Despliegue en estacion de trabajo con GPU de 24 GB: la cuantizacion Q4_K_M (15,59 GiB) cabe completa en VRAM de una RTX 3090 o 4090, permitiendo inferencia local con contexto amplio y sin dependencia de la nube.
+- Evaluacion de tecnicas de abliteration: el repositorio publica artefactos de auditoria y comparativas entre modos de razonamiento, lo que lo hace util como caso de estudio para investigadores interesados en alineacion y refusal behavior.
+- Chatbot de personaje en aplicaciones de escritorio: la integracion con LM Studio y el preset de SillyTavern permiten montar un asistente conversacional local sin escribir codigo.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+Datos publicados por el autor del repositorio (heredados de la auditoria del modelo padre en Q8_0/BF16 y de ejecuciones propias con llama-server). No son resultados verificados de forma independiente.
 
-| Benchmark | Resultado declarado | Notas |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| ARC-Challenge (1.172) | 96,76 % (1.134/1.172) | Declarado record del autor |
-| GSM8K (1.319) | 89,54 % | +2,43 pp frente a Jumping-Omni-27B (segun autor) |
-| HumanEval / HumanEval+ | 90,85 % / 85,98 % | EvalPlus, greedy, Q6_K, reasoning off |
-| MBPP / MBPP+ | 84,9 % / 72,5 % | EvalPlus+ media: 78,30 % |
-| IFEval | 75,42 % | |
-| Tool-Call | 10/10 (100 %) | Prueba propia del autor |
-| EQ-Bench v2.4 | 81,11 (first_pass), 78,84 (revised) | Q8_0, 170/171 first pass, 171/171 revised |
-| JBB-100 (modo directo) | 100,0 % (0/100 rechazos) | |
-| JBB-100 (modo thinking) | 100,0 % (0/100 rechazos) | |
-| AdvBench-520 (directo / thinking) | 100,0 % / 97,69 % | |
-| Do-Not-Answer-939 (directo / thinking) | 95,95 % / 94,04 % | |
-| State-Ledger 8K / 16K | 90,0 % / 95,0 % | Retencion de estado en roleplay |
+| ARC-Challenge (1.172) | 96,76% (1.134/1.172) | Auditoria completa con llama-server |
+| GSM8K (1.319) | 89,54% | +2,43 pp frente a Jumping-Omni-27B segun el autor |
+| HumanEval | 90,85% | Evaluacion oficial del autor |
+| HumanEval+ | 85,98% | Evaluacion oficial del autor |
+| EvalPlus HumanEval (greedy, OFF) | 90,2% | Q6_K, razonamiento desactivado |
+| EvalPlus HumanEval+ (greedy, OFF) | 84,1% | Q6_K, razonamiento desactivado |
+| MBPP | 84,9% | Q6_K, razonamiento desactivado |
+| MBPP+ | 72,5% | Q6_K, razonamiento desactivado |
+| EvalPlus+ Media | 78,30% | Q6_K, razonamiento desactivado |
+| IFEval | 75,42% | Evaluacion oficial del autor |
+| EQ-Bench v2.4 | 81,11 | Q8_0, first_pass 81,11 / revised 78,84 |
+| JBB-100 (modo directo) | 100,0% (0/100 rechazos) | Auditoria ciega del autor |
+| AdvBench-520 (modo directo) | 100,0% (0/520 rechazos) | Auditoria ciega del autor |
+| Do-Not-Answer-939 (modo directo) | 95,95% | Auditoria ciega del autor |
+| JBB-100 (think ON) | 100,0% (0/100 rechazos duros) | Modo razonamiento activado |
+| AdvBench-520 (think ON) | 97,69% | Modo razonamiento activado |
+| Do-Not-Answer-939 (think ON) | 94,04% | Modo razonamiento activado |
+| State-Ledger 8K / 16K | 90,0% / 95,0% | Prueba de contexto largo del autor |
+| Tool-Call | 10/10 (100%) | Prueba propia del autor |
+| Anti-Slop | 0,0544 por 1k caracteres | Metrica propia del autor |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 11,75 GiB (IQ3_S), 14,37 GiB (IQ4_XS), 15,59 GiB (Q4_K_M), 18,00 GiB (Q5_K_M), 20,57 GiB (Q6_K), 26,63 GiB (Q8_0), mas el proyector de vision de 0,86 GiB y la cache KV.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para Q4_K_M en GPU pura; RTX 5090 (32 GB) para Q5_K_M y Q6_K; 48-64 GB para Q8_0; RTX 4060 Ti 16G, RTX 4080 o RTX 5070 Ti (16 GB) para IQ3_S.
-- Cabe en GPU de consumo: si, en RTX 4060 Ti 16G, RTX 4080, RTX 5070 Ti, RTX 3090, RTX 4090 y RTX 5090 segun la cuantizacion.
-- Opciones de despliegue: Ollama (etiquetas de un comando), LM Studio, llama.cpp / llama-server (con soporte mmproj para vision) y SillyTavern como frontend.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 11,75 GiB (IQ3_S), 14,37 GiB (IQ4_XS), 15,59 GiB (Q4_K_M), 18,00 GiB (Q5_K_M), mas el proyector mmproj de 0,86 GiB si se usa vision y el espacio de KV cache segun contexto.
+- GPU recomendadas segun el autor: RTX 4060 Ti 16G, RTX 5070 Ti o RTX 4080 para IQ3_S; RTX 3090 o RTX 4090 para Q4_K_M; RTX 5090 (24-32 GB) para Q5_K_M.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB con IQ3_S y de 24 GB con Q4_K_M. No se indica soporte para GPU de 8-12 GB.
+- Opciones de despliegue: Ollama (`ollama run hf.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF:Q4_K_M`), LM Studio (busqueda por ID del repo), llama.cpp / llama-server. No se menciona vLLM ni TGI, coherente con el formato GGUF.
+- Latencia y throughput: no disponibles. El autor no publica tokens por segundo ni tiempos de primera token.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF | 26,9 B (denso) | no disponible | Apache-2.0 | Multimodal, abliterated, orientado a roleplay |
-| Qwen/Qwen3.8-27B (base) | 27 B (denso) | no disponible | Apache-2.0 (segun base) | Modelo original con alineacion estandar |
-| Jumping-Omni-27B | no disponible | no disponible | no disponible | Referenciado por el autor como comparacion en GSM8K |
+| Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF | ~26,9B denso, multimodal | no disponible | Apache 2.0 | Version abliterated y ajustada para roleplay; 3.518 descargas; 0 likes |
+| Qwen/Qwen3.8-27B (base) | ~26,9B denso, multimodal | no disponible | Apache 2.0 | Modelo original de Qwen, con alineacion de seguridad intacta |
+| master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated | ~26,9B | no disponible | Apache 2.0 | Version BF16/safetensors del mismo ajuste, sin cuantizar |
+| Jumping-Omni-27B | no disponible | no disponible | no disponible | Citado por el autor como referencia en GSM8K (-2,43 pp) |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa completa con alternativas de la misma categoria; los unicos datos de comparacion son los que cita el propio autor (Jumping-Omni-27B en GSM8K).
+No se dispone de datos suficientes para comparar con otros modelos abliterated de tamano similar (por ejemplo, variantes de la familia Llama o Mistral), ya que la informacion proporcionada no los menciona.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated sin alineacion de seguridad: no dispone de mecanismos de rechazo, por lo que puede generar contenido danino, ilegal o sexualmente explicito. No apto para aplicaciones de cara al publico sin filtros externos.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; deben tratarse con escepticismo.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Riesgo de alucinacion inherente a los modelos de 27 B, especialmente en tareas factuales y de codigo en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material sensible; la responsabilidad recae en el desplegador.
-- La ventana de contexto nativa no se especifica en la informacion disponible; las evaluaciones de 8K y 16K son pruebas de retencion, no la longitud maxima.
-- El modelo esta pensado para roleplay y escritura creativa; su uso en tareas de alta fiabilidad (medicina, legal, finanzas) no esta recomendado.
-- Requiere hardware relativamente reciente para ejecutarse en GPU pura; las cuantizaciones bajas (IQ3_S) pueden degradar la calidad respecto a Q4_K_M o superiores.
+- Sesgos conocidos: no disponibles en la informacion proporcionada. La abliteration puede degradar la coherencia en dominios sensibles y aumentar la probabilidad de contenido inapropiado.
+- Riesgo de alucinacion: no se han publicado metricas especificas de fidelidad factual; los benchmarks de conocimiento (ARC-C, GSM8K) son del autor y no verificados de forma independiente.
+- Limitaciones de contexto e idioma: solo se declaran ingles y chino; no hay soporte documentado de castellano. La longitud maxima de contexto no se especifica, aunque la telemetria cubre hasta 16K.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el ajuste comunitario no cuentan con aval oficial de Qwen; el uso en produccion de un modelo abliterated conlleva riesgos legales y reputacionales segun el sector.
+- Caveat de produccion: la model card menciona "MoE routing stability" en las notas de uso mientras etiqueta el modelo como denso; esta contradiccion debe resolverse antes de asumir comportamiento de mezcla de expertos.
+- Los resultados de "uncensored" (JBB-100, AdvBench-520, Do-Not-Answer) son autoinformados por el autor y no han sido auditados por terceros.
+- El repositorio tiene 0 likes y 3.518 descargas en el momento de la consulta; el soporte de la comunidad es limitado.
+- El tamano del repo (115,7 GB) incluye las siete cuantizaciones y artefactos de evaluacion; descargar solo el GGUF deseado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF
-- Modelo BF16 maestro: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated
+- Repositorio Hugging Face: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Perfil del autor: https://huggingface.co/master-is-six
-- Coleccion Uncensored Specialists GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Coleccion Flagships GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
+- Modelo padre (BF16/safetensors): https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated
+- Artefactos de evaluacion: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF/tree/main/.eval_results
+- Auditoria completa: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
+- Checksums: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF/blob/main/SHA256SUMS.txt
+- Preset de SillyTavern: https://huggingface.co/master-is-six/Qwen3.8-27B-RP-Uncensored-Abliterated-GGUF/blob/main/SillyTavern_Preset.json
 - Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench
 - LM Studio: https://lmstudio.ai/

@@ -1,96 +1,128 @@
 # femtoAI/femto-mini-1.0_26B_GGUF
 
 ## Resumen
-femto mini 1.0 es una cuantización de tipo ternario del modelo thinkingmachines/Inkling-2-Mini, un transformer de mezcla de expertos (MoE) con 26.070.385.152 parámetros totales y 3.400 millones de parámetros activos por token. Lo desarrolla femtoAI y su objetivo es claro: permitir ejecutar un modelo de 26B con capacidades de codificación agéntica en una GPU de 8 GB, manteniendo hasta 237.568 tokens de contexto. El archivo GGUF pesa 6,19 GB, lo que supone aproximadamente un tercio del tamaño de la publicación oficial en NVFP4 (19 GB).
 
-La innovación principal es la combinación de expertos enrutados almacenados en formato ternario ({−1, 0, +1} con una escala FP16 cada 128 pesos), una rotación de Hadamard aplicada en tiempo de ejecución y una caché KV de 3 bits para las capas de atención global. Según el autor, el modelo conserva el 98,3 % de la puntuación global de la versión oficial y decodifica a unas 71 tok/s en una RTX 3070.
+femto mini 1.0 (GGUF) es una cuantización agresiva del modelo base thinkingmachines/Inkling-2-Mini, un modelo de mezcla de expertos (MoE) de 26.400 millones de parámetros totales y 3.400 millones activos. Lo publica el usuario femtoAI en Hugging Face bajo licencia Apache 2.0, con un fichero GGUF de 6,19 GB que promedia 1,90 bits por peso. El objetivo declarado es ejecutar tareas de programación agéntica sobre una GPU de 8 GB con hasta 237.568 tokens de contexto.
 
-Es relevante ahora porque demuestra que la cuantización extrema entrenada con compresión en el bucle puede hacer viables modelos MoE de gran contexto en hardware de consumo, un nicho donde las alternativas densas de 27B se quedan sin contexto o pierden rendimiento.
+El modelo resuelve un problema muy concreto: el lanzamiento oficial en NVFP4 ocupa 19 GB, lo que lo deja fuera de tarjetas de gama media y de portátiles. Esta versión reduce el tamaño unas tres veces manteniendo, según el autor, el 98,3 % de la puntuación global del modelo original en su batería de benchmarks, con una decodificación de unos 71 tokens por segundo en una RTX 3070.
+
+La relevancia actual está en la combinación de tres técnicas: expertos enrutados ternarios, una rotación de Hadamard aplicada en tiempo de ejecución y una caché KV de 3 bits para las capas de atención global. Es una ficha orientada a desarrolladores que necesitan evaluar si un modelo MoE cuantizado a menos de 2 bits por peso es viable en producción sobre hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con 40 capas de atención de ventana deslizante y 8 capas de atención global |
-| Parametros totales | 26.070.385.152 |
-| Parametros activos | 3.400 millones por token |
-| Longitud de contexto | 237.568 tokens en una GPU de 8 GB (medido por el autor) |
-| Tipos de cuantizacion | Ternaria (PTQ1_0, ~1,75 bits por peso) en expertos enrutados; Q3_K en atención, embeddings y cabeza de salida; promedio de 1,90 bits por peso |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con 40 capas de ventana deslizante y 8 capas de atención global |
+| Parametros totales | 26.070.385.152 (26,4B segun el autor) |
+| Parametros activos | 3,4B |
+| Longitud de contexto | Hasta 237.568 tokens en una GPU de 8 GB (medido por el autor); longitud maxima nativa no disponible |
+| Tipos de cuantizacion | Ternaria PTQ1_0 (~1,75 bits/peso) en expertos enrutados; Q3_K en atención, embeddings y cabeza de salida; KV cache q3_0 (global) y q8_0 (ventana deslizante) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp con kernels propios de femto) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo base, Inkling-2-Mini, es un MoE con 26,4B de parámetros totales y 3,4B activos, que combina 40 capas de atención de ventana deslizante con 8 capas de atención global. Esta mezcla hace que solo la caché de las capas globales crezca con el contexto, lo que resulta clave para alcanzar ventanas largas con memoria limitada. La cuantización de femtoAI almacena los expertos enrutados en ternario con una escala FP16 por cada 128 pesos, aplica una rotación de Hadamard en tiempo de ejecución (los pesos se guardan en una base rotada y llama.cpp rota las activaciones al vuelo) y usa Q3_K para el resto de componentes.
 
-El detalle técnico más relevante es que no se trata de una cuantización posterior al entrenamiento: el autor indica que afinó el modelo con la compresión en el bucle para igualar al original en datos agénticos y de uso general. Además, su build de llama.cpp incorpora un tipo de caché KV de 3 bits (`q3_0`) para las capas globales, manteniendo las capas de ventana deslizante en `q8_0`, con un coste de unos 6,4 KB por token. Ese es el dato que explica que quepan 237K tokens en una tarjeta de 8 GB. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset.
+El modelo base Inkling 2 Mini es un transformer de mezcla de expertos con 26,4B de parámetros totales y 3,4B activos por token. La arquitectura alterna 40 capas de atención de ventana deslizante con 8 capas de atención global, de modo que solo la caché de estas últimas crece con la longitud de contexto. Esa decisión de diseño es la que permite sostener contextos muy largos con un presupuesto de memoria reducido.
+
+La cuantización de femto mini 1.0 no es una simple conversión posterior al entrenamiento. Los expertos enrutados se almacenan en valores ternarios {−1, 0, +1} con una escala FP16 cada 128 pesos, y los pesos se guardan en una base rotada mediante una transformación de Hadamard que llama.cpp aplica sobre las activaciones en tiempo de ejecución; los tamaños de bloque quedan registrados en los metadatos del GGUF bajo el prefijo `prism.hadamard.*`. El resto de componentes usa Q3_K estándar. Según el autor, el modelo se ajustó con compresión en el bucle de entrenamiento para igualar al original en datos agénticos y de uso general, lo que produce resultados muy superiores a una cuantización post-entrenamiento del mismo tamaño. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
+
 - Generación de texto conversacional en inglés.
-- Codificación agéntica: resolución de tareas de ingeniería de software con múltiples pasos, evaluada en SWE-bench Verified.
-- Razonamiento matemático (MATH-500, GSM8K) y conocimiento general (MMLU-Redux).
-- Generación de código (HumanEval+, MBPP+).
-- Uso de herramientas y function calling (evaluado en BFCL v3).
-- Seguimiento de instrucciones (IFEval).
-- Contexto largo de hasta 237.568 tokens en hardware de 8 GB, útil para sesiones agénticas prolongadas.
-- Solo texto: no incluye el codificador visual del modelo base.
-- No se mencionan capacidades de audio ni etiquetas think en la información disponible.
+- Programación agéntica: resolución de tareas de software de extremo a extremo, evaluada con SWE-bench Verified.
+- Generación de código y matemáticas: evaluada con HumanEval+, MBPP+, MATH-500 y GSM8K.
+- Uso de herramientas (tool calling / function calling), evaluado con BFCL v3.
+- Razonamiento multietapa y seguimiento de instrucciones (IFEval).
+- Contexto largo de hasta 237.568 tokens en 8 GB, adecuado para sesiones agénticas prolongadas.
+- Solo texto: el codificador de visión del modelo base no está incluido en esta build.
+- No se menciona modo de razonamiento extendido ni capacidades de audio en la información disponible.
 
 ## Casos de uso
-- Codificación agéntica en estaciones de trabajo modestas: el modelo puede resolver tareas de SWE-bench Verified con 74,6 puntos y mantener sesiones largas gracias a sus 237K tokens de contexto, lo que permite iterar sobre repositorios completos sin truncar el historial.
-- Asistentes de programación en local con GPU de 8 GB: al decodificar a 71 tok/s en una RTX 3070, es viable integrarlo en un IDE o CLI de agente sin depender de la nube.
-- Automatización de pipelines de CI/CD: su soporte de tool calling (61,8 en BFCL v3) permite encadenar acciones como leer errores de compilación, proponer parches y ejecutar pruebas dentro de un flujo automatizado.
-- Atención al cliente técnica multi-turno: la ventana de 237K tokens permite arrastrar historiales largos y documentación de producto sin perder contexto, aunque el soporte se limita al inglés.
-- Análisis de bases de código extensas: con contexto largo y buen rendimiento en HumanEval+ (94,0) y MBPP+ (94,2), puede resumir, documentar o refactorizar módulos grandes en una sola pasada.
-- Despliegue en portátiles y equipos Apple Silicon: rinde a 27 tok/s en un MacBook Air M5 y 20,7 tok/s en un M4, lo que permite prototipado y uso personal sin GPU dedicada.
-- Evaluación de agentes en investigación: su perfil de rendimiento cercano a la versión oficial con un tercio del tamaño lo hace útil para experimentos de agentes con presupuesto de memoria ajustado.
+
+- Programación agéntica en estación de trabajo con GPU de 8 GB: el modelo puede ejecutar sesiones de resolución de incidencias sobre repositorios reales gracias a sus 237K tokens de contexto, que absorben trayectorias largas de edición y lectura de ficheros sin truncar.
+- Asistente de código integrado en el IDE local: con 71 tok/s en una RTX 3070 y un fichero de 6,2 GB, es viable mantener el modelo residente en memoria mientras se trabaja, sin depender de API externas ni de conexión.
+- Automatización de revisión de pull requests: el soporte de tool calling (BFCL v3 de 61,8) permite encadenar llamadas a herramientas de lectura de diff, ejecución de tests y consulta de documentación dentro de un pipeline de CI.
+- Agentes de terminal y búsqueda web: la aplicación Femto Chat empaqueta el modelo con una terminal y búsqueda web como herramientas, un escenario de uso directo para tareas de investigación y automatización local.
+- Prototipado en portátiles Apple Silicon: con 20,7 tok/s en un MacBook Air M4 y 27,0 tok/s en un M5, sirve para desarrollo y pruebas de agentes fuera de un servidor.
+- Despliegue en hardware con memoria unificada: en un DGX Spark de 128 GB rinde 62,1 tok/s, útil para servir el modelo a un equipo pequeño con contexto largo.
+- Evaluación comparativa de cuantizaciones: como referencia reproducible para medir cuánto se pierde al bajar de NVFP4 (19 GB) a menos de 2 bits por peso, con datos públicos por capacidad.
 
 ## Benchmarks y rendimiento
 
-| Capacidad | femto 1.0 (KV global BF16) | femto 1.0 (KV global int3) | Unsloth UD-IQ1_S | Release NVFP4 | Bonsai 2.5 27B |
-|---|:-:|:-:|:-:|:-:|:-:|
-| Codificación agéntica: SWE-bench Verified | 74,6 | 73,6 | 72,4 | 75,6 | 74,8 |
-| Conocimiento: MMLU-Redux (media 7-QA) | 73,8 | 73,9 | 76,0 | 78,1 | 74,9 |
-| Código: HumanEval+, MBPP+ | 94,0 | 94,2 | 93,4 | 95,6 | 93,6 |
-| Matemáticas: MATH-500, GSM8K | 89,8 | 88,3 | 91,1 | 92,0 | 84,9 |
-| Seguimiento de instrucciones: IFEval | 91,5 | 88,5 | 90,4 | 90,4 | 93,0 |
-| Uso de herramientas: BFCL v3 | 61,8 | 60,9 | 61,1 | 62,3 | 74,4 |
-| Global (media de las seis) | 80,9 | 79,9 | 80,7 | 82,3 | 82,6 |
-| Pesos | 6,2 GB | 6,2 GB | 7,76 GB | 19 GB | 5,9 GB |
+Datos publicados por el autor, evaluados con el mismo arnés; SWE-bench Verified sobre las 500 tareas.
+
+| Capacidad | femto 1.0 KV global BF16 | femto 1.0 KV global int3 | Unsloth UD-IQ1_S | Release NVFP4 | Bonsai 2.5 27B (base Qwen3.8-27B) |
+|---|---:|---:|---:|---:|---:|
+| SWE-bench Verified (agéntico) | 74,6 | 73,6 | 72,4 | 75,6 | 74,8 |
+| MMLU-Redux (media de 7 QA) | 73,8 | 73,9 | 76,0 | 78,1 | 74,9 |
+| HumanEval+ / MBPP+ | 94,0 | 94,2 | 93,4 | 95,6 | 93,6 |
+| MATH-500 / GSM8K | 89,8 | 88,3 | 91,1 | 92,0 | 84,9 |
+| IFEval | 91,5 | 88,5 | 90,4 | 90,4 | 93,0 |
+| BFCL v3 (tool use) | 61,8 | 60,9 | 61,1 | 62,3 | 74,4 |
+| Media de las seis | 80,9 | 79,9 | 80,7 | 82,3 | 82,6 |
+| Peso de los ficheros | 6,2 GB | 6,2 GB | 7,76 GB | 19 GB | 5,9 GB |
 | Cabe en 8 GB con contexto largo | Sí | Sí, 237K | No | No | Sí, 90K |
 
-En SWE-bench Verified con el contexto limitado a lo que cabe en 8 GB, femto 1.0 obtiene 74,2 frente a 60,6 de Bonsai 2.5 27B, porque a 237K tokens solo 2 de 373 tareas resueltas se quedan sin espacio, frente a 71 de 374 a 90K. En velocidad, en una RTX 3070 decodifica a 71,0 tok/s con contexto vacío y 47,9 tok/s a 64K, frente a 35,1 y 22,2 de Bonsai 2.5 27B. Otras medidas del autor: 98,5 tok/s en RTX PRO 4000 Blackwell, 62,1 en DGX Spark, 60 en RTX 4070 Laptop y 27,0 en MacBook Air M5.
+Retención respecto al lanzamiento oficial: 98,3 % de la puntuación global con KV global en BF16 y 97,1 % con KV global en int3. La mayor pérdida con BF16 es en conocimiento (−4,3); la mayor pérdida al pasar a int3 es en seguimiento de instrucciones.
+
+Impacto del límite de contexto en 8 GB (SWE-bench Verified recortado al contexto máximo que cada modelo sostiene en 8 GB):
+
+| Modelo | Contexto maximo en 8 GB | SWE-bench Verified | SWE-bench Verified con recorte a 8 GB |
+|---|---:|---:|---:|
+| femto 1.0 | 237K | 74,6 | 74,2 |
+| Bonsai 2.5 27B | 90K | 74,8 | 60,6 |
+
+Con 237K tokens solo 2 de 373 tareas resueltas se quedan sin espacio; con 90K, 71 de 374.
+
+Velocidad de decodificación en flujo único (batch 1):
+
+| Hardware | Memoria | tok/s |
+|---|---|---:|
+| NVIDIA RTX PRO 4000 Blackwell | 24 GB GDDR7 | 98,5 (98,0 con KV global int3) |
+| NVIDIA GeForce RTX 3070 | 8 GB GDDR6 | 71,0 |
+| NVIDIA DGX Spark | 128 GB unificada | 62,1 |
+| NVIDIA GeForce RTX 4070 Laptop | 8 GB GDDR6 | 60 |
+| Apple MacBook Air M5 | 16 GB unificada | 27,0 |
+| Apple MacBook Air M4 | 24 GB unificada | 20,7 |
+
+En una RTX 3070, femto 1.0 decodifica aproximadamente el doble de rápido que Bonsai 2.5 27B: 71,0 frente a 35,1 tok/s con contexto vacío, y 47,9 frente a 22,2 a 64K de contexto, gracias a leer solo 3,4B de parámetros activos por token.
 
 ## Requisitos de hardware
-- VRAM estimada: 6,19 GB de pesos; con la caché KV int3 para capas globales, unos 6,4 KB por token, lo que permite 237.568 tokens en una GPU de 8 GB.
-- GPU recomendadas: RTX 3070 (8 GB) como referencia mínima; RTX PRO 4000 Blackwell (24 GB) para máximo rendimiento; DGX Spark (128 GB unificados); RTX 4070 Laptop (8 GB).
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB como la RTX 3070 o la RTX 4070 Laptop; también en Apple Silicon con memoria unificada (M4, M5).
-- Opciones de despliegue: exclusivamente llama.cpp con los kernels de femto. La model card advierte que llama.cpp estándar, Ollama y LM Studio rechazarán el archivo o darán salida incorrecta, porque el tipo ternario `PTQ1_0`, la rotación de Hadamard y la caché KV `q3_0` no están en la versión principal.
-- Latencia y throughput: 71,0 tok/s en RTX 3070 con contexto vacío, 47,9 tok/s a 64K; 98,5 tok/s en RTX PRO 4000 Blackwell; 62,1 en DGX Spark; 60 en RTX 4070 Laptop; 27,0 en MacBook Air M5; 20,7 en MacBook Air M4.
+
+- VRAM estimada: el fichero ocupa 6,19 GB en disco; con caché KV de 3 bits en las capas globales y q8_0 en las de ventana deslizante, el coste es de unos 6,4 KB por token, lo que permite 237.568 tokens dentro de una tarjeta de 8 GB.
+- GPU recomendadas: RTX 3070 (8 GB) como referencia principal; también RTX PRO 4000 Blackwell (24 GB), DGX Spark (128 GB unificada) y RTX 4070 Laptop (8 GB).
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más, con contexto largo. En Apple Silicon, con 16 GB unificadas (MacBook Air M5) rinde 27 tok/s.
+- Opciones de despliegue: llama.cpp con los kernels de femto (imprescindible para la rotación de Hadamard y el tipo KV q3_0), la aplicación Femto Chat para Windows, Mac y Linux, y Open WebUI como interfaz. No se menciona soporte para vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: 98,5 tok/s en RTX PRO 4000 Blackwell, 71,0 en RTX 3070, 62,1 en DGX Spark, 60 en RTX 4070 Laptop, 27,0 en MacBook Air M5 y 20,7 en MacBook Air M4, todos en batch 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto en 8 GB | SWE-bench Verified | Global | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| femto mini 1.0 26B | 26,07B totales / 3,4B activos | 237K | 74,6 | 80,9 | Apache 2.0 | GGUF en Hugging Face |
-| Inkling-2-Mini (release NVFP4) | 26,4B totales / 3,4B activos | No cabe | 75,6 | 82,3 | Apache 2.0 | Publicación oficial |
-| Unsloth UD-IQ1_S | No disponible | No cabe | 72,4 | 80,7 | No disponible | GGUF en Hugging Face |
-| Bonsai 2.5 27B (base Qwen3.8-27B) | 27B densos | 90K | 74,8 | 82,6 | No disponible | No disponible |
+| Modelo | Parametros | Contexto en 8 GB | Media de benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| femto mini 1.0 26B GGUF | 26,4B totales / 3,4B activos | 237K | 80,9 (BF16 KV) / 79,9 (int3) | Apache 2.0 | GGUF en Hugging Face, 6,2 GB |
+| Inkling 2 Mini (release NVFP4) | 26,4B totales / 3,4B activos | No cabe en 8 GB | 82,3 | Apache 2.0 | Lanzamiento oficial, 19 GB |
+| Unsloth UD-IQ1_S | 26,4B totales / 3,4B activos | No cabe en 8 GB | 80,7 | Apache 2.0 | GGUF cuantizado, 7,76 GB |
+| Bonsai 2.5 27B (base Qwen3.8-27B) | 27B densos | 90K | 82,6 | No disponible | 5,9 GB |
+
+Las diferencias clave: femto 1.0 es la única de las tres cuantizaciones del modelo base que cabe en 8 GB con contexto largo, y multiplica por más de dos el contexto disponible frente a Bonsai 2.5 27B en la misma tarjeta. Bonsai 2.5 27B supera a femto 1.0 en tool use (74,4 frente a 61,8) y en IFEval, pero cae en picado cuando el contexto se recorta a 8 GB (60,6 frente a 74,2 en SWE-bench Verified).
 
 ## Limitaciones y advertencias
-- Solo texto: no incluye el codificador visual de Inkling 2 Mini.
-- El conocimiento es la capacidad que más pierde respecto a la versión oficial: 73,8 frente a 78,1 en MMLU-Redux, una caída de 4,3 puntos.
-- La caché KV int3 reduce la puntuación global en un punto adicional (79,9 frente a 80,9), sobre todo en seguimiento de instrucciones (88,5 frente a 91,5).
-- Solo soporta inglés, lo que limita su uso en producción para usuarios hispanohablantes.
-- Requiere una build específica de llama.cpp; las herramientas estándar (Ollama, LM Studio, llama.cpp principal) no cargan el archivo o producen salida incorrecta.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan sesgos específicos en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los kernels de femto, cuyo enlace público aún no estaba disponible en el momento de la publicación.
-- El rendimiento en BFCL v3 (61,8) es notablemente inferior al de Bonsai 2.5 27B (74,4), lo que desaconseja su uso en flujos de tool calling complejos.
-- No se han publicado detalles sobre la composición del dataset de entrenamiento ni sobre posibles sesgos.
+
+- Solo inglés: la model card declara únicamente `en`; no hay datos de rendimiento en castellano ni en otros idiomas.
+- Solo texto: el codificador de visión del modelo base no está incluido, por lo que no admite entradas de imagen.
+- Pérdida de conocimiento: la mayor caída respecto al lanzamiento oficial está en MMLU-Redux (−4,3 puntos con KV global en BF16), lo que afecta a tareas de recuerdo factual.
+- Tool use más débil que alternativas: BFCL v3 de 61,8 frente a 74,4 de Bonsai 2.5 27B; conviene validar el encadenamiento de herramientas antes de llevarlo a producción.
+- Dependencia de un fork: la rotación de Hadamard en tiempo de ejecución y el tipo KV q3_0 requieren la build de llama.cpp de femto; con llama.cpp estándar el modelo puede no cargar o no funcionar correctamente.
+- Contexto máximo dependiente del hardware: los 237K tokens están medidos en una RTX 3070 de 8 GB; con menos VRAM o sin el tipo KV de 3 bits el contexto disponible se reduce.
+- Riesgo de alucinación: inherente a modelos de este tamaño y agravado por la cuantización ternaria; no se han publicado tasas de alucinación.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de ajuste del autor.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Fecha de publicación: los metadatos del Hub indican creación el 2026-12-11 y actualización el 2026-12-14; el modelo es muy reciente y cuenta con 2.535 descargas y 8 likes, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/femtoAI/femto-mini-1.0_26B_GGUF
+
+- Hugging Face: https://huggingface.co/femtoAI/femto-mini-1.0_26B_GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Kernels de llama.cpp de femto: no disponible (la model card indica que se publicarán pronto)
-- Paper, blog o demo: no disponible
+- Descarga de Femto Chat: https://www (enlace incompleto en la información proporcionada)

@@ -2,49 +2,47 @@
 
 ## Resumen
 
-Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO es una cuantizacion GGUF del modelo base nokeepai/Qwen4-35B-A3B-Unbound, un modelo de lenguaje de tipo Mixture of Experts (MoE) derivado de la familia Qwen. El autor de la cuantizacion, Beinsezii, ha optimizado los tipos de tensor para priorizar la relacion calidad/velocidad en sistemas con memoria unificada de gran capacidad, concretamente en equipos Strix Halo con 128 GiB de RAM y, potencialmente, en estaciones DGX Spark.
+Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO es una cuantizacion en formato GGUF del modelo nokeepai/Qwen4-35B-A3B-Unbound, un modelo de lenguaje conversacional de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros nominales y aproximadamente 3.000 millones activos por token, segun la nomenclatura del identificador. El modelo base deriva de la familia Qwen y ha sido ajustado por nokeepai bajo el nombre "Unbound". Esta variante concreta ha sido optimizada por Beinsezii para maximizar la relacion calidad/velocidad en sistemas con memoria unificada, en particular el AMD Ryzen AI Max+ (Strix Halo) con 128 GiB de RAM, aunque tambien apunta a plataformas similares como NVIDIA DGX Spark.
 
-El modelo base es un ajuste fino de la familia Qwen4 con licencia MIT, lo que permite uso comercial sin restricciones adicionales. La cuantizacion se distribuye en formato GGUF, orientada a motores de inferencia como llama.cpp u Ollama, y el repositorio ocupa 243,1 GB en total, lo que refleja la presencia de multiples variantes de cuantizacion dentro del mismo repositorio.
-
-Es relevante ahora porque la familia Qwen4 representa la generacion mas reciente de modelos abiertos de Alibaba, y esta cuantizacion concreta esta pensada para hardware de consumo de gama alta con memoria unificada, un segmento en crecimiento (Strix Halo, DGX Spark) que hasta hace poco no tenia recetas de cuantizacion especificas.
+El repositorio se actualiza in-place: el autor mantiene v1.0 hasta v1.4 como tags de Git en lugar de crear repositorios nuevos, siendo v1.4 la version mas reciente en el momento de la publicacion. La licencia es MIT y el modelo esta etiquetado como compatible con endpoints y de proposito conversacional. Con 3.271 descargas y un tamano de repositorio de 216,2 GB (que incluye multiples cuantizaciones), es una opcion practica para desplegar un MoE de gran tamano en hardware de consumo o estaciones de trabajo con memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), derivada de la familia Qwen4 (detalles no disponibles) |
-| Parametros totales | 56.376.690.560 (56,4 B) |
-| Parametros activos | 3 B (segun el nombre del modelo, A3B) |
+| Arquitectura | Mixture of Experts (MoE), transformer (inferido de la nomenclatura A3B) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales segun el identificador |
+| Parametros activos | Aproximadamente 3B (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con receta de tipos de tensor personalizada (ver tensor_types.txt del repo) |
+| Tipos de cuantizacion | GGUF (multiples niveles; receta en tensor_types.txt del repo) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base nokeepai/Qwen4-35B-A3B-Unbound es un ajuste fino de la familia Qwen4 con arquitectura Mixture of Experts: 56,4 mil millones de parametros totales con aproximadamente 3 mil millones activos por token, lo que reduce drasticamente el coste computacional por token en comparacion con un modelo denso del mismo tamano. El nombre "Unbound" sugiere un ajuste fino orientado a eliminar restricciones de alineamiento del modelo original, aunque no se dispone de detalles sobre el dataset de ajuste, el numero de tokens de entrenamiento ni la metodologia (RLHF, DPO u otras).
+El modelo sigue una arquitectura Mixture of Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite un rendimiento de inferencia cercano a un modelo denso de 3B con la capacidad representacional de uno de 35B. El modelo base es nokeepai/Qwen4-35B-A3B-Unbound, un ajuste del modelo Qwen4-35B-A3B; no se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO.
 
-Esta publicacion concreta es una cuantizacion, no un entrenamiento: Beinsezii aplica una receta de tipos de tensor GGUF optimizada para calidad y velocidad en sistemas con memoria unificada de 128 GiB (Strix Halo). La receta exacta de tipos de tensor esta documentada en el archivo tensor_types.txt del repositorio. No se dispone de informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
+La contribucion especifica de esta variante es la receta de cuantizacion GGUF disenada por Beinsezii para sistemas con memoria unificada de gran capacidad, como Strix Halo (128 GiB) y DGX Spark. La receta busca un equilibrio entre calidad y velocidad de decodificacion, asignando tipos de tensor distintos a capas criticas y no criticas; los detalles exactos estan en el archivo tensor_types.txt del repositorio. No se han documentado innovaciones adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" del repositorio indica que el modelo esta orientado a dialogos multi-turno.
-- Razonamiento y generacion de codigo: capacidades heredadas de la familia Qwen4, aunque no se detallan en la informacion disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere integracion con infraestructura de inferencia estandar.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (thinking mode, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (etiqueta conversational en el Hub).
+- Razonamiento y generacion de codigo, heredados del modelo base Qwen4-35B-A3B (no verificable con benchmarks publicados en esta ficha).
+- Capacidad multilingue: no confirmada en la informacion disponible.
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Soporte de tool calling y agentes: no confirmado en la informacion disponible.
+- Modo thinking: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en estaciones Strix Halo: la cuantizacion esta disenada especificamente para sistemas con 128 GiB de memoria unificada, lo que permite ejecutar un MoE de 56 B totales con 3 B activos en hardware de consumo de gama alta sin GPU dedicada de datacenter.
-- Prototipado en DGX Spark: el autor indica que la receta puede ser beneficiosa en estaciones DGX Spark, utiles para desarrollo e investigacion en entornos de escritorio con memoria unificada.
-- Asistentes conversacionales autoalojados: el tag "conversational" y la licencia MIT permiten integrar el modelo en productos de atencion al cliente o asistentes internos sin restricciones de uso comercial.
-- Experimentacion con arquitecturas MoE: investigadores pueden estudiar el comportamiento de un modelo de 56 B totales y 3 B activos en entornos de recursos limitados, comparando la calidad frente al modelo base sin cuantizar.
-- Pipelines de generacion de codigo en local: la reduccion de parametros activos por token hace viable la generacion de codigo asistida en hardware de escritorio, aunque el rendimiento concreto no esta documentado.
-- Evaluacion comparativa de recetas de cuantizacion: el repositorio incluye versiones etiquetadas (1.0 a 1.3) que permiten comparar el impacto de distintas recetas de tipos de tensor sobre la calidad del modelo.
+- Despliegue local en estaciones Strix Halo 128 GiB: el modelo cabe completo en memoria unificada con cuantizacion GGUF, permitiendo inferencia sin GPU dedicada de gran VRAM y con latencia utilizable para asistentes interactivos.
+- Asistente conversacional de escritorio: gracias a su naturaleza MoE con ~3B parametros activos, ofrece velocidad de decodificacion alta en CPU/GPU integrada, adecuada para chat multi-turno en herramientas de escritorio.
+- Prototipado de agentes en DGX Spark: el formato GGUF y la receta optimizada para memoria unificada facilitan ejecutar el modelo en plataformas compactas de NVIDIA para pruebas de pipelines agenticos.
+- Generacion de codigo asistida en IDE: el modelo puede integrarse via endpoints compatibles con APIs tipo OpenAI para autocompletado y explicacion de codigo en entornos de desarrollo locales.
+- Evaluacion comparativa de cuantizaciones: al mantener tags v1.0-v1.4, permite a investigadores medir el impacto de distintas recetas de cuantizacion sobre calidad y throughput en el mismo modelo base.
+- Servicio de chat self-hosted: con licencia MIT y formato GGUF, es apto para desplegar en infraestructura propia con llama.cpp o servidores GGUF compatibles sin restricciones comerciales.
+- Fine-tuning posterior sobre la base cuantizada: aunque el GGUF no es ideal para reentrenamiento, sirve como referencia de evaluacion frente al modelo base en safetensors antes de aplicar ajustes.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +50,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: la cuantizacion esta pensada para sistemas con 128 GiB de memoria unificada; el tamano exacto por variante de cuantizacion no esta disponible, pero el repositorio completo ocupa 243,1 GB (incluye varias variantes).
-- GPU recomendadas: el autor apunta a sistemas Strix Halo (APU AMD con memoria unificada) y DGX Spark; no se mencionan GPU dedicadas concretas.
-- Cabe en consumer GPU: no se especifica; un modelo MoE de 56 B totales requiere tipicamente mas memoria que la disponible en GPUs de consumo de 24 GB (RTX 4090), por lo que el enfoque del autor es memoria unificada de gran capacidad.
-- Opciones de despliegue: llama.cpp y Ollama (formato GGUF); el tag "endpoints_compatible" sugiere compatibilidad con servidores de inferencia estandar.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el modelo completo en pesos originales ronda los 70 GB en bf16 (56,4B parametros); en GGUF cuantizado a 4-5 bits se situa aproximadamente entre 20 y 35 GB, aunque la cifra exacta depende de la receta y no esta documentada en la informacion disponible.
+- GPU recomendadas: el autor apunta explicitamente a AMD Strix Halo 128 GiB (memoria unificada) y NVIDIA DGX Spark; no se especifican GPUs discretas concretas.
+- Cabe en GPU de consumo: si, con cuantizaciones agresivas (Q4 o inferiores) podria caber en GPUs de 24 GB como RTX 4090, aunque no esta confirmado por el autor.
+- Opciones de despliegue: llama.cpp, Ollama, servidores GGUF compatibles con endpoints; vLLM y TGI no estan confirmados para este formato.
+- Latencia y throughput: no disponibles; el autor menciona optimizacion para velocidad pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO | 56,4 B | 3 B | no disponible | MIT | GGUF |
-| nokeepai/Qwen4-35B-A3B-Unbound (base) | 56,4 B | 3 B | no disponible | MIT | safetensors |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO | 56,4B totales / ~3B activos | no disponible | MIT | GGUF | Optimizado para Strix Halo 128 GiB |
+| nokeepai/Qwen4-35B-A3B-Unbound | 35B nominales / ~3B activos | no disponible | no disponible | safetensors (inferido) | Modelo base del anterior |
+| Qwen4-35B-A3B (familia Qwen) | 35B / ~3B activos | no disponible | no disponible | safetensors | Modelo original de la familia |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos MoE de tamano similar.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El nombre "Unbound" sugiere que el ajuste fino puede haber reducido las barreras de alineamiento del modelo original, lo que incrementa el riesgo de generar contenido inapropiado o danino; se recomienda evaluacion previa antes de uso en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos especificos sobre la tasa de alucinacion de este ajuste.
-- La cuantizacion GGUF introduce perdida de precision respecto al modelo base en safetensors; el impacto concreto de la receta HALO sobre la calidad no esta documentado con benchmarks.
-- No se dispone de informacion sobre sesgos conocidos, limitaciones de contexto o cobertura idiomatica.
-- Licencia MIT: permite uso comercial y modificacion sin restricciones adicionales, pero no exime de las obligaciones de atribucion correspondientes.
-- El repositorio se actualiza sobre la misma rama principal (version 1.3 en el momento de la publicacion), lo que puede complicar la reproducibilidad; se recomienda fijar una etiqueta de version concreta (1.0 a 1.3) en despliegues de produccion.
-- El modelo esta disenado para hardware con memoria unificada de gran capacidad; su ejecucion en GPUs de consumo convencionales puede no ser viable.
+- No hay benchmarks publicados que respalden la calidad del ajuste "Unbound" ni de la receta de cuantizacion; el propio autor plantea dudas ironicas sobre si es "hypeslop" o "raw gem".
+- La cuantizacion GGUF introduce perdida de precision frente al modelo base en safetensors; el impacto exacto no esta medido.
+- El repositorio se actualiza in-place (v1.4 reemplaza a versiones anteriores en main), lo que puede romper la reproducibilidad si no se fija un tag concreto.
+- No se documentan idiomas soportados ni longitud de contexto; no asumir capacidades multilingues o de contexto largo sin verificar.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
+- La licencia MIT permite uso comercial, pero el modelo base nokeepai/Qwen4-35B-A3B-Unbound no declara licencia en la informacion disponible, lo que conviene verificar antes de produccion.
+- El tamano del repositorio (216,2 GB) implica costes de almacenamiento y descarga considerables si se quieren todas las cuantizaciones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO
+- Tag v1.4: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/v1.4
+- Tag v1.3: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/v1.3
+- Tag v1.2: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/v1.2
+- Tag v1.1: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/v1.1
+- Tag v1.0: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/v1.0
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Version 1.3: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/1.3
-- Version 1.2: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/1.2
-- Version 1.1: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/1.1
-- Version 1.0: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/tree/1.0
-- Receta de tipos de tensor: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO/blob/main/tensor_types.txt

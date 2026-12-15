@@ -2,98 +2,93 @@
 
 ## Resumen
 
-GLM-5.3-Flash exlr8 es una cuantización de alta precisión del modelo multimodal zai-org/GLM-5.3-Flash-BF16, publicada por el usuario kindlingai. Se trata de una versión comprimida que combina capas densas en BF16 nativo, expertos compartidos en K6 y expertos enrutados en K4/K4.5 sobre una arquitectura MoE (mezcla de expertos), manteniendo intacta la torre de visión en BF16. El objetivo es reducir el peso del modelo desde el BF16 original hasta unos 174,83 GB conservando una fidelidad muy alta respecto al modelo de referencia.
+`kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5` es una cuantizacion del modelo `zai-org/GLM-5.3-Flash-BF16` publicada por el usuario `kindlingai` en Hugging Face. Se trata de una variante cuantizada con el esquema propietario `exlr8` (compatible con `exl3`), orientada a reducir el peso en disco y en memoria de un modelo de arquitectura MoE manteniendo una capa densa en BF16 y capas de atencion/MLP cuantizadas a K4.5 (24 capas) y K6 compartidas.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamaño y capacidades multimodales en hardware de gama alta para consumidores y estaciones de trabajo, como dos DGX Spark o un Mac Studio con 256 GB o más de memoria unificada. El formato propietario exlr8, con pesos bit429 y soporte K4.5, está diseñado específicamente para el runtime Tessera (tesserax v0.7.0+).
+El repositorio ocupa 268,1 GB y esta etiquetado con el pipeline `image-text-to-text`, lo que indica que el modelo base acepta entradas de imagen y texto. La model card describe manifiestos (`bit429`, `bit414-k4p5-12L-k6sh`, `k4-k6sh`) con huellas en disco de entre 165,41 GB y 174,83 GB, pensados para ejecutarse en hardware de 256 GB o superior (2x DGX Spark o Mac con 256+ GB de memoria unificada) mediante el runtime `tesserax` de la libreria `trellis`.
 
-La model card reporta una divergencia KL muy baja frente al modelo original (0,04394 en la ventana 32x2048) y una perplejidad de 2,928, apenas un 0,09 % superior a la referencia de 2,925. No obstante, la información pública disponible es muy limitada: no se detallan parámetros totales, longitud de contexto ni composición del dataset de entrenamiento original.
+Es relevante ahora porque el autor ha consolidado las cinco variantes `exlr8` en un repositorio unificado (`kindlingai/glm-5.3-flash-exlr8-k2-k3-k4`, rama `v0.3-mul1`), y este repositorio queda como legado para enlaces existentes y clientes antiguos (`tesserax` v0.7.0). La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con torre de vision BF16; capas densas en BF16 y expertos enrutados K4/K4.5 |
+| Arquitectura | MoE (Mixture of Experts) del modelo base GLM-5.3-Flash; capa densa en BF16, capas cuantizadas K4.5 (24 capas) y K6 compartidas |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | exlr8 (bit429 / exlr8-v4-manifest), K4, K4.5, K6 en expertos compartidos; capas densas y vision en BF16 |
+| Tipos de cuantizacion | exlr8 / exl3; manifiestos `bit429`, `bit414-k4p5-12L-k6sh`, `k4-k6sh`, `bit429-k4p5-24L-k6sh`; capa densa BF16 y MXFP8 en el repo unificado; KV cache en fp8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | exlr8 (safetensors segmentados: dense/vision-bf16.safetensors y manifiestos bit429) |
-| Tamano del repo | 268,2 GB |
-| Huella del manifiesto bit429 | 174,83 GB (176,80 GB en tesserax size) |
-| Modelo base | zai-org/GLM-5.3-Flash-BF16 |
-| Runtime requerido | Tessera (tesserax v0.7.0+) con soporte K4.5 |
-| Fecha de publicacion | 2026-12-11 |
+| Formato de pesos | Pesos cuantizados propietarios gestionados por `tesserax` (libreria `trellis`); el repo unificado incluye manifiestos BF16 dense y MXFP8 dense |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de tipo MoE con capacidades image-text-to-text. La cuantización exlr8 preserva las capas densas en BF16 nativo y aplica cuantización selectiva sobre los expertos: los 24 niveles de mayor sensibilidad del MoE usan K4.5 con `pmul1x-f16`, mientras que los expertos compartidos se mantienen en K6 y los expertos enrutados en K4/K4.5. La torre de visión se conserva íntegra en BF16 en el fichero `dense/vision-bf16.safetensors`.
+El modelo base es `zai-org/GLM-5.3-Flash-BF16`, un modelo MoE de la familia GLM-5.3 en su variante "Flash". Esta publicacion no entrena un modelo nuevo: aplica una cuantizacion post-entrenamiento con el esquema `exlr8` sobre los pesos BF16 del modelo base. La model card detalla la composicion de la cuantizacion: una parte densa mantenida en BF16, 24 capas cuantizadas a K4.5 y capas compartidas a K6, lo que da nombre al sufijo `bf16d-k4p5`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset original ni si el modelo base empleó RLHF o DPO. La innovación técnica destacable es el propio formato exlr8 y el manifiesto bit429 (exlr8-v4-manifest), que permite seleccionar distintos niveles de compromiso entre tamaño y fidelidad. La model card verifica la calidad mediante divergencia KL de vocabulario completo (32x2048 y 64x2048) frente al BF16 de referencia, con KV en fp8 y perplejitud de referencia 2,925.
+La model card reporta metricas de divergencia KL entre la salida cuantizada y la de referencia: para el manifiesto `bit429` (pesos nuevos) se obtienen `0.04394` en `32x2048` y `0.04313` en `64x2048`, y para `bit429-k4p5-24L-k6sh` se reporta `0.04724` en `32x2048`. No se proporcionan datos sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline image-text-to-text).
-- Procesamiento de imágenes y texto combinados gracias a la torre de visión BF16 intacta.
-- Razonamiento y generación de código, heredados del modelo base GLM-5.3-Flash (no verificable con los datos disponibles).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no están declarados en la model card.
-- Modo thinking u otras capacidades especiales: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline `conversational`).
+- Procesamiento de imagen y texto (`image-text-to-text`), segun el pipeline declarado.
+- Razonamiento y generacion de codigo: inferido de la familia GLM, no confirmado en la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta poblado.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de gran tamaño en estaciones de trabajo: con 174,83 GB de huella, el manifiesto bit429 cabe en un Mac Studio de 256 GB o en dos DGX Spark, permitiendo inferencia local de image-text-to-text sin depender de la nube.
-- Análisis de documentos con imágenes: al conservar la torre de visión en BF16, el modelo puede procesar capturas, diagramas o páginas escaneadas junto a instrucciones textuales en un mismo prompt.
-- Sustitución del modelo BF16 original en pipelines existentes: la baja divergencia KL (0,04394) y la perplejidad casi idéntica (2,928 frente a 2,925) permiten usar esta cuantización como reemplazo directo cuando el BF16 completo no cabe en el hardware disponible.
-- Evaluación comparativa de cuantizaciones: los distintos manifiestos (bit429, bit429-k4p5-24L-k6sh, bit414-k4p5-12L-k6sh, k4-k6sh) permiten medir el impacto de cada nivel de compresión sobre la calidad, útil para investigación en técnicas de cuantización MoE.
-- Prototipado de asistentes conversacionales multimodales: el pipeline image-text-to-text y la licencia MIT facilitan integrar el modelo en productos experimentales sin restricciones de uso comercial.
-- Inferencia en entornos con memoria unificada: el soporte de Tessera y el formato exlr8 están pensados para hardware Apple Silicon de gran capacidad, lo que habilita laboratorios de investigación sin GPUs de datacenter.
+- Despliegue de GLM-5.3-Flash en hardware de 256 GB: el manifiesto `bit429` ocupa 174,83 GB en disco y esta pensado para 2x DGX Spark (256 GB) o un Mac con 256+ GB de memoria unificada, permitiendo ejecutar el modelo completo en local sin GPU de datacenter.
+- Inferencia cuantizada con control de calidad: las metricas KL reportadas (0.043-0.047) permiten evaluar la perdida de fidelidad frente al modelo BF16 antes de adoptar la cuantizacion en produccion.
+- Pipeline de vision-lenguaje: el pipeline `image-text-to-text` habilita tareas de descripcion de imagenes, VQA y conversacion multimodal, siempre que el modelo base GLM-5.3-Flash soporte esas entradas.
+- Migracion de despliegues existentes: los clientes con `tesserax` v0.7.0 pueden seguir usando este repositorio con los manifiestos `bit429`, `bit414-k4p5-12L-k6sh` y `k4-k6sh` sin cambiar el flujo de trabajo.
+- Evaluacion comparativa de cuantizaciones: los distintos manifiestos (`bit429` frente a `k4-k6sh`, con 174,83 GB frente a 165,41 GB) permiten medir el compromiso entre huella en disco y divergencia KL.
+- Servido con KV cache en fp8: la receta de la model card usa `serve --kv-dtype fp8`, adecuada para reducir el consumo de memoria durante la generacion en contextos largos.
+- Integracion en entornos de investigacion: al ser licencia MIT, el modelo cuantizado puede incorporarse en proyectos academicos y comerciales sin restricciones de licencia del autor de la cuantizacion (siempre que se respete la licencia del modelo base).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta métricas de fidelidad de la cuantización frente al modelo BF16 de referencia:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de divergencia KL respecto al modelo de referencia:
 
-| Manifiesto | Huella | KL 32x2048 | KL 64x2048 | PPL (32x2048) | Hardware objetivo |
-|---|---:|---:|---:|---:|---|
-| bit429 | 174,83 GB | 0,04394 | 0,04313 | 2,928 (+0,09 %) | 2x DGX Spark / Mac Studio 256+ GB |
-| bit429-k4p5-24L-k6sh | 174,83 GB | 0,04433 | no disponible | 2,944 (+0,65 %) | 2x DGX Spark / Mac Studio 256+ GB |
-| bit414-k4p5-12L-k6sh | 169,44 GB | 0,04564 | no disponible | no disponible | 2x DGX Spark / Mac Studio 256+ GB |
-| k4-k6sh | 164,04 GB | 0,04902 | no disponible | no disponible | 2x RTX PRO 6000 / 2x DGX Spark |
-
-Referencia: perplejidad del modelo BF16 original = 2,925, con KV en fp8.
+| Manifiesto | Huella en disco | KL `32x2048` | KL `64x2048` | Hardware objetivo |
+|---|---:|---:|---:|---|
+| `bit429` (pesos nuevos) | 174,83 GB (176,80 GB) | 0,04394 | 0,04313 | 2x DGX Spark (256 GB) / Mac 256+ GB |
+| `bit429-k4p5-24L-k6sh` | 174,83 GB | 0,04724 | no disponible | 2x DGX Spark / Mac 256+ GB |
+| `bit414-k4p5-12L-k6sh` | 170,11 GB | no disponible | no disponible | 2x DGX Spark / Mac 256+ GB |
+| `k4-k6sh` | 165,41 GB | no disponible | no disponible | 2x DGX Spark / Mac 256+ GB |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 174,83 GB de pesos para el manifiesto bit429 (176,80 GB según tesserax size); 164,04 GB para el manifiesto k4-k6sh. Hay que añadir la memoria para KV cache y activaciones, no cuantificada en la información disponible.
-- GPU recomendadas: 2x NVIDIA DGX Spark, 2x RTX PRO 6000 (para el manifiesto k4-k6sh) o Mac Studio con 256 GB o más de memoria unificada.
-- ¿Cabe en GPU de consumo? No en una sola GPU consumer convencional; requiere configuraciones multi-dispositivo o memoria unificada de gran capacidad.
-- Opciones de despliegue: exclusivamente Tessera (tesserax v0.7.0+) con soporte K4.5. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: entre 165,41 GB y 174,83 GB segun el manifiesto elegido, segun las cifras de `tesserax size` de la model card.
+- GPU recomendadas: 2x DGX Spark (256 GB) o Mac con 256+ GB de memoria unificada. No se indica soporte para A100, H100 ni RTX 4090 en la informacion disponible.
+- GPU de consumo: no cabe en GPU de consumo individual; requiere configuraciones multi-dispositivo o memoria unificada de 256+ GB.
+- Opciones de despliegue: runtime `tesserax` (libreria `trellis`), con `tesserax fetch` y `tesserax serve --kv-dtype fp8`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash exlr8 (este) | no disponible | no disponible | MIT | exlr8 | Cuantización de alta fidelidad, PPL 2,928, requiere Tessera |
-| zai-org/GLM-5.3-Flash-BF16 | no disponible | no disponible | no disponible | BF16 safetensors | Modelo base de referencia, PPL 2,925 |
-| Otras cuantizaciones del mismo base (bit414, k4-k6sh) | no disponible | no disponible | MIT | exlr8 | Menor huella (164-169 GB) con mayor divergencia KL |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5` (este) | no disponible | no disponible | MIT | Hugging Face, runtime `tesserax` |
+| `kindlingai/glm-5.3-flash-exlr8-k2-k3-k4` (rama `v0.3-mul1`) | no disponible | no disponible | MIT (segun repo base) | Hugging Face, runtime `tesserax >= 52cb1f09` |
+| `zai-org/GLM-5.3-Flash-BF16` (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
+No se dispone de datos de parametros, contexto ni benchmarks de alternativas comparables en la informacion proporcionada. La comparativa se limita a la relacion entre este repositorio legado y el repositorio unificado recomendado por el autor.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime Tessera (tesserax v0.7.0+): no es compatible con ecosistemas estándar como llama.cpp, vLLM u Ollama, lo que limita su portabilidad.
-- La cuantización introduce una divergencia pequeña pero real frente al BF16 (KL 0,04394, PPL +0,09 %); en tareas sensibles a errores numéricos podría acumularse degradación.
-- No se declaran los idiomas soportados, por lo que el rendimiento multilingüe es incierto.
-- No hay información sobre sesgos, riesgo de alucinación ni evaluaciones de seguridad del modelo base en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base zai-org/GLM-5.3-Flash-BF16, cuya licencia no se detalla en la información proporcionada.
-- El tamaño del repo (268,2 GB) incluye todos los manifiestos; descargar solo el manifiesto deseado requiere selección explícita de ficheros.
+- Repositorio legado: el autor recomienda usar el repositorio unificado `kindlingai/glm-5.3-flash-exlr8-k2-k3-k4` (rama `v0.3-mul1`) para despliegues nuevos con `tesserax >= 52cb1f09`; este repositorio solo se mantiene para enlaces existentes y clientes `tesserax` v0.7.0.
+- Dependencia de runtime propietario: los pesos requieren el runtime `tesserax` de la libreria `trellis`; no hay formatos GGUF, safetensors estandar ni compatibilidad declarada con vLLM, llama.cpp u Ollama.
+- Perdida de fidelidad por cuantizacion: las metricas KL reportadas (0,043-0,047) indican divergencia respecto al modelo BF16; no se han publicado evaluaciones de calidad en tareas downstream.
+- Requisitos de hardware muy altos: 165-175 GB de memoria, fuera del alcance de GPU de consumo.
+- Datos incompletos: no se dispone de informacion sobre parametros, contexto, idiomas soportados, sesgos, riesgo de alucinacion ni restricciones de uso comercial del modelo base.
+- Licencia: la cuantizacion declara MIT, pero no se especifica la licencia del modelo base `zai-org/GLM-5.3-Flash-BF16`, que podria imponer condiciones adicionales.
+- Sin likes ni validacion comunitaria: el repositorio tiene 0 likes y 4.515 descargas en la fecha de consulta, sin evidencia de validacion por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5
+- Repositorio en Hugging Face: https://huggingface.co/kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5
+- Repositorio unificado recomendado: https://huggingface.co/kindlingai/glm-5.3-flash-exlr8-k2-k3-k4/tree/v0.3-mul1
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
-- Runtime Tessera (tesserax): no disponible en la información proporcionada.
+- Issue de referencia de `tessera`: https://github.com/kindlingai/tessera/issues/3006 (mencionado en la model card como `kindlingai/tessera#3006`)

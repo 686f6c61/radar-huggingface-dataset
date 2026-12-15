@@ -2,98 +2,92 @@
 
 ## Resumen
 
-PWM-Dyn v0.7 es un modelo de predicción de series temporales espaciotemporales desarrollado por ParadoxAI Lab (Aditya Kumar, Anupam Singh) dentro de su serie Paradox World Model. El modelo se especializa en la predicción de los siguientes 12 pasos de tráfico en redes de sensores, con un enfoque explícito en mantener la precisión cuando se producen caídas de sensores (outages). Esta versión concreta se entrena y evalúa sobre PEMS03, un conjunto de datos de Caltrans PeMS del Distrito 3 con 358 sensores.
+PWM-Dyn v0.7 (variante PEMS03) es un modelo de prediccion de series temporales espaciotemporales desarrollado por ParadoxAI Lab dentro de su serie Paradox World Model (modelo 15 de 56 publicados). Su tarea concreta es predecir los siguientes 12 pasos de trafico viario sobre la red de sensores de PEMS03 (Caltrans PeMS District 3, 358 sensores), con especial enfasis en escenarios de caida de sensores (sensor outages).
 
-A diferencia de los modelos de lenguaje de gran escala, PWM-Dyn v0.7 es un modelo compacto de 341.156 parámetros, entrenado específicamente para una tarea de forecasting. Su relevancia radica en el tratamiento de un problema práctico en sistemas de tráfico reales: la pérdida de señal de sensores. Según la model card, esta versión introduce un mecanismo de "fallback base" junto con entrenamiento con outages reales, lo que reduce el error en escenarios de caída de sensores entre un 11% y un 22% respecto a v0.6 en cinco redes, con un coste de entre 0,4% y 1,8% en el error en condiciones limpias.
+El modelo es extremadamente compacto: 341.156 parametros, lo que lo aleja de los LLM y lo situa en la categoria de modelos ligeros de forecasting tabular/espaciotemporal. Su relevancia radica en que aborda un problema practico de infraestructura critica (prediccion de trafico robusta ante fallos de sensores) con un coste computacional minimo y licencia Apache-2.0.
 
-El modelo se distribuye como un checkpoint de PyTorch (`.pt`) con pesos y metadatos de configuración y resultados embebidos. Forma parte de una serie de 56 modelos publicados (números 01–59), de los cuales este es el número 15.
+La version v0.7 introduce un mecanismo de "fallback base + outage training" que, segun la model card, reduce el error en caidas reales entre un 11% y un 22% frente a v0.6 en cinco redes, con un incremento del error en condiciones limpias de solo 0,4-1,8%. El checkpoint publicado corresponde a la semilla 200 de un ensemble de 3 semillas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no se detalla en la model card; el código está en el repositorio de GitHub) |
+| Arquitectura | no disponible (codigo en repositorio GitHub del autor; configuracion en `ck['cfg']`) |
 | Parametros totales | 341.156 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de series temporales) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (horizonte de prediccion: 12 pasos) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precision nativa) |
+| Idiomas soportados | no disponible (modelo numerico de series temporales, no linguistico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch state dict (`.pt`, `torch.load` con `weights_only=False`) |
+| Formato de pesos | PyTorch `.pt` (state dict con metadatos, configuracion y resultados embebidos) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Se sabe que es un modelo de forecasting espaciotemporal orientado a tráfico, con 341.156 parámetros, y que el código de la arquitectura está disponible en el repositorio de GitHub de ParadoxAI Lab. La configuración de entrenamiento se almacena en el propio checkpoint bajo la clave `ck['cfg']`.
+La model card no detalla la arquitectura interna mas alla de indicar que es un modelo de forecasting espaciotemporal para trafico, con codigo disponible en el repositorio GitHub de ParadoxAI Lab y configuracion almacenada en el propio checkpoint (`ck['cfg']`). Por el tamano (341.156 parametros) y la tarea, se trata presumiblemente de una red neuronal ligera (posiblemente basada en grafos espaciotemporales o convoluciones temporales), pero no se confirma en la informacion disponible.
 
-El entrenamiento se realizó el 4 de noviembre de 2026 en un notebook de Kaggle (identificador `8ffe55b5c8`, versión 365414722, commit `b0f6a08`). Los datos de entrenamiento no se incluyen en el repositorio; sus fuentes y términos se documentan en `DATA_SOURCES.md`. La innovación principal de esta versión es la incorporación de entrenamiento con outages reales junto con un mecanismo de "fallback base", que mejora la robustez ante caídas de sensores. No se especifica el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo).
+El entrenamiento se realizo el 4 de noviembre de 2026 en un notebook de Kaggle (version 365414722, commit b0f6a08) sobre datos de PEMS03 (358 sensores de Caltrans PeMS District 3). La innovacion principal de v0.7 es el esquema "fallback base + outage training", que entrena al modelo para mantener predicciones utiles cuando algunos sensores dejan de reportar. No se especifica el numero de tokens ni la composicion exacta del dataset, ni si se emplearon tecnicas de regularizacion o ajuste fino especificas. Los datos de entrenamiento no se distribuyen; sus fuentes y terminos se documentan en `DATA_SOURCES.md` del repositorio.
 
 ## Capacidades
 
-- Predicción de los siguientes 12 pasos temporales de tráfico sobre la red PEMS03 (358 sensores).
-- Forecasting espaciotemporal multivariante con dependencias entre sensores.
-- Robustez ante caídas de sensores (outages): entrenamiento específico para mantener la precisión cuando faltan señales.
-- Evaluación en dos regímenes: condiciones limpias (clean) y outages reales (Track G).
-- Distribución como checkpoint autocontenido con metadatos, configuración y resultados embebidos.
-- No se documentan capacidades de tool calling, agentes, multilingüismo, visión, audio ni modo de razonamiento extendido, por no tratarse de un modelo de lenguaje.
+- Prediccion de los siguientes 12 pasos de trafico viario sobre la red de 358 sensores de PEMS03.
+- Forecasting espaciotemporal robusto ante caidas de sensores (outage training).
+- Inferencia en CPU o GPU con un checkpoint de ~1,4 MB, adecuado para entornos con recursos muy limitados.
+- Metadatos y resultados embebidos en el checkpoint (`meta`, `results`), lo que facilita la trazabilidad experimental.
+- No soporta generacion de texto, codigo, vision, tool calling ni agentes: es un modelo puramente numerico de series temporales.
+- No dispone de capacidades multilingues ni de modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Predicción de tráfico a corto plazo en autopistas: el modelo genera los próximos 12 pasos de tráfico a partir de las lecturas de 358 sensores, adecuado para sistemas de gestión de tráfico en tiempo real del Distrito 3 de Caltrans.
-- Tolerancia a fallos en redes de sensores: cuando uno o varios sensores dejan de reportar, el mecanismo de fallback y el entrenamiento con outages permiten mantener predicciones utilizables, reduciendo el error entre un 11% y un 22% frente a la versión anterior.
-- Planificación de capacidad y detección de congestión: las predicciones a 12 pasos permiten anticipar cuellos de botella y activar protocolos de gestión de tráfico.
-- Investigación en forecasting espaciotemporal: el checkpoint incluye configuración y resultados, lo que facilita la reproducibilidad y la comparación con otras variantes de la serie PWM-Dyn.
-- Integración en pipelines de simulación de tráfico: el modelo puede alimentar simuladores que necesiten predicciones a corto plazo bajo condiciones de datos incompletos.
-- Evaluación comparativa de robustez: el régimen Track G (outages reales) permite medir la degradación de modelos de forecasting en escenarios de pérdida de señal, útil para benchmarking académico.
+- Prediccion de trafico en tiempo real para centros de gestion: el modelo genera los proximos 12 pasos a partir del estado actual de los 358 sensores, con un coste de inferencia minimo que permite ejecutarlo en un servidor modesto o incluso en el borde.
+- Tolerancia a fallos de sensores en carreteras: gracias al entrenamiento con caidas, puede seguir produciendo predicciones utiles cuando un subconjunto de sensores deja de reportar, algo habitual en infraestructura de campo.
+- Alimentacion de sistemas de alerta temprana de congestion: sus predicciones a corto plazo pueden integrarse en paneles de control o sistemas de aviso para operadores de trafico.
+- Benchmarking de metodos de forecasting espaciotemporal: al ser un modelo pequeno con resultados documentados (MAE limpio 14,60 y MAE con caidas reales 18,39 en ParadoxBench-1.2), sirve como linea base reproducible para comparar propuestas de investigacion.
+- Simulacion y evaluacion de estrategias de gestion de trafico: las predicciones a 12 pasos permiten probar escenarios contrafactuales en entornos de simulacion antes de desplegar cambios en la red.
+- Investigacion academica en modelos "world model" aplicados a infraestructura: el modelo forma parte de una serie publicada con reglas y resultados abiertos, lo que facilita la replicacion y el analisis comparativo.
+- Deteccion de anomalias en la red de sensores: comparar las predicciones del modelo con las lecturas reales puede senalar sensores defectuosos o eventos atipicos.
 
 ## Benchmarks y rendimiento
 
-Resultados registrados en la model card (ParadoxBench-1.2, ensemble de 3 semillas; este archivo corresponde a la semilla 200):
+| Benchmark | Metrica | Resultado | Notas |
+|---|---|---|---|
+| ParadoxBench-1.2 (condiciones limpias) | MAE | 14,60 | Ensemble de 3 semillas |
+| ParadoxBench-1.2 (caidas reales, Track G) | MAE | 18,39 | Ensemble de 3 semillas; este archivo es la semilla 200 |
 
-| Metrica | Resultado |
-|---|---|
-| MAE clean | 14.60 |
-| MAE real outages (Track G) | 18.39 |
-
-Mejora declarada respecto a v0.6: reducción del error en outages reales de entre 11% y 22% en cinco redes, con un incremento del error en condiciones limpias de entre 0,4% y 1,8%. No se proporcionan resultados de benchmarks estándar de forecasting (por ejemplo, MAE/RMSE por horizonte, comparativas con baselines como STGCN o Graph WaveNet) en la información disponible.
+Segun la model card, v0.7 reduce el error en caidas reales entre un 11% y un 22% frente a v0.6 en cinco redes, con un empeoramiento de solo 0,4-1,8% en condiciones limpias. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 1.399.041 bytes (aproximadamente 1,4 MB) y el modelo tiene 341.156 parámetros.
-- GPU recomendadas: cualquier GPU moderna; el modelo cabe holgadamente en GPUs de consumo (por ejemplo, RTX 3060, RTX 4090) e incluso puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1 GB de memoria; también en CPU.
-- Opciones de despliegue: PyTorch nativo mediante `torch.load` y el código de arquitectura del repositorio de GitHub; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 100 MB; el checkpoint pesa 1.399.041 bytes (~1,4 MB) y el modelo tiene 341.156 parametros, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) o incluso CPU moderna es suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo disponible en el mercado.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` con `map_location="cpu"`), descarga via `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de este tipo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en CPU y sub-milisegundo en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos comparables en la información proporcionada. La única comparación disponible es con la versión anterior de la misma familia:
-
-| Modelo | Parametros | Contexto | MAE clean | MAE outages | Licencia |
-|---|---|---|---|---|---|
-| PWM-Dyn v0.7 (PEMS03) | 341.156 | No disponible | 14.60 | 18.39 | Apache-2.0 |
-| PWM-Dyn v0.6 | No disponible | No disponible | No disponible | No disponible (mejora del 11–22% en outages) | Apache-2.0 |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna de la misma serie, la model card menciona v0.6 (con error en caidas reales entre un 11% y un 22% superior) y enlaza a los modelos #14 (pwm-dyn-v0.7-pems04) y #16 (pwm-dyn-v0.7-pems07) de la misma familia, pero no se incluyen sus especificaciones ni resultados en esta ficha. Tampoco se dispone de comparativas con otros modelos publicos de forecasting de trafico (por ejemplo, basados en grafos espaciotemporales) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo específico para PEMS03 (358 sensores del Distrito 3 de Caltrans); no se garantiza su generalización a otras redes sin reentrenamiento.
-- El rendimiento en outages reales (MAE 18.39) es notablemente peor que en condiciones limpias (MAE 14.60), lo que refleja la dificultad intrínseca del escenario.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado con datos de tráfico de una región concreta, puede heredar sesgos de la fuente de datos.
-- Riesgo de alucinación no aplicable en el sentido de modelos de lenguaje, pero sí existe riesgo de predicciones erróneas ante patrones de tráfico no vistos.
-- Los datos de entrenamiento no se incluyen; su disponibilidad y términos deben consultarse en `DATA_SOURCES.md`.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar los términos de las fuentes de datos subyacentes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0,0 GB (solo el checkpoint), por lo que no hay validación comunitaria independiente.
-- La arquitectura no se describe en la model card; para reproducir la inferencia es necesario consultar el repositorio de GitHub.
+- El modelo esta especializado exclusivamente en la red PEMS03 (358 sensores de Caltrans PeMS District 3); no se garantiza su transferencia a otras redes sin reentrenamiento.
+- El horizonte de prediccion es fijo de 12 pasos; no se documenta soporte para horizontes mayores.
+- La arquitectura no esta descrita en la model card; para reproducirla o modificarla es necesario consultar el repositorio GitHub del autor.
+- Los datos de entrenamiento no se distribuyen, lo que limita la replicacion completa del pipeline.
+- El checkpoint publicado es una sola semilla (200) de un ensemble de 3 semillas; los resultados reportados (MAE 14,60 y 18,39) corresponden al ensemble, no necesariamente a este archivo individual.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones linguisticas porque el modelo no procesa lenguaje natural; el riesgo principal es el error de prediccion en condiciones fuera de distribucion.
+- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el uso en produccion de infraestructura critica debe validarse con datos locales.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/paradoxailab/pwm-dyn-v0.7-pems03
 - Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
-- Resultados: https://github.com/paradoxailab/paradox-world-model/blob/main/RESULTS.md
-- README de v0.7 realworld: https://github.com/paradoxailab/paradox-world-model/blob/main/v0.7-realworld/README.md
-- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Resultados completos: https://github.com/paradoxailab/paradox-world-model/blob/main/RESULTS.md
+- Documentacion v0.7 realworld: https://github.com/paradoxailab/paradox-world-model/blob/main/v0.7-realworld/README.md
+- Indice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
-- Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Modelo anterior: https://huggingface.co/paradoxailab/pwm-dyn-v0.7-pems04
-- Modelo siguiente: https://huggingface.co/paradoxailab/pwm-dyn-v0.7-pems07
-- Todos los modelos: https://huggingface.co/paradoxailab/paradox-world-model-series
-- Sitio web: https://paradoxailab.com
+- Citacion: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Modelo anterior (#14): https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.7-pems04
+- Modelo siguiente (#16): https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.7-pems07
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Sitio del autor: https://paradoxailab.com

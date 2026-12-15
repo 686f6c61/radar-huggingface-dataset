@@ -2,99 +2,86 @@
 
 ## Resumen
 
-Mistral Large 4 (nombre interno "Le Chonk") es un modelo de lenguaje nativamente multimodal desarrollado por Mistral AI, con aproximadamente 1 billon de parametros totales y 52 mil millones de parametros activos por token. Se trata de un Mixture-of-Experts (MoE) de grano fino que unifica en un unico conjunto de pesos el seguimiento de instrucciones, el razonamiento, la generacion de codigo y los flujos de trabajo agenticos, aceptando entrada de texto e imagen y produciendo salida de texto.
+Mistral-Large-4-1T-A52B es un modelo multimodal de tipo imagen-texto-a-texto publicado por la organizacion ExclusiveMovies en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 1 billon de parametros totales y 52.000 millones activos por token, segun indica su nomenclatura, orientado a generacion conversacional, razonamiento y comprension de imagenes. Su relevancia radica en combinar una ventana de contexto muy amplia con un coste de inferencia reducido gracias al enrutado disperso de expertos.
 
-El modelo fue entrenado desde cero en 3800 GPU NVIDIA Grace Blackwell en los centros de datos propios de Mistral en Europa, y destaca especialmente en cargas de trabajo de ciberseguridad, finanzas y derecho, ademas de mostrar un rendimiento puntero en grounding visual entre los modelos de pesos abiertos. Incorpora una ventana de contexto de 1 millon de tokens y fluidez nativa en mas de 160 idiomas, incluidos todos los idiomas oficiales de la Union Europea.
+El modelo se distribuye bajo la licencia Mistral Ecosystem Open Weight License, con acceso restringido (gated) que exige aceptar condiciones en la plataforma. El repositorio ocupa aproximadamente 1060,6 GB, lo que sugiere pesos en precision alta o fp8, y declara compatibilidad con transformers, vLLM, SGLang y llama.cpp. Soporta mas de 30 idiomas, incluidos espanol, ingles, frances, aleman, portugues, italiano, japones, coreano, ruso, chino, arabe y varios idiomas indoeuropeos y de Asia meridional.
 
-Es relevante ahora porque representa el mayor esfuerzo de Mistral hasta la fecha en la categoria de pesos abiertos, con un checkpoint que incluye una cabeza de decodificacion especulativa DSpark embebida y una variante cuantizada NVFP4 para GPU Blackwell. La licencia, Mistral Ecosystem Open-Weight License, permite uso comercial y no comercial, con la excepcion de operar un negocio de Model-as-a-Service, que requiere licencia comercial separada.
+La ficha se basa exclusivamente en la informacion publica disponible en la model card y los metadatos de Hugging Face; no se han publicado resultados de benchmarks ni detalles completos del entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer con encoder de vision estilo Pixtral |
-| Parametros totales | ~1 billon (1T) |
-| Parametros activos | ~52B por token (49B en expertos + embeddings y capas de salida) |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | FP8, NVFP4 (checkpoint oficial), GGUF via llama.cpp |
-| Idiomas soportados | 160+ idiomas; lista declarada: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl |
-| Licencia | Mistral Ecosystem Open-Weight License (basada en MIT, con restriccion para Model-as-a-Service) |
-| Formato de pesos | safetensors (repo de 1060,6 GB), NVFP4, GGUF |
+| Arquitectura | Mixture of Experts (MoE), segun nomenclatura del modelo; detalles internos no disponibles |
+| Parametros totales | 1 billon (1T) |
+| Parametros activos | 52.000 millones (52B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp8 (mencionado en tags); otras cuantizaciones no disponibles |
+| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl (mas de 30) |
+| Licencia | mistral-ecosystem-open-weight-license |
+| Formato de pesos | safetensors (repositorio transformers); compatibilidad declarada con vLLM, SGLang y llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-Mistral Large 4 es un MoE de grano fino con 128 expertos enrutados, de los cuales se activan 4 por token, mas 1 experto compartido. La multimodalidad se resuelve con un encoder de vision de estilo Pixtral entrenado para manejar tamanos y relaciones de aspecto variables, con salida exclusivamente de texto. El checkpoint incorpora una cabeza de decodificacion especulativa DSpark embebida, lo que permite acelerar la inferencia sin necesidad de un modelo borrador separado.
+La nomenclatura del modelo (1T-A52B) indica una arquitectura Mixture of Experts con 1 billon de parametros totales y 52.000 millones activos por token, lo que implica un ratio de activacion de aproximadamente el 5,2 %. El pipeline declarado es image-text-to-text, por lo que el modelo incorpora un codificador visual y un decodificador de lenguaje, aunque no se detalla en la informacion disponible el tipo de proyector multimodal ni la arquitectura exacta de atencion.
 
-El entrenamiento se realizo desde cero sobre 3800 GPU NVIDIA Grace Blackwell en infraestructura propia de Mistral en Europa. La model card no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset, ni confirma explicitamente el uso de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. El modelo expone un parametro de esfuerzo de razonamiento configurable por peticion (low, medium, high, con high por defecto), lo que sugiere un entrenamiento orientado a modos de razonamiento adaptativos.
+No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras formas de alineacion. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La unica indicacion tecnica adicional es la inclusion de fp8 en los tags del repositorio, lo que sugiere que el modelo se distribuye o soporta pesos en precision de 8 bits para reducir el consumo de memoria.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con tres niveles de esfuerzo configurables por peticion: low, medium y high (por defecto).
-- Vision: analisis de imagenes, graficos, dibujos tecnicos y documentos, con grounding visual de referencia entre modelos de pesos abiertos.
-- Codigo y flujos agenticos de programacion, con buen rendimiento por token consumido.
-- Function calling nativo, salida JSON y cumplimiento estricto de esquemas JSON.
-- Soporte de agentes y razonamiento multi-paso mediante el modo de razonamiento alto.
-- Multilingue nativo en mas de 160 idiomas, con cobertura completa de los idiomas oficiales de la UE.
-- Alta adherencia a system prompts.
-- Especializacion en ciberseguridad, finanzas y derecho, rechazando peticiones maliciosas.
-- Capacidad de contexto largo de hasta 1 millon de tokens.
+- Generacion de texto conversacional multi-turno en mas de 30 idiomas.
+- Comprension de imagenes y respuesta a preguntas sobre contenido visual (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible, aunque es coherente con la categoria de modelo.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues amplias: mas de 30 idiomas declarados en los tags, con espanol incluido.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
+- Compatibilidad con servidores de inferencia de alto rendimiento: vLLM, SGLang y llama.cpp.
 
 ## Casos de uso
 
-- Agentes de programacion en produccion: el modelo puede integrarse en pipelines de CI/CD y herramientas de desarrollo para tareas de refactorizacion, generacion de tests y correccion de errores, con un coste por tarea reducido gracias a su eficiencia en tokens (47 % menos que el lider de pesos abiertos segun la model card).
-- Analisis de documentos legales y contractuales: su ventana de 1M tokens permite procesar expedientes completos y su especializacion en derecho lo hace adecuado para extraccion de clausulas, resumen y deteccion de riesgos.
-- Ciberseguridad defensiva: triaje de alertas, analisis de logs extensos y asistencia en respuesta a incidentes, con rechazo de peticiones maliciosas integrado.
-- Analisis financiero: procesamiento de informes anuales, estados financieros y graficos, combinando vision y contexto largo para extraer metricas y generar resumenes.
-- Atencion al cliente multilingue: conversaciones multi-turno en mas de 160 idiomas con contexto largo y adherencia estricta a system prompts para mantener la politica de la empresa.
-- Automatizacion de flujos con herramientas: orquestacion de APIs mediante function calling y salida JSON validada contra esquema, util en integraciones empresariales y RPA.
-- Analisis de documentos tecnicos con imagenes: interpretacion de planos, diagramas y capturas junto con texto asociado, aprovechando el encoder de vision para tamanos variables.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno en las que el usuario adjunta imagenes (capturas de pantalla, fotos de productos o documentos) y recibir respuestas contextuales en el idioma del cliente, gracias a su soporte de mas de 30 idiomas y su pipeline image-text-to-text.
+- Analisis de documentos escaneados: al aceptar imagenes como entrada, puede extraer informacion de facturas, formularios o recibos y resumirla en texto estructurado, integrandose en flujos de digitalizacion documental.
+- Asistentes multilingues para soporte global: su cobertura de idiomas (espanol, frances, aleman, portugues, italiano, japones, coreano, chino, arabe, hindi, etc.) permite desplegar un unico modelo para atender mercados internacionales sin mantener variantes por idioma.
+- Generacion de codigo asistida: aunque no confirmado en la informacion, un modelo de 52B activos con licencia abierta es adecuado para asistentes de programacion en IDE y revision de codigo en pipelines de CI/CD, con la ventaja de que solo se activa una fraccion de los parametros por token.
+- Razonamiento y analisis tecnico: para tareas de resumen de documentacion tecnica, comparacion de opciones o extraccion de requisitos, el modelo puede desplegarse en modo conversacional con contexto largo (longitud exacta no disponible).
+- Investigacion academica sobre MoE: el modelo sirve como referencia para estudiar el rendimiento de arquitecturas Mixture of Experts de gran escala con activacion dispersa, y para experimentar con tecnicas de cuantizacion fp8 en entornos de investigacion.
+- Procesamiento por lotes de imagenes con descripcion textual: clasificacion, etiquetado y generacion de descripciones de imagenes en entornos de moderacion de contenidos o catalogacion de activos digitales.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Referencia comparativa |
-|---|---|---|
-| Artificial Analysis Coding Agent Index | 48 % | Practicamente empatado con GLM-5.3, usando 47 % menos tokens por tarea |
-| Artificial Analysis Intelligence Index v5 | 26 | El mas alto entre modelos de pesos abiertos occidentales; los lideres chinos puntuan mas alto en este indice agregado |
-
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar; la model card remite al blog y al informe tecnico para mas datos, especialmente en ciberseguridad, finanzas y derecho.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint en safetensors ocupa 1060,6 GB, por lo que la inferencia en precision completa requiere multiples GPU de gran memoria (varios nodos con H100 o B200/Grace Blackwell).
-- Existe un checkpoint NVFP4 oficial orientado a GPU Blackwell, con menor huella de memoria y mayor velocidad de inferencia manteniendo el rendimiento; es la opcion recomendada para despliegue en B200.
-- FP8 esta soportado y es adecuado para H100 y GPU con soporte de FP8.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) en ninguna configuracion razonable; las versiones GGUF via llama.cpp permiten ejecucion en CPU o con offloading, pero con latencia muy elevada para 1T de parametros.
-- Opciones de despliegue: vLLM, SGLang, transformers, llama.cpp y la API de Mistral como `mistral-large-4`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la decodificacion especulativa DSpark embebida esta pensada para mejorar el throughput.
+- VRAM estimada para inferencia: no disponible de forma exacta. Con 1 billon de parametros totales, el modelo completo en fp16 requeriria aproximadamente 2 TB de memoria; en fp8, alrededor de 1 TB. El repositorio ocupa 1060,6 GB, coherente con pesos en fp8.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del modelo, se requiere un cluster multi-GPU de alta gama (por ejemplo, nodos con multiples H100 o A100 de 80 GB) para cargar los pesos completos.
+- Cabe en consumer GPU: no. Con 1T de parametros totales, no es viable en GPUs de consumo (RTX 4090, etc.) ni siquiera con cuantizacion agresiva, salvo esquemas de offloading muy agresivos que degradarian severamente la latencia.
+- Opciones de despliegue: transformers, vLLM, SGLang y llama.cpp, segun los tags del repositorio.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mistral Large 4 1T-A52B | ~1T totales, ~52B activos | 1M | Coding Agent Index 48 %; Intelligence Index v5 26 | Mistral Ecosystem Open-Weight License | Pesos abiertos + API |
-| GLM-5.3 | no disponible | no disponible | Coding Agent Index ~48 % (empatado, mas tokens por tarea) | no disponible | no disponible |
-| Modelos de pesos abiertos chinos lideres en Intelligence Index v5 | no disponible | no disponible | Puntuacion superior a 26 en el indice agregado | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a los datos de la model card:
 
-Los datos de los modelos comparables no estan detallados en la informacion proporcionada; solo se dispone de las referencias cualitativas de la model card.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral-Large-4-1T-A52B | 1T | 52B | no disponible | mistral-ecosystem-open-weight-license | gated en Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" (Mistral Ecosystem Open-Weight License): permite uso comercial y no comercial, pero operar un negocio de Model-as-a-Service requiere licencia comercial separada con Mistral.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan tasas concretas en la informacion disponible.
-- Sesgos conocidos: no documentados en la model card.
-- El modelo solo produce salida de texto; la vision es unicamente de entrada.
-- El rendimiento en el indice agregado de inteligencia es inferior al de los principales modelos de pesos abiertos chinos, aunque superior en codigo y ciberseguridad.
-- El despliegue en precision completa exige infraestructura multi-GPU de gama alta; no es viable en hardware de consumo.
-- La fecha de creacion del repositorio (2026-10-29) y el tamano del repo deben verificarse antes de un despliegue en produccion.
-- El autor del repositorio en Hugging Face es "ExclusiveMovies", no la organizacion oficial de Mistral; conviene confirmar la procedencia de los pesos antes de usarlos.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al ser un modelo entrenado con datos web multilingues, es previsible que herede sesgos de esos corpus, pero no se documentan.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo de lenguaje, puede producir contenido plausible pero incorrecto.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada. Aunque se declaran mas de 30 idiomas, no se especifica el nivel de calidad por idioma ni si el rendimiento es homogeneo.
+- Restricciones de licencia: la licencia Mistral Ecosystem Open Weight License puede imponer condiciones adicionales para uso comercial, redistribucion o despliegue en productos derivados; es necesario revisar el texto completo antes de uso en produccion.
+- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar condiciones en Hugging Face para descargar los pesos.
+- Requisitos de hardware muy elevados: con 1T de parametros totales, el despliegue en produccion exige infraestructura multi-GPU de gama alta; no es adecuado para entornos con recursos limitados.
+- Informacion de entrenamiento ausente: no se documentan datos de entrenamiento, alineacion ni evaluaciones, lo que dificulta validar el comportamiento en dominios sensibles.
+- Reputacion del publicador: el modelo procede de una organizacion con 0 likes y 86 descargas en el momento de la consulta, y no se ha verificado su procedencia respecto a Mistral AI; conviene tratar la nomenclatura "Mistral" con cautela hasta confirmar la autoria real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ExclusiveMovies/Mistral-Large-4-1T-A52B
-- Blog oficial: https://mistral.ai/news/mistral-large-4-oss/
-- Informe tecnico: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf
-- Checkpoint NVFP4: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B-NVFP4
-- Documentacion de la API: https://docs.mistral.ai/models/mistral-large-4-0
-- Galeria de demos: https://mistralai-ml4-le-chonk-gallery.hf.space/
-- Mistral Vibe (agente de programacion): https://github.com/mistralai/mistral-vibe
-- Licencia: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/LICENSE
+
+No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

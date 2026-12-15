@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "alphaedge-ai/Qwen3.5-4B-ces-32768",
+  "slug": "alphaedge-ai-qwen3-5-4b-ces-32768",
+  "author": "alphaedge-ai",
+  "url": "https://huggingface.co/alphaedge-ai/Qwen3.5-4B-ces-32768",
+  "created_at": "2026-05-05T09:21:13.000Z",
+  "updated_at": "2026-12-14T22:17:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "cs"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "trimmed",
+    "text-generation",
+    "conversational",
+    "cs",
+    "dataset:lbourdois/fineweb-2-trimming",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:eu"
+  ],
+  "likes": 0,
+  "downloads_30d": 44,
+  "trending_score": 0,
+  "parameters": 3987452416,
+  "parameters_human": "3.99B",
+  "storage_bytes": 7974994200,
+  "storage_human": "8.0 GB",
+  "context_length": null,
+  "base_model": "Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

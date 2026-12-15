@@ -2,85 +2,82 @@
 
 ## Resumen
 
-Ocsai 1 familiar-prompt T5-base es un checkpoint de T5-base afinado para una tarea muy concreta: estimar la originalidad de respuestas alternativas en ingles dentro de un test de pensamiento divergente, puntuando en una escala de 1 a 5. Lo desarrolla el grupo massivetexts (Organisciak, Acar, Dumas y Berthiaume) en el marco de un estudio publicado en *Thinking Skills and Creativity* (2023) sobre evaluacion automatizada del pensamiento divergente mediante modelos de lenguaje. No es un modelo generativo de proposito general: es un evaluador de texto condicionado por pares pregunta-respuesta.
+Ocsai 1 familiar-prompt T5-base es un modelo de puntuacion automatica de creatividad derivado de google-t5/t5-base y publicado por massivetexts. Su tarea concreta es estimar, en una escala de 1 a 5, la originalidad de respuestas en ingles a la tarea de usos alternativos (alternate uses), un test clasico de pensamiento divergente. El modelo recibe una pregunta completa y una respuesta, y devuelve una puntuacion numerica que aproxima el juicio humano medio.
 
-El checkpoint original data de agosto de 2022 y se distribuye ahora como exportacion ONNX para Transformers.js 3.8.1, con variantes fp32 e INT8. La relevancia actual es acotada pero clara para quien investiga evaluacion automatica de creatividad: ofrece una implementacion reproducible en navegador, con hashes SHA-256 documentados y validacion frente a las predicciones Python archivadas.
+El checkpoint original es de agosto de 2022 y se ha reempaquetado para su uso en navegador con Transformers.js mediante exportaciones ONNX (opset 17), con encoder separado y decoder fusionado en cache. Se ofrecen dos variantes: fp32 y una cuantizada con INT8 dinamico por tensor sobre operaciones MatMul y Gather. El modelo esta pensado exclusivamente para el prompt familiar de la tarea de usos alternativos en ingles; su rendimiento en otras tareas, idiomas o poblaciones requiere evaluacion independiente.
 
-Arquitectura T5-base (encoder-decoder, aproximadamente 220 millones de parametros), contexto de 512 tokens, licencia Apache 2.0 y soporte exclusivo de ingles. El modelo recibe una pregunta y una respuesta formateadas como `autscore question: … response: …` y emite un valor numerico como texto.
+Es relevante ahora porque permite ejecutar una evaluacion psicometrica de creatividad completamente en cliente, sin servidor, dentro de una aplicacion web, con el modelo base T5-base y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (T5-base) |
-| Parametros totales | no disponible (T5-base estandar: ~220 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros totales | Aproximadamente 220 millones (heredados de T5-base; no se detalla en la model card) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens (truncado en el scorer interactivo) |
-| Tipos de cuantizacion | fp32 y INT8 dinamica por tensor (MatMul y Gather) |
-| Idiomas soportados | ingles |
+| Tipos de cuantizacion | FP32 y INT8 dinamico por tensor (MatMul y Gather) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), encoder y decoder separados, decoder fusionado en cache |
+| Formato de pesos | ONNX (opset 17), exportado para Transformers.js |
 
 ## Arquitectura y entrenamiento
 
-Se parte de google-t5/t5-base, un transformer encoder-decoder con atencion completa y tokenizador SentencePiece. El checkpoint afinado (`t5-base-gt_main2-08-01-1659378728.ckpt`, SHA-256 `0a25e673bd8d63459b3283dca5cbedd3fc2e4ecc79a5530d3f47b5b197fb4ba6`) se entreno para la tarea "familiar-prompt" de estimacion de originalidad, prediciendo la puntuacion humana en escala 1-5 a partir de un par pregunta-respuesta. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; esos datos deben consultarse en el paper citado.
+El modelo parte de google-t5/t5-base, un transformer encoder-decoder con tokenizador SentencePiece de Google. Sobre esa base se realizo un ajuste fino supervisado para predecir puntuaciones de originalidad en la tarea de usos alternativos a partir de pares pregunta-respuesta. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-La exportacion a ONNX usa los pesos afinados originales, el tokenizador de T5-base, opset 17, un decoder fusionado con cache y un encoder independiente. La variante INT8 aplica cuantizacion dinamica, por tensor y con signo, a las operaciones MatMul y Gather. El pipeline de inferencia recorta cada campo, elimina cierta puntuacion, anade un marcador EOS a cada uno, formatea la entrada como `autscore question: … response: …`, trunca a 512 tokens y decodifica de forma greedy con un beam y hasta 12 tokens nuevos, aceptando solo salidas numericas finitas y completas.
+La innovacion practica esta en el pipeline de inferencia: el export ONNX usa un encoder separado y un decoder fusionado en cache, con truncado a 512 tokens y decodificacion voraz (un beam, hasta 12 tokens nuevos). El scorer interactivo limpia cada campo, elimina la puntuacion definida en el runner, anade un marcador EOS a cada campo y formatea la entrada como "autscore question: ... response: ...". Solo se aceptan salidas numericas completas y finitas. En la comparacion local retenida, FP32 reprodujo las 32 predicciones archivadas de Python; INT8 reprodujo 20 de 32 con diferencia absoluta media de 0,15 y maxima de 1,2.
 
 ## Capacidades
 
-- Puntuacion de originalidad de respuestas alternativas (escala 1-5) ante una pregunta dada.
-- Evaluacion de texto condicionada por pares pregunta-respuesta en ingles.
-- Inferencia en navegador mediante Transformers.js 3.8.1 con `AutoTokenizer` y `AutoModelForSeq2SeqLM`.
-- Seleccion entre variantes fp32 e INT8.
-- Reproducibilidad documentada: fp32 replica las 32 predicciones Python archivadas; INT8 reproduce 20 de 32.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue: no, solo ingles.
+- Puntuacion automatica de originalidad en escala 1-5 para respuestas a la tarea de usos alternativos en ingles.
+- Procesamiento de pares pregunta-respuesta completos, no solo de la respuesta aislada.
+- Ejecucion en navegador mediante Transformers.js 3.8.1 con AutoTokenizer y AutoModelForSeq2SeqLM.
+- Seleccion entre variante fp32 (fidelidad maxima) y q8 (menor tamano, ligera perdida de precision).
+- Salida numerica acotada y validada (se descartan salidas no numericas o no finitas).
+- No dispone de tool calling, function calling, modo agente, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion en creatividad: puntuar automaticamente respuestas de participantes en tests de usos alternativos, sustituyendo parte del juicio humano en estudios con muestras grandes.
-- Validacion de pipelines de evaluacion: usar las 32 predicciones archivadas como conjunto de regresion al portar el modelo a otros entornos.
-- Despliegue en navegador sin backend: integrar el scorer en una web de recogida de datos donde el participante recibe retroalimentacion inmediata sin enviar texto a un servidor.
-- Educacion: estimar la originalidad de respuestas de estudiantes en ejercicios de pensamiento divergente y orientar la correccion docente.
-- Filtrado y triaje en experimentos: preclasificar respuestas por originalidad estimada para priorizar la revision humana.
-- Prototipado de bajo coste: comparar la senal de un T5-base afinado frente a LLM de mayor tamano en tareas de scoring, como referencia en estudios de ablacion.
+- Evaluacion de creatividad en investigacion psicometrica: el modelo sustituye o complementa el juicio humano en estudios de pensamiento divergente, aplicando la misma escala 1-5 validada en el articulo de Organisciak et al. (2023) sobre respuestas de usos alternativos.
+- Aplicaciones web educativas sin backend: al ejecutarse via Transformers.js en el navegador, permite puntuar ejercicios de creatividad en tiempo real sin enviar datos de estudiantes a un servidor.
+- Screening masivo de respuestas en encuestas: con 512 tokens de contexto y decodificacion de hasta 12 tokens, el coste por evaluacion es minimo y permite procesar lotes grandes de respuestas abiertas.
+- Investigacion longitudinal de cohortes: la variante fp32 reproduce fielmente las predicciones del pipeline Python original (32/32 en la comparacion archivada), lo que facilita la comparabilidad con estudios previos.
+- Prototipado de herramientas de feedback creativo: integrado en un editor o formulario, el modelo puede dar una estimacion inmediata de originalidad al participante mientras escribe.
+- Evaluacion comparativa de modelos de lenguaje en tareas de creatividad: sirve como scorer de referencia para medir la originalidad de respuestas generadas por otros LLM en benchmarks de pensamiento divergente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la concordancia con las predicciones Python archivadas: fp32 reproduce 32 de 32; INT8 reproduce 20 de 32, con diferencia absoluta media de 0,15 y maxima de 1,2.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica reportada es la fidelidad de la exportacion ONNX frente al pipeline Python original: FP32 reprodujo 32 de 32 predicciones archivadas; INT8 reprodujo 20 de 32 con diferencia absoluta media de 0,15 y maxima de 1,2.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32 para T5-base (~220 M de parametros); aun menos en INT8.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es sobrada; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas, incluidas integradas modestas.
-- Despliegue: Transformers.js 3.8.1 en navegador (principal), ONNX Runtime en servidor, o conversion a otros runtimes a partir de los pesos T5.
-- Latencia y throughput: no disponibles; el scorer procesa un par a la vez sin padding de batch.
+- VRAM estimada: el repo ocupa 1,4 GB en total; la variante fp32 de T5-base ronda los 0,9 GB y la q8 aproximadamente 0,3 GB.
+- GPU recomendadas: no requiere GPU dedicada; cualquier GPU consumer reciente (RTX 3060 o superior) ejecuta la inferencia con holgura.
+- Cabe en GPU consumer: si, incluso en GPUs integradas y en CPU, dado el tamano de T5-base.
+- Opciones de despliegue: Transformers.js 3.8.1 en navegador (via ONNX), y en Python mediante transformers con los pesos T5-base ajustados.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion voraz con un solo beam y hasta 12 tokens nuevos sugiere latencias bajas por par evaluado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ocsai 1 familiar-prompt T5-base | ~220 M (T5-base) | 512 | Scoring de originalidad | Apache 2.0 | HF, ONNX |
-| google-t5/t5-base | ~220 M | 512 | Generacion texto2texto general | Apache 2.0 | HF |
-| LLM de proposito general (p. ej. GPT-4) | no disponible | no disponible | Scoring de originalidad via prompt | propietaria | API |
+| Ocsai 1 familiar-prompt T5-base | ~220 M (T5-base) | 512 tokens | Puntuacion de creatividad (usos alternativos) | Apache 2.0 | Hugging Face, ONNX para Transformers.js |
+| google-t5/t5-base | ~220 M | 512 tokens | Generacion texto-a-texto general | Apache 2.0 | Hugging Face |
+| Otros scorers de creatividad basados en LLM | No disponible | No disponible | Puntuacion de creatividad | No disponible | No disponible |
 
-La comparacion con LLM generales proviene del propio paper, que reporta que el scoring de pensamiento divergente mejora sustancialmente con modelos de lenguaje grandes; este checkpoint es la alternativa compacta y autoalojada.
+No se dispone de datos de otros modelos especializados en puntuacion de creatividad en la informacion proporcionada para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado y validado solo para la tarea familiar-prompt en ingles; el rendimiento en otras tareas, idiomas o poblaciones exige evaluacion separada.
-- Es un estimador de juicios humanos, no una medida objetiva de creatividad; puede heredar sesgos del corpus de anotacion original.
-- Riesgo de alucinacion: el decoder puede emitir valores fuera de rango o no numericos; el pipeline solo acepta salidas numericas finitas y completas, pero conviene validar el rango 1-5.
-- La variante INT8 degrada la concordancia (20/32 frente a 32/32); usar fp32 si la fidelidad es critica.
-- Truncado fijo a 512 tokens: respuestas largas se recortan.
-- Licencia Apache 2.0 permite uso comercial, pero la idoneidad para produccion fuera del ambito de evaluacion de creatividad no esta respaldada por validacion.
-- Repositorio con 0 descargas y 0 likes: sin comunidad ni mantenimiento demostrado.
+- Sesgos conocidos: no se documentan en la model card; al estar entrenado solo en ingles y sobre el prompt familiar, puede no generalizar a otras poblaciones o culturas.
+- Riesgo de alucinacion: el modelo genera una puntuacion numerica; el scorer descarta salidas no numericas o no finitas, pero no hay garantia de calibracion fuera de la tarea de usos alternativos.
+- Limitaciones de contexto o idioma: solo ingles; truncado a 512 tokens; disenado exclusivamente para el prompt familiar de usos alternativos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; los pesos base derivan de Google T5-base, tambien Apache 2.0.
+- Caveats para produccion: la variante INT8 pierde fidelidad frente a FP32 (20/32 reproducciones, diferencia maxima 1,2), por lo que en contextos de investigacion conviene usar fp32; el scorer interactivo procesa un par cada vez sin padding por lotes, lo que puede diferir de las predicciones por lotes del pipeline original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/massivetexts/ocsai-1-t5-base
+- Hugging Face: https://huggingface.co/massivetexts/ocsai-1-t5-base
 - Modelo base: https://huggingface.co/google-t5/t5-base
-- Paper: https://doi.org/10.1016/j.tsc.2023.101356
+- Articulo: https://doi.org/10.1016/j.tsc.2023.101356
 - Materiales del estudio: https://github.com/massivetexts/llm_aut_study

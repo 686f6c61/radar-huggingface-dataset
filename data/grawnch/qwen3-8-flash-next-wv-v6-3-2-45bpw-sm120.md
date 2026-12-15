@@ -2,110 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-WV-v6.3-2.45bpw-SM120 es una cuantizacion extrema del modelo Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el usuario Grawnch bajo el esquema propietario "Weave" (WV-v6.3) combinado con una fase de co-destilacion global E2E de una epoca sobre 524.000 tokens frente al profesor original en BF16. El modelo base es un transformer hibrido de tipo MoE con 180.000 millones de parametros totales, 48 capas hibridas GDN/QSA, 512 expertos enrutados mas 1 compartido y un mecanismo de cuatro flujos mHC.
+Qwen3.8-Flash-Next-WV-v6.3-2.45bpw-SM120 es una cuantizacion extrema de 2,45 bits por peso (bpw) del modelo base Qwen/Qwen3.8-Flash-Next, publicada por el usuario Grawnch. El modelo original es un transformer híbrido MoE de 180.000 millones de parametros totales con 48 capas que combinan GDN y QSA, 512 expertos enrutados mas 1 compartido y un mecanismo de 4 flujos mHC. La version cuantizada reduce el peso en GPU a 42,97 GB (71,77 GB totales incluyendo un modulo N-Gram PLE en Q4_0 de 28,80 GB y un borrador especulativo DFlash2 autocontenido).
 
-La relevancia de esta publicacion reside en el nivel de compresion: reduce los pesos en GPU a 42,97 GB (71,77 GB contando el modulo PLE en Q4_0 y el drafter especulativo DFlash2) manteniendo una divergencia KL de 0,176 frente al BF16 puro en una validacion ciega de 16.376 tokens, lo que supone una mejora del 43,6 % respecto a la version WV-v6 previa y supera al cuantizado UD-Q2_0 de Unsloth. Esta pensado para ejecutarse en GPUs Blackwell con arquitectura sm_120a, como la RTX PRO 6000 de 96 GB, y tambien admite sm_86 y sm_89 mediante el runtime universal wv_runtime.
+La relevancia de esta ficha radica en que demuestra que es posible comprimir un MoE de 180B a menos de 2,5 bpw manteniendo una divergencia KL de 0,176 frente al modelo BF16 puro en 16.376 tokens no vistos, con una tasa de acuerdo top-1 del 88,01%. El autor reporta velocidades de 311,50 tok/s en decodificacion especulativa greedy sobre una RTX PRO 6000 de 96 GB (sm_120a) y 1.003,19 tok/s agregados en modo batched B=16.
 
-La ficha describe una cuantizacion, no un modelo fundacional nuevo: hereda las capacidades del Qwen3.8-Flash-Next original, pero las condiciones de despliegue, licencia y rendimiento vienen determinadas por el formato Weave y el runtime propietario del autor.
+La cuantizacion emplea una mezcla de tecnicas: VQ-4096 en 4D para expertos calientes, VQ8 de 4 cosenos para expertos frios, preludio L00..L07 con al menos 3,00 bpw, SVD top-24 y un lm_head PQ-1 en BF16 puro, seguido de una etapa de co-destilacion global E2E de 1 epoca con 524K tokens contra el profesor BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE con 48 capas GDN/QSA, 512 expertos enrutados + 1 compartido, 4 flujos mHC |
+| Arquitectura | Transformer híbrido MoE con 48 capas GDN/QSA, 512 expertos enrutados + 1 compartido, 4 flujos mHC |
 | Parametros totales | 180.000 millones (modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32K verificado en prefill (16,7K needle recall 3/3); max-seq configurable en runtime (ejemplo 8192) |
-| Tipos de cuantizacion | Weave WV-v6.3 a 2,45 bpw; VQ-4096 4D en expertos calientes, VQ8 4-coset en expertos frios, prelude L00-L07 a >= 3,00 bpw, Top-24 SVD, lm_head PQ-1 en BF16 puro, PLE en Q4_0 |
+| Longitud de contexto | 32.768 tokens (soportado por el runtime wv-serve con --max-seq 32768) |
+| Tipos de cuantizacion | 2,45 bpw (WV-v6.3); PLE en Q4_0; lm_head en PQ-1 BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantizado), runtime wv_runtime v1.5.11+ |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura MoE hibrida con 48 capas que alternan atencion GDN (Gated Delta Network, lineal) y QSA (atencion cuadratica), 512 expertos enrutados mas uno compartido y un esquema de cuatro flujos mHC. Esta cuantizacion no reentrena el modelo desde cero: parte de los pesos BF16 originales y aplica una pipeline de compresion por etapas que combina cuantizacion vectorial de 4096 entradas en 4 dimensiones para los expertos mas activos, VQ8 de 4 cosets para los expertos frios, un prelude de capas L00-L07 mantenido a 3,00 bpw o superior, descomposicion SVD truncada a rango 24 y un lm_head en BF16 puro con cuantizacion PQ-1.
+El modelo base Qwen3.8-Flash-Next es un transformer híbrido que alterna capas GDN (Gated Delta Network) y QSA (atención lineal/selectiva), con un total de 48 capas. La componente MoE cuenta con 512 expertos enrutados mas un experto compartido, y el mecanismo mHC de 4 flujos gestiona la informacion residual entre capas.
 
-Sobre esa base se ejecuta una fase de co-destilacion global E2E de una epoca con 524.000 tokens frente al profesor BF16, sin anadir overhead de almacenamiento. El paquete incluye ademas un drafter especulativo DFlash2 autocontenido y un modulo PLE (probablemente embeddings posicionales o de lookup extendido) cuantizado en Q4_0 que ocupa 28,80 GB. El resultado es un artefacto autocontenido que no requiere el modelo original para inferencia, aunque si el runtime wv_runtime para deserializar el formato Weave.
+La cuantizacion WV-v6.3 parte de pesos BF16 puros y aplica un esquema mixto: cuantizacion vectorial VQ-4096 en 4 dimensiones para los expertos mas activos, VQ8 de 4 cosenos para expertos frios, un preludio L00..L07 con al menos 3,00 bpw, SVD top-24 y un lm_head PQ-1 en BF16 puro. Posteriormente se ejecuta una etapa de co-destilacion global E2E de 1 epoca con 524K tokens contra el profesor BF16, con un sobrecoste declarado de 0 bytes adicionales. El autor reporta que el resultado reduce la KLD un 43,6% respecto a la version WV-v6 2.45 bpw previa.
 
 ## Capacidades
 
-- Generacion de texto conversacional y continuacion de contexto largo (hasta 32K tokens verificados en prefill).
-- Razonamiento matematico y generacion de codigo, con la mayor fidelidad relativa al BF16 en el conjunto SelfGen_MathCode (KLD 0,036, Top-1 92,62 %).
-- Decodificacion especulativa integrada mediante DFlash2, que multiplica por 2,6 el throughput greedy respecto a la decodificacion plana.
-- Salida estructurada JSON verificada en el benchmark interno (341,8 tok/s en modo especulativo).
-- Recuperacion en contexto largo (needle recall 3/3 a 16,7K tokens).
-- Compatibilidad con el runtime universal wv_runtime en sm_86, sm_89 y sm_120a, en Linux y Windows.
-- Soporte de tool calling, agentes y modo thinking: no confirmado en la informacion disponible; se heredaria del modelo base pero no se documenta en esta model card.
+- Generacion de texto conversacional y de proposito general en el pipeline text-generation.
+- Razonamiento y matematicas: el autor reporta 389,4 tok/s en decodificacion especulativa para tareas de matematicas y un acuerdo top-1 del 92,62% en SelfGen_MathCode.
+- Generacion de codigo: 280,2 tok/s en decodificacion especulativa para codigo y 221,0 tok/s en la simulacion de RTX 5090.
+- Generacion de JSON estructurado: 341,8 tok/s en decodificacion especulativa.
+- Decodificacion especulativa con el borrador DFlash2 autocontenido, que acelera la inferencia greedy.
+- Recuperacion en contexto largo: 3/3 PASS en la prueba de needle recall con 16,7K tokens.
+- Etiquetas think con un guard de colapso activado por defecto en el runtime wv-serve.
+- Soporte de prefix caching en el runtime wv-serve.
+- Capacidades de tool calling, function calling, agentes y multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 180B en una unica GPU Blackwell de 96 GB: la cuantizacion a 2,45 bpw permite mantener el modelo completo en 42,97 GB de VRAM, dejando margen para cache KV y batching en una RTX PRO 6000.
-- Servicio de chat de baja latencia en produccion: con decodificacion especulativa DFlash2 se alcanzan 311,5 tok/s medios en B=1, suficiente para interacciones conversacionales con tiempo de primera respuesta bajo.
-- Procesamiento por lotes de documentos largos: el prefill a 7.000 tok/s en secuencias de 8K a 32K y el needle recall 3/3 a 16,7K lo hacen apto para resumen y extraccion sobre contratos, informes o articulos extensos.
-- Generacion de codigo en pipelines de CI/CD: la alta fidelidad en SelfGen_MathCode (Top-1 92,62 %) y el throughput de 280 tok/s en modo Code permiten integrarlo en revisiones automatizadas o generacion de tests.
-- Razonamiento matematico asistido: 389,4 tok/s en tareas de matemáticas con el drafter activo, util para tutoria o verificacion de calculos en entornos educativos.
-- Inferencia en estaciones de trabajo con GPUs consumer de gama alta: el modo hibrido DMA simulado en RTX 5090 de 32 GB con 96,5 % de acierto ofrece 284,9 tok/s en Math y 221 tok/s en Code, habilitando uso local en equipos de desarrollo.
-- Prototipado de agentes con salida JSON estructurada: 341,8 tok/s en JSON y paridad greedy 96/96 pasos garantizan consistencia en llamadas a funciones y pipelines de agentes.
+- Generacion de codigo en produccion con restricciones de VRAM: el modelo cabe en una unica GPU de 48 GB con cuantizacion de 2,45 bpw, lo que permite desplegar un MoE de 180B en entornos donde un BF16 completo (mas de 360 GB) seria inviable. Se usaria con el runtime wv-serve y decodificacion especulativa DFlash2 para obtener 280 tok/s en codigo.
+- Razonamiento matematico de baja latencia: la decodificacion especulativa alcanza 389,4 tok/s en tareas de matematicas, adecuada para asistentes interactivos que resuelven problemas paso a paso con etiquetas think.
+- Generacion de JSON estructurado para APIs: 341,8 tok/s en decodificacion especulativa y 92,62% de acuerdo top-1 en SelfGen_MathCode permiten usar el modelo como backend de extraccion de datos estructurados en pipelines de integracion.
+- Procesamiento de documentos largos: con 32.768 tokens de contexto y 3/3 PASS en needle recall a 16,7K, el modelo sirve para resumen y QA sobre contratos, informes o expedientes que no caben en modelos de contexto corto.
+- Servicio multiusuario con batching: el modo batched C++ con B=16 alcanza 1.003,19 tok/s agregados, lo que lo hace apto para un endpoint compartido por varios usuarios concurrentes en una unica RTX PRO 6000 de 96 GB.
+- Despliegue en estaciones de trabajo Blackwell: el runtime wv-serve soporta sm_70 y sm_75..sm_120a en Linux y Windows, con un binario sin Python, lo que simplifica el despliegue en equipos con RTX 5090 (32 GiB) mediante DMA hibrido simulado con 96,5% de aciertos.
+- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden reproducir la comparacion entre WV-v6.3, WV-v6 y Unsloth UD-Q2_0 usando las metricas KLD y top-1 agreement reportadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor frente al BF16 puro y a UD-Q2_0 de Unsloth, sobre 16.376 tokens ciegos de validacion:
+| Metrica (16.376 tokens no vistos vs BF16 puro) | WV-v6.3 2.45 bpw + E2E | WV-v6 2.45 bpw previo | Unsloth UD-Q2_0 |
+|---|---|---|---|
+| Tamano (GPU / total con PLE) | 42,97 GB / 71,77 GB | 50,74 GB / 79,54 GB | ~70+ GB |
+| KLD en All_Val_16384 | 0,176124 (-43,6% vs v6) | 0,312510 | 0,194990 |
+| PPL en All_Val_16384 (BF16 = 2,8962) | 2,9672 (dPPL = +0,0710) | no disponible | no disponible |
+| Acuerdo top-1 | 88,01% | no disponible | no disponible |
+| KLD / top-1 en WT2_2048 | 0,274454 / 86,33% | no disponible | no disponible |
+| KLD / dPPL en External_HeldOut | 0,119304 / -0,2406 | no disponible | no disponible |
+| KLD / top-1 en SelfGen_MathCode | 0,036284 / 92,62% | no disponible | no disponible |
 
-| Metrica | WV-v6.3 2,45 bpw + E2E | WV-v6 2,45 bpw previo | Unsloth UD-Q2_0 |
-|---|---:|---:|---:|
-| Tamano GPU / total con PLE | 42,97 GB / 71,77 GB | 50,74 GB / 79,54 GB | ~70+ GB |
-| KLD All_Val_16384 | 0,176124 (-43,6 % vs v6) | 0,312510 | 0,194990 |
-| PPL All_Val_16384 (BF16 = 2,8962) | 2,9672 (dPPL +0,0710) | no disponible | no disponible |
-| Top-1 token agreement | 88,01 % | no disponible | no disponible |
-| KLD / Top-1 WT2_2048 | 0,274454 / 86,33 % | no disponible | no disponible |
-| KLD / dPPL External_HeldOut | 0,119304 / -0,2406 | no disponible | no disponible |
-| KLD / Top-1 SelfGen_MathCode | 0,036284 / 92,62 % | no disponible | no disponible |
-
-Rendimiento medido en RTX PRO 6000 96 GB, sm_120a, runtime v22.9.0:
-
-| Benchmark | Medido |
+| Benchmark de rendimiento (RTX PRO 6000 96 GB, sm_120a, v22.9.0) | Medido |
 |---|---|
 | Paridad greedy (96 pasos) | 96/96 PASS |
-| Decode plano B=1 con CUDA Graph | 119,26 tok/s (46,84 GiB VRAM residente) |
-| Decode especulativo DFlash2 B=1 | 311,50 tok/s medios (Math 389,4; 512-tok 408,7; JSON 341,8; Code 280,2; Prose 234,6) |
-| Bucle especulativo C++ B=16 | 1.003,19 tok/s agregados |
+| Decodificacion CUDA Graph B=1 | 119,26 tok/s (46,84 GiB VRAM residente) |
+| Decodificacion especulativa DFlash2 B=1 | 311,50 tok/s media (Math 389,4; 512-tok 408,7; JSON 341,8; Code 280,2; Prose 234,6) |
+| Bucle especulativo C++ batched B=16 | 1.003,19 tok/s agregados |
 | Prefill TC (2K / 8K / 16,7K / 32K) | 5.826 / 7.209 / 6.969 / 7.058 tok/s |
-| Needle recall a 16,7K | 3/3 PASS |
-| RTX 5090 32 GB hibrido DMA simulado (96,5 % hit) | Math 284,9 / Code 221,0 / Prose 162,3 tok/s |
-
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son internas del autor y miden fidelidad respecto al BF16, no capacidad absoluta.
+| Needle recall en 16,7K | 3/3 PASS |
+| DMA hibrido simulado en RTX 5090 32 GiB (96,5% hit) | Math 284,9 / Code 221,0 / Prose 162,3 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 42,97 GB de pesos en GPU mas cache KV; en la medicion real con CUDA Graph el consumo residente fue de 46,84 GiB para B=1.
-- Espacio en disco: 71,77 GB totales (incluye PLE Q4_0 de 28,80 GB y drafter DFlash2).
-- GPU recomendadas: RTX PRO 6000 96 GB (Blackwell, sm_120a) para el modo completo con DFlash2 y batching; RTX 5090 32 GB en modo hibrido DMA con offload; A100 y H100 no estan verificadas en la model card.
-- Compatibilidad de arquitectura: sm_86 (Ampere consumer), sm_89 (Ada) y sm_120a (Blackwell) mediante wv_runtime v1.5.11+ en Linux y Windows.
-- Opciones de despliegue: exclusivamente el runtime wv_runtime (`python -m wv_runtime.serve`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 311,5 tok/s medios en B=1 especulativo, 1.003 tok/s agregados en B=16, prefill de 5.826 a 7.209 tok/s segun longitud.
+- VRAM estimada: 42,97 GB para los pesos en GPU, 46,84 GiB residentes medidos en decodificacion CUDA Graph. Con el modulo PLE en Q4_0 (28,80 GB) el total asciende a 71,77 GB, aunque el PLE puede residir en CPU o memoria externa segun el runtime.
+- GPU recomendadas: RTX PRO 6000 de 96 GB (sm_120a) para el rendimiento medido completo; RTX 5090 de 32 GiB con DMA hibrido simulado (96,5% de aciertos) para decodificacion especulativa parcial.
+- Cabe en consumer GPU: si, en RTX 5090 de 32 GiB con el esquema de DMA hibrido simulado reportado por el autor.
+- Opciones de despliegue: runtime wv-serve (wv_runtime v1.5.24) con soporte para NVIDIA sm_70 y sm_75..sm_120a en Linux y Windows, binario sin Python, con DFlash2, prefix caching y guard de colapso de etiquetas think activado por defecto. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 119,26 tok/s en decodificacion B=1 sin especulacion; 311,50 tok/s con DFlash2; 1.003,19 tok/s agregados en B=16; prefill entre 5.826 y 7.209 tok/s segun longitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | KLD (All_Val) | Licencia | Runtime |
-|---|---|---:|---:|---:|---|---|
-| WV-v6.3 2,45 bpw (este) | 180B MoE | 32K | 71,77 GB | 0,176 | Apache 2.0 | wv_runtime |
-| WV-v6 2,45 bpw | 180B MoE | 32K | 79,54 GB | 0,313 | Apache 2.0 | wv_runtime |
-| Unsloth UD-Q2_0 | 180B MoE | no disponible | ~70+ GB | 0,195 | Apache 2.0 | llama.cpp |
-| Qwen3.8-Flash-Next BF16 (original) | 180B MoE | no disponible | ~360 GB (estimado) | 0 (referencia) | Apache 2.0 | vLLM, TGI, etc. |
+| Modelo | Parametros | Contexto | KLD / top-1 | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-WV-v6.3 2.45bpw | 180B (MoE) | 32.768 | 0,176124 / 88,01% | 42,97 GB GPU / 71,77 GB total | Apache 2.0 | Hugging Face (228 descargas) |
+| Qwen3.8-Flash-Next-WV-v6 2.45bpw | 180B (MoE) | no disponible | 0,312510 / no disponible | 50,74 GB GPU / 79,54 GB total | no disponible | version previa del autor |
+| Unsloth UD-Q2_0 | 180B (MoE) | no disponible | 0,194990 / no disponible | ~70+ GB | no disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next (BF16) | 180B (MoE) | no disponible | referencia (PPL 2,8962) | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El formato Weave y el runtime wv_runtime son propietarios del autor; no hay integracion con ecosistemas estandar como vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad y crea dependencia de un unico mantenedor.
-- La cuantizacion a 2,45 bpw introduce una perdida medible: PPL 2,9672 frente a 2,8962 del BF16 (dPPL +0,071) y Top-1 agreement del 88,01 %, lo que implica un 12 % de tokens en los que el modelo cuantizado discrepa del original.
-- Las cifras de rendimiento y calidad provienen exclusivamente de la model card del autor; no hay validacion independiente ni benchmarks academicos publicados.
-- No se documentan idiomas soportados; se asume herencia del modelo base, pero no hay confirmacion en la informacion disponible.
-- No se detallan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de contexto mas alla del verificado a 16,7K.
-- El modo hibrido DMA en RTX 5090 se presenta como simulacion con 96,5 % de acierto de cache, no como una medicion de produccion; el rendimiento real en consumer puede diferir.
-- La licencia Apache 2.0 se hereda del modelo base, pero el uso comercial del runtime wv_runtime y del formato Weave deberia verificarse por separado con el autor.
-- El repositorio tiene solo 218 descargas y 0 likes en el momento de la ficha, lo que indica escasa validacion por parte de la comunidad.
+- La cuantizacion a 2,45 bpw introduce una degradacion medible: dPPL de +0,0710 frente al BF16 puro y 88,01% de acuerdo top-1, lo que implica que aproximadamente 1 de cada 8 tokens generados difiere del modelo completo.
+- El modulo PLE en Q4_0 anade 28,80 GB adicionales, por lo que el despliegue completo requiere 71,77 GB de almacenamiento aunque solo 42,97 GB residan en GPU.
+- La licencia Apache 2.0 del modelo base se mantiene, pero el autor no detalla si la cuantizacion derivada conserva las mismas garantias para uso comercial.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni capacidades de tool calling o agentes; no se puede asumir que el modelo cuantizado las conserve intactas.
+- El rendimiento reportado corresponde a una RTX PRO 6000 de 96 GB con sm_120a; en GPUs anteriores (sm_70, sm_75) el runtime funciona pero no se han publicado cifras de throughput.
+- El autor recomienda el runtime wv-serve especifico; no hay evidencia de que el modelo funcione con vLLM, llama.cpp u otros motores estandar.
+- La model card no documenta el numero de tokens de entrenamiento del modelo base ni la composicion del dataset, por lo que no se pueden evaluar sesgos de datos.
+- El repositorio tiene 0 likes y 228 descargas, lo que indica una validacion comunitaria limitada; las metricas son autoinformadas por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Grawnch/Qwen3.8-Flash-Next-WV-v6.3-2.45bpw-SM120
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Binarios y requisitos del runtime: https://huggingface.co/Grawnch/wv-runtime-binaries
+- Binarios del runtime wv-runtime: https://huggingface.co/Grawnch/wv-runtime-binaries
+- Requisitos del runtime: https://huggingface.co/Grawnch/wv-runtime-binaries/resolve/main/requirements.txt

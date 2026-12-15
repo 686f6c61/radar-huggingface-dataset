@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Virtual Dish 3D es un simulador neuro-mecanicista en tres dimensiones de biología tumoral humana, desarrollado por Alexey Petukhov (alexeysakhalin). No es un modelo de lenguaje: es un prototipo de investigación en biología computacional de sistemas que combina redes neuronales destiladas con ecuaciones bioquímicas rígidas para simular el microentorno tumoral, el ganglio linfático drenante y una red multiorgánica de metástasis. La versión documentada es la v0.35, publicada en diciembre de 2026 bajo licencia MIT para el código y CC BY 4.0 para los pesos y shards de simulación.
+Virtual Dish 3D (versión v0.40) es un prototipo de simulación computacional de biología de tumores sólidos y fisiología de órganos del huésped, desarrollado por Alexey Petukhov (usuario alexeysakhalin). No es un modelo de lenguaje ni una red neuronal generativa al uso: se presenta como un simulador neuro-mecanicista tridimensional de cuerpo completo, con verificación formal en Lean 4 y orientado a oncología computacional, inmunoterapia y gemelos digitales.
 
-El sistema acopla 18 tipos celulares interactivos (malignos, linfoides, mieloides, endoteliales y estromales), 6.467 dianas virtuales de knockout CRISPR, 25 campos químicos y de citoquinas con difusión-reacción en 3D, y un visor confocal multiphotón WebGL2 interactivo. A lo largo de las versiones v0.31 a v0.35 ha incorporado bioenergética mitocondrial en bucle cerrado, regulación de cromatina perinuclear, farmacocinética sistémica TMDD para 16 anticuerpos clínicos, selección clonal darwiniana en 3D y una red vascular multiorgánica en estadio IV.
+El repositorio combina código C99, pesos en safetensors, shards de simulación y ledgers, con un tamaño aproximado de 0,7 GB. La model card describe diez generaciones aditivas que abarcan desde campañas de simulación 3D de sistemas-oncología hasta disección espacial causal, cinoma de kinasas derivado de AlphaFold y controles multi-mes calibrados.
 
-Los pesos publicados en safetensors suman 43.399.583 parámetros en FP32 (0,7 GB de repositorio). El interés actual del proyecto reside en su enfoque híbrido: usa redes neuronales destiladas para aproximar la dinámica bioquímica que sería prohibitiva de integrar numéricamente célula a célula, y acompaña el sistema con 344 teoremas verificados formalmente en Lean 4.36.0 sin `sorry`.
+Su relevancia radica en que propone un marco formal (588 + 36 teoremas en Lean 4, sin `sorry`) para hipótesis mecanísticas en oncología, algo poco común en herramientas de simulación biológica. El autor lo etiqueta explícitamente como prototipo de investigación no clínico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida neuro-mecanicista: redes neuronales destiladas acopladas a ecuaciones de difusión-reacción y bioquímica rígida |
-| Parámetros totales | 43.399.583 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de secuencia de texto) |
-| Tipos de cuantización | no disponible (pesos publicados en FP32) |
-| Idiomas soportados | no disponible (no aplica; simulador biológico) |
-| Licencia | MIT (código y pruebas formales) · CC BY 4.0 (pesos, shards y ledgers) |
-| Formato de pesos | safetensors (FP32) |
-| Tipos celulares simulados | 18 linajes (malignos, linfoides, mieloides, endoteliales, estromales) |
-| Dianas CRISPR virtuales | 6.467 |
-| Campos químicos 3D | 25 (reacción-difusión y citoquinas) |
-| Coordenadas intracelulares | 9.177 por célula (Tumor-4388) |
-| Pruebas formales | 344 teoremas en Lean 4.36.0, 0 `sorry` |
-| Escenas 3D simuladas | 188.543 |
-| Framework | PyTorch |
+| Arquitectura | Simulador neuro-mecanicista híbrido 3D (no disponible el detalle de capas o bloques) |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | MIT para código, núcleos C99 y pruebas formales; CC BY 4.0 para pesos, shards y ledgers; CC BY-NC 4.0 para tablas derivadas de AlphaFold Kinome de Homo-Cellularis v2.1 |
+| Formato de pesos | safetensors (librería declarada: safetensors; repo de 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un híbrido neuro-mecanicista. Las redes neuronales destiladas aproximan la dinámica bioquímica intracelular que, integrada numéricamente con miles de ecuaciones diferenciales rígidas por célula en C/CUDA, resultaría computacionalmente prohibitiva en decenas de miles de células 3D interactivas. El componente mecanicista impone conservación de masa y evita la deriva que los modelos puramente neuronales sufren en rollouts de varios días. El sistema se organiza en capas internas que cubren desde la señalización intracelular (9.177 coordenadas por célula) hasta los campos extracelulares de difusión-reacción y la red vascular multiorgánica.
+La model card describe un simulador neuro-mecanicista híbrido de cuerpo completo, con geometría isotrópica 3D, volúmenes ray-marched nativos de 32³ y secciones transversales sin pooling de 64x64 y 96x96. El sistema integra componentes mecanísticos (transporte, farmacocinética, farmacología de seguridad, alostasis, mecanobiología) con componentes neuronales, y se acompaña de tablas de kinoma derivadas de AlphaFold y de un atlas de células vivas denominado Homo-Cellularis v2.1 (135 tipos celulares, 16k pS/T).
 
-El entrenamiento y la validación se documentan en dos informes científicos de cuatro páginas A4 (v0.31 y v0.35) y en un ledger de procedencia con 233 referencias verificadas. La evolución entre versiones es acumulativa: v0.32 añade bioenergética mitocondrial y cromatina perinuclear; v0.33 incorpora el ganglio linfático drenante y farmacocinética TMDD para 16 anticuerpos; v0.34 introduce cuellos de botella de presentación antigénica exoma/HLA y selección clonal darwiniana; v0.35 añade red vascular multiorgánica con 1-5 nichos metastásicos concurrentes, deleción de células T hepática por FasL, filtrado de barrera hematoencefálica, ctDNA plasmático, 730 perfiles PK/PD de moléculas pequeñas, farmacología del tri-complejo RAS(ON) de daraxonrasib, difusión 3D de ADC bystander, anticuerpos biespecíficos, vacunación neoantigénica con mRNA y toxicidad medular de Friberg. La compatibilidad numérica hacia atrás se preserva al desactivar los módulos fisiológicos nuevos.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El autor menciona campañas de simulación de 188.543 escenas 3D abiertas y campañas previas de 169.142 escenas, así como un rung Open60 32³ con métricas w100 0.6060 y LOCO 0.6219. La verificación formal se realiza en Lean 4 con 588 + 36 teoremas y 0 `sorry`.
 
 ## Capacidades
 
-- Simulación 3D de microentorno tumoral con 18 linajes celulares interactivos y 25 campos de citoquinas y químicos con difusión-reacción.
-- Knockout CRISPR virtual sobre 6.467 dianas en linajes tumorales y del microentorno.
-- Simulación de evolución clonal darwiniana en 3D con cuellos de botella de presentación antigénica somática exoma/HLA.
-- Modelado de bioenergética mitocondrial en bucle cerrado y regulación de cromatina perinuclear.
-- Farmacocinética sistémica TMDD para 16 anticuerpos clínicos y 730 perfiles PK/PD de moléculas pequeñas.
-- Farmacología del tri-complejo RAS(ON) de daraxonrasib, difusión 3D de ADC bystander y anticuerpos biespecíficos.
-- Vacunación neoantigénica con mRNA y toxicidad medular según el modelo de Friberg.
-- Red vascular multiorgánica en estadio IV con 1-5 nichos metastásicos concurrentes, deleción de células T hepática por FasL, filtrado de barrera hematoencefálica y ctDNA plasmático.
-- Visor confocal multiphotón 3D interactivo en WebGL2 con escenas de 188.543 simulaciones.
-- Verificación formal de propiedades del sistema mediante 344 teoremas en Lean 4.36.0.
-- No soporta tool calling, function calling, agentes conversacionales ni capacidades multilingües: no es un modelo de lenguaje.
+- Simulación 3D de microambiente tumoral, evolución clonal y tejido linfoide.
+- Modelado de transcriptómica espacial, perturb-seq, CRISPR y CITE-seq.
+- Simulación multi-ómica con componente mitocondrial.
+- Integración de farmacocinética y farmacología de seguridad a escala de cuerpo completo.
+- Disección espacial causal (por ejemplo, inversión de signo 3D en el eje B2M x NK x CAR-T).
+- Controles calibrados multi-mes y torneos de segunda biopsia.
+- Verificación formal de propiedades en Lean 4.
+- Visor interactivo 3D (el visor v0.39 estaba en preparación en el momento de la model card).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en oncología de sistemas: el simulador permite generar y contrastar hipótesis mecanísticas sobre dinámica tumoral sin experimentación animal, aprovechando los 18 linajes celulares y los 25 campos de citoquinas acoplados.
-- Diseño de cribados CRISPR in silico: con 6.467 dianas de knockout virtual, un grupo de investigación puede priorizar dianas antes de ejecutar un cribado Perturb-seq real, reduciendo coste experimental.
-- Farmacología traslacional: los 16 anticuerpos clínicos con TMDD y los 730 perfiles PK/PD de moléculas pequeñas permiten explorar regímenes de dosificación y comparar exposiciones en un entorno controlado.
-- Estudio de resistencia y evolución clonal: la selección darwiniana 3D y los cuellos de botella de presentación antigénica HLA permiten modelar cómo emergen subclones resistentes bajo presión terapéutica.
-- Inmuno-oncología del ganglio linfático drenante: el módulo tdLN de la v0.33 permite estudiar la activación y el tráfico de células T en el ganglio, útil para hipótesis sobre terapias basadas en células o vacunas.
-- Modelado de metástasis multiorgánica: la red vascular de la v0.35 con barrera hematoencefálica, deleción hepática por FasL y ctDNA plasmático sirve para explorar la diseminación en estadio IV y el tropismo de órganos.
-- Docencia y comunicación científica: el visor WebGL2 interactivo permite explorar escenas 3D de simulación, útil en formación de biología de sistemas y en la presentación de mecanismos tumorales.
-- Benchmarking metodológico: los 344 teoremas Lean 4 y los ledgers de procedencia permiten auditar y reproducir las propiedades formales del sistema, útil para grupos que trabajan en verificación de modelos biológicos.
+- Investigación de hipótesis mecanísticas en oncología: el simulador permite probar perturbaciones (CRISPR, fármacos) sobre un modelo 3D de tumor y microambiente antes de diseñar experimentos húmedos, gracias a su representación isotrópica y a las campañas de escenas ya generadas.
+- Diseño de inmunoterapias CAR-T: la disección espacial causal y la inversión de signo B2M x NK x CAR-T permiten explorar cómo cambia la respuesta según la localización espacial de las células, algo difícil de capturar en modelos 2D.
+- Farmacología cuantitativa de sistemas: la integración de farmacocinética y farmacología de seguridad a escala de cuerpo completo permite simular exposiciones multi-mes y comparar con resúmenes de farmacovigilancia de openFDA FAERS.
+- Gemelos digitales de pacientes simulados: los controles calibrados multi-mes y los torneos de segunda biopsia sirven para evaluar estrategias de reselección terapéutica en escenarios simulados.
+- Benchmarking metodológico: las métricas Open60 32³ (w100 0.6060, LOCO 0.6219) y las pruebas formales en Lean 4 permiten usar el repositorio como referencia para comparar métodos de simulación biológica.
+- Docencia y formación en biología de sistemas: el atlas Homo-Cellularis v2.1 (135 tipos celulares) y las escenas 3D abiertas (188.543) sirven como material didáctico para estudiar microambiente tumoral y evolución clonal.
+- Auditoría de reproducibilidad: los ledgers, hashes SHA256 y bibliografías verificadas (52/52 referencias con PubMed + CrossRef + OpenAlex) permiten reproducir y auditar los resultados declarados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Open60 32³ Rung 4, w100 | 0.6060 |
+| Open60 32³ Rung 4, LOCO | 0.6219 |
+| Teoremas Lean 4 | 588 + 36, 0 `sorry` |
+| Escenas 3D abiertas | 188.543 |
+| Referencias verificadas v0.40 | 52/52 (PubMed + CrossRef + OpenAlex) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los pesos FP32 suman 43,4 M de parámetros (aproximadamente 174 MB), pero el coste computacional real está dominado por la simulación de difusión-reacción y la integración bioquímica sobre decenas de miles de células, no por el forward de las redes.
-- GPU recomendadas: no disponible. La model card menciona una guía de escalado GPU pero no especifica modelos concretos en la información proporcionada.
-- Cabe en GPU de consumo: no disponible; el tamaño de pesos lo permitiría, pero el coste de la simulación 3D completa depende del número de células y escenas.
-- Opciones de despliegue: PyTorch para los pesos safetensors; el visor interactivo se sirve como Space de Hugging Face con WebGL2. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repo es de 0,7 GB, pero el autor advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir del recuento de parámetros sin verificar.
+- GPU recomendadas: no disponible. La model card menciona un visor volumétrico con ray-marching nativo 32³ y secciones 64x64 / 96x96, lo que sugiere requisitos gráficos moderados, pero no se especifican modelos de GPU.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. Se menciona código C99, núcleos propios y un Space de Hugging Face (el visor v0.31 fue retirado y el v0.39 estaba en preparación).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de simulación neuro-mecanicista tumoral 3D con verificación formal en Lean 4 y el mismo alcance multiorgánico.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (simuladores neuro-mecanísticos 3D de oncología con verificación formal en Lean 4). El propio autor referencia Homo-Cellularis v2.1 como atlas complementario, no como alternativa equivalente.
 
 ## Limitaciones y advertencias
 
-- Es un prototipo de investigación en desarrollo activo: no es un dispositivo médico ni está validado, aprobado o destinado a diagnóstico, pronóstico o selección de tratamiento en pacientes.
-- No es un modelo de lenguaje: carece de capacidades conversacionales, de tool calling, de agentes y multilingües; los tags de Hugging Face lo clasifican como `pipeline_tag: other`.
-- Las predicciones del simulador son hipótesis mecanísticas, no evidencia clínica; cualquier conclusión debe contrastarse experimentalmente.
-- La licencia es dual: MIT para código y pruebas formales, CC BY 4.0 para pesos, shards y ledgers. El uso comercial exige cumplir ambas y atribuir correctamente; conviene revisar los ficheros `LICENSES/LICENSE-MIT.txt` y `LICENSES/LICENSE-CC-BY-4.0.txt`.
-- La verificación formal en Lean 4 cubre propiedades del sistema, no la validez biológica de los parámetros; 344 teoremas sin `sorry` no equivalen a validación empírica.
-- No se documentan sesgos ni tasas de alucinación en el sentido habitual de modelos generativos; el riesgo análogo es la confianza excesiva en parámetros y calibraciones no validadas clínicamente.
-- El repositorio es pequeño (0,7 GB) y con 96 descargas y 1 like en el momento de la consulta: la comunidad de validación independiente es todavía muy reducida.
+- Prototipo de investigación no clínico: no es un dispositivo médico ni está validado para diagnóstico, selección de tratamiento o uso en pacientes.
+- Licencias mixtas: el código es MIT, pero los pesos y shards son CC BY 4.0 y las tablas derivadas de AlphaFold Kinome de Homo-Cellularis v2.1 son CC BY-NC 4.0, lo que restringe el uso comercial de esas tablas concretas.
+- Aviso de farmacovigilancia: los benchmarks de toxicidad off-tumor comparan con resúmenes de openFDA FAERS, y el propio aviso indica que los resultados de openFDA no están validados y no deben usarse para decisiones médicas.
+- Datos de arquitectura y entrenamiento incompletos: no se especifican parámetros totales, tokens de entrenamiento, composición del dataset ni métodos de alineación.
+- Visor interactivo no disponible en el momento de la model card: el visor v0.31 fue retirado y el v0.39 estaba en preparación.
+- Sin datos de sesgo, alucinación o cobertura lingüística, al no tratarse de un modelo de lenguaje.
+- El recuento de parámetros no está verificado y no debe usarse para estimar requisitos de hardware.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alexeysakhalin/Virtual-Dish-3D
-- Space interactivo 3D: https://huggingface.co/spaces/alexeysakhalin/Virtual-Dish-3D
-- DOI de la release previa v0.30.1 en Zenodo: https://doi.org/10.5281/zenodo.24814597
-- Resumen científico y de validación v0.35 (PDF): Virtual_Dish_3D_v035_Scientific_and_Validation_Summary.pdf
-- Resumen científico y de validación v0.31 (PDF): Virtual_Dish_3D_v031_Scientific_and_Validation_Summary.pdf
-- Procedencia y bibliografía verificada: PROVENANCE_AND_REFERENCES.md y REFERENCES.bib
-- Licencia MIT: LICENSES/LICENSE-MIT.txt
-- Licencia CC BY 4.0: LICENSES/LICENSE-CC-BY-4.0.txt
+- Hugging Face: https://huggingface.co/alexeysakhalin/Virtual-Dish-3D
+- Atlas complementario Homo-Cellularis v2.1: https://huggingface.co/alexeysakhalin/Homo-Cellularis
+- DOI previo (Zenodo v0.30.1): https://doi.org/10.5281/zenodo.24814597
+- Resumen científico y de validación v0.40 (PDF): Virtual_Dish_3D_v040_Scientific_and_Validation_Summary.pdf (en el repositorio)
+- Resumen científico y de validación v0.39 (PDF): Virtual_Dish_3D_v039_Scientific_and_Validation_Summary.pdf (en el repositorio)
+- Resumen científico y de validación v0.35 (PDF): Virtual_Dish_3D_v035_Scientific_and_Validation_Summary.pdf (en el repositorio)
+- Resumen de campaña v0.31 (PDF): Virtual_Dish_3D_v031_Scientific_and_Validation_Summary.pdf (en el repositorio)
+- Informe técnico completo v0.39: V039_SCIENTIFIC_REPORT.md (en el repositorio)
+- Avisos de licencias y atribuciones: LICENSES_AND_ATTRIBUTIONS_V040.md (en el repositorio)
+- Bibliografías verificadas: REFERENCES_TRIPLE_CHECKED_V040.tsv y REFERENCES_TRIPLE_CHECKED_V039.tsv (en el repositorio)
+- Proveniencia y referencias: PROVENANCE_AND_REFERENCES.md y REFERENCES.bib (en el repositorio)
+- Hashes de verificación: SHA256SUMS_V040.txt y directorio receipts_v040/ (en el repositorio)

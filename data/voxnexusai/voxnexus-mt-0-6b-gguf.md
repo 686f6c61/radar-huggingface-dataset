@@ -2,86 +2,84 @@
 
 ## Resumen
 
-VoxNexus-MT-0.6B-GGUF es un modelo de traducción automática multilingüe desarrollado por voxnexusai, distribuido en formato GGUF y derivado mediante ajuste fino del modelo base google/t5gemma-2-1b-1b. A pesar de la nomenclatura "0.6B" del identificador y del recuento real de parámetros en safetensors (630.868.608), el modelo base declarado es de 1B+1B, lo que sugiere una destilación o un ajuste fino con poda/compresión respecto al original; la información disponible no detalla el proceso exacto de reducción.
+VoxNexus-MT-0.6B-GGUF es un modelo de traducción automática multilingüe de tipo encoder-decoder, publicado por voxnexusai y derivado mediante fine-tuning de google/t5gemma-2-1b-1b. El modelo se distribuye en formato GGUF con cuantización q4-0, lo que reduce su huella a aproximadamente 0,4 GB en el repositorio y facilita la inferencia en hardware modesto mediante llama.cpp y motores compatibles con GGUF.
 
-El modelo resuelve el problema de traducción automática entre 32 idiomas, incluyendo pares de alta y baja representación como bengalí, guyaratí, jemer, birmano, tamil, telugu, urdu o vietnamita. Su relevancia actual radica en que combina una arquitectura encoder-decoder con entrenamiento consciente de cuantización (quantization-aware training), lo que permite desplegar traducción multilingüe de calidad en hardware modesto mediante el formato GGUF q4-0.
+Con 630.868.608 parámetros de pesos completos según los metadatos del Hub, el modelo cubre 32 idiomas (árabe, bengalí, checo, alemán, inglés, español, persa, francés, guyaratí, hebreo, hindi, indonesio, italiano, japonés, jemer, coreano, maratí, malayo, birmano, neerlandés, polaco, portugués, ruso, tamil, telugu, tailandés, tagalo, turco, ucraniano, urdu, vietnamita y chino). Su pipeline declarado es translation y su relevancia actual radica en ofrecer traducción multilingüe cuantizada para despliegue local con requisitos de memoria muy bajos.
 
-La ficha se basa únicamente en la información pública disponible en Hugging Face; no se han publicado detalles sobre el dataset de entrenamiento, los hiperparámetros ni resultados de benchmarks en la información proporcionada.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es voxnexus-mt-community-1.0, una licencia propia de la comunidad que debe revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder (derivada de t5gemma-2-1b-1b) |
-| Parametros totales | 630.868.608 (según safetensors) |
+| Arquitectura | Encoder-decoder (t5gemma2), derivada de google/t5gemma-2-1b-1b |
+| Parametros totales | 630.868.608 (pesos completos segun metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | q4-0 (GGUF); otras variantes no disponibles |
+| Tipos de cuantizacion | q4-0 (GGUF); entrenamiento con quantization-aware training |
 | Idiomas soportados | 32: ar, bn, cs, de, en, es, fa, fr, gu, he, hi, id, it, ja, km, ko, mr, ms, my, nl, pl, pt, ru, ta, te, th, tl, tr, uk, ur, vi, zh |
-| Licencia | voxnexus-mt-community-1.0 (licencia "other", acceso restringido) |
-| Formato de pesos | GGUF (repo de 0.4 GB); safetensors no incluidos en este repo |
+| Licencia | voxnexus-mt-community-1.0 (acceso gated) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura encoder-decoder, coherente con su base google/t5gemma-2-1b-1b, que combina el enfoque T5 con la familia Gemma 2. La información disponible indica que se aplicó entrenamiento consciente de cuantización (quantization-aware training), lo que explica la disponibilidad de pesos GGUF en q4-0 con degradación controlada respecto al modelo en precisión completa. El ajuste fino se realizó sobre el modelo base t5gemma-2-1b-1b, orientado específicamente a la tarea de traducción.
+El modelo emplea una arquitectura encoder-decoder de la familia t5gemma2, tomando como base google/t5gemma-2-1b-1b. Se trata de un fine-tuning del modelo base para la tarea de traducción automática multilingüe entre los 32 idiomas listados. El repositorio incluye la etiqueta quantization-aware-training, lo que indica que el proceso de cuantización se integró durante el entrenamiento o ajuste, con el objetivo de preservar la calidad bajo cuantización q4-0.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) en la información proporcionada. El identificador hace referencia a un paper con arXiv:2612.13263, pero su contenido no se detalla en los datos disponibles.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o mecanismos de atención lineal. La referencia arxiv:2612.13263 aparece en las etiquetas del repositorio, pero no se ha proporcionado el contenido del artículo.
 
 ## Capacidades
 
-- Traducción automática entre 32 idiomas, incluyendo pares con el inglés como pivote y combinaciones directas entre lenguas europeas y asiáticas.
-- Cobertura de idiomas de bajos recursos: bengalí, guyaratí, jemer, birmano, maratí, tamil, telugu, urdu y vietnamita, entre otros.
-- Generación de texto condicionada a la tarea de traducción (encoder-decoder seq2seq).
-- Despliegue eficiente en CPU y GPU de gama baja gracias al formato GGUF q4-0.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio en la información disponible.
-- No se ha documentado un modo de razonamiento explícito ni etiquetas think.
+- Traducción automática multilingüe entre 32 idiomas, incluyendo pares con alfabetos no latinos (árabe, bengalí, hebreo, hindi, japonés, coreano, chino, tailandés, birmano, jemer, tamil, telugu, guyaratí, maratí, urdu, persa).
+- Pipeline de Hugging Face declarado: translation.
+- Inferencia en formato GGUF compatible con llama.cpp y motores derivados.
+- Cuantización q4-0 para reducir requisitos de memoria.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Traducción de documentación técnica: el modelo puede traducir manuales y guías entre inglés y los 31 idiomas restantes, con despliegue local en servidores sin GPU dedicada gracias a su tamaño compacto y cuantización q4-0.
-- Localización de interfaces de usuario: integración en pipelines de CI/CD para traducir cadenas de recursos (JSON, YAML) a múltiples locales de forma automatizada, aprovechando la cobertura de 32 idiomas en un único modelo.
-- Atención al cliente multilingüe: traducción en tiempo real de mensajes de chat entre el usuario y el agente, con latencia baja al ejecutarse en CPU mediante llama.cpp u Ollama.
-- Traducción de contenido editorial: procesamiento por lotes de artículos y publicaciones para medios con audiencias en mercados asiáticos y europeos, donde la cobertura de idiomas de bajos recursos como bengalí, tamil o birmano aporta valor frente a modelos centrados solo en lenguas mayoritarias.
-- Subtitulado y transcripción multilingüe: traducción de transcripciones o subtítulos generados por ASR hacia los idiomas de destino, en un flujo de post-procesado que no requiere infraestructura de GPU de alta gama.
-- Investigación en traducción automática de bajos recursos: uso como línea base reproducible y desplegable para experimentos con idiomas como jemer, birmano o urdu, donde los modelos comerciales suelen tener menor cobertura.
-- Procesamiento de correspondencia oficial y legal: traducción de comunicaciones entre administraciones y ciudadanos en entornos con requisitos de privacidad, al poder ejecutarse íntegramente en infraestructura local.
+- Traducción de documentación técnica en local: el modelo puede traducir manuales y guías entre los 32 idiomas soportados ejecutándose en CPU o GPU de gama baja gracias a su cuantización q4-0 y su tamaño de 0,4 GB.
+- Localización de interfaces de usuario: integración en pipelines de software para traducir cadenas de texto de aplicaciones a múltiples idiomas de forma offline, sin depender de APIs externas.
+- Traducción de contenido web en el navegador o en servidores: al ser un modelo pequeño y cuantizado, es adecuado para servicios de traducción de bajo coste con latencia reducida en entornos con recursos limitados.
+- Procesamiento de soporte al cliente multilingüe: traducción de tickets y conversaciones entre idiomas para equipos que atienden usuarios en regiones diversas.
+- Traducción de corpus para investigación: generación de pares paralelos preliminares en estudios de lingüística computacional o evaluación de sistemas de traducción.
+- Traducción en dispositivos edge: despliegue en dispositivos con poca memoria (Raspberry Pi, portátiles sin GPU dedicada) mediante llama.cpp, útil para aplicaciones de campo sin conectividad.
+- Preprocesado multilingüe en pipelines de datos: normalización y traducción de datasets antes de entrenar otros modelos, aprovechando el soporte de 32 idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en q4-0 (pesos de ~0,4 GB más overhead de contexto y KV cache); en fp16 se estiman ~1,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060); también funciona en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en sistemas integrados.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa para este tipo de arquitectura encoder-decoder sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,6 GB con cuantización q4-0 (el repositorio ocupa 0,4 GB); el consumo real depende del motor y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en GPU integradas y en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: llama.cpp y motores compatibles con GGUF; no se documenta soporte para vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| VoxNexus-MT-0.6B-GGUF | 630,9 M | No disponible | 32 | voxnexus-mt-community-1.0 (restringida) | GGUF |
-| google/t5gemma-2-1b-1b (base) | ~1B+1B | No disponible | No disponible | Gemma (restringida) | Safetensors |
-| NLLB-200-distilled-600M | 600 M | 512 tokens | 200 | CC-BY-NC 4.0 | Safetensors, GGUF |
-| M2M-100-418M | 418 M | 1024 tokens | 100 | MIT | Safetensors |
+| VoxNexus-MT-0.6B-GGUF | 630.868.608 | No disponible | 32 | voxnexus-mt-community-1.0 (gated) | GGUF q4-0 |
+| google/t5gemma-2-1b-1b (modelo base) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible |
+| Alternativas de traducción de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con NLLB y M2M-100 se ofrece como referencia de categoría (traducción multilingüe de tamaño compacto); los datos de estos modelos no provienen de la información proporcionada sobre VoxNexus y deben verificarse en sus fichas oficiales. VoxNexus-MT destaca por su formato GGUF listo para cuantización q4-0 y su licencia comunitaria, pero carece de benchmarks publicados que permitan comparar calidad de traducción.
+No se dispone de información suficiente sobre modelos comparables de la misma categoría para establecer una comparativa detallada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni evaluaciones de calidad de traducción; el rendimiento real por par de idiomas es desconocido.
-- La licencia voxnexus-mt-community-1.0 es de tipo "other" y el acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, y los términos para uso comercial no están detallados en la información disponible.
-- Al derivar de google/t5gemma-2-1b-1b, pueden aplicarse restricciones adicionales heredadas de la licencia Gemma del modelo base.
-- Riesgo de alucinación y de traducciones infieles en pares de idiomas de bajos recursos, especialmente en textos largos o dominios especializados.
-- Longitud de contexto no documentada; no se recomienda su uso con documentos extensos sin segmentación previa.
-- La cuantización q4-0 puede degradar la calidad respecto al modelo en precisión completa; no se han publicado comparativas entre cuantizaciones.
-- Solo se distribuye en GGUF; no hay pesos safetensors en este repositorio, lo que limita el ajuste fino adicional.
-- Sesgos conocidos: no documentados en la información disponible.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatización de despliegues.
+- Licencia voxnexus-mt-community-1.0: es una licencia propia de la comunidad; deben revisarse sus términos antes de cualquier uso comercial o redistribución.
+- No se documenta la longitud de contexto, lo que impide planificar el procesamiento de documentos largos sin pruebas previas.
+- La cuantización q4-0 puede introducir pérdida de calidad frente a los pesos en precisión completa; no se han publicado evaluaciones que cuantifiquen esta degradación.
+- No hay benchmarks publicados que permitan estimar la calidad de traducción por par de idiomas.
+- Riesgo de alucinación y errores en idiomas de bajos recursos (birmano, jemer, tamil, telugu, guyaratí, maratí) no evaluado.
+- No se documentan sesgos conocidos ni medidas de mitigación.
+- Al ser un modelo de traducción, no debe esperarse soporte fiable de tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B-GGUF
+- Hugging Face: https://huggingface.co/voxnexusai/VoxNexus-MT-0.6B-GGUF
 - Modelo base: https://huggingface.co/google/t5gemma-2-1b-1b
-- Paper referenciado en los tags: arXiv:2612.13263 (no verificado en la información disponible)
+- Referencia arXiv en etiquetas: arxiv:2612.13263 (no se ha proporcionado el enlace directo)

@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "Arnavldk/SmolVLM-256M-Instruct_Pilot_1",
+  "slug": "arnavldk-smolvlm-256m-instruct_pilot_1",
+  "author": "Arnavldk",
+  "url": "https://huggingface.co/Arnavldk/SmolVLM-256M-Instruct_Pilot_1",
+  "created_at": "2026-12-15T03:19:44.000Z",
+  "updated_at": "2026-12-15T03:29:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "idefics3",
+    "x-plane",
+    "imitation-learning",
+    "dagger",
+    "smolvlm",
+    "vision-language-model",
+    "model-context-protocol",
+    "base_model:HuggingFaceTB/SmolVLM-256M-Instruct",
+    "base_model:finetune:HuggingFaceTB/SmolVLM-256M-Instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 256779644,
+  "parameters_human": "256.8M",
+  "storage_bytes": 1027180880,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Security Update for SQL Server 2022 RTM CU20 (KB5063814)",
+      "url": "https://www.microsoft.com/en-us/download/details.aspx?id=108324&msockid=057b1a2466436a8e10af021467f36bcc",
+      "snippet": "Aug 8, 2025 · Install Instructions This update refreshes Microsoft SQL Server 2022 RTM Windows instances that have had a …"
+    }
+  ]
+}

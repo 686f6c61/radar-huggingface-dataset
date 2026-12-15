@@ -2,119 +2,106 @@
 
 ## Resumen
 
-PsarAI-Transcribe-2B es un modelo de reconocimiento automático del habla (ASR) de 2.147 millones de parámetros desarrollado por nphearum como un ajuste fino independiente sobre CohereLabs/cohere-transcribe-2.0. Su aportación principal es incorporar el jemer (khmer) a un modelo base que cubría 14 idiomas pero no incluía esta lengua, y hacerlo especialmente robusto en habla que mezcla jemer con inglés o francés dentro de la misma frase (code-switching).
+PsarAI-Transcribe-2B es un modelo de reconocimiento automático del habla (ASR) de 2.147 millones de parámetros desarrollado por el usuario nphearum como un fine-tune independiente de CohereLabs/cohere-transcribe-2.0. Su principal aportación es incorporar el jemer (khmer) a un modelo base que ya cubría 14 idiomas pero que carecía por completo de soporte para esta lengua, incluyendo el reconocimiento de habla con cambio de código (code-switching) entre jemer e inglés o francés dentro de una misma frase.
 
-El modelo resuelve un problema concreto: el modelo base transcribía el habla en jemer como sonidos romanizados o palabras inglesas con aspecto similar, al carecer de tokens jemer en su vocabulario. PsarAI añade los 78 caracteres jemer al vocabulario BPE (un token por carácter en lugar de tres tokens por carácter vía bytes UTF-8) y entrena la etiqueta de idioma `<|km|>`, que ya existía en el modelo base pero no se usaba.
+La relevancia del modelo radica en dos innovaciones técnicas concretas: la ampliación del vocabulario BPE con los 78 caracteres jemer (reduciendo de 3 tokens por carácter UTF-8 a 1 token por carácter) y la activación del token de idioma `<|km|>`, que existía en el modelo base pero no estaba entrenado. El fine-tune afecta al decodificador y a las 12 capas superiores de las 48 del codificador (643 millones de parámetros entrenados), manteniendo el resto congelado.
 
-Es relevante para aplicaciones de transcripción en camboyano y en entornos bilingües jemer-inglés/francés, un caso frecuente en organismos internacionales, ONG y medios de comunicación en Camboya. La contrapartida es un aumento del error en los 14 idiomas originales (entre 1,2 y 4 veces el CER del modelo base), por lo que solo tiene sentido si se necesita jemer.
+El modelo se distribuye bajo licencia Apache 2.0, con versiones cuantizadas en 4 bits (bitsandbytes NF4) y en formato GGUF (bf16, q8_0, q6_k, q4_k) para su uso con audio.cpp. Su tamaño de repositorio es de 8,7 GB y está pensado para despliegues de transcripción multilingüe con especial énfasis en el sudeste asiático.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (cohere_asr_v2), 48 capas de encoder |
-| Parámetros totales | 2.147.348.855 (2B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Parámetros entrenados en el fine-tune | 643M (decoder completo + 12 de 48 capas del encoder) |
-| Longitud de contexto | Audio de hasta 35 s por segmento; audio más largo se divide y se recompone automáticamente |
-| Tipos de cuantización | No disponible (pesos en safetensors bfloat16) |
-| Idiomas soportados | km, en, fr, de, es, it, pt, nl, pl, el, vi, ar, ko, ja, zh (15) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
-| Tamaño del repositorio | 8,7 GB |
-| Dependencias | transformers desde main (Python 3.11+), kernels >=0.19.1,<0.20 |
+| Arquitectura | Encoder-decoder (cohere_asr_v2): 48 capas de encoder, decodificador tipo transformer |
+| Parametros totales | 2.147.348.855 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Audio de hasta 35 s por segmento; audio más largo se divide y recompone automáticamente |
+| Tipos de cuantizacion | bf16 (original), NF4 4-bit (bitsandbytes), GGUF q8_0, q6_k, q4_k |
+| Idiomas soportados | km, en, fr, de, es, it, pt, nl, pl, el, vi, ar, ko, ja, zh (15 idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); GGUF para audio.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de tipo speech-seq2seq (clase `CohereAsrV2ForConditionalGeneration`) con 48 capas de encoder. El ajuste fino entrenó el decoder completo y las 12 capas superiores del encoder (643M parámetros en total); las 36 capas inferiores del encoder quedaron congeladas. La innovación principal está en el tokenizador: se añadieron 78 caracteres jemer al vocabulario BPE, de modo que el jemer pasa de 3 tokens por carácter (bytes UTF-8) a 1 token por carácter, mientras el resto de idiomas tokeniza exactamente igual que antes. Cada embedding nuevo se inicializó como la media de los embeddings de los byte-tokens de su carácter.
+El modelo sigue la arquitectura cohere_asr_v2 del modelo base CohereLabs/cohere-transcribe-2.0, un sistema encoder-decoder para reconocimiento automático del habla. El fine-tune entrena el decodificador completo y las 12 capas superiores de las 48 del codificador, lo que supone 643 millones de parámetros entrenados; las 36 capas inferiores del codificador permanecen congeladas respecto al modelo base.
 
-Los datos de entrenamiento suman 205 horas de jemer (clips de hasta 20 s, etiqueta `km`): 165 h del Digital Divide Data Khmer speech dataset (CC-BY-SA-4.0), 4 h del train de FLEURS Khmer (CC-BY-4.0) y 36 h de habla sintética de una sola voz en jemer, jemer+inglés y jemer+francés generada con VoxCPM2. Para evitar el olvido catastrófico se añadieron 94 h de "rehearsal" (entre 4,7 y 7,3 h por idioma) usando las propias transcripciones del modelo base sobre audio de FLEURS train, VoxPopuli (CC0), People's Speech (CC-BY-SA-4.0) y Multilingual LibriSpeech (CC-BY-4.0). La receta: 3 épocas (20.883 pasos), batches de hasta 160 s de audio con padding, AdamW y learning rate de 5e-5 en el decoder.
+Los cambios técnicos principales son tres. Primero, se añadieron los 78 caracteres jemer al vocabulario BPE del tokenizador, de modo que el jemer pasa a tokenizarse a razón de 1 token por carácter en lugar de 3 tokens por carácter (codificación UTF-8 por bytes); cada embedding nuevo se inicializó con la media de los embeddings de los tokens de bytes de su carácter. Segundo, se entrenó el token de idioma `<|km|>`, presente pero sin uso en el modelo base, y se añadió `km` a la plantilla de chat. Tercero, el resto de idiomas conserva exactamente la misma tokenización que en el modelo base.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que antes del fine-tune el modelo base transcribía el habla jemer como sonidos romanizados o palabras inglesas de aspecto similar.
 
 ## Capacidades
 
-- Transcripción de voz a texto en jemer, incluyendo habla que mezcla jemer con inglés o francés en la misma frase.
-- Transcripción en los 14 idiomas originales del modelo base (en, fr, de, es, it, pt, nl, pl, el, vi, ar, ko, ja, zh), con mayor tasa de error que el base.
-- Detección automática de idioma: con `language=None` el modelo identifica el idioma, incluido el jemer.
-- Manejo de audio largo: los segmentos de más de 35 s se dividen y se recomponen automáticamente.
-- Salida con puntuación y mayúsculas (el modelo base fue entrenado con transcripciones puntuadas y con caja).
-- Etiquetas de idioma en el chat template (`<|km|>` añadida al template).
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto de voz ni modo de razonamiento.
+- Reconocimiento automático del habla en 15 idiomas: jemer, inglés, francés, alemán, español, italiano, portugués, neerlandés, polaco, griego, vietnamita, árabe, coreano, japonés y chino.
+- Transcripción de habla con cambio de código (code-switching) entre jemer e inglés o entre jemer y francés dentro de una misma frase.
+- Detección automática del idioma cuando se pasa `language=None`; el modelo selecciona jemer para habla jemer.
+- Procesamiento de audio de más de 35 segundos mediante división automática y recomposición de segmentos.
+- Selección explícita de idioma mediante el parámetro `language` (`km`, `en`, `fr`, `de`, `zh`, etc.).
+- Integración con la librería transformers mediante `AutoModelForSpeechSeq2Seq` y `AutoProcessor`.
+- Ejecución en CPU, CUDA y Vulkan a través de las versiones GGUF con audio.cpp, sin dependencia de Python.
+- No se menciona soporte de tool calling, agentes, visión ni audio generativo; el modelo es exclusivamente de transcripción de voz a texto.
 
 ## Casos de uso
 
-- Transcripción de medios de comunicación camboyanos: el modelo obtiene un CER de contenido del 16,36% en el corpus de noticias grkpp (348 clips de hasta 30 s), suficiente para generar borradores de subtítulos que un editor humano revisa, con la ventaja de que respeta el jemer nativo en lugar de romanizarlo.
-- Atención al cliente en camboyano: permite transcribir llamadas o mensajes de voz de usuarios que alternan jemer e inglés (frecuente en el sector financiero y turístico de Camboya) con un CER del 0,45% en habla mixta, alimentando sistemas de análisis de calidad o de enrutamiento.
-- Documentación de ONG y organismos internacionales: entrevistas y testimonios grabados en jemer con terminología en inglés o francés se transcriben en una sola pasada, sin necesidad de cambiar de modelo ni de idioma a mitad de audio.
-- Subtitulado y accesibilidad: generación de subtítulos para vídeo en jemer y en los 14 idiomas base, con segmentación automática de audio largo y salida puntuada.
-- Investigación lingüística y corpus: creación de transcripciones a gran escala de habla jemer para análisis léxico o entrenamiento de otros sistemas, dado que el modelo produce texto jemer real (un token por carácter) en lugar de aproximaciones fonéticas.
-- Evaluación comparativa de ASR multilingüe: sirve como referencia de fine-tuning con rehearsal para estudiar el equilibrio entre añadir una lengua nueva y preservar las existentes, con métricas publicadas por idioma.
-- Transcripción de reuniones multilingües: en entornos donde se mezclan inglés, francés y jemer, el modelo mantiene los 14 idiomas base con un CER entre el 1,5% y el 11,7% en FLEURS, adecuado para actas con revisión posterior.
+- Transcripción de noticias y boletines en jemer: el modelo está evaluado específicamente sobre habla de noticias jemer (conjunto grkpp, 348 clips de hasta 30 s) con un CER del 16,36%, lo que lo hace adecuado para digitalizar archivos audiovisuales de medios camboyanos.
+- Atención al cliente en Camboya con clientes bilingües: el modelo reconoce frases que mezclan jemer con inglés o francés (CER del 0,45% en el conjunto mixto de 300 clips), un escenario habitual en comercio, banca y turismo en el país.
+- Subtitulado y transcripción de vídeo para plataformas locales: con soporte de 15 idiomas y segmentación automática de audio largo, puede alimentar pipelines de generación de subtítulos para contenido en jemer y en los idiomas del modelo base.
+- Digitalización de entrevistas y testimonios orales: la capacidad de code-switching permite transcribir entrevistas donde el hablante alterna jemer con préstamos en inglés o francés sin necesidad de cambiar de modelo o de idioma manualmente.
+- Despliegue en dispositivos sin GPU: las versiones GGUF (q4_k de 1,3 GB a bf16 de 4,3 GB) con audio.cpp permiten ejecutar la transcripción en CPU o con aceleración Vulkan, útil para aplicaciones de campo o entornos con hardware limitado.
+- Procesamiento por lotes en servidores con GPU: la versión NF4 de 1,5 GB para transformers con bitsandbytes permite servir transcripciones en NVIDIA GPU con una precisión casi idéntica a la del modelo completo.
+- Investigación lingüística sobre el jemer: la tokenización a 1 token por carácter y el conjunto de evaluación FLEURS Khmer (CER del 11,93%) lo convierten en una herramienta para estudios de fonética y corpus orales en jemer.
 
 ## Benchmarks y rendimiento
 
-CER de contenido (solo letras y marcas; se ignoran espacios, puntuación y mayúsculas), decodificación greedy, datos held-out:
+Resultados de CER de contenido (solo letras y marcas; se ignoran espacios, puntuación y mayúsculas), decodificación greedy, datos reservados:
 
-| Conjunto de test | Este modelo (2B) | Modelo base | MMS-1B + adaptador jemer (965M) | PsarAI-ASR-mHuBERT-V2 (95M) |
+| Conjunto de prueba | Este modelo (2B) | Modelo base | MMS-1B + adaptador jemer (965M) | PsarAI-ASR-mHuBERT-V2 (95M) |
 |---|---:|---:|---:|---:|
-| Jemer+inglés / jemer+francés mixto (300 clips) | **0,45%** | – | 1,97% | 1,63% |
+| Mixto jemer+inglés / jemer+francés (300 clips) | **0,45%** | – | 1,97% | 1,63% |
 | khmer10, jemer leído (10 clips) | **0,65%** | – | 3,88% | 2,37% |
 | FLEURS Khmer test (100 clips) | 11,93% | ~100% (sin jemer) | 11,41% | **10,95%** |
-| Noticias en jemer, grkpp (348 clips, hasta 30 s) | 16,36% | – | 16,64% | **13,24%** |
+| Habla de noticias jemer, grkpp (348 clips, hasta 30 s) | 16,36% | – | 16,64% | **13,24%** |
 | FLEURS English test (100 clips) | 3,32% | **1,27%** | 4,85% | 7,89% |
 | FLEURS French test (100 clips) | 1,91% | **0,92%** | 4,78% | 9,05% |
 
-Rendimiento en los 14 idiomas base (FLEURS test, 100 clips por idioma, greedy, idioma indicado, CER de contenido):
-
-| Idioma | Modelo base | Este modelo |
-|---|---:|---:|
-| Inglés | 1,27% | 3,32% |
-| Francés | 0,92% | 1,91% |
-| Alemán | 1,06% | 1,62% |
-| Español | 0,96% | 1,51% |
-| Italiano | 0,75% | 3,09% |
-| Portugués | 1,46% | 3,23% |
-| Neerlandés | 1,36% | 2,21% |
-| Polaco | 0,86% | 2,82% |
-| Griego | 2,55% | 5,41% |
-| Vietnamita | 1,58% | 4,01% |
-| Árabe | 2,00% | 2,37% |
-| Coreano | 2,81% | 5,89% |
-| Japonés | 2,65% | 6,66% |
-| Chino | 6,79% | 11,74% |
+El modelo supera claramente a las alternativas en habla mixta y en jemer leído, pero en los conjuntos FLEURS de jemer y en noticias jemer el modelo más pequeño PsarAI-ASR-mHuBERT-V2 obtiene un CER ligeramente mejor. En inglés y francés el modelo base es más preciso que este fine-tune, como advierte la propia model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bfloat16 (8,7 GB de repositorio, ~4,3 GB de parámetros en bf16) se necesitan aproximadamente 6-8 GB de VRAM contando activaciones y buffers de audio.
-- GPU recomendadas: A100, H100 o L40S para despliegue en producción con concurrencia; RTX 4090 o RTX 3090 para desarrollo y pruebas.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante). En GPUs con menos de 8 GB sería necesario cuantizar, opción no documentada por el autor.
-- Opciones de despliegue: transformers (requerido, desde la rama main, con `kernels` >=0.19.1,<0.20 o `use_kernels=False`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al tratarse de un modelo de audio con arquitectura `cohere_asr_v2`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 4,3 GB de pesos más overhead de activaciones; se recomienda al menos 6-8 GB de VRAM.
+- Versión NF4 4-bit: 1,5 GB de pesos, apta para GPU NVIDIA con 4 GB o más de VRAM.
+- Versiones GGUF: de 1,3 GB (q4_k) a 4,3 GB (bf16), ejecutables en CPU, CUDA y Vulkan mediante audio.cpp.
+- GPU recomendadas: cualquier NVIDIA con soporte de bfloat16 o cuantización bitsandbytes (RTX 3060 en adelante, A100, H100); en CPU funciona con las versiones GGUF.
+- Cabe en GPU de consumo: sí, en tarjetas con 4-8 GB de VRAM usando cuantización NF4 o GGUF q4_k/q6_k.
+- Opciones de despliegue: transformers (rama main, Python 3.11+), bitsandbytes para NF4, audio.cpp para GGUF; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | CER jemer (FLEURS) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| PsarAI-Transcribe-2B | 2B | 15 (incluye jemer) | 11,93% | Apache 2.0 | Hugging Face |
-| CohereLabs/cohere-transcribe-2.0 | 2B | 14 (sin jemer) | ~100% (no soporta) | No disponible | Hugging Face |
-| MMS-1B + adaptador jemer | 965M | Multilingüe + jemer | 11,41% | No disponible | Hugging Face |
-| PsarAI-ASR-mHuBERT-V2 | 95M | Jemer | 10,95% | No disponible | Hugging Face |
+| Modelo | Parámetros | Idiomas | CER mixto km+en/fr | CER FLEURS Khmer | Licencia |
+|---|---:|---|---:|---:|---|
+| PsarAI-Transcribe-2B | 2.147M | 15 (incluye km) | **0,45%** | 11,93% | Apache 2.0 |
+| CohereLabs/cohere-transcribe-2.0 | 2.147M | 14 (sin km) | – | ~100% | No disponible en la información |
+| MMS-1B + adaptador jemer | 965M | Múltiples + km | 1,97% | 11,41% | No disponible en la información |
+| PsarAI-ASR-mHuBERT-V2 | 95M | km (principalmente) | 1,63% | **10,95%** | No disponible en la información |
 
-La comparativa muestra un compromiso claro: PsarAI-Transcribe-2B es el mejor en habla mixta jemer+inglés/francés (0,45% frente a 1,63-1,97% de las alternativas) y en jemer leído, pero en jemer espontáneo (FLEURS, noticias) los modelos más pequeños especializados (mHuBERT-V2 de 95M y MMS-1B) obtienen CER ligeramente mejores. La ventaja del 2B está en el code-switching y en conservar 14 idiomas adicionales.
+El modelo base CohereLabs/cohere-transcribe-2.0 no soporta jemer (CER ~100%, es decir, falla por completo), por lo que este fine-tune es la única opción de la familia con cobertura de esa lengua. Frente a MMS-1B con adaptador jemer, PsarAI-Transcribe-2B reduce el CER en habla mixta de 1,97% a 0,45% y en jemer leído de 3,88% a 0,65%, a costa de un mayor tamaño (2,1B frente a 965M). Frente a PsarAI-ASR-mHuBERT-V2 (95M), el modelo de 2B es mejor en habla mixta y jemer leído, pero el modelo pequeño obtiene mejor CER en FLEURS Khmer y noticias jemer.
 
 ## Limitaciones y advertencias
 
-- Degradación en los 14 idiomas base: el error aumenta entre 1,2 y 4 veces respecto al modelo base (la mayoría entre 1,5 y 2,5 veces); italiano y polaco son los más afectados entre las lenguas europeas. Si no se necesita jemer, el modelo base es más preciso.
-- Caracteres raros mal transcritos en chino, japonés y coreano: algunos caracteres poco frecuentes salen incorrectamente (el autor cita el ejemplo 章 → 璘).
-- En jemer espontáneo el rendimiento es moderado: CER del 11,93% en FLEURS y del 16,36% en noticias, por debajo de modelos especializados más pequeños.
-- Riesgo de alucinación: como todo modelo generativo seq2seq, puede producir texto plausible no presente en el audio, especialmente con ruido o acentos no vistos.
-- Sesgos de datos: el jemer se entrenó con 165 h de un único dataset (Digital Divide Data) más 36 h de voz sintética de un solo hablante, lo que puede limitar la robustez ante variedades dialectales, hablantes múltiples o ruido ambiental.
-- Dependencia de la rama main de transformers y de la versión de `kernels`: la instalación estándar de transformers no incluye `cohere_asr_v2` ni el idioma `km` en la lista de procesado, lo que complica el despliegue reproducible en producción.
-- Es un ajuste fino independiente, no oficial de Cohere, sin afiliación ni respaldo de la compañía.
-- No se documentan cuantizaciones (GGUF, AWQ, GPTQ), por lo que el despliegue en GPUs pequeñas o en CPU no está soportado de forma nativa.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento subyacentes (CC-BY-SA-4.0 en parte de los datos de jemer y rehearsal).
+- Es un fine-tune independiente, no un modelo oficial de Cohere, y no está afiliado ni respaldado por Cohere.
+- Los 14 idiomas del modelo base funcionan con un error algo mayor que en el modelo base: en FLEURS English el CER sube de 1,27% a 3,32% y en FLEURS French de 0,92% a 1,91%. Si no se necesita jemer, el modelo base es más preciso.
+- En FLEURS Khmer (11,93%) y en noticias jemer (16,36%) el CER es notablemente más alto que en habla mixta o jemer leído, lo que indica mayor dificultad en habla espontánea y de dominio abierto.
+- Requiere transformers de la rama main (Python 3.11+) y añadir manualmente `km` al conjunto de idiomas del procesador (`processing_cohere_asr_v2.LANGUAGES.add("km")`), ya que transformers solo lista los 14 idiomas base.
+- Si la carga falla con el error de kernels no disponibles, hay que instalar `kernels>=0.19.1,<0.20` o pasar `use_kernels=False`.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación específico ni restricciones adicionales de licencia más allá de Apache 2.0.
+- El modelo está orientado exclusivamente a transcripción de voz a texto; no soporta generación de texto, razonamiento ni otras tareas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nphearum/PsarAI-Transcribe-2B
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Modelo alternativo del mismo autor: https://huggingface.co/nphearum/PsarAI-ASR-mHuBERT-V2
+- Versión 4-bit: https://huggingface.co/nphearum/PsarAI-Transcribe-2B-4bit
+- Versión GGUF: https://huggingface.co/nphearum/PsarAI-Transcribe-2B-GGUF
+- PsarAI-ASR-mHuBERT-V2: https://huggingface.co/nphearum/PsarAI-ASR-mHuBERT-V2
+- audio.cpp: https://github.com/0xShug0/audio.cpp
+- Repositorio de transformers: https://github.com/huggingface/transformers

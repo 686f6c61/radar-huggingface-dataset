@@ -2,96 +2,98 @@
 
 ## Resumen
 
-tawqit-edges es un modelo de reconocimiento automático del habla especializado en la recitación del Corán, desarrollado por el usuario kkamranxyz como segundo componente del proyecto tawqit. Su función no es transcribir texto, sino producir, para cada intervalo de 10 ms de una grabación, dos logits que indican la fuerza con la que comienza o termina una palabra en ese instante, sin necesidad de conocer de antemano qué palabras se recitan. Resuelve así el problema de la alineación forzada y la detección de límites de palabra en recitación coránica, una tarea donde los alineadores fonéticos convencionales fallan en las uniones entre palabras sin pausa.
+`tawqit-edges` es un modelo de reconocimiento automático del habla (ASR) especializado en recitación del Corán, desarrollado por el usuario kkamranxyz como segundo componente del proyecto tawqit. Se construye mediante ajuste fino sobre Cohere Transcribe 2.0 nano (un modelo de 450 millones de parámetros) y tiene como objetivo detectar, para cada 10 ms de audio, la probabilidad de que empiece o termine una palabra, sin recibir información previa sobre qué palabras son.
 
-El modelo parte de Cohere Transcribe 2.0 nano (450M parámetros) y se reentrena sobre recitación para aprovechar simultáneamente sus tres salidas: la lectura, la colocación aproximada de cada palabra y las marcas de inicio y fin de palabra. La arquitectura es la del modelo base (transformer encoder-decoder para ASR), con 455.985.527 parámetros totales y pesos en safetensors. Está disponible bajo licencia Apache 2.0 y solo soporta árabe, en la riwaya Hafs.
+El problema que resuelve es la alineación forzada de precisión a nivel de palabra en recitación coránica: los motores ASR habituales colocan las uniones entre palabras con errores de 20 a 50 ms cuando dos palabras se leen sin pausa. `tawqit-edges` aprende a detectar marcas acústicas concretas (siseos, cierres de boca) para colocar los inicios y finales de palabra con precisión de 20 ms o menos en los casos verificables.
 
-Es relevante porque mejora de forma medible la precisión temporal en los puntos donde el propio sonido revela el inicio de una palabra: en las uniones con sibilante (س ش ص) tras sonido sonoro pasa del 64 % del motor base al 95 % dentro de 20 ms, y en las uniones con ف ت ك ق tras vocal, donde la boca se cierra, alcanza el 95-100 %. En el Corán completo de Hani ar-Rifai (25 horas), el 98,5 % de los inicios con sibilante quedan dentro de 20 ms.
+Es relevante porque combina un modelo base compacto (450M parámetros, Apache 2.0) con un ajuste especializado en un dominio concreto (recitación del Corán, riwayah Hafs), ofreciendo un pipeline de inferencia muy rápido (500 a 900 veces más rápido que tiempo real en una RTX 5070 Ti) y una licencia permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (heredada de Cohere Transcribe 2.0 nano) |
+| Arquitectura | No disponible (modelo base Cohere Transcribe 2.0 nano, tipo transformer ASR) |
 | Parametros totales | 455.985.527 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (riwaya Hafs) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Árabe (ar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura del modelo base Cohere Transcribe 2.0 nano, un transformer encoder-decoder orientado a reconocimiento automático del habla, y lo entrena de nuevo sobre recitación coránica explotando conjuntamente sus tres salidas: la transcripción de la lectura, la colocación aproximada de cada palabra y las marcas de inicio y fin de palabra. La innovación principal es el enfoque de etiquetado: en lugar de depender de un alineador fonético, se usan como etiquetas exactas los inicios que la propia señal acústica evidencia (una sibilante, un cierre de boca), generadas por el motor tawqit.
+El modelo parte de Cohere Transcribe 2.0 nano, un modelo ASR de 450 millones de parámetros. El ajuste fino se realizó entrenando simultáneamente las tres salidas del modelo base: la transcripción (lectura), la colocación aproximada de cada palabra y las marcas de inicio y fin de palabra. La salida específica de `tawqit-edges` son dos logits por cada 10 ms de audio (inicio y fin de palabra), que se leen en su pico como logit, ya que como probabilidades saturan durante varios fotogramas.
 
-El conjunto de entrenamiento comprende 39 horas: recitaciones de EveryAyah (16 recitadores; ese sitio no declara licencia para sus grabaciones) y recitaciones telefónicas de tarteel-ai/tlog (CC BY 4.0), etiquetadas por el motor tawqit. Solo se cubre la riwaya Hafs. No se especifica en la información disponible si hubo RLHF, DPO ni el número de tokens de entrenamiento.
+El entrenamiento utilizó 39 horas de audio: recitaciones de EveryAyah (16 recitadores; el sitio no declara licencia para sus grabaciones) y recitaciones telefónicas de `tarteel-ai/tlog` (CC BY 4.0). Las etiquetas se generaron con el motor tawqit, usando como etiquetas exactas los inicios que la propia señal acústica evidencia (un siseo, un cierre de boca). El modelo cubre únicamente la riwayah Hafs. No se menciona el uso de RLHF ni DPO. No se dispone de información sobre el número de tokens de entrenamiento ni la composición detallada del dataset más allá de lo indicado.
 
 ## Capacidades
 
-- Detección de límites de palabra en recitación coránica: genera dos logits por cada 10 ms (inicio y fin de palabra) sin conocer el texto recitado.
-- Alineación forzada de recitación: localiza palabras y pausas dentro de una grabación.
-- Mejora de precisión temporal en uniones con sibilantes (س ش ص) y con oclusivas tras vocal (ف ت ك ق).
-- Procesamiento de audio a través de la pila transformers (necesita torch y transformers).
-- Integración con la herramienta tawqit mediante el subcomando `--marks`.
-- No soporta tool calling ni function calling (no disponible en la información).
-- No soporta agentes ni razonamiento multi-paso (no disponible).
-- Capacidad multilingüe limitada al árabe; no cubre otras lenguas.
-- No dispone de modo thinking, visión ni audio generativo.
+- Detección de inicio y fin de palabra a resolución de 10 ms en audio de recitación coránica.
+- Alineación forzada de precisión a nivel de palabra sin conocer el texto de antemano.
+- Detección de pausas y uniones entre palabras en recitación continua.
+- Reconocimiento de marcas acústicas concretas (siseos de س ش ص, cierres de boca de ف ت ك ق) para colocar inicios de palabra con precisión de 20 ms o menos.
+- Salida de logits por fotograma (dos valores cada 10 ms) para inicio y fin de palabra.
+- Soporte exclusivo del árabe en riwayah Hafs.
+- No se documentan capacidades de tool calling, agentes, visión, audio adicional ni modo de razonamiento.
 
 ## Casos de uso
 
-- Segmentación temporal de recitaciones para plataformas de aprendizaje del Corán: el modelo marca inicio y fin de cada palabra cada 10 ms, lo que permite resaltar la palabra que se está recitando en tiempo real sobre la grabación.
-- Sincronización de audio y texto en aplicaciones de memorización (hifz): al detectar los límites de palabra, se puede alinear el texto coránico con el audio del estudiante para señalar errores de posición o pausas indebidas.
-- Generación de subtítulos palabra a palabra para recitaciones: los logits de inicio y fin permiten construir subtítulos con marcas temporales precisas, útiles en vídeos de recitación o en retransmisiones.
-- Control de calidad de grabaciones de recitadores: comparar las marcas detectadas con las pausas esperadas permite detectar uniones incorrectas o pausas omitidas en una recitación.
-- Análisis de tajwid y ritmo: la detección de pausas y uniones sin pausa sirve para estudiar el ritmo de la recitación y validar reglas de parada.
-- Herramienta de anotación asistida: los logits por cada 10 ms pueden usarse como propuesta inicial para que anotadores humanos corrijan límites de palabra en corpus de recitación.
-- Procesamiento por lotes de archivos de audio en pipelines de investigación: con 500-900 veces más rápido que tiempo real en una RTX 5070 Ti, permite procesar corpus completos de recitación en minutos.
+- Alineación de recitaciones coránicas para aplicaciones de seguimiento de texto: el modelo permite sincronizar una recitación con el texto del Corán colocando las marcas de inicio y fin de palabra con precisión de 20 ms en los casos verificables, lo que habilita interfaces de resaltado de palabra en tiempo real.
+- Generación de datasets de temporización a nivel de palabra: a partir de grabaciones de recitadores, el modelo produce marcas por fotograma que pueden usarse para construir o ampliar corpus de alineación (como el dataset tawqit-quran-timings del mismo autor).
+- Sistemas de evaluación de recitación (tajwid): las marcas de inicio y fin de palabra permiten medir pausas, duraciones y uniones entre palabras para evaluar la corrección de la recitación de un estudiante.
+- Integración en pipelines de transcripción con marcas temporales: combinado con el motor tawqit, el modelo refina la colocación de palabras en transcripciones de recitación donde el motor base tiene errores de 20 a 50 ms en uniones sin pausa.
+- Procesamiento masivo de grabaciones: con un rendimiento de 500 a 900 veces más rápido que tiempo real en una RTX 5070 Ti, es viable procesar horas de recitación (por ejemplo, el Corán completo de 25 horas de Hani ar-Rifai) en minutos.
+- Herramientas de búsqueda y navegación por audio coránico: las marcas de inicio y fin de palabra permiten segmentar grabaciones largas y ofrecer navegación o búsqueda por versículos y palabras.
+- Investigación en alineación forzada y ASR especializado: el modelo sirve como referencia reproducible (código en GitHub, demo en Spaces) para estudiar la precisión de alineación en dominios con marcas acústicas verificables.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en recitadores no vistos durante el entrenamiento, en uniones donde el sonido evidencia el inicio de palabra, con precisión dentro de 20 ms:
+Resultados medidos en recitadores no vistos durante el entrenamiento, en uniones donde el sonido evidencia el momento de inicio de palabra:
 
-| Inicio de palabra | Motor base solo | Alineador fonético | tawqit-edges |
+| Inicio de palabra, inmediatamente tras la anterior, dentro de 20 ms | Motor solo | Alineador a nivel de fonema | tawqit-edges |
 |---|---|---|---|
-| Con sibilante (س ش ص) tras sonido sonoro | 64 % | 83 % | 95 % |
-| Con ف ت ك ق tras vocal (cierre de boca) | 71-85 % | 72-94 % | 95-100 % |
+| Con siseo (س ش ص) tras sonido sonoro | 64% | 83% | 95% |
+| Con ف ت ك ق tras vocal, donde la boca se cierra | 71 a 85% | 72 a 94% | 95 a 100% |
 
-En el Corán completo de Hani ar-Rifai (25 horas), el 98,5 % de los inicios con sibilante quedan dentro de 20 ms. En uniones sin evidencia acústica clara, el modelo devuelve los tiempos del motor base y no se ha medido su precisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En el Corán completo de Hani ar-Rifai (25 horas), el 98,5% de los inicios con siseo quedan dentro de 20 ms. Donde el modelo no mejora: aprende las pausas del motor y no encuentra más pausas de las que este detecta; en otras uniones devuelve los tiempos del propio motor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 455.985.527 parámetros en safetensors y un repositorio de 1,8 GB, la inferencia en fp16 requiere aproximadamente 1 GB de pesos más memoria de activaciones.
-- GPU recomendadas: el autor reporta 500-900 veces más rápido que tiempo real en una RTX 5070 Ti; por tamaño, cabe en GPUs consumer con al menos 4-6 GB de VRAM.
-- Cabe en GPU consumer: sí, por el tamaño del modelo (450M parámetros), en tarjetas como RTX 3060, RTX 4060, RTX 4090 o RTX 5070 Ti.
-- Opciones de despliegue: transformers con torch (script `tools/marks.py`); despliegue mediante la herramienta tawqit (`uv run tawqit --marks`). No se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 500-900 veces más rápido que tiempo real en una RTX 5070 Ti, según el autor.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 456 millones de parámetros en safetensors y un repo de 1,8 GB, la inferencia en precisión completa requiere del orden de 2 GB de VRAM, aunque no se confirma oficialmente.
+- GPU recomendadas: no se especifican; el autor reporta 500 a 900 veces más rápido que tiempo real en una RTX 5070 Ti.
+- Cabe en GPU de consumo: sí, según el dato de rendimiento en RTX 5070 Ti; no se detallan otros modelos.
+- Opciones de despliegue: transformers (librería declarada), con scripts propios `tools/marks.py` y `tawqit`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 500 a 900 veces más rápido que tiempo real en una RTX 5070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en alineación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tawqit-edges | 455.985.527 | no disponible | Deteccion de limites de palabra en recitacion coranica | Apache 2.0 | Hugging Face |
-| Cohere Transcribe 2.0 nano (base) | no disponible (modelo nano) | no disponible | ASR general | no disponible en la informacion | Hugging Face |
-| Alineador fonetico (referencia del autor) | no disponible | no disponible | Alineacion forzada | no disponible | no disponible |
+| tawqit-edges | 455.985.527 | No disponible | 95-100% dentro de 20 ms en uniones verificables | Apache 2.0 | Hugging Face, código en GitHub |
+| Motor tawqit (base) | No disponible | No disponible | 64-85% dentro de 20 ms en uniones verificables | No disponible | Proyecto tawqit |
+| Alineador a nivel de fonema | No disponible | No disponible | 72-94% dentro de 20 ms en uniones verificables | No disponible | No disponible |
+| Cohere Transcribe 2.0 nano | 450M (aproximado) | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de alineación forzada coránica en la información proporcionada.
+No se dispone de datos de benchmarks de modelos ASR comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Aprende las pausas del motor base tawqit y no encuentra más pausas que él; en uniones sin evidencia acústica devuelve los tiempos del motor, que pueden desviarse entre 20 y 50 ms.
-- Solo cubre la riwaya Hafs y el idioma árabe; no es multilingüe.
-- El etiquetado de entrenamiento depende del motor tawqit, por lo que hereda sus sesgos y errores.
-- Las grabaciones de EveryAyah no declaran licencia en su sitio de origen, lo que puede afectar a la redistribución o al uso comercial de derivados.
-- Riesgo de alucinación de marcas en audio con ruido o recitadores muy distintos a los 16 de entrenamiento; la precisión solo se ha medido en los casos reportados.
-- No se documentan cuantizaciones ni despliegue con vLLM, llama.cpp u Ollama.
-- No hay información sobre sesgos demográficos ni sobre el comportamiento en acentos no árabes.
-- Uso comercial permitido por la licencia Apache 2.0 del modelo, pero sujeto a la licencia de los datos de entrenamiento subyacentes.
+- Aprende las pausas del motor tawqit y no detecta más pausas de las que el motor encuentra.
+- En uniones que no son verificables por la señal acústica, devuelve los tiempos del propio motor, sin mejora.
+- Cubre únicamente la riwayah Hafs del árabe; no hay soporte documentado para otras lecturas, dialectos ni idiomas.
+- Las etiquetas de entrenamiento se generaron con el motor tawqit, por lo que el modelo hereda sus sesgos y errores.
+- El dataset EveryAyah no declara licencia para sus grabaciones, lo que puede afectar a la redistribución o al uso comercial de los datos de entrenamiento (la licencia del modelo es Apache 2.0, pero la procedencia de los datos es un caveat a considerar).
+- La salida son logits por fotograma que saturan como probabilidades; deben leerse en su pico como logit, no como probabilidad directa.
+- No se documentan sesgos específicos, riesgo de alucinación en el sentido de generación de texto (el modelo produce marcas temporales, no texto libre), ni requisitos de contexto.
+- No se especifican requisitos de hardware oficiales ni opciones de cuantización.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kkamranxyz/tawqit-edges
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Repositorio del proyecto tawqit: https://github.com/spa5k/tawqit
+- Demo en Spaces: https://huggingface.co/spaces/kkamranxyz/tawqit
+- Dataset: https://huggingface.co/datasets/kkamranxyz/tawqit-quran-timings
+- Modelo hermano tawqit-letters: https://huggingface.co/kkamranxyz/tawqit-letters
+- Código en GitHub: https://github.com/spa5k/tawqit
+- Modelo base Cohere Transcribe 2.0 nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - Dataset tarteel-ai/tlog: https://huggingface.co/datasets/tarteel-ai/tlog

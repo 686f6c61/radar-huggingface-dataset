@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Moonshine-tiny-vi-ONNX es una distribucion en formato ONNX del modelo de reconocimiento automatico del habla (ASR) UsefulSensors/moonshine-tiny-vi, una variante en vietnamita de la familia Moonshine de Useful Sensors. El repositorio, publicado por el usuario Younicorn, no entrena un modelo nuevo: exporta los grafos del modelo base a ONNX Runtime y ofrece hasta once precisiones de cuantizacion distintas en un unico repositorio, con los pesos externos almacenados junto a cada grafo.
+`Younicorn/moonshine-tiny-vi-ONNX` es un paquete de grafos ONNX derivados de `UsefulSensors/moonshine-tiny-vi`, un modelo de reconocimiento automatico del habla (ASR) en vietnamita de la familia Moonshine, en su variante "tiny". El autor, Younicorn, publica en un unico repositorio todas las precisiones disponibles (`fp16`, `fp32`, `int16`, `q4` y `q8`) con pesos externos en ficheros `*.onnx_data`, de modo que cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlos directamente.
 
-La relevancia de esta publicacion es practica: permite ejecutar el modelo en practicamente cualquier runtime que soporte ONNX (Python, C++, C#, transformers.js) y en un abanico amplio de hardware, desde CPU y WebGPU hasta NPU, con tamanos que van de los 72 MB a los 189 MB. Frente a las distribuciones habituales en safetensors o GGUF, aqui el objetivo es el despliegue embebido y multiplataforma de un modelo ASR pequeno.
+El modelo resuelve la necesidad de ejecutar transcripcion de voz en vietnamita en entornos muy restringidos: desde GPU de consumo hasta CPU, WebGPU, WASM, WebNN o NPU, con tamanos de 38 MB a 147 MB por programa cargado. Es relevante porque ofrece una via portable y cuantizada de un modelo ASR pequeno, con medidas de fidelidad frente al grafo float32 y de velocidad y memoria tomadas sobre una RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29.
 
-El modelo base es un modelo de reconocimiento de voz de la gama "tiny" de Moonshine, especializado en vietnamita. No se dispone de informacion sobre su arquitectura interna, numero de parametros ni longitud de contexto a partir de la informacion proporcionada; la model card de esta distribucion se centra exclusivamente en las precisiones ONNX y sus metricas de fidelidad.
+El repositorio ocupa 1.6 GB, tiene 34 descargas y 0 likes, y la licencia es la del modelo base (`base-model-licence`, enlazada al repositorio de UsefulSensors).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR de la familia Moonshine; arquitectura interna no detallada en la informacion proporcionada) |
+| Arquitectura | no disponible (grafo ONNX derivado de Moonshine tiny; la model card no describe la arquitectura interna) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, int16 (A16W8), q4, q4f16, q8, q8f16, yd-q4mf16, yd-q4sf16, yd-q4xf16, yd-q8mf16, yd-q8xf16 |
-| Idiomas soportados | vietnamita (por el modelo base moonshine-tiny-vi); no se detalla la cobertura exacta |
-| Licencia | other (base-model-licence, heredada de UsefulSensors/moonshine-tiny-vi) |
+| Tipos de cuantizacion | `fp16`, `fp32`, `int16` (activaciones int16, pesos int8, A16W8), `q4` (pesos de 4 bits, computo float32), `q8` (int8 dinamico en pesos y activaciones) |
+| Idiomas soportados | vietnamita (segun el sufijo `-vi` del modelo base; la model card no lista idiomas) |
+| Licencia | `other` / `base-model-licence` (licencia de `UsefulSensors/moonshine-tiny-vi`) |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tamano por precision | `fp16`: 74 MB; `fp32`: 147 MB; `int16`: 72 MB; `q4`: 63 MB; `q8`: 38 MB |
+| Libreria | onnx |
+| Modelo base | UsefulSensors/moonshine-tiny-vi |
+| Tamano del repositorio | 1.6 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base. Se trata de un modelo de la familia Moonshine orientado a reconocimiento automatico del habla en vietnamita, en su variante de menor tamano ("tiny"). Esta distribucion no incluye datos sobre el entrenamiento original: ni numero de tokens, ni composicion del dataset, ni si hubo ajuste por RLHF o DPO. Tampoco se documentan innovaciones tecnicas del modelo base.
+La model card no describe la arquitectura interna del modelo: solo indica que se trata de grafos ONNX de `UsefulSensors/moonshine-tiny-vi`, con componentes separados por precision en rutas `onnx/{component}_{precision}.onnx` y pesos externos adyacentes. Se menciona un `decoder_with_past_model` (lo que sugiere un esquema encoder-decoder con cache de decodificacion, coherente con la familia Moonshine), aunque no se detalla la arquitectura.
 
-La aportacion tecnica de este repositorio es la conversion y cuantizacion a ONNX. Cada componente se publica como `onnx/{component}_{precision}.onnx` con sus pesos externos en ficheros `*.onnx_data`, de modo que cualquier programa con ONNX Runtime puede cargarlos directamente. Las precisiones "Youni Dynamic" (prefijo `yd-`) son esquemas de cuantizacion dinamica propios del autor, con un numero medio de bits por peso que va de 4,5 a 9,0 bits, siempre con computo en float16. Los grafos en float32 son la referencia a partir de la cual se construyen las demas precisiones y no se publican. Las variantes que perdian calidad fueron descartadas y no aparecen listadas.
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste (RLHF, DPO, etc.). La unica informacion tecnica relevante es el proceso de conversion y cuantizacion: el grafo float32 es la referencia a partir de la cual se construyen las demas precisiones, y se eliminaron las variantes que perdian calidad o no aportaban ganancia. Se advierte que `int16` no incluye `decoder_with_past_model`, por lo que debe tomarse el de `fp16`.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en vietnamita, heredado del modelo base.
-- Ejecucion multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js.
-- Despliegue en GPU (CUDA, WebGPU), CPU, wasm y NPU, segun la precision elegida.
-- Varias precisiones con fidelidad alta respecto al grafo float32: `fp16`, `int16`, `q8f16`, `yd-q8mf16` y `yd-q8xf16` alcanzan fidelidad 1.000 (coseno de similitud de salidas sobre entradas reales).
-- Precisiones de bajo peso (`q4`, `q4f16`, `yd-q4sf16`, `yd-q4mf16`) para entornos con recursos muy limitados, con fidelidad entre 0,915 y 0,982.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en vietnamita, segun el modelo base `moonshine-tiny-vi`.
+- Ejecucion portable mediante ONNX Runtime en Python, C++, C#, transformers.js y otros lenguajes con enlace a ONNX Runtime.
+- Compatibilidad con multiples backends de ejecucion segun la precision: GPU con CUDA, CPU, WebGPU, WASM, WebNN y NPU.
+- Cuantizacion seleccionable por precision, con fidelidad medida frente al grafo float32 (coseno de similitud).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio generativo ni modo "thinking". Las etiquetas think no aparecen en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripcion de voz en vietnamita en aplicaciones moviles o de escritorio: la precision `q4` (166 MB, CPU) o `yd-q4sf16` (85 MB) permite integrar el modelo en binarios ligeros sin GPU.
-- Subtitulado en tiempo real en navegador: las precisiones compatibles con WebGPU (`fp16`, `q4f16`, `yd-q4mf16`, `yd-q4sf16`, `yd-q4xf16`) permiten ejecutar la inferencia en el cliente mediante transformers.js u ONNX Runtime Web.
-- Procesamiento por lotes de audio en servidores sin GPU: `q8` (97 MB, CPU) o `q8f16` (130 MB, wasm) ofrecen un equilibrio razonable entre calidad y coste computacional.
-- Despliegue en dispositivos con NPU: la precision `int16` (72 MB, A16W8) esta pensada para aceleradores de red neuronal con soporte de enteros.
-- Integracion en pipelines en C++ o C#: al ser ONNX puro, se puede enlazar con ONNX Runtime nativo sin dependencias de Python.
-- Prototipado rapido de funciones de voz en aplicaciones web o de escritorio: la variedad de precisiones permite empezar con `fp16` y bajar a cuantizaciones mas agresivas segun las restricciones de memoria.
-- Evaluacion comparativa de esquemas de cuantizacion: el repositorio incluye metricas de fidelidad por precision, util para decidir el compromiso tamano/calidad en un producto concreto.
+- Transcripcion de voz en vietnamita en navegador: con las variantes `fp16` o `fp32` ejecutadas sobre WebGPU o WASM, se puede integrar un cuadro de dictado o subtitulado en una aplicacion web sin backend, cargando grafos de 74 MB o 147 MB.
+- Procesamiento en dispositivos de borde sin GPU: las variantes `q4` (63 MB) y `q8` (38 MB) estan pensadas para CPU y WASM, con un consumo de memoria medido de 100 MB y 80 MB respectivamente, adecuadas para Raspberry Pi, mini-PC o moviles con runtime ONNX.
+- Inferencia acelerada en NPU: la precision `int16` (A16W8, 72 MB) declara compatibilidad con NPU y WebNN, util para portatiles con NPU integrada o aceleradores dedicados.
+- Servicio de transcripcion en servidor con GPU de consumo: sobre una RTX 4070 Ti de 12 GB, `fp16` alcanza 38.9 ejecuciones por segundo y `fp32` 40.1, con 411 MB y 473 MB de memoria respectivamente, lo que permite atender varias peticiones concurrentes de audio corto.
+- Integracion en aplicaciones .NET o C++ de escritorio: al publicar grafos ONNX estandar con pesos externos, un programa C# o C++ puede cargarlos con ONNX Runtime sin dependencias de Python ni de frameworks de deep learning.
+- Pipelines de subtitulado o analitica de llamadas en vietnamita: la variante `q4` con 18.4 ejecuciones por segundo en CPU permite procesar lotes de audio en un i7-8700K sin GPU, con una fidelidad de 0.915 frente a float32.
+- Prototipado y validacion de calidad: el grafo `fp32` publicado como referencia permite comparar la salida de las demas precisiones y decidir el compromiso calidad/velocidad/memoria antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks ASR (WER, MASE u otros) sobre datasets. Solo incluye metricas de fidelidad respecto al grafo float32 y tamanos de fichero:
+La model card no publica benchmarks academicos (WER, MMLU, etc.). Si publica medidas de fidelidad, velocidad y memoria de cada precision, tomadas sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). Una "ejecucion" es una llamada de todos los componentes sobre entradas grabadas.
 
-| Precision | Tamano | Ejecuta en | Fidelidad a float32 (coseno) |
-|---|---|---|---|
-| fp16 | 189 MB | GPU, WebGPU | 1.000 |
-| int16 | 72 MB | NPU | 1.000 |
-| q4 | 166 MB | CPU | 0.915 |
-| q4f16 | 98 MB | GPU, WebGPU | 0.957 |
-| q8 | 97 MB | CPU | 0.940 |
-| q8f16 | 130 MB | GPU, wasm | 1.000 |
-| yd-q4mf16 | 88 MB | GPU, CPU, wasm | 0.982 |
-| yd-q4sf16 | 85 MB | GPU, CPU, wasm | 0.974 |
-| yd-q4xf16 | 93 MB | GPU, CPU, wasm | 0.989 |
-| yd-q8mf16 | 119 MB | GPU, CPU, wasm | 1.000 |
-| yd-q8xf16 | 125 MB | GPU, CPU, wasm | 1.000 |
+| Precision | Tamano | Backends | Fidelidad a float32 | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| `fp16` | 74 MB | GPU, CPU, WebGPU, WASM | 1.000 | 38.9 runs/s (GPU) | 411 MB |
+| `fp32` | 147 MB | GPU, CPU, WebGPU, WASM | referencia | 40.1 runs/s (GPU) | 473 MB |
+| `int16` | 72 MB | NPU, CPU, WebNN, WASM | 1.000 | no medida | no medida |
+| `q4` | 63 MB | CPU, WASM | 0.915 | 18.4 runs/s | 100 MB |
+| `q8` | 38 MB | CPU, WASM | 0.940 | 7.6 runs/s | 80 MB |
 
-Las columnas de velocidad y VRAM de la model card aparecen vacias: el autor indica que solo se miden en las condiciones propias de cada precision y que no se han publicado cifras para `mxfp4`, `fp8` ni `int16`. No se han publicado resultados de benchmarks de calidad ASR en la informacion disponible.
+Notas de la model card: las celdas vacias indican que esa precision no se midio en sus propias condiciones; la memoria es la del proceso en carga ligera (lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas); el tamano es el de un programa cargado (un decoder fusionado o su par separado, no ambos).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el mayor grafo pesa 189 MB (`fp16`), por lo que la huella de pesos es inferior a 200 MB en todos los casos.
-- GPU: el autor midio las precisiones sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA. Cualquier GPU con soporte CUDA o WebGPU deberia poder ejecutar las variantes correspondientes.
-- GPU de consumo: si, el modelo cabe holgadamente en cualquier GPU de consumo moderna; el cuello de botella no sera la memoria sino la latencia de inferencia.
-- CPU: las precisiones `q4`, `q8`, `yd-q4mf16`, `yd-q4sf16`, `yd-q4xf16`, `yd-q8mf16` y `yd-q8xf16` estan pensadas para CPU.
-- NPU: la precision `int16` esta orientada a aceleradores con soporte de enteros.
-- Navegador: `fp16`, `q4f16` y las variantes `yd-*` son compatibles con WebGPU (con la salvedad de que WebGPU requiere que ningun MatMul quede a 8 bits).
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js y ONNX Runtime Web.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no se publica VRAM por precision; la memoria de proceso medida es de 411 MB (`fp16`) y 473 MB (`fp32`) en GPU, y de 100 MB (`q4`) y 80 MB (`q8`) en CPU.
+- GPU recomendadas: la model card solo cita una NVIDIA RTX 4070 Ti (12 GB) como plataforma de medida; no se enumeran otras GPU.
+- GPU de consumo: si, cabe en cualquier GPU de consumo con CUDA para `fp16` y `fp32` (menos de 500 MB de proceso), y las variantes `q4`/`q8` no requieren GPU.
+- CPU: `q4` y `q8` estan disenadas para CPU y WASM; `int16` para NPU, CPU, WebNN y WASM; `fp16` y `fp32` tambien pueden ejecutarse en CPU.
+- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM y WebNN. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 38.9 runs/s (`fp16`, GPU), 40.1 runs/s (`fp32`, GPU), 18.4 runs/s (`q4`, CPU) y 7.6 runs/s (`q8`, CPU). No hay datos de latencia por audio.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparacion cuantitativa fiable con alternativas como Whisper tiny de OpenAI u otros modelos ASR de tamano similar. La informacion proporcionada no incluye parametros, contexto ni metricas de calidad del modelo original.
+No se dispone de datos de modelos comparables en la informacion proporcionada (no se publican parametros, contexto ni benchmarks del modelo base ni de alternativas). Como referencia estructural, el propio repositorio deriva de `UsefulSensors/moonshine-tiny-vi`, que seria el modelo float original frente al cual se mide la fidelidad de estas conversiones.
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| moonshine-tiny-vi-ONNX | no disponible | no disponible | ONNX (11 precisiones) | other (base-model-licence) | Hugging Face |
-| Whisper tiny (referencia) | no disponible en la informacion | no disponible | safetensors, GGUF, ONNX | MIT (segun conocimiento general, no verificado aqui) | Hugging Face |
-| Otros ASR vietnamita | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Younicorn/moonshine-tiny-vi-ONNX | no disponible | no disponible | base-model-licence | ONNX (5 precisiones) | Hugging Face, 34 descargas |
+| UsefulSensors/moonshine-tiny-vi | no disponible | no disponible | base-model-licence | no disponible | Hugging Face (modelo base) |
+| Alternativas ASR vietnamita | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos del modelo base; al ser un ASR entrenado presumiblemente con datos de vietnamita, puede presentar sesgos dialectales o de dominio no declarados.
-- Riesgo de alucinacion en la transcripcion: como todo modelo ASR, puede generar texto plausible en segmentos de audio ruidosos o silenciosos; no se han publicado tasas de error.
-- Cobertura idiomatica limitada al vietnamita (por el modelo base); no se detalla si soporta code-switching ni otros idiomas.
-- La licencia es "other" con nombre "base-model-licence" y enlace a la model card de UsefulSensors/moonshine-tiny-vi; es imprescindible revisar esa licencia antes de cualquier uso comercial, ya que las condiciones no se reproducen en esta ficha.
-- Las precisiones de 4 bits (`q4`, `yd-q4sf16`) tienen fidelidad reducida (0,915 y 0,974 respectivamente); en produccion conviene validar la calidad de transcripcion con audio real antes de adoptarlas.
-- Las columnas de velocidad y VRAM de la model card estan vacias; no hay garantias publicadas de latencia o throughput en hardware distinto del usado por el autor.
-- La fidelidad se mide como similitud coseno frente al grafo float32, no como WER; una fidelidad de 1.000 no implica necesariamente la misma calidad de transcripcion que el modelo original en todos los dominios.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente.
+- Sesgos conocidos: no se documentan sesgos en la informacion disponible; al ser un modelo ASR en vietnamita, la calidad dependera del acento, ruido y dominio del audio, pero no hay datos al respecto.
+- Riesgo de alucinacion: no se documenta para ASR; en transcripcion, los errores se manifiestan como sustituciones, omisiones o inserciones de texto, no como alucinacion generativa, pero no hay tasas de error publicadas.
+- Limitaciones de contexto o idioma: solo se declara vietnamita por el sufijo `-vi`; no hay lista de idiomas ni longitud de audio maxima documentada.
+- Precisiones: `q4` y `q8` pierden calidad frente a float32 (fidelidad 0.915 y 0.940); `int16` no incluye `decoder_with_past_model`, por lo que hay que usar el de `fp16`; las variantes que perdian calidad o no aportaban ganancia fueron eliminadas.
+- Licencia: `other` / `base-model-licence`, heredada de `UsefulSensors/moonshine-tiny-vi`; no se detallan en la model card las condiciones de uso comercial, por lo que hay que consultar el enlace de la licencia del modelo base antes de desplegar en produccion.
+- Caveats de produccion: la memoria medida es en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas. Las celdas de velocidad y memoria vacias para `int16` indican que no se midieron en sus propias condiciones.
+- Repositorio de 1.6 GB: incluye todas las precisiones y pesos externos, por lo que conviene descargar solo los ficheros de la precision elegida.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/moonshine-tiny-vi-ONNX
-- Modelo base: https://huggingface.co/UsefulSensors/moonshine-tiny-vi
-- Licencia del modelo base: https://huggingface.co/UsefulSensors/moonshine-tiny-vi
+- Modelo base (UsefulSensors/moonshine-tiny-vi): https://huggingface.co/UsefulSensors/moonshine-tiny-vi
+- Licencia (enlace indicado en la model card): https://huggingface.co/UsefulSensors/moonshine-tiny-vi

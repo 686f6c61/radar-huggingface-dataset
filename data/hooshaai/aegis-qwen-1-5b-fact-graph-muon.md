@@ -2,82 +2,86 @@
 
 ## Resumen
 
-Hooshaai/aegis-qwen-1.5b-fact-graph-muon es un adaptador LoRA publicado en el repositorio de Hugging Face, desarrollado sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Se trata de un fine-tuning de bajo rango mediante la libreria PEFT (version 0.20.0), lo que significa que no es un modelo completo sino un conjunto de pesos ligeros que se anaden al modelo base para adaptarlo a una tarea o dominio especifico. El nombre sugiere un enfoque relacionado con grafos de hechos (fact graph) y el optimizador Muon, aunque no se proporciona documentacion sobre estos aspectos.
+Hooshaai/aegis-qwen-1.5b-fact-graph-muon es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct, desarrollado por Hooshaai dentro del marco AEGIS (Fact-Graph Verification & Muon Optimization). El adaptador se entrena con QLoRA/PEFT empleando actualizaciones ortogonalizadas de estilo Muon para tareas de verificacion de grafos de hechos (fact-graph verification), un enfoque orientado a la alineacion y la verificacion estructurada de conocimiento.
 
-Al estar publicado como adaptador PEFT con formato safetensors y tener un tamano de repositorio de 0.0 GB, el unico contenido es el adaptador en si, no los pesos del modelo base. Por tanto, cualquier inferencia requiere cargar previamente Qwen2.5-1.5B-Instruct y aplicar el adaptador encima. La fecha de creacion es el 3 de septiembre de 2026, pero la model card no incluye informacion sobre el proceso de entrenamiento, datos utilizados ni evaluaciones. En consecuencia, la relevancia de este modelo es limitada para quienes buscan un modelo listo para usar, siendo mas util como referencia o punto de partida para ajustes posteriores.
+El modelo no es un modelo completo, sino un adaptador que debe cargarse sobre Qwen2.5-1.5B-Instruct mediante la libreria `peft`. El repositorio ocupa 0.0 GB y el adaptador se distribuye en formato safetensors. La model card lo declara explicitamente como "Experimental / Unbenchmarked": el checkpoint y la configuracion han sido auditados, pero no hay una evaluacion reproducible en held-out publicada.
+
+Su relevancia actual es limitada pero tecnica: sirve como ejemplo de aplicacion de optimizacion Muon y LoRA a un modelo pequeno de 1.5B para tareas de verificacion factual, y como artefacto experimental dentro del espacio de trabajo RL_AEGIS del autor. No obstante, al carecer de benchmarks publicados y de un uso claro fuera de su marco experimental, no debe considerarse un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (adaptador LoRA sobre Qwen/Qwen2.5-1.5B-Instruct) |
-| Parametros totales | No disponible (el adaptador no publica su numero de parametros; el modelo base tiene aproximadamente 1.540 millones) |
-| Parametros activos | No disponible (no aplica: no es un modelo de mezcla de expertos) |
-| Longitud de contexto | No especificada en la model card; heredada de Qwen2.5-1.5B-Instruct, que soporta 32.768 tokens |
-| Tipos de cuantizacion | No disponible (el adaptador esta en safetensors de precision completa; el modelo base puede cuantizarse con GGUF, AWQ o GPTQ) |
-| Idiomas soportados | No disponible; se espera que herede del modelo base (Qwen2.5-1.5B-Instruct, multilingue con predominio de chino e ingles) |
-| Licencia | No disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen2.5-1.5B-Instruct |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 1.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-1.5B-Instruct, no especificada en la ficha) |
+| Tipos de cuantizacion | No disponible (el ejemplo de uso carga el modelo base en bfloat16) |
+| Idiomas soportados | Ingles (segun el campo `language: en` de la model card) |
+| Licencia | MIT |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA construido sobre Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5 mil millones de parametros con ventana de contexto de 32.768 tokens. Al tratarse de un fine-tuning mediante PEFT (Low-Rank Adaptation), solo se entrenan matrices de bajo rango, lo que reduce drásticamente el coste de entrenamiento y el numero de parametros entrenables en comparacion con un ajuste completo. El autor indica en los metadatos la libreria PEFT 0.20.0, pero no se proporcionan detalles sobre la arquitectura interna del adaptador, el numero de capas adaptadas, el rank empleado ni el learning rate.
+El adaptador se construye sobre Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros. El adaptador es de tipo LoRA con `lora_alpha: 16`, `lora_dropout: 0.05` e `inference_mode: true`, segun `adapter_config.json`. El entrenamiento se realiza con QLoRA/PEFT dentro del marco AEGIS, utilizando actualizaciones ortogonalizadas de estilo Muon para la verificacion de grafos de hechos.
 
-No se ha publicado informacion sobre los datos de entrenamiento, los tokens totales procesados, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO. El nombre del repositorio incluye "fact-graph-muon", lo que podria aludir a una estrategia de entrenamiento basada en grafos de hechos o al uso del optimizador Muon, pero no existe ninguna descripcion tecnica que lo confirme. Por tanto, no es posible validar estas hipotesis a partir de la informacion disponible. Tampoco se documentan innovaciones como decodificacion especulativa, atencion lineal o cualquier otra caracteristica arquitectonica destacable mas alla del ajuste LoRA.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset (mas alla del dataset asociado `Hooshaai/aegis-gsm8k-bench`), ni si hubo RLHF o DPO. La model card menciona un espacio de arquitectura y evaluacion (`Hooshaai/RL_AEGIS`) y una divulgacion de uso de IA (AIP-2) que indica que el diseno del objetivo de alineacion, la curacion del dataset de recompensa/preferencia y el entrenamiento del adaptador se apoyaron en herramientas como Claude y Gemini. No se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se han publicado capacidades especificas para este adaptador en la model card.
-- Se espera que herede las capacidades del modelo base Qwen2.5-1.5B-Instruct, que incluyen generacion de texto, seguimiento de instrucciones, razonamiento basico y soporte de conversaciones.
-- No existe documentacion sobre tool calling, function calling o integracion con agentes para este adaptador concreto.
-- No se mencionan capacidades multilingues mejoradas ni distintos de las del modelo base.
-- No se describen capacidades especiales como modo de pensamiento (thinking mode), vision o audio.
-- Dado que es un adaptador LoRA no entrenado para una tarea publica conocida, no se puede confirmar ninguna ventaja funcional sobre el modelo base.
+- Generacion de texto y conversacion (pipeline `text-generation`, tag `conversational`).
+- Verificacion de grafos de hechos (fact-graph verification), segun el proposito declarado del adaptador.
+- Alineacion y verificacion estructurada de conocimiento, dentro del marco AEGIS.
+- Soporte multilingue: limitado al ingles segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-No se han documentado casos de uso oficiales para este adaptador. Los siguientes escenarios son aplicaciones plausibles de un modelo instruct de 1.5B con ajuste LoRA, siempre que el adaptador se haya entrenado con datos adecuados para la tarea deseada:
-
-- **Ajuste para dominio especifico**: un desarrollador puede cargar el adaptador sobre Qwen2.5-1.5B-Instruct para adaptarlo a terminologia propia de una empresa, como preguntas frecuentes de soporte, reduciendo el coste de entrenamiento gracias a LoRA.
-- **Prototipado de asistentes conversacionales**: al ser un modelo pequeno con 1.5B de parametros, puede ejecutarse en hardware modesto y servir para probar flujos de dialogo en entornos de investigacion o desarrollo.
-- **Clasificacion y extraccion de entidades**: mediante fine-tuning LoRA se puede convertir el modelo en un clasificador de texto o extractor de relaciones, aunque no existe evidencia de que este adaptador lo haya hecho.
-- **Generacion de codigo asistida**: el modelo base Qwen2.5-1.5B-Instruct tiene capacidad basica de generacion de codigo; el adaptador podria emplearse para ajustar este comportamiento a estilos o frameworks concretos.
-- **Enriquecimiento de grafos de conocimiento**: dado el nombre "fact-graph", es posible que el adaptador este orientado a extraer hechos y relaciones de texto, pero no hay informacion ni resultados que lo confirmen.
-- **Ejecucion en entornos con pocos recursos**: la combinacion de un modelo base de 1.5B con un adaptador LoRA permite inferencia en CPUs o GPUs de gama baja, lo que resulta util para despliegues en edge o en entornos offline.
+- Verificacion factual experimental: el adaptador puede emplearse para comprobar consistencia entre afirmaciones y un grafo de hechos en entornos de investigacion, dado su proposito declarado de fact-graph verification.
+- Investigacion sobre optimizacion Muon: sirve como referencia reproducible para estudiar el efecto de actualizaciones ortogonalizadas en adaptadores LoRA sobre modelos pequenos.
+- Prototipado de alineacion: util como base para experimentos de alineacion y curacion de datasets de recompensa/preferencia dentro del marco AEGIS.
+- Evaluacion comparativa de adaptadores PEFT: puede integrarse en pipelines de evaluacion de adaptadores sobre Qwen2.5-1.5B-Instruct para medir el impacto de distintas tecnicas de entrenamiento.
+- Docencia y formacion: ejemplo practico de carga de un adaptador LoRA con `peft` y `transformers` en bfloat16 con `device_map="auto"`.
+- Experimentacion con datasets de benchmark: al estar asociado a `Hooshaai/aegis-gsm8k-bench`, puede usarse para reproducir o ampliar evaluaciones sobre ese dataset, siempre que se asuma su estado no benchmarkeado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K, ni ninguna otra evaluacion comparativa en la model card del autor. Por tanto, no es posible valorar el rendimiento del adaptador frente a otros modelos. Los unicos datos numericos disponibles son los de la ficha tecnica del modelo base Qwen2.5-1.5B-Instruct, que no se han aplicado a este adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente el estado "Experimental / Unbenchmarked" y que la puntuacion de evaluacion reproducible en held-out esta pendiente de publicacion.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el modelo base Qwen2.5-1.5B-Instruct ocupa aproximadamente 3,1 GB en fp16, mas el adaptador LoRA que anade una cantidad minima en funcion del rank. En la practica se recomienda al menos 4 GB de VRAM para una ejecucion comoda. Con cuantizacion de 4 bits del modelo base, el consumo puede reducirse a alrededor de 1,5 GB, dejando espacio para el adaptador.
-- **GPU recomendadas**: cualquier GPU NVIDIA con al menos 4 GB de VRAM puede ejecutar el modelo (por ejemplo, RTX 3050, RTX 3060). Para produccion con mayor batch, se recomiendan GPUs como A100, H100 o RTX 4090.
-- **Compatibilidad con GPU de consumo**: si, el modelo cabe en GPUs de consumo de gama baja y media, especialmente si se cuantiza el modelo base.
-- **Opciones de despliegue**: se puede utilizar con Transformers y PeftModel, con vLLM si se configura el adaptador LoRA, o con llama.cpp/Ollama si se convierte el adaptador a un formato cuantizado compatible. No se han publicado configuraciones oficiales para ninguna de estas opciones.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica; al ser un adaptador sobre un modelo de 1.5B, la carga en bfloat16 del modelo base requiere aproximadamente 3 GB de VRAM, mas el pequeno overhead del adaptador LoRA.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, el modelo base cabe en GPU consumer como RTX 3060, RTX 4070 o RTX 4090.
+- Cabe en GPU consumer: si, al tratarse de un modelo base de 1.5B en bfloat16.
+- Opciones de despliegue: carga mediante `transformers` + `peft` (ejemplo oficial con `PeftModel.from_pretrained` y `device_map="auto"`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen/Qwen2.5-1.5B-Instruct | 1.540 millones | 32.768 tokens | Apache 2.0 | Hugging Face (modelo completo) |
-| Hooshaai/aegis-qwen-1.5b-fact-graph-muon | 1.540 millones (base) + adaptador LoRA | 32.768 tokens (heredada) | No disponible | Hugging Face (solo adaptador) |
-| Otros adaptadores LoRA similares sobre Qwen 1.5B | No hay informacion comparable | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hooshaai/aegis-qwen-1.5b-fact-graph-muon | Adaptador LoRA sobre 1.5B | No disponible | No benchmarkeado | MIT | Hugging Face (4 descargas) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | No disponible en esta ficha | Benchmarkeado por el autor original | No disponible en esta ficha | Hugging Face |
+| Adaptadores LoRA genericos sobre Qwen2.5-1.5B | Adaptador LoRA | No disponible | Variable | Variable | Hugging Face |
 
-No existe informacion suficiente para comparar el rendimiento con otros adaptadores de la misma categoria. La unica comparacion directa posible es con el modelo base Qwen/Qwen2.5-1.5B-Instruct, del cual se desconocen las mejoras reales aportadas por el adaptador.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la comparativa se limita a la relacion con el modelo base y a adaptadores genericos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card carece de informacion sobre sesgos, riesgos, limitaciones y evaluaciones, por lo que no es posible evaluar la seguridad del adaptador.
-- Al ser un adaptador, su comportamiento depende del modelo base y de los datos de entrenamiento, que no se han publicado. Esto introduce una incertidumbre considerable sobre su fiabilidad en produccion.
-- La licencia del adaptador no esta especificada, lo que genera dudas sobre el uso comercial sin autorizacion explicita.
-- El riesgo de alucinacion es inherente al modelo base y no se conoce si el adaptador lo reduce o lo amplifica.
-- No se ofrece ninguna garantia de robustez frente a entradas adversas o fuera de distribucion.
-- La ausencia de benchmarks impide validar cualquier mejora funcional respecto al modelo base.
-- Para usuarios que necesiten un modelo documentado y listo para produccion, este adaptador no es una opcion recomendable; se recomienda contactar con el autor o recurrir al modelo base.
+- Estado experimental: la model card lo declara "Experimental / Unbenchmarked"; no hay evaluacion reproducible en held-out publicada.
+- Riesgo de alucinacion: al heredar el comportamiento de un modelo de 1.5B y no estar benchmarkeado, el riesgo de alucinacion no esta cuantificado.
+- Idiomas: solo se declara ingles; no hay soporte multilingue documentado.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible.
+- Licencia: MIT, lo que permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia que debe verificarse por separado.
+- Uso en produccion: no recomendado sin una evaluacion independiente previa; el adaptador esta orientado a investigacion y experimentacion.
+- Divulgacion de uso de IA: la model card declara el uso de herramientas de IA (Claude, Gemini) en tareas de curacion de datos y formateo, lo que conviene tener en cuenta en contextos de auditoria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hooshaai/aegis-qwen-1.5b-fact-graph-muon
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Hugging Face del modelo: https://huggingface.co/Hooshaai/aegis-qwen-1.5b-fact-graph-muon
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Dataset asociado: https://huggingface.co/datasets/Hooshaai/aegis-gsm8k-bench
+- Espacio de arquitectura y evaluacion: https://huggingface.co/spaces/Hooshaai/RL_AEGIS
+- Politica de uso de IA (AIP-2): https://tahamajlesi.me/ai-policy/

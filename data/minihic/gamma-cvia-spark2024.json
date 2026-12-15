@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "minihic/gamma-cvia-spark2024",
+  "slug": "minihic-gamma-cvia-spark2024",
+  "author": "minihic",
+  "url": "https://huggingface.co/minihic/gamma-cvia-spark2024",
+  "created_at": "2026-12-14T23:42:03.000Z",
+  "updated_at": "2026-12-14T23:43:18.000Z",
+  "license": "research-use-only-no-open-license",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "spacecraft",
+    "satellite",
+    "semantic-segmentation",
+    "object-detection",
+    "image-classification",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24462465,
+  "parameters_human": "24.5M",
+  "storage_bytes": 97879404,
+  "storage_human": "98 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil - Le Minihic sur Rance",
+      "url": "https://www.le-minihic-sur-rance.fr/",
+      "snippet": "Mairie Le Minihic-sur-Rance : site officiel. Horaires, démarches, portail parents et actualités. Toutes les infos pratiques de la commune."
+    },
+    {
+      "title": "Trail du Minihic by Night 2026 : inscriptions · NextRun",
+      "url": "https://nextrun.fr/events/t-rance-minihic-by-night",
+      "snippet": "3 days ago · Le temps d’une soirée, chaussez vos baskets et rejoignez-nous pour un événement sportif et engagé sous les étoiles, …"
+    },
+    {
+      "title": "Le Minihic-sur-Rance — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Le_Minihic-sur-Rance",
+      "snippet": "Le Minihic est localisée dans la partie médiane du domaine nord armoricain, unité géologique du Massif armoricain qui est le résultat …"
+    },
+    {
+      "title": "Le Minihic-Sur-Rance doux contraste - Dinard Émeraude Tourisme",
+      "url": "https://www.dinardemeraudetourisme.com/explorer/8-paradis-demeraude/le-minihic-sur-rance-doux-contraste/",
+      "snippet": "Le Minihic-sur-Rance est un joyau préservé qui ne demande qu’à vous accueillir. Niché sur les bords de La Rance, cet ancien village …"
+    },
+    {
+      "title": "Ma commune - Le Minihic sur Rance",
+      "url": "https://www.le-minihic-sur-rance.fr/accueil/ma-commune/",
+      "snippet": "La commune du Minihic-sur-Rance s’engage pour une gestion transparente et équitable de ses achats publics. Conformément à la …"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "aitf-komdigi/qwen3-4b-aitf-tim-a",
+  "slug": "aitf-komdigi-qwen3-4b-aitf-tim-a",
+  "author": "aitf-komdigi",
+  "url": "https://huggingface.co/aitf-komdigi/qwen3-4b-aitf-tim-a",
+  "created_at": "2026-12-15T03:07:23.000Z",
+  "updated_at": "2026-12-15T03:09:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "lora-merged",
+    "aitf",
+    "tor",
+    "checklist",
+    "id",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404482,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AITF : Association des Ingénieur·e·s Territoriaux de France",
+      "url": "https://www.aitf.fr/",
+      "snippet": "L'AITF fédère près de 4 500 ingénieur·e·s et ingénieur·e·s en chef territoriaux au service des collectivités et de l'ingénierie publique …"
+    },
+    {
+      "title": "Qui sommes-nous ? L'AITF en quelques mots | AITF",
+      "url": "https://www.aitf.fr/qui-sommes-nous",
+      "snippet": "Créée en 1937, l'AITF fédère près de 4 500 ingénieur·e·s et ingénieur·e·s en chef territoriaux engagé·e·s au service des collectivités …"
+    },
+    {
+      "title": "Se connecter | AITF",
+      "url": "https://admin.aitf.fr/",
+      "snippet": "Créer un nouveau compte Vous avez perdu votre mot de passe ?"
+    },
+    {
+      "title": "AITF – Ingénieurs territoriaux : réseau, groupes techniques, adhésion",
+      "url": "https://www.emploi-collectivites.fr/aitf-ingenieur-territorial-blog-territorial",
+      "snippet": "L’AITF s’adresse à l’ensemble des ingénieurs territoriaux et ingénieurs en chef territoriaux, qu’ils exercent dans les communes, les …"
+    }
+  ]
+}

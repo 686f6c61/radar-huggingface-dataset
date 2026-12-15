@@ -5,7 +5,7 @@
   "author": "EIDORA",
   "url": "https://huggingface.co/EIDORA/CLAP_HTSAT_Multimodal",
   "created_at": "2026-12-13T13:19:02.000Z",
-  "updated_at": "2026-12-13T13:26:58.000Z",
+  "updated_at": "2026-12-15T03:06:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,119 +2,99 @@
 
 ## Resumen
 
-Decider ModernBERT v4 (v0.2) es un modelo de clasificación de texto en inglés desarrollado por SentienIO, especializado en inferencia de lenguaje natural (NLI) de tres vías: determinar si una afirmación se deduce del contexto aportado (support), lo contradice (contradiction) o si la evidencia es insuficiente (insufficient evidence). El modelo se presenta como una herramienta para verificación de hechos y detección de alucinaciones en pipelines RAG, devolviendo probabilidades calibradas en lugar de una etiqueta rígida.
+Decider ModernBERT es un modelo de clasificación de texto en inglés desarrollado por SentienIO, especializado en inferencia de lenguaje natural (NLI), verificación de hechos y detección de alucinaciones. Se trata de un fine-tuning del modelo base `tasksource/ModernBERT-base-nli`, orientado a comprobar si una afirmación está respaldada por un texto de referencia que se le proporciona al modelo.
 
-Arquitectónicamente es un fine-tuning de `tasksource/ModernBERT-base-nli`, un encoder transformer de tipo ModernBERT con 149,6 millones de parámetros, licencia Apache 2.0 y pesos en safetensors. El modelo parte de un checkpoint NLI del proyecto y se entrena con 114.455 pares de evidencia y afirmación con objetivos suaves de tres clases, complementados con ejemplos de replay en cada época.
+El modelo resuelve un problema concreto: verificar si la respuesta de un chatbot contradice una política interna o añade detalles que la política no menciona. Con 149,6 millones de parámetros y una ventana de 512 tokens que cubre ambos inputs (texto de referencia y afirmación), está pensado para integrarse en pipelines de validación de salidas de modelos generativos en producción.
 
-Su relevancia práctica reside en la calibración: el autor publica umbrales de corte de soporte ajustados para balanced accuracy (0,3919 global) y benchmarks sobre HoVer, RAGTruth y SciTail comparados contra alternativas como Jev 1.14, Kev 4B r10 y Laya. El modelo está pensado para ejecutarse tanto en GPU como en CPU, con un peso FP32 de 598 MB.
+Su relevancia actual radica en que ofrece una capa de verificación determinista y ligera (ejecutable en CPU) sobre sistemas basados en LLM, con licencia Apache 2.0 y umbral de decisión configurable, lo que facilita su despliegue como guardarraíl en aplicaciones de atención al cliente, cumplimiento normativo o generación aumentada por recuperación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ModernBERT (fine-tuning de tasksource/ModernBERT-base-nli) |
+| Arquitectura | ModernBERT (transformer encoder), fine-tuning para clasificación de secuencias |
 | Parametros totales | 149.607.171 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como valor explícito; el checkpoint define `decision_max_length` en su configuración y trunca evidencia primero |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32, 598 MB) |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (cubre ambos inputs: referencia y afirmación) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantización no documentada) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
 | Modelo base | tasksource/ModernBERT-base-nli |
-| Etiquetas de salida | entailment (support), contradiction, insufficient evidence |
-| Umbral de soporte global | 0,3919 |
-| Revisiones | v0.2 |
+| Pipeline | text-classification |
+| Librería | transformers |
+| Etiquetas de salida | entailment, contradiction, neutral (inferidas del código de ejemplo) |
+| Umbral de decisión | 0.3919 (global, en thresholds.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder de clasificación basado en ModernBERT, derivado de un checkpoint NLI del proyecto que a su vez parte de `tasksource/ModernBERT-base-nli`. Recibe pares (evidencia, afirmación) y produce una distribución softmax de tres clases: soporte, contradicción e insuficiencia. La configuración del checkpoint expone `decision_max_length` para el truncado y el mapeo `label2id` para localizar el índice de entailment.
+El modelo parte de `tasksource/ModernBERT-base-nli`, un encoder ModernBERT ajustado previamente para NLI. Sobre esa base, SentienIO realizó un fine-tuning adicional con 114.455 pares de entrenamiento más datos de replay, orientado a la tarea de verificación de afirmaciones contra un texto de referencia. La salida es una clasificación de secuencia con etiquetas de inferencia de lenguaje natural (entailment, contradiction, neutral), donde la puntuación de `entailment` se compara con un umbral global (0.3919) para decidir si una afirmación está respaldada.
 
-El entrenamiento utilizó 114.455 pares de evidencia y afirmación con objetivos suaves de tres vías. Cada época completa añadió 49.052 muestras extraídas de un pool de 42.660 ejemplos de replay. La selección de checkpoints se hizo sobre datos de desarrollo del proyecto y los umbrales de soporte se calibraron para balanced accuracy usando 6.031 ejemplos de validación y 3.270 ejemplos duros de desarrollo. Los umbrales se congelaron antes de las ejecuciones públicas completas. El checkpoint seleccionado corresponde a la época 3,5 y al paso de optimizador 35.770. El truncado se aplica primero a la evidencia y, si la afirmación por sí sola impide que el par quepa, se usa truncado longest-first, con el riesgo de perder evidencia tardía.
+La innovación práctica del modelo no está en la arquitectura (que hereda de ModernBERT, un encoder eficiente con atención optimizada), sino en el pipeline de decisión: el modelo expone un `decision_max_length` en su configuración y un archivo `thresholds.json` que permite calibrar la sensibilidad de la detección. El truncado se aplica con `truncation="only_first"`, lo que preserva la afirmación completa y trunca el texto de referencia si excede el límite. No se documenta en la información disponible si hubo RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Clasificación NLI de tres vías: soporte, contradicción e insuficiencia de evidencia.
-- Detección de alucinaciones en respuestas generadas, comparando la respuesta contra el prompt de generación como evidencia.
-- Verificación de hechos contra documentos de referencia (HoVer, SciTail).
-- Evaluación de afirmaciones multi-documento, donde el modelo rinde mejor que la variante Decider por defecto.
-- Puntuación calibrada con umbrales globales y por caso de uso en `thresholds.json`.
-- Ejecución en CPU en FP32 con batches pequeños (el ejemplo de la model card usa CPU).
-- No soporta tool calling, agentes, visión ni audio: es un clasificador, no un modelo generativo.
-- Capacidades multilingües limitadas al inglés.
+- Clasificación de texto en inglés para inferencia de lenguaje natural (NLI): determina si una afirmación se sigue del texto de referencia (entailment), lo contradice (contradiction) o es neutral.
+- Verificación de hechos: comprueba si una afirmación está respaldada por un pasaje proporcionado.
+- Detección de alucinaciones: identifica respuestas de chatbot que contradicen una política o añaden detalles no mencionados en la fuente.
+- Salida con puntuación de probabilidad (`p_supported`) y decisión booleana mediante umbral configurable.
+- Ejecución en CPU con dependencias estándar (`torch>=2.6`, `transformers>=5.24.1`).
+- Integración con pipelines de Hugging Face (`text-classification`) y compatibilidad con `text-embeddings-inference` y endpoints.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es un clasificador, no un generador.
 
 ## Casos de uso
 
-- Detección de alucinaciones en sistemas RAG: se pasa el prompt de generación como evidencia y la respuesta del LLM como afirmación; si `1 - P(support) >= 0.5`, la respuesta se marca como alucinada. El modelo está entrenado y evaluado específicamente en RAGTruth para este escenario.
-- Verificación de hechos en artículos o respuestas: dado un texto fuente y una afirmación extraída, el modelo devuelve la probabilidad de que la afirmación se deduzca del texto, útil para moderación editorial o fact-checking asistido.
-- Filtrado de salidas en pipelines de generación: colocado como guardarraíl tras un LLM generativo, descarta respuestas no soportadas por el contexto recuperado antes de mostrarlas al usuario.
-- Evaluación de calidad de resúmenes: comparar cada frase del resumen con el documento original para detectar afirmaciones no soportadas.
-- Puntuación de consistencia en bases de conocimiento: comprobar si una entrada nueva se contradice con la documentación existente usando la clase de contradicción.
-- Evaluación offline de modelos generativos: usar el clasificador como scorer automático en suites de evaluación de fidelidad, sustituyendo anotación humana en pruebas de regresión.
-- Clasificación de pares pregunta-respuesta en atención al cliente: verificar que la respuesta de un bot se sostiene sobre la documentación de producto antes de enviarla.
+- **Validación de respuestas de chatbot contra políticas internas**: el modelo recibe la política (por ejemplo, condiciones de devolución) y la respuesta generada por un LLM, y devuelve si la afirmación está respaldada. Es adecuado porque el umbral configurable permite ajustar la sensibilidad a contradicciones y omisiones.
+- **Guardarraíl en sistemas RAG**: tras recuperar pasajes y generar una respuesta, se pasa cada afirmación junto con el pasaje recuperado para detectar si el modelo generativo añadió información no presente en la fuente. La ventana de 512 tokens cubre pasajes cortos típicos de recuperación.
+- **Cumplimiento normativo y revisión de comunicaciones**: verificación de que borradores de respuestas a clientes no contradicen términos y condiciones o documentación regulatoria. Al ejecutarse en CPU, puede desplegarse en entornos con restricciones de GPU.
+- **Control de calidad en generación de documentación técnica**: comprobar que las afirmaciones de un resumen o manual están respaldadas por la especificación de referencia antes de publicarlas.
+- **Filtrado de salidas en pipelines de atención al cliente**: clasificación automática de respuestas candidatas como soportadas o no soportadas antes de enviarlas al usuario, con umbral ajustable según el riesgo del dominio.
+- **Evaluación offline de modelos generativos**: uso como métrica automática de fidelidad en experimentos de evaluación, comparando afirmaciones generadas contra contextos de referencia.
+- **Detección de contradicciones en bases de conocimiento**: verificación de consistencia entre entradas de una base documental, marcando pares contradictorios para revisión humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (predicciones congeladas en GPU BF16, scorer fijado, umbral 0,5):
-
-| Modelo (a 0,5) | HoVer accuracy | RAGTruth F1 alucinación | SciTail accuracy |
-|---|---:|---:|---:|
-| Decider (por defecto) | 57,98% | **53,39%** | 78,60% |
-| Decider ModernBERT v4 | **73,15%** | 48,25% | **85,28%** |
-| Jev 1.14 | 76,75% | 75,12% | — |
-| Kev 4B r10 | 59,68% | 67,52% | — |
-| Laya | 55,75% | 48,82% | — |
-
-En los umbrales globales publicados:
-
-| Modelo | Umbral | HoVer accuracy | RAGTruth F1 alucinación | SciTail accuracy |
-|---|---:|---:|---:|---:|
-| Decider | 0,3873 | 58,60% | 52,92% | 78,69% |
-| Decider ModernBERT v4 | 0,3919 | 72,60% | 40,68% | 85,09% |
-
-Detalles: en RAGTruth, de 943 positivos, Decider detectó 737 y ModernBERT 511. En SciTail (2.126 pares, CPU FP32, batches de 16), Decider acertó 1.671 y ModernBERT 1.813; AUROC de 0,8577 y 0,9036 respectivamente. En el subconjunto no visto durante el entrenamiento (1.526 pares), los aciertos fueron 1.185 y 1.293. En HoVer, ModernBERT obtuvo precisión 70,22% y recall 27,70% en la variante por defecto; la tabla de desglose de ModernBERT aparece truncada en la información disponible. Al bajar el umbral al valor global, el recall de alucinaciones de ModernBERT cae del 54,19% al 40,62%.
+No se han publicado resultados de benchmarks en la información disponible. La model card enlaza a un documento `evaluation.md` con benchmarks, tiempos en CPU y limitaciones, pero los valores concretos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 1 GB en FP32 (598 MB de pesos); en FP16/BF16 aproximadamente 300 MB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo. El ejemplo oficial se ejecuta en CPU.
-- Cabe en GPU consumer: sí, en todas las GPU modernas e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers (>=5.24.1,<6, Python 3.11+), text-embeddings-inference (tag `text-embeddings-inference`), endpoints compatibles. No se documenta soporte explícito de vLLM, llama.cpp u Ollama para este checkpoint.
-- Latencia y throughput: no disponibles como cifras publicadas. El autor indica que la variante Decider por defecto es más rápida en CPU que ModernBERT.
+- **VRAM estimada para inferencia**: al tratarse de un modelo de 149,6 M de parámetros en safetensors (repo de 0,6 GB), la inferencia en fp32 requiere aproximadamente 0,6 GB de memoria; en fp16/bf16, alrededor de 0,3 GB.
+- **GPU recomendadas**: no se especifican GPU concretas en la información disponible. Por tamaño, cualquier GPU consumer con al menos 1-2 GB de VRAM libre es suficiente (RTX 3060, RTX 4090, etc.).
+- **Cabe en consumer GPU**: sí, con amplio margen, en cualquier GPU consumer moderna.
+- **Ejecución en CPU**: soportada explícitamente; la model card incluye un ejemplo "Try it on CPU".
+- **Opciones de despliegue**: `transformers` (AutoModelForSequenceClassification), `text-embeddings-inference` (tag presente), endpoints de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- **Latencia y throughput**: no disponibles en la información proporcionada (la model card remite a `evaluation.md` para tiempos en CPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HoVer (0,5) | RAGTruth F1 (0,5) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Decider ModernBERT v4 | 149,6 M | no disponible | 73,15% | 48,25% | Apache 2.0 | Hugging Face |
-| Decider (por defecto) | no disponible (basado en cross-encoder/nli-MiniLM2-L6-H768, 6 capas) | no disponible | 57,98% | 53,39% | no disponible en la información | Hugging Face |
-| Jev 1.14 | no disponible | no disponible | 76,75% | 75,12% | no disponible | leaderboard |
-| Kev 4B r10 | 4 B (según nombre) | no disponible | 59,68% | 67,52% | no disponible | leaderboard |
-| Laya | no disponible | no disponible | 55,75% | 48,82% | no disponible | leaderboard |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SentienIO/decider-modernbert | 149,6 M | 512 tokens | NLI / verificación / detección de alucinaciones | Apache 2.0 | Hugging Face |
+| tasksource/ModernBERT-base-nli | No disponible en la información | No disponible | NLI | No disponible en la información | Hugging Face (modelo base) |
+| SentienIO/decider-small | No disponible en la información | No disponible | NLI / verificación | No disponible en la información | Hugging Face (variante del mismo autor) |
 
-ModernBERT v4 supera a la variante Decider por defecto en HoVer y SciTail, pero rinde peor en detección de alucinaciones RAGTruth. Frente a Jev 1.14 y Kev 4B r10, queda por detrás en RAGTruth F1 y por debajo de Jev en HoVer.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada. La comparativa se limita a parámetros, contexto y licencia; los benchmarks quedan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no soporta otros idiomas.
-- Es un clasificador, no un generador: no produce texto, no razona de forma multi-paso ni soporta tool calling.
-- Riesgo de falsos negativos alto en detección de alucinaciones: recall del 27,70% en HoVer y 511 de 943 positivos detectados en RAGTruth a umbral 0,5.
-- El truncado descarta evidencia tardía, lo que puede degradar la clasificación en documentos largos.
-- El umbral global (0,3919) reduce el recall de alucinaciones respecto a 0,5; elegir el umbral adecuado es crítico para producción.
-- Los benchmarks públicos proceden de un leaderboard fijado y de evaluaciones del propio autor; no hay validación independiente publicada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha: ecosistema y soporte comunitario inexistentes.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni limitaciones adicionales más allá de la licencia estándar.
-- No se documentan sesgos específicos ni composición demográfica del dataset de entrenamiento.
+- **Solo inglés**: el modelo está entrenado y etiquetado únicamente para inglés (`language: en`); su uso en castellano u otros idiomas no está soportado.
+- **Límite de 512 tokens para ambos inputs**: textos de referencia largos pueden perder evidencia relevante al truncarse. El truncado con `only_first` preserva la afirmación pero recorta la referencia.
+- **Riesgo de falsos positivos y negativos**: el umbral global de 0,3919 es una calibración por defecto; en dominios concretos puede requerir ajuste. La model card advierte que afirmaciones no mencionadas en la política (como "Returns require a receipt") se marcan como no soportadas, lo que puede generar falsos positivos si la política no es exhaustiva.
+- **No es un generador**: no produce texto, solo clasifica; no debe usarse para tareas de generación, razonamiento o diálogo.
+- **Sesgos**: no se documentan sesgos específicos en la información disponible, pero al derivar de un modelo base entrenado con datos web en inglés, hereda los sesgos de dicho corpus.
+- **Licencia Apache 2.0**: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las obligaciones de la licencia del modelo base (`tasksource/ModernBERT-base-nli`) si difieren.
+- **Madurez del proyecto**: el modelo tiene 50 descargas y 0 likes en el momento de la consulta, lo que indica un despliegue reciente o poco adoptado; conviene validar su comportamiento en el dominio objetivo antes de usarlo en producción.
+- **Dependencias específicas**: requiere `torch>=2.6,<3` y `transformers>=5.24.1,<6`, versiones que pueden no estar disponibles en todos los entornos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SentienIO/decider-modernbert
-- Checkpoint por defecto Decider: https://huggingface.co/SentienIO/decider/tree/v0.2
-- Notebook de ejemplo: https://huggingface.co/SentienIO/decider-modernbert/resolve/v0.2/decider.ipynb?download=true
-- Modelo base upstream: https://huggingface.co/tasksource/ModernBERT-base-nli
-- Base del Decider por defecto: https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768
-- Leaderboard snapshot (Decision Index): https://huggingface.co/spaces/multimodalart/jev-decision-index/blob/ef514b2341041e31d20ac0515271d5b3582b3022/data/index.json
-- Scorer del Decision Index: https://github.com/apolinario/decision-index/tree/25c6ec7b6b5f44a216c63c3a700de3a9c6d6699d
-- Split HoVer: https://github.com/hover-nlp/hover/tree/39b84697f196308f398a251a7aea9b82ae0f0562
-- Split RAGTruth: https://github.com/ParticleMedia/RAGTruth/tree/c103204b9ce28d6bbad859304bf30de72b8ed8fe
-- Dataset SciTail: https://huggingface.co/datasets/allenai/scitail
+- Hugging Face: https://huggingface.co/SentienIO/decider-modernbert
+- Modelo base: https://huggingface.co/tasksource/ModernBERT-base-nli
+- Demo: https://www.sentien.io/decider
+- Colección Decider en Hugging Face: https://huggingface.co/collections/SentienIO/decider-6b1ccad65b9fb3c9ec415ce5
+- GitHub: https://github.com/sentien-io/decider
+- Licencia en GitHub: https://github.com/sentien-io/decider/blob/main/LICENSE
+- Notebook público: https://huggingface.co/SentienIO/decider-medium/resolve/main/decider.ipynb?download=true
+- Colab: https://colab.research.google.com/github/sentien-io/decider/blob/main/examples/decider.ipynb
+- Variante Small: https://huggingface.co/SentienIO/decider-small
+- Documento de evaluación: https://huggingface.co/SentienIO/decider-medium/blob/main/evaluation.md

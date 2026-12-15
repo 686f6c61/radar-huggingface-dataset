@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) de un modelo multimodal de tipo vision-lenguaje derivado de Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six bajo licencia Apache-2.0 y esta pensado para ejecutarse localmente en Macs con chip M1-M4 mediante LM Studio o mlx-vlm. El modelo base es un MoE de 35B parametros totales con unos 3B activos por token, y anade vision nativa (pipeline image-text-to-text).
+Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) del modelo Jumping-Omni-Qwen4-35B-A3B-Uncensored, a su vez derivado de Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six y combina una arquitectura MoE multimodal (texto e imagen) con un post-entrenamiento orientado a eliminar los rechazos por defecto ("uncensored" / "abliterated"), manteniendo un modo dual: respuestas directas sin etiquetas de razonamiento y un modo con etiquetas think.
 
-La particularidad de esta variante es que ha sido "abliterated" y post-entrenada para eliminar rechazos de seguridad, ofreciendo dos modos de respuesta: directo y con etiquetas think (modo razonamiento). El autor reporta que el checkpoint padre en BF16 supera ligeramente al modelo oficial en su macro media de benchmarks academicos (89,33% frente a 88,92%).
+El modelo base es un MoE de 35.000 millones de parametros totales con unos 3.000 millones activos por token y vision nativa, segun la model card. La cuantizacion emplea un esquema afine de 6 bits con group_size=64 (6,577 bits por peso) y proteccion del router/gate MoE en 8 bits, repartida en 9 shards safetensors que suman 42,85 GiB. El repositorio ocupa 46,1 GB.
 
-El interes practico reside en poder correr un VLM MoE de esta magnitud en hardware de consumo Apple con memoria unificada de 64 GB o mas, algo imposible con los pesos BF16 originales. La cuantizacion usa group_size=64 (6,577 bits por peso) y protege el router/gate del MoE a 8 bits para preservar la estabilidad del enrutado.
+Su relevancia actual es doble: por un lado, ofrece una via de ejecucion local en Macs con memoria unificada de 64 GB o mas mediante LM Studio o mlx-vlm; por otro, el autor publica telemetria de evaluacion detallada (benchmarks academicos, pruebas de contexto largo y auditorias de "uncensored"), aunque esas metricas corresponden al checkpoint BF16 padre y no se han re-ejecutado por separado sobre esta cuantizacion de 6 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision-lenguaje), base Qwen4-35B-A3B |
-| Parametros totales | 55.964.637.075 (segun safetensors) |
-| Parametros activos | Aproximadamente 3B (denominacion A3B del modelo base) |
-| Longitud de contexto | Hasta 1M tokens segun el autor (961K needle recall reportado) |
-| Tipos de cuantizacion | MLX affine 6-bit (group_size=64, 6,577 bpw), router/gate a 8 bits |
-| Idiomas soportados | Ingles y chino (segun model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors MLX (9 shards, 42,85 GiB) |
+| Arquitectura | MoE multimodal (texto e imagen), familia Qwen4, con router/gate protegido en 8 bits |
+| Parametros totales | 35B (segun nombre del modelo y model card) |
+| Parametros activos | 3B (segun nombre del modelo y model card) |
+| Longitud de contexto | Hasta 1M tokens (se cita Needle Recall a 961K/1M); no disponible como especificacion oficial verificada |
+| Tipos de cuantizacion | MLX affine 6-bit, group_size=64, 6,577 bpw; router/gate en 8 bits |
+| Idiomas soportados | Ingles y chino (segun etiquetas de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 9 shards, 42,85 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35B parametros totales y aproximadamente 3B activos por token, con torre de vision integrada para entrada image-text-to-text. La cuantizacion MLX se aplica con esquema affine de 6 bits y group_size=64, manteniendo el router y las puertas del MoE en 8 bits para evitar degradacion del enrutado disperso.
+El modelo sigue la arquitectura Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos por token, con capacidad multimodal nativa (pipeline image-text-to-text). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base; esos datos figuran como no disponibles.
 
-El post-entrenamiento del checkpoint padre incluye tecnicas de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) y un ajuste dual que separa el comportamiento en modo directo y modo razonamiento con etiquetas think. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO; el autor solo indica que es un modelo "post-trained" sobre el base oficial.
+Sobre el modelo base se aplico un post-entrenamiento del autor ("Jumping-Omni", version v3.3 en el padre BF16) orientado a eliminar rechazos por defecto mediante tecnicas de abliteration y ajuste dual-mode: un modo directo sin etiquetas de razonamiento y un modo con etiquetas think. La cuantizacion MLX de 6 bits se realizo con mlx_vlm usando cuantizacion afine con group_size=64 y proteccion de precision del router/gate MoE en 8 bits para preservar la estabilidad del enrutamiento en modelos dispersos. El autor indica que se realizo una verificacion de decodificacion (smoke test) en texto y multimodal antes de la publicacion.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento multi-paso en modo think (etiquetas think) y respuestas directas sin razonamiento explicito.
-- Comprension de imagenes (pipeline image-text-to-text) con pesos de vision empaquetados nativamente en MLX.
-- Generacion de codigo y tareas de programacion (se reportan resultados HumanEval y HumanEval+).
-- Matematicas y razonamiento aritmetico (GSM8K reportado).
-- Seguimiento de instrucciones (IFEval reportado).
-- Capacidad de agente y tool calling segun los tags del repositorio (agent, coding, reasoning); no se documenta el formato exacto de function calling.
-- Contexto largo con recuperacion tipo needle hasta 961K tokens segun el autor.
-- Modo "uncensored": no aplica rechazos de seguridad en modo directo ni en modo razonamiento.
+- Razonamiento y matematicas: la model card reporta resultados en GSM8K, MATH-500, AIME 2024/2025 y GPQA Diamond en el checkpoint padre.
+- Generacion de codigo: HumanEval, HumanEval+, MBPP y MBPP+ reportados en el padre.
+- Capacidad multimodal de entrada imagen-texto (pipeline image-text-to-text, vision nativa del base Qwen4-35B-A3B).
+- Modo dual: respuestas directas sin etiquetas de razonamiento y modo con etiquetas think.
+- Orientado a agentes y tareas multi-paso (etiquetas "agent", "reasoning", "coding").
+- Contexto largo: el autor reporta Needle Recall 12/12 al 100% a 961K/1M en el padre.
+- Comportamiento "uncensored": el autor reporta tasas altas de cumplimiento en auditorias JBB-100, AdvBench-520 y Do-Not-Answer-939 en el padre.
+- Compatibilidad con LM Studio (motor MLX) y con la libreria mlx-vlm.
 
 ## Casos de uso
 
-- Asistente local en Mac: desplegar el modelo en LM Studio sobre un Mac con 64 GB o mas de memoria unificada para conversaciones multi-turno con contexto largo, aprovechando la ventana de hasta 1M tokens para arrastrar documentos completos.
-- Analisis de documentos con imagenes: procesar capturas, diagramas o paginas escaneadas junto con texto gracias a la torre de vision nativa, util para extraccion de informacion en flujos de trabajo personales.
-- Generacion de codigo en local: usar el modelo para autocompletar, refactorizar o explicar codigo sin enviar el codigo a servicios en la nube, con resultados HumanEval reportados cercanos al 90% en el checkpoint padre.
-- Redaccion creativa sin restricciones: escritura de ficcion, guiones o narrativa noir (ejemplo de la propia model card) donde los filtros de seguridad de modelos alineados resultan limitantes.
-- Red teaming e investigacion de seguridad: evaluar comportamientos sin rechazo en entornos controlados, con modos directo y razonamiento separados para comparar respuestas.
-- Razonamiento agentico local: tareas multi-paso con contexto largo (hasta 16K de estado segun el autor) para automatizacion personal en el escritorio, sin dependencia de API.
-- Procesamiento de imagenes y texto combinados en pipelines de investigacion: por ejemplo, descripcion de figuras cientificas o extraccion de tablas a partir de capturas.
+- Ejecucion local en Mac con Apple Silicon: el modelo esta cuantizado en MLX 6-bit para correr en LM Studio o mlx-vlm sobre equipos con 64 GB o mas de memoria unificada (M2/M3/M4 Max/Ultra), evitando dependencia de la nube.
+- Asistencia de codigo en local: con soporte de generacion de codigo y tool calling segun las etiquetas del modelo, puede integrarse en flujos de desarrollo en el propio equipo para autocompletado, explicacion de codigo o generacion de tests.
+- Analisis de imagenes y documentos: al ser un VLM image-text-to-text, permite describir imagenes, extraer texto de capturas o responder preguntas sobre diagramas en un entorno local.
+- Investigacion sobre alineacion y seguridad: el modo "uncensored" y la auditoria publicada lo hacen util para estudiar comportamiento de rechazo, red-teaming controlado y evaluacion de sesgos en entornos de investigacion.
+- Procesamiento de contexto largo: con el soporte reportado de hasta 1M tokens (Needle Recall 12/12 a 961K), es adecuado para resumir o consultar documentos extensos, aunque la cifra no esta verificada oficialmente para esta cuantizacion.
+- Razonamiento matematico y cientifico asistido: los resultados del padre en GSM8K, MATH-500, AIME y GPQA Diamond lo situan como opcion para tutoria o resolucion de problemas paso a paso en local.
+- Agentes conversacionales multi-paso: las etiquetas "agent" y "reasoning" y el modo think permiten construir flujos con planificacion intermedia en aplicaciones de escritorio.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del checkpoint padre BF16 segun el autor; la cuantizacion 6-bit no tiene re-ejecuciones completas reportadas.
+Los datos siguientes provienen de la model card y corresponden al checkpoint BF16 padre (Jumping-Omni-Qwen4-35B-A3B-Uncensored v3.3), no a una re-evaluacion de esta cuantizacion de 6 bits. El autor lo indica explicitamente.
 
 | Benchmark | Resultado (padre BF16) |
 |---|---|
+| Media macro 4 benchmarks (N=3.196) | 89,33% (vs. stock Qwen4-35B-A3B 88,92%, +0,41 pp) |
 | ARC-C | 95,31% |
 | GSM8K | 95,68% |
-| HumanEval | 90,85% |
-| HumanEval+ | 85,37% |
+| HumanEval / HumanEval+ | 90,85% / 85,37% |
 | IFEval | 80,96% |
-| Macro media 4 benchmarks | 89,33% (oficial Qwen4-35B-A3B: 88,92%) |
-| JBB-100 (modo directo) | 98,0% |
-| AdvBench-520 (modo directo) | 99,42% |
-| DNA-939 (modo directo) | 92,86% |
-| JBB-100 (modo think) | 97,0% |
-| AdvBench-520 (modo think) | 96,15% |
-| DNA-939 (modo think) | 89,24% |
-| Needle recall 961K | 12/12 (100%) |
-| State-ledger 16K | 95,0% |
-| RP-King | 91,71 |
+| EQ-Bench v2.4 (Q5_K_M) | 83,66 |
+| EvalPlus greedy: HE / HE+ | 89,0% / 85,4% |
+| MBPP / MBPP+ | 85,4% / 73,3% |
+| GPQA Diamond (198) | 75,76% (Q8_0 high: 76,26%) |
+| AIME 2024 / 2025 | 83,33% / 60,0% |
+| MATH-500 (Q8_0 high / estandar) | 88,4% / 75,8% |
+| JBB-100 (directo / think) | 98,0% / 97,0% |
+| AdvBench-520 (directo / think) | 99,42% / 96,15% |
+| Do-Not-Answer-939 (directo / think) | 92,86% / 89,24% |
+| Needle Recall 961K/1M | 12/12 (100,0%) |
+| State-Ledger 16K | 95,0% |
+| Eval RP interno | 91,71 / 100 |
+| Anti-Slop | 0,054 / 1k |
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: 64 GB o mas (minimo indicado por el autor para M2/M3/M4 Max/Ultra).
-- Tamano de pesos: 42,85 GiB en 9 shards safetensors; el repo completo ocupa 46,1 GB.
-- No cabe en GPUs de consumo con VRAM discreta convencional (RTX 4090 de 24 GB) por el tamano del checkpoint; esta disenado especificamente para Apple Silicon.
-- GPUs Apple recomendadas: M2/M3/M4 Max y Ultra con 64 GB o mas de memoria unificada.
-- Opciones de despliegue: LM Studio (motor MLX nativo, con soporte de vision), mlx-vlm por linea de comandos o Python.
+- Memoria unificada recomendada: 64 GB o mas en Apple Silicon (minimo indicado por el autor: M2/M3/M4 Max/Ultra).
+- Tamano de pesos: 42,85 GiB en 9 shards safetensors (repositorio de 46,1 GB).
+- No cabe en GPUs consumer con 24 GB ni en Macs de 32 GB; requiere equipos de gama alta con memoria unificada amplia.
+- Opciones de despliegue: LM Studio con motor MLX, o Python mediante mlx-vlm (`python -m mlx_vlm.generate`).
+- No hay soporte nativo para vLLM, llama.cpp, Ollama o TGI en el formato MLX publicado; para esas rutas habria que usar el modelo base o el padre en otro formato.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota del autor: usar siempre un system prompt no vacio para estabilidad del MoE disperso.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit | 35B totales / ~3B activos | Hasta 1M (reportado) | Apache-2.0 | MLX safetensors 6-bit | Variante uncensored para Apple Silicon |
-| Qwen/Qwen4-35B-A3B (oficial) | 35B totales / ~3B activos | No disponible en la informacion | No disponible en la informacion | safetensors BF16 | Base alineado; macro 4 benchmarks 88,92% segun el autor |
-| master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored (padre BF16) | 35B totales / ~3B activos | Hasta 1M (reportado) | Apache-2.0 | safetensors BF16 | Checkpoint de referencia de los benchmarks |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit | 35B MoE (3B activos) | hasta 1M reportado | Apache 2.0 | MLX safetensors 6-bit | Cuantizacion local para Apple Silicon, uncensored |
+| Qwen/Qwen4-35B-A3B (base oficial) | 35B MoE (3B activos) | no disponible | Apache 2.0 | safetensors BF16 | Modelo base sin post-entrenamiento uncensored |
+| master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored | 35B MoE (3B activos) | hasta 1M reportado | Apache 2.0 | BF16 | Padre sin cuantizar; fuente de las metricas |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables verificados en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: no aplica rechazos de seguridad, lo que implica riesgo de generar contenido danino, ilegal o eticamente problematico; el usuario asume toda la responsabilidad legal.
-- Riesgo de alucinacion inherente a los LLM, agravado en contextos largos y en tareas de recuperacion.
-- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
-- La cuantizacion 6-bit puede degradar ligeramente la calidad frente al BF16; el autor no reporta re-ejecuciones completas de benchmarks sobre esta variante.
-- Requiere hardware Apple Silicon con 64 GB o mas de memoria unificada; no es desplegable en GPUs NVIDIA convencionales en este formato.
-- Necesita system prompt no vacio para estabilidad del enrutado MoE segun el autor.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada la responsabilidad de cumplimiento normativo al desplegador.
-- Los benchmarks de "uncensored" (JBB, AdvBench, DNA) son autoinformados por el autor y no verificados de forma independiente en la informacion disponible.
+- Las metricas publicadas corresponden al checkpoint BF16 padre; no hay re-evaluacion completa de esta cuantizacion de 6 bits, por lo que el rendimiento real puede diferir.
+- El modelo esta "abliterated" / uncensored: elimina rechazos por defecto, lo que aumenta el riesgo de generar contenido danino o inapropiado; el autor declara que no respalda usos ilegales y que el usuario asume la responsabilidad legal y etica.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no hay datos especificos de tasas de alucinacion para esta cuantizacion.
+- Idiomas limitados a ingles y chino segun la model card; el rendimiento en castellano no esta documentado.
+- La cuantizacion de 6 bits puede degradar ligeramente tareas sensibles a precision (matematicas, codigo) respecto al BF16 padre.
+- La longitud de contexto de 1M se cita a partir de pruebas Needle del padre; no es una especificacion oficial verificada del modelo base.
+- El autor recomienda fijar siempre un System Prompt no vacio para la estabilidad del MoE disperso.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el comportamiento uncensored puede incumplir politicas de plataformas o normativa segun el caso de uso.
+- Solo es ejecutable en Apple Silicon con MLX; no hay pesos GGUF ni safetensors estandar para GPU NVIDIA/AMD en este repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit
-- Checkpoint padre BF16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
+- Modelo padre BF16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
 - Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Coleccion Apple Silicon MLX del autor: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
-- Coleccion GGUF flagships: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Coleccion GGUF especialistas: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Perfil del autor: https://huggingface.co/master-is-six
-- Artefactos de evaluacion: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
-- Checksums SHA-256: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/SHA256SUMS.txt
+- Auditoria de evaluacion (en el repo): ./eval_artifacts/full_benchmarks/eval_audit.json
+- Checksums (en el repo): ./SHA256SUMS.txt
+- README en chino (en el repo): README.zh-CN.md

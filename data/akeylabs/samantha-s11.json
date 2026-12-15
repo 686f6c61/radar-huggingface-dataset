@@ -5,7 +5,7 @@
   "author": "AKeyLabs",
   "url": "https://huggingface.co/AKeyLabs/Samantha-S11",
   "created_at": "2026-12-10T02:00:08.000Z",
-  "updated_at": "2026-12-14T02:01:32.000Z",
+  "updated_at": "2026-12-14T03:04:02.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AKeyLabs/Samantha-R30",
+  "renamed_at": "2026-12-15T02:24:20.777Z",
   "benchmarks": [],
   "sources": []
 }

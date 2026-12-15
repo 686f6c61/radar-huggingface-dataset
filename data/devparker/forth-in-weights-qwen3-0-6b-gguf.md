@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Forth-in-Weights-Qwen3-0.6B es un checkpoint de investigacion derivado de Qwen/Qwen3-0.6B que incorpora un controlador Forth neurosimbolico dentro de los propios pesos del modelo. Lo desarrolla DevParker y su objetivo no es la generacion de texto generalista, sino demostrar que un programa Forth puede alterar el siguiente token que emite el modelo durante la decodificacion estandar de llama.cpp. El checkpoint anade un bloque Qwen3 extra que recupera una de ocho ranuras de instruccion desde el prompt y lee la ultima escritura de flag mediante atencion, implementando las transiciones de instruccion en los pesos de la feed-forward.
+Forth-in-Weights-Qwen3-0.6B-GGUF es un modelo experimental de investigación publicado por DevParker que modifica el checkpoint base Qwen/Qwen3-0.6B para incorporar un controlador neurosimbólico de Forth directamente en los pesos. El objetivo no es generar texto generalista, sino demostrar que un programa Forth puede alterar el siguiente token generado durante la decodificación estándar de llama.cpp: el modelo mantiene un contador de programa, una pila booleana y una bandera escribible que se actualizan token a token.
 
-El modelo mantiene la base de Qwen3-0.6B (959.271.424 parametros segun safetensors) y se distribuye unicamente como GGUF F16 (1,9 GB de repositorio). Su relevancia es acotada y experimental: sirve como evidencia reproducible de control neurosimbolico sobre un transformer pequeno, con una suite que compara cinco programas sobre cuatro historias de eventos y dos condiciones de disparo contra una VM nativa en C, con 40 trazas y veredictos coincidentes.
+La propuesta relevante es arquitectónica: se añade un bloque extra a Qwen3 que recupera por atención una de ocho ranuras de instrucción desde el prompt, lee la última escritura de bandera y cuyas capas feed-forward implementan las transiciones de instrucción. Cada token de estado generado codifica la siguiente posición de instrucción y hasta dos valores de la pila booleana. El modelo se distribuye como GGUF F16 (959.271.424 parámetros de pesos completos, repositorio de 1,9 GB) bajo licencia Apache 2.0, derivado de Qwen3-0.6B.
 
-No es un modelo de proposito general ni un sustituto de Qwen3-0.6B para tareas de texto: es un artefacto de investigacion con un protocolo de uso muy especifico (cliente que aporta programa, historial de eventos y pregunta; el modelo aporta estados intermedios y veredicto).
+Su relevancia es acotada pero clara: sirve como prueba de concepto reproducible de control neurosimbólico en LLM, con artefactos de evaluación (40 trazas y veredictos frente a una VM nativa en C) y un espacio de Hugging Face para ejecutarlo en navegador vía WebAssembly.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 con bloque controlador adicional (neurosimbolico, atencion sobre ranuras de instruccion) |
-| Parametros totales | 959.271.424 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens en la configuracion de referencia (`-c 512`) |
-| Tipos de cuantizacion | F16 (unico archivo publicado: `forth-controller-0.6b-f16.gguf`) |
+| Arquitectura | Transformer Qwen3 con bloque controlador adicional (neurosimbólico, Forth en pesos) |
+| Parámetros totales | 959.271.424 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; los ejemplos de ejecución usan `-c 512` |
+| Tipos de cuantización | F16 (GGUF); no se listan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), tokenizer embebido |
+| Formato de pesos | GGUF (con tokenizer embebido) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B y le anade un bloque Qwen3 extra que actua como controlador. Ese bloque recupera una de ocho ranuras de instruccion desde el prompt y lee la ultima escritura de flag mediante atencion; sus pesos de feed-forward implementan las transiciones de instruccion. Cada token de estado generado transporta la siguiente posicion de instruccion y hasta dos valores de pila booleana. Una escritura (store) puede afectar a una invocacion posterior si se conserva el historial de tokens original. El checkpoint incluye ademas un guard de comprobacion pendiente especializado en una sola pasada.
+El checkpoint parte de Qwen/Qwen3-0.6B y le añade pesos de controlador, vocabulario y conexiones de salida. El bloque extra realiza dos operaciones: recupera una de ocho ranuras de instrucción del prompt mediante atención y lee la última escritura de la bandera; sus capas feed-forward implementan las transiciones de instrucción. Cada token de estado generado transporta la posición de la siguiente instrucción y hasta dos valores de la pila booleana. Una escritura (`store`) puede afectar a una invocación posterior si se conserva el historial de tokens original. El checkpoint incluye además una guarda especializada de un solo paso para comprobaciones pendientes.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La validacion reportada es una suite que compara cinco programas sobre cuatro historias de eventos y dos condiciones de disparo contra la VM nativa en C, con coincidencia en las 40 trazas y veredictos. El modelo se ejecuta con la build estandar de CPU de llama.cpp en el commit 779b413, sin capas en GPU (`-ngl 0`).
+El cliente (el script `ask_controller.py` del repositorio) aporta el programa, el historial de eventos y la pregunta; el modelo aporta los estados intermedios y el veredicto. La suite registrada comparó cinco programas sobre cuatro historiales de eventos y dos condiciones de disparo frente a la VM nativa en C, con coincidencia en las 40 trazas y veredictos. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Control neurosimbolico: ejecuta transiciones de instruccion Forth dentro de la decodificacion, emitiendo tokens de estado con posicion de instruccion y valores de pila booleana.
-- Veredicto de control: produce `run` tras una edicion y `done` tras una comprobacion para la palabra por defecto, pudiendo ir seguido de texto.
-- Disparo por prompt: la opcion `--prompt-trigger` hace que Qwen inicie la llamada al controlador.
-- Persistencia de estado: una escritura de flag puede afectar a una invocacion posterior si se retiene el historial de tokens original.
-- Guard de comprobacion pendiente en una sola pasada.
-- Generacion de texto base heredada de Qwen3-0.6B (no es el foco del checkpoint).
-- No se documentan tool calling, function calling, soporte de agentes generico, vision, audio ni modo de razonamiento extendido mas alla del controlador descrito.
+- Generación de texto condicionada a un programa Forth y a un historial de eventos.
+- Recuperación de instrucción por atención desde una de ocho ranuras del prompt.
+- Mantenimiento de estado simbólico durante la decodificación: contador de programa, pila booleana de hasta dos valores y bandera escribible.
+- Emisión de tokens de estado que codifican posición de instrucción y valores de pila.
+- Veredictos de control: para la palabra por defecto, emite `run` tras una edición y `done` tras una comprobación, con texto libre a continuación.
+- Guarda de comprobación pendiente en un solo paso.
+- Ejecución en llama.cpp estándar (build de CPU en el commit 779b413) sin modificar el decodificador.
+- Ejecución opcional en navegador mediante WebAssembly (descarga de 1,92 GB).
+- Soporte conversacional declarado en los metadatos del Hub (`conversational`, `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion en modelos neurosimbolicos: reproducir el experimento cargando el GGUF en `llama-server` y ejecutando `examples/ask_controller.py` con los eventos `edited` y `checked` para observar los estados intermedios y el veredicto.
-- Validacion de control de bajo nivel sobre LLM: comparar las trazas del modelo con la VM nativa en C en las 40 combinaciones de la suite (cinco programas, cuatro historias, dos condiciones de disparo).
-- Docencia sobre interpretabilidad y control: usar el checkpoint como ejemplo tangible de como pesos de feed-forward pueden implementar una maquina de estados y una pila booleana.
-- Pruebas de integracion con llama.cpp: verificar el comportamiento de `llama-server` con un modelo que requiere contexto corto (512) y ejecucion en CPU (`-ngl 0`).
-- Experimentos de estado persistente entre invocaciones: estudiar como una escritura de flag afecta a llamadas posteriores cuando se conserva el historial de tokens.
-- Base para el modelo hermano de 4B: el checkpoint de 4B aprende cuando invocar este controlador, por lo que este modelo sirve como componente de un sistema mayor de enrutamiento.
-- Entorno de demostracion: el Space de Hugging Face permite reproducir el experimento en navegador sin infraestructura local.
+- Validación de control neurosimbólico en LLM: ejecutar los ejemplos `ask_controller.py` con eventos `edited` y `checked` para comprobar que el modelo emite `run` o `done` según corresponda, reproduciendo las 40 trazas de la suite frente a la VM en C.
+- Investigación sobre edición de pesos y circuitos interpretables: inspeccionar el bloque añadido y sus capas feed-forward para estudiar cómo se implementan transiciones de instrucción en atención y MLP.
+- Docencia de arquitecturas híbridas símbolo-substrato: usar el espacio de Hugging Face para mostrar en navegador cómo un estado simbólico (contador de programa y pila booleana) condiciona el siguiente token.
+- Reproducibilidad de experimentos: verificar la integridad del artefacto con el SHA-256 publicado (`76870c93...bd1a4e8`) y ejecutar el servidor con `llama-server -m forth-controller-0.6b-f16.gguf -ngl 0 -c 512 -np 1`.
+- Base para experimentos de disparo condicional: el modelo hermano de 4B aprende cuándo invocar este controlador, por lo que este checkpoint actúa como componente de control en pipelines de dos etapas.
+- Evaluación de despliegue en CPU: al ejecutarse con `-ngl 0` en llama.cpp, sirve para medir latencia y viabilidad de inferencia simbólica en hardware sin GPU.
+- Pruebas de integración con clientes propios: el cliente suministra programa, historial y pregunta, de modo que se puede adaptar `ask_controller.py` a otros programas Forth de cinco instrucciones o menos según el diseño de ocho ranuras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la coincidencia con la VM nativa en C: 40 de 40 trazas y veredictos en la suite de cinco programas, cuatro historias de eventos y dos condiciones de disparo.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de evaluación es la coincidencia en 40 trazas y veredictos (cinco programas, cuatro historiales de eventos, dos condiciones de disparo) frente a la VM nativa en C.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU en la configuracion de referencia (`-ngl 0`); el archivo F16 ocupa aproximadamente 1,9 GB en disco y se ejecuta en CPU.
-- GPU recomendadas: no disponible; el autor documenta explicitamente ejecucion en CPU con llama.cpp.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos unos 2-3 GB de memoria libre si se descargan capas, aunque no es la configuracion validada.
-- Opciones de despliegue: `llama-server` de llama.cpp (build 779b413 documentada), con `-c 512 -np 1`; cliente Python `examples/ask_controller.py` del repositorio del laboratorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; el artefacto F16 ocupa 1,9 GB en disco y el ejemplo documentado se ejecuta en CPU con `-ngl 0`, por lo que no requiere GPU.
+- GPU recomendadas: no se especifican; cualquier GPU con al menos ~2 GB de VRAM podría alojar los pesos F16, aunque el caso documentado es CPU.
+- Cabe en GPU de consumo: sí, por tamaño (menos de 2 GB en F16), aunque no hay pruebas publicadas en GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`, build de CPU en el commit 779b413), descarga con Hugging Face CLI, y ejecución en navegador vía WebAssembly con el GGUF exacto.
+- Latencia y throughput: no disponibles. El ejemplo fija contexto de 512 tokens y un solo slot (`-np 1`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Forth-in-Weights-Qwen3-0.6B | 959.271.424 | 512 (config. de referencia) | Control neurosimbolico Forth en pesos | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3-0.6B | ~0,6B | no disponible en esta ficha | LLM generalista | Apache 2.0 | safetensors y derivados |
-| Forth-in-Weights-Hexaforth16 | no disponible | no disponible | Procesador Hexaforth-16 (Mandelbrot) | no disponible | HF (DevParker) |
-| Hermano de 4B (Forth in Weights) | ~4B (segun model card) | no disponible | Aprende cuando invocar el controlador | no disponible | HF (DevParker) |
+| Forth-in-Weights-Qwen3-0.6B-GGUF | 959.271.424 | no disponible (ejemplos con 512) | Qwen3-0.6B + controlador Forth en pesos | Apache 2.0 | GGUF en Hugging Face, demo WebAssembly |
+| Qwen/Qwen3-0.6B (base) | ~0,6B | no disponible en esta ficha | LLM generalista | Apache 2.0 | Hugging Face |
+| Forth-in-Weights-16bit | no disponible | no disponible | Procesador Forth de 16 bits del mismo proyecto | no disponible | Hugging Face (DevParker) |
+| Hermano de 4B del proyecto | ~4B (según la model card) | no disponible | Aprende cuándo invocar el controlador | no disponible | no disponible |
 
-La comparacion con modelos generalistas de 0,6B no es homogenea: este checkpoint no compite en tareas de texto, sino que anade una capa de control que los modelos base no tienen. Los datos de los modelos alternativos no estan detallados en la informacion proporcionada.
+No se dispone de comparativas de rendimiento con modelos de la misma categoría; la comparación es funcional, no de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no esta pensado para produccion ni para generacion de texto generalista.
-- Protocolo de uso estricto: requiere un cliente que aporte programa, historial de eventos y pregunta; el modelo solo aporta estados intermedios y veredicto.
-- Contexto muy corto en la configuracion validada (512 tokens), lo que limita historiales largos.
-- Un unico formato publicado (F16 GGUF); no hay cuantizaciones ligeras para despliegue con poca memoria.
-- Idiomas soportados no documentados.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de robustez fuera de la suite de control.
-- La validez del controlador esta acotada a los cinco programas y cuatro historias de la suite reportada; no hay evidencia de generalizacion a otros programas Forth.
-- Licencia Apache 2.0 heredada de Qwen3-0.6B, con LICENSE que reproduce la licencia upstream; el uso comercial no esta restringido por la licencia, pero la madurez del artefacto desaconseja su uso en produccion.
-- Dependencia de una build concreta de llama.cpp (779b413) para reproducir los resultados registrados.
+- Modelo de investigación: su comportamiento está diseñado para un protocolo concreto (programa, historial de eventos, pregunta y disparo), no para generación abierta fiable.
+- El estado simbólico está acotado: ocho ranuras de instrucción, pila booleana de hasta dos valores y una bandera escribible.
+- Las escrituras solo persisten entre invocaciones si se conserva el historial de tokens original; truncar el contexto puede invalidar el estado.
+- No hay datos publicados de sesgos, alucinación ni evaluación multilingüe; los idiomas soportados figuran como no disponibles.
+- El contexto de ejemplo es de 512 tokens; no se documenta la longitud máxima real del checkpoint.
+- Solo se publica una cuantización F16; no hay versiones Q4/Q8 para reducir huella.
+- Licencia Apache 2.0 heredada de Qwen3-0.6B, con LICENSE que reproduce la licencia upstream; el uso comercial no está restringido por la licencia, pero la fiabilidad en producción no está demostrada.
+- El repositorio tiene 539 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción.
+- La fecha de creación registrada en el Hub es 2026-12-11, lo que conviene verificar antes de citar el artefacto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DevParker/Forth-in-Weights-Qwen3-0.6B-GGUF
-- Demo en navegador (Space): https://huggingface.co/spaces/DevParker/forth-in-weights
-- Repositorio del laboratorio: https://github.com/BANTAM-ADMIN/forth-in-weights-lab
+- Modelo en Hugging Face: https://huggingface.co/DevParker/Forth-in-Weights-Qwen3-0.6B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Demo en el navegador (Space): https://huggingface.co/spaces/DevParker/forth-in-weights
+- Ejecución del GGUF en navegador: https://devparker-forth-in-weights.static.hf.space/showcase/browser.html
+- Repositorio del proyecto: https://github.com/BANTAM-ADMIN/forth-in-weights-lab
 - Ensayos del controlador: https://github.com/BANTAM-ADMIN/forth-in-weights-lab/tree/main/experiments/llama-harness
 - Constructor del modelo: https://github.com/BANTAM-ADMIN/forth-in-weights-lab/blob/main/experiments/llama-harness/build_model.py
-- Registro de investigacion: https://github.com/BANTAM-ADMIN/forth-in-weights-lab/blob/main/docs/WRITEUP.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Procesador Hexaforth-16: https://huggingface.co/DevParker/Forth-in-Weights-Hexaforth16
+- Documentación técnica: https://github.com/BANTAM-ADMIN/forth-in-weights-lab/blob/main/docs/WRITEUP.md
+- Procesador Forth de 16 bits: https://huggingface.co/DevParker/Forth-in-Weights-16bit
 - llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/779b413a673d8c05b3be7c7108bf5d5e45841f9b

@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Hexaforth-16 es un artefacto de investigación publicado por DevParker que implementa una máquina Forth completa dentro de los pesos de un transformer. No es un modelo de lenguaje en el sentido convencional: sus pesos han sido calculados (no entrenados por descenso de gradiente) mediante el compilador QwenFX a partir de un circuito que describe el procesador, y la red resultante ejecuta instrucciones Forth token a token, incluyendo compilación de definiciones y acceso a memoria.
+Forth-in-Weights-Hexaforth16 es un experimento de investigación neurosimbiótica de DevParker que convierte un transformer en un procesador virtual de Forth de 16 bits. El modelo, basado en la arquitectura Qwen3.5 text con 2.844.955.264 parámetros en bfloat16 y tamaño oculto de 3.072, no es un modelo de lenguaje convencional: sus pesos fueron calculados mediante el compilador QwenFX a partir de un circuito que implementa una máquina Forth, con un vocabulario de tokens de máquina que codifica direcciones, valores y fronteras de instrucción.
 
-El modelo emplea la arquitectura Qwen3.5 de texto (hidden size 3.072, precisión bfloat16) con un vocabulario de tokens de máquina que codifica direcciones, valores y límites de instrucción. Con 2.844.955.264 parámetros, el artefacto demuestra una aproximación neurosimbólica: el transformer actúa como procesador determinista cuyo estado recurrente (pila y páginas de memoria) se materializa en la generación.
+El artefacto puede arrancar un kernel de Forth, compilar definiciones introducidas en el prompt y ejecutarlas desde su propia memoria en ejecución, generando cada token de ejecución hasta la instrucción de halt. La demostración principal es el dibujo de una imagen de Mandelbrot de 64 × 32 en punto fijo, con 1.366.851 instrucciones ejecutadas y coincidencia del 100 % con una VM de referencia en las 9.131.805 posiciones de dibujo.
 
-Su relevancia es fundamentalmente investigadora: muestra que es posible compilar semántica de bajo nivel (un kernel Forth con aritmética de 16 bits con wrap) en los pesos de un transformer y verificar la ejecución contra una máquina virtual de referencia. El autor reporta una ejecución completa de un programa Mandelbrot de 64 × 32 con 1.366.851 instrucciones y coincidencia total en 9.131.805 posiciones de dibujo frente a la VM de referencia.
+Su relevancia radica en demostrar que un transformer puede alojar un procesador completo en sus pesos, abriendo una línea de investigación sobre modelos neurosimbióticos donde un LLM decide cuándo invocar a un controlador Forth más pequeño. Es un artefacto de investigación con 35 descargas, sin licencia declarada y sin idiomas especificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 de texto (Qwen3_5ForCausalLM), con vocabulario de tokens de máquina y memoria recurrente |
+| Arquitectura | Transformer Qwen3.5 text (arquitectura stock de Transformers) |
 | Parametros totales | 2.844.955.264 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural; opera sobre tokens de máquina Forth) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
+| Idiomas soportados | no disponible (vocabulario de tokens de máquina, no de lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 5,7 GB) |
+| Formato de pesos | safetensors |
+| Tamano oculto | 3.072 |
+| Tamano del repositorio | 5,7 GB |
+| Compilador de exportacion | QwenFX (commit 6da5a8580835a657bad6e75ee770d3a24422e65a) |
+| Version de Transformers probada | 5.23.0 (con torch 2.6.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura Qwen3.5 de texto con hidden size 3.072, pero sus pesos no proceden de entrenamiento supervisado ni de RLHF: se calculan a partir de un circuito mediante el compilador QwenFX (commit `6da5a8580835a657bad6e75ee770d3a24422e65a`). El vocabulario está adaptado para codificar direcciones de memoria, valores y fronteras de instrucción, de modo que cada paso de decodificación emite un token de ejecución de la máquina Forth.
+El modelo emplea la arquitectura Qwen3.5 text de Transformers sin modificaciones estructurales, pero sustituye el vocabulario de lenguaje natural por un vocabulario de tokens de máquina que codifica direcciones de memoria, valores y fronteras de instrucción. Los pesos no se obtuvieron por entrenamiento supervisado clásico ni por RLHF/DPO, sino que fueron calculados a partir de un circuito mediante el compilador QwenFX, una técnica de compilación de circuitos a pesos de transformer.
 
-El estado del procesador (pila y páginas de memoria) se almacena en rangos implementados en `fiw/forth35.py`, y los programas se inyectan mediante un registro de arranque (boot record). La aritmética opera con wrap a 16 bits. El autor advierte que los accesos no soportados y ciertas combinaciones de instrucciones quedan fuera del dominio demostrado. No se dispone de información sobre volumen de datos de entrenamiento, composición del dataset ni procesos de alineación, ya que el artefacto no se entrena de forma convencional.
+El artefacto almacena las páginas de memoria y los rangos de pila implementados en `fiw/forth35.py`. La aritmética envuelve a 16 bits y el modelo genera cada token de ejecución hasta halt, incluyendo operaciones de store y fetch. No requiere tokenizador de texto ni código remoto del modelo. Los accesos no soportados y las combinaciones de instrucciones fuera del dominio demostrado quedan fuera del alcance del artefacto. El diseño de la máquina está inspirado en Hexaforth de Wes Brown, que aporta el código fuente del kernel y la VM de referencia en C.
 
 ## Capacidades
 
-- Ejecución de un kernel Forth: arranque del kernel, compilación de definiciones escritas en el prompt y ejecución desde la memoria del propio modelo.
-- Generación de trazas de ejecución completas token a token hasta la instrucción de halt, incluyendo store y fetch de memoria.
-- Aritmética entera de 16 bits con wrap (el ejemplo de la model card calcula 37² + 11 y deja `[1380]` en la pila).
-- Dibujo de gráficos de punto fijo: la ejecución registrada de un Mandelbrot de 64 × 32 requirió 1.366.851 instrucciones.
-- Verificación determinista: la elección de siguiente token coincidió con la VM de referencia en las 9.131.805 posiciones de dibujo.
-- No soporta tool calling, function calling, agentes, multilingüismo ni modos de razonamiento en lenguaje natural; es un procesador, no un asistente.
-- El modelo de lenguaje que decide cuándo invocar este controlador Forth se distribuye por separado (GGUF Qwen3-4B del mismo autor).
+- Ejecución de un kernel de Forth de 16 bits desde los propios pesos del modelo.
+- Compilación de definiciones introducidas en el prompt y ejecución desde memoria en ejecución.
+- Generación de trazas de ejecución completas token a token hasta halt.
+- Operaciones aritméticas de 16 bits con envoltura (store, fetch, suma, etc.).
+- Dibujo de imágenes en punto fijo mediante el puerto de caracteres de Forth (demostración de Mandelbrot 64 × 32).
+- Coincidencia verificada con una VM de referencia en 9.131.805 posiciones de dibujo.
+- No es un modelo de lenguaje natural: no hay capacidades de conversación, tool calling, agentes ni multilingüismo en lenguaje natural documentadas.
+- El modelo de lenguaje que decide cuándo invocar a este controlador Forth es un artefacto separado (GGUF de Qwen3-4B).
 
 ## Casos de uso
 
-- Investigación en neurosimbolismo: estudiar cómo se materializa la semántica de una máquina de pila en los pesos de un transformer y comparar la ejecución con una VM de referencia.
-- Verificación de compiladores: usar el artefacto como oráculo ejecutable para validar que QwenFX compila correctamente circuitos de procesador a pesos.
-- Docencia sobre arquitecturas de computación: ejecutar programas Forth cortos y observar la traza completa de instrucciones generada por el modelo.
-- Reproducción de experimentos: replicar la ejecución del Mandelbrot registrada y medir tiempos de GPU (el autor reporta 1.188,7 segundos de tiempo de modelo en GPU para el dibujo).
-- Pruebas de determinismo en decodificación: emplear la coincidencia con la VM de referencia como banco de pruebas de fidelidad de la generación.
-- Integración como coprocesador simbólico: en un sistema mayor, un LLM separado decide cuándo delegar cálculos exactos a este procesador Forth.
-- Estudio de límites de representación: explorar qué combinaciones de instrucciones y accesos quedan fuera del dominio demostrado.
+- Investigación en modelos neurosimbióticos: el artefacto sirve como banco de pruebas para estudiar cómo un transformer puede alojar un procesador completo en sus pesos y ejecutar programas deterministas, lo que permite validar técnicas de compilación de circuitos a pesos como QwenFX.
+- Verificación de compiladores de circuitos: dado que la traza de ejecución puede compararse posición a posición con una VM de referencia (9.131.805 coincidencias en el caso Mandelbrot), el modelo es útil para validar la fidelidad de un compilador de circuitos a transformer.
+- Demostración educativa de máquinas virtuales en pesos: permite ilustrar en cursos o charlas cómo un modelo puede actuar como procesador, con un ejemplo reproducible en CPU o CUDA mediante `examples/run_processor.py --value 37` (pila esperada `[1380]`).
+- Ejecución de programas Forth cortos en entornos sin VM externa: el modelo genera cada token de ejecución hasta halt, incluyendo store y fetch, lo que permite ejecutar definiciones compiladas en el prompt sin depender de un intérprete Forth tradicional.
+- Generación de imágenes en punto fijo como caso de estrés: el dibujo de Mandelbrot 64 × 32 con 1.366.851 instrucciones y 1.188,7 segundos de tiempo de modelo en GPU sirve como benchmark de ejecución prolongada y determinista.
+- Base para sistemas híbridos LLM + controlador: el artefacto está pensado para ser invocado por un LLM separado (Qwen3-4B GGUF) que decide cuándo delegar en el controlador Forth, lo que permite experimentar con arquitecturas de dos niveles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta métricas de la ejecución del Mandelbrot:
-
-| Metrica | Valor |
-|---|---|
-| Instrucciones ejecutadas (Mandelbrot 64 × 32) | 1.366.851 |
-| Posiciones de dibujo verificadas | 9.131.805 |
-| Coincidencia con VM de referencia | 100 % en las posiciones de dibujo |
-| Tiempo de modelo en GPU (dibujo) | 1.188,7 s |
-| Aritmética | Entera, wrap a 16 bits |
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento documentado es la demostración de Mandelbrot: 1.366.851 instrucciones ejecutadas, coincidencia del 100 % con la VM de referencia en 9.131.805 posiciones de dibujo, y 1.188,7 segundos de tiempo de modelo en GPU para dibujar la imagen de 64 × 32.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 5,7 GB solo para pesos (2,84 mil millones de parámetros × 2 bytes), más overhead de activaciones y memoria del estado Forth.
-- Cabe en GPUs de consumo con 8 GB o más (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores); también funciona en CPU según la model card.
-- GPUs profesionales recomendadas para ejecuciones largas: A100, H100 o L40S, dado el coste de generar cientos de miles o millones de tokens por programa.
-- Despliegue mediante Transformers 5.23.0 con soporte de `Qwen3_5ForCausalLM` y torch 2.6.0 (versiones probadas por el autor); no requiere tokenizador de texto ni código remoto.
-- Latencia y throughput: no disponibles de forma agregada; el dato de 1.188,7 s para 1.366.851 instrucciones en GPU da una referencia aproximada de la velocidad de decodificación en ese experimento.
+- VRAM estimada para inferencia: con 2.844.955.264 parámetros en bfloat16, los pesos ocupan aproximadamente 5,7 GB; se recomienda al menos 8 GB de VRAM para inferencia en GPU con margen para activaciones y KV cache.
+- GPU recomendadas: no disponible en la información proporcionada; el ejemplo funciona en CPU o CUDA, y la demostración de Mandelbrot se ejecutó en GPU.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores), dado el tamaño de pesos de 5,7 GB en bfloat16.
+- Opciones de despliegue: Transformers 5.23.0 con torch 2.6.0 (probado); el repositorio de ejemplo usa `examples/run_processor.py`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este artefacto.
+- Latencia y throughput: no disponible; el único dato es el tiempo de modelo en GPU de 1.188,7 segundos para 1.366.851 instrucciones en la demostración de Mandelbrot.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la información proporcionada artefactos comparables que compilen una máquina Forth en pesos de transformer con verificación contra una VM de referencia. Como referencia arquitectónica, el propio autor menciona el modelo de lenguaje Qwen3-4B (GGUF) que actúa como controlador de este procesador, pero no es un equivalente funcional.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (transformers que alojan procesadores Forth en sus pesos). El proyecto relacionado más cercano es el modelo de lenguaje Qwen3-4B GGUF del mismo autor, pero cumple una función distinta (decidir cuándo invocar al controlador Forth) y no es un artefacto comparable en parámetros ni en tarea.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no comprende ni genera lenguaje natural, por lo que no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
-- Dominio limitado: los accesos no soportados y ciertas combinaciones de instrucciones quedan fuera de lo demostrado; el comportamiento en esos casos no está garantizado.
-- Aritmética de 16 bits con wrap: los desbordamientos son silenciosos y pueden producir resultados incorrectos si el programa no los gestiona.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no disponibles: la ausencia de capacidades multilingües es total.
-- Riesgo de alucinación en el sentido de que la generación podría divergir de la semántica Forth fuera del dominio verificado; el autor solo certifica la coincidencia en el experimento del Mandelbrot.
-- Artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso independiente ni de validación por terceros.
-- Dependencia de versiones concretas de Transformers y torch; cambios de versión pueden romper la carga del modelo.
-- El checkpoint contiene pesos calculados, no entrenados; no admite fine-tuning convencional con sentido.
+- No es un modelo de lenguaje natural: no tiene capacidades de conversación, generación de texto libre, tool calling, agentes ni multilingüismo documentadas.
+- Dominio restringido: los accesos no soportados y las combinaciones de instrucciones fuera del dominio demostrado quedan fuera del alcance del artefacto.
+- Aritmética de 16 bits con envoltura: los programas deben respetar el rango de 16 bits; desbordamientos silenciosos son posibles si no se gestionan.
+- Licencia no disponible: no se declara licencia, por lo que el uso comercial y la redistribución quedan sin marco legal explícito.
+- Idiomas no disponibles: el vocabulario es de tokens de máquina, no de lenguaje natural, por lo que no aplica soporte multilingüe.
+- Artefacto de investigación con 35 descargas y 0 likes: no hay evidencia de uso en producción ni de mantenimiento continuado.
+- Dependencia de versiones concretas: probado con transformers 5.23.0 y torch 2.6.0; versiones distintas pueden no reproducir el comportamiento.
+- Riesgo de alucinación en el sentido de que el modelo puede generar tokens de ejecución fuera de la traza esperada si se le alimenta con programas fuera del dominio demostrado; el ejemplo incluye una comprobación de la traza completa tras la generación.
+- El modelo de lenguaje que decide cuándo invocar al controlador Forth es un artefacto separado (GGUF de Qwen3-4B), por lo que este checkpoint por sí solo no constituye un sistema completo de dos niveles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DevParker/Forth-in-Weights-Hexaforth16
-- Demo (Space): https://huggingface.co/spaces/DevParker/forth-in-weights
-- Modelo de lenguaje controlador (GGUF): https://huggingface.co/DevParker/Forth-in-Weights-Qwen3-4B-GGUF
-- Repositorio del laboratorio: https://github.com/BANTAM-ADMIN/forth-in-weights-lab
-- Circuito del procesador: https://github.com/BANTAM-ADMIN/forth-in-weights-lab/blob/main/fiw/forth35.py
-- Método y resultados del dibujo: https://github.com/BANTAM-ADMIN/forth-in-weights-lab/blob/main/docs/results-draw.md
-- Máquina Hexaforth original: https://github.com/wbrown/hexaforth
+- Demo en Spaces (Mandelbrot): https://huggingface.co/spaces/DevParker/forth-in-weights
+- Circuito Forth (fiw/forth35.py): https://github.com/BANTAM-ADMIN/forth-in-weights-lab/blob/main/fiw/forth35.py
+- Repositorio de construcción y reproducción: https://github.com/BANTAM-ADMIN/forth-in-weights-lab
+- Documentación de resultados del dibujo: https://github.com/BANTAM-ADMIN/forth-in-weights-lab/blob/main/docs/results-draw.md
+- Modelo de lenguaje asociado (Qwen3-4B GGUF): https://huggingface.co/DevParker/Forth-in-Weights-Qwen3-4B-GGUF
+- Proyecto upstream Hexaforth: https://github.com/wbrown/hexaforth
 - Compilador QwenFX: https://github.com/divagr18/QwenFX

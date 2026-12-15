@@ -2,114 +2,103 @@
 
 ## Resumen
 
-HEF-EmbodiedDirector-Gemma4-E2B-GGUF es una cuantización GGUF publicada por lecuong25 sobre el modelo base google/gemma-4-E2B-it, adaptada mediante LoRA y destilación de un profesor mayor (Qwen3.5-122B-A10B) para actuar como "director encarnado" (Embodied Director) en el proyecto de investigación Holistic-Embodied-Flow (HEF). El modelo no es un asistente conversacional general, sino un generador de secuencias de movimiento para un esqueleto humanoide de 55 huesos (Full55-v3), con salida orientada a animación 3D VRM y cinemática de cuerpo completo, incluyendo cara, manos y tren inferior.
+HEF-EmbodiedDirector-Gemma4-E2B-GGUF es un modelo derivado de `google/gemma-4-E2B-it`, publicado por el autor `lecuong25` como parte del proyecto de investigacion Holistic-Embodied-Flow (HEF). Su proposito es actuar como "director encarnado" (embodied director): un modelo de texto que genera instrucciones estructuradas para controlar animaciones 3D de personajes con esqueletos de 55 huesos y 52 unidades FACS de expresion facial, orientado a companeros virtuales en tiempo real.
 
-La relevancia del artefacto es su perfil de despliegue: con 2,57 GiB de VRAM y 63,4 tok/s medidos en una RTX 3050 de 4 GB, demuestra que un modelo de aproximadamente 4,65 mil millones de parámetros totales puede ejecutar una tarea de control motor estructurado en hardware de consumo. La publicación forma parte de la etapa 1 del proyecto HEF, con fecha de aceptación y bloqueo del 11 de diciembre de 2026.
+El modelo se distribuye en formato GGUF cuantizado (Q4_K_M) con las 70 compuertas Per-Layer Embedding (PLE) de 256 dimensiones preservadas en F16, lo que segun el autor permite mantener precision en la cinematica de muneca y piernas. El autor reporta 2,57 GiB de VRAM y 63,4 tok/s en una RTX 3050 de 4 GB, y lo compara con modelos de la familia Qwen3.5 en tareas de animacion 3D.
 
-El interés técnico principal reside en la preservación en F16 de las 70 compuertas Per-Layer Embedding (PLE) del modelo base Gemma-4-E2B, lo que según el autor permite mantener sin pérdida la flexión de muñeca de -25° y la suavidad de la cinemática del tren inferior (Jerk F12 = 2.063). El modelo está etiquetado como multilingüe vietnamita-inglés y su licencia es Apache 2.0.
+Es relevante porque ejemplifica un caso de destilacion entre familias (Gemma como estudiante, Qwen3.5 como profesor) para una tarea muy especifica y con requisitos de hardware muy bajos, aunque la documentacion disponible proviene unicamente de la model card del autor y no hay verificacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base google/gemma-4-E2B-it) con adaptación LoRA y destilación cross-family; decodificación GGUF en llama.cpp |
-| Parametros totales | 4.647.450.147 (dato de safetensors del repo base) |
-| Parametros activos | no disponible (no se describe como MoE) |
+| Arquitectura | Transformer derivado de `google/gemma-4-E2B-it` (familia Gemma 4, con Per-Layer Embedding gates) |
+| Parametros totales | 4.647.450.147 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M + F16-PLE (archivo `gemma4_e2b_omni_v2_q3_k_s.gguf`, 2,63 GB); también se menciona Q3_K_S en el nombre del archivo |
-| Idiomas soportados | vi, en |
+| Tipos de cuantizacion | Q4_K_M con PLE en F16 (unico GGUF publicado) |
+| Idiomas soportados | vietnamita (vi), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF; LoRA en PyTorch (`google__gemma-4-E2B-it_omni_v2_lora.pt`, 69,25 MB) |
-| Modelo base | google/gemma-4-E2B-it |
-| Tamano del repo | 2,8 GB |
-| Regimen de entrenamiento | 400K bilingüe + destilación cross-family Full55-v3 (BF16 puro a Q4_K_M + F16-PLE GGUF) |
-| Hardware objetivo | GPU de consumo con 4 GB de VRAM (2,57 GiB en RTX 3050 4GB con `-ngl 99`) |
-| Throughput medido | 63,4 tok/s (según el autor, +57 % frente a Qwen3.5-4B) |
+| Formato de pesos | GGUF (`hef_director_gemma4_e2b_q4_k_m_f16ple.gguf`, 2,63 GB); LoRA en PyTorch (`hef_director_gemma4_e2b_lora.pt`, 69,25 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un transformer de la familia Gemma 4 con aproximadamente 4,65 mil millones de parámetros totales. Sobre esa base se aplica una adaptación LoRA (69,25 MB) entrenada con un régimen de 400K ejemplos bilingües (vietnamita e inglés) y destilación cross-family desde un profesor mayor, Qwen3.5-122B-A10B, que actúa como "Teacher" del banco de oro Full55-v3. La destilación transfiere la capacidad de generar secuencias de control para un esqueleto de 55 huesos con restricciones físicas explícitas (pies plantados, ausencia de arrastre de pose entre turnos, flexión de muñeca, elevación de muslo).
+El modelo parte de `google/gemma-4-E2B-it` y se ajusta mediante destilacion entre familias ("Cross-Family Distillation") en dos idiomas (vietnamita e ingles), segun la model card. El proceso declarado es: ajuste en BF16 puro, fusion con LoRA y posterior cuantizacion a Q4_K_M conservando las compuertas PLE en F16. La model card menciona 70 compuertas PLE de 256 dimensiones que, segun el autor, preservan la flexion de muneca de 3 grados de libertad (-25 grados) y la suavidad de la cinematica de la parte inferior del cuerpo.
 
-La innovación técnica destacada por el autor es la preservación íntegra en F16 de las 70 compuertas Per-Layer Embedding (PLE) del modelo base, que en la cuantización Q4_K_M estándar se degradarían. Según la model card, esta preservación es la que permite mantener sin pérdida la flexión de muñeca de -25° y una métrica de suavidad F12 Jerk de 2.063. No se detalla en la información disponible la composición exacta del dataset, el número de tokens de entrenamiento, ni si hubo fases de RLHF o DPO; la model card solo menciona el régimen de destilación y el volumen de 400K ejemplos.
+El autor describe un esquema de destilacion desde un modelo profesor de mayor tamano (Qwen3.5-122B-A10B en AWQ-4bit con LoRA) hacia varios estudiantes de distinto tamano, de los cuales este Gemma-4-E2B es una de las variantes. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. La innovacion tecnica destacada es la preservacion en F16 de las compuertas PLE dentro de un GGUF cuantizado, junto con las metricas de cinematica 3D reportadas por el autor.
 
 ## Capacidades
 
-- Generación de secuencias de movimiento para un esqueleto humanoide de 55 huesos (Full55-v3), orientadas a animación 3D VRM.
-- Control cinemático de cuerpo completo: tren inferior, tren superior, manos y cara, con restricciones físicas verificables (F8 pies plantados, F10 sin arrastre de pose, F11 flexión de muñeca, F12 elevación de muslo).
-- Evaluación de "RawStrict" y "JawLock" en 12 escenarios en vivo, con resultados reportados de 11/12 (91,7 %) y 12/12 (100,0 %) respectivamente.
-- Generación de texto conversacional en vietnamita e inglés (pipeline text-generation, tag conversational).
-- Capacidad de ejecución en modo "RAW LLM 100 %" con el grounder desactivado, según la demo de evaluación en vivo a 4 vistas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
+- Generacion de texto conversacional en vietnamita e ingles (pipeline `text-generation`, tag `conversational`).
+- Generacion de instrucciones estructuradas para animacion 3D de esqueletos de 55 huesos y 52 unidades FACS, segun la model card.
+- Control de cinematica corporal: postura de pies plantados, elevacion de muslo, flexion de muneca y suavidad de movimiento (metrica Jerk).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a vietnamita e ingles.
+- Capacidad especial: modo "Embodied Director" con evaluacion en 12 escenarios (`RawStrict` 11/12 y `JawLock` 12/12 segun el autor).
 
 ## Casos de uso
 
-- Animación 3D en tiempo real para compañeros virtuales: el modelo genera secuencias de 55 huesos con restricciones físicas (pies plantados, sin arrastre de pose) que pueden reproducirse directamente en un avatar VRM en una GPU de 4 GB, lo que lo hace adecuado para aplicaciones de escritorio y demos interactivas.
-- Previsualización de movimiento en pipelines de animación: dado que produce keyframes con métricas de cinemática verificadas (MPJPE de 1,17 cm en dominio y 2,99 cm fuera de dominio), puede usarse como generador de borradores antes del trabajo manual de un animador.
-- Prototipado de control motor para robótica humanoide de bajo coste: la representación de 55 huesos con compuertas físicas explícitas sirve como banco de pruebas para políticas de movimiento antes de trasladarlas a un robot real.
-- Investigación en destilación cross-family: el artefacto incluye el LoRA y el informe de evaluación, por lo que es útil como caso de estudio reproducible de destilación desde un profesor MoE de 122B hacia un modelo de 4,65B.
-- Evaluación comparativa de cuantizaciones: la preservación en F16 de las 70 compuertas PLE permite estudiar el impacto de la cuantización en tareas de control estructurado frente a la cuantización estándar.
-- Despliegue en entornos con VRAM limitada: con 2,57 GiB y 63,4 tok/s en una RTX 3050, puede integrarse en estaciones de trabajo modestas o en portátiles con GPU de gama de entrada para tareas de generación de movimiento en vivo.
+- Companeros virtuales 3D en tiempo real: el modelo genera secuencias de control para personajes VRM con esqueleto de 55 huesos, y su bajo consumo (2,57 GiB de VRAM reportados) permite ejecutarlo en GPUs de gama de entrada junto al motor de render.
+- Animacion procedural de personajes en aplicaciones de escritorio: puede producir instrucciones de postura y movimiento que un runtime de animacion interpreta, reduciendo la necesidad de animaciones preautoradas.
+- Evaluacion academica de destilacion entre familias: sirve como caso de estudio de como un modelo Gemma ajustado con datos destilados de Qwen3.5 mantiene metricas de cinematica cercanas a las del profesor en un tamano mucho menor.
+- Prototipado de sistemas de captura de movimiento sin hardware: a partir de texto, el modelo genera poses y transiciones que pueden validarse en un visor 3D antes de pasar a produccion.
+- Educacion y demostraciones de IA encarnada: el repositorio incluye un video de evaluacion de 4 vistas y un informe JSON que facilitan reproducir la comparativa entre modelos de distinto tamano.
+- Despliegue en entornos con recursos limitados: al caber en 4 GB de VRAM con `llama-server -ngl 99`, es adecuado para demos en portatiles o equipos con RTX 3050 y similares.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del autor y no han sido verificados de forma independiente.
+Los datos provienen exclusivamente de la model card del autor y no tienen verificacion independiente.
 
-| Metrica | Resultado |
-|---|---|
-| RawStrict (12 escenarios en vivo) | 11/12 (91,7 %) |
-| JawLock (12 escenarios en vivo) | 12/12 (100,0 %), JawLock 0.000 |
-| MPJPE InDomain | 1,17 cm |
-| MPJPE OOD_Hard | 2,99 cm |
-| OOD_Hard E2E | 0,9257 |
-| Error ocular | 0,048° |
-| F8 pies plantados | 0,00° (pecho +46,8°) |
-| F10 arrastre de pose | 0 % |
-| F11 flexión de muñeca | -25° |
-| F12 elevación de muslo | 35°, Jerk = 2.063 |
-| Throughput | 63,4 tok/s |
-| VRAM | 2,57 GiB en RTX 3050 4GB con `-ngl 99` |
+| Metrica | HEF-EmbodiedDirector-Gemma4-E2B | Qwen3.5-4B (referencia del autor) | Qwen3.5-2B (referencia del autor) |
+|---|---|---|---|
+| VRAM objetivo | 2,57 GiB | 2,04 / 2,62 GiB | 1,23 GiB |
+| Throughput | 63,4 tok/s | 40,0-40,4 tok/s | 86,4 tok/s |
+| RawStrict / JawLock | 91,7% / 100% | 100% / 100% | 100% / 100% |
+| InDomain MPJPE | 1,17 cm | 1,02 cm | 1,23 cm |
+| OOD_Hard MPJPE | 2,99 cm | 2,93 cm | 3,62 cm |
+| OOD_Hard E2E | 0,9257 | no disponible | no disponible |
+| Eye | 0,048 grados | no disponible | no disponible |
+| F12 Jerk | 2.063 | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,57 GiB con la cuantización Q4_K_M + F16-PLE y `-ngl 99` (medido en RTX 3050 4GB).
-- GPU recomendadas: RTX 3050 4GB como objetivo declarado; cualquier GPU de consumo con al menos 4 GB de VRAM debería poder ejecutar el modelo.
-- Cabe en GPU de consumo: sí, en tarjetas de gama de entrada con 4 GB o más.
-- Opciones de despliegue: llama.cpp mediante `llama-server` (comando de inicio incluido en la model card); compatible con endpoints según los tags del repo. No se documentan otras opciones como vLLM, TGI u Ollama.
-- Throughput: 63,4 tok/s medidos en RTX 3050 4GB con `-ngl 99`; el autor indica que es un 57 % más rápido que Qwen3.5-4B en el mismo escenario.
-- Latencia: no disponible de forma desagregada (solo se reporta throughput).
+- VRAM estimada: 2,57 GiB con el GGUF Q4_K_M + F16-PLE y `-ngl 99`, segun el autor.
+- GPU recomendada por el autor: RTX 3050 de 4 GB; cabe en GPUs consumer con 4 GB o mas de VRAM.
+- GPU de gama alta (A100, H100, RTX 4090): compatibles, pero no se reportan mediciones especificas.
+- Opciones de despliegue: `llama-server` (llama.cpp) con el comando documentado; otros runners GGUF (Ollama, LM Studio) no se mencionan en la informacion disponible.
+- Throughput reportado: 63,4 tok/s en RTX 3050 4GB, que el autor presenta como un 57% mas rapido que Qwen3.5-4B en el mismo entorno.
+- Latencia: no disponible.
 
 ## Comparativa con modelos similares
 
-La model card incluye una comparativa de la familia HEF entre distintos tamaños. Se reproduce a continuación con los datos aportados por el autor.
-
-| Modelo | Formato | VRAM objetivo | Throughput | RawStrict / JawLock | MPJPE InDomain / OOD_Hard |
+| Modelo | Parametros | Contexto | Rendimiento (segun autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-27B | NF4+BF16 LoRA | 24-32 GB | 3,9 tok/s | 100 % / 100 % | 1,07 / 1,03 cm |
-| Qwen3.5-9B | BF16 LoRA | 12-16 GB | 10,0 tok/s | 100 % / 100 % | 2,60 / 4,25 cm |
-| Qwen3.5-4B | Q3_K_M / Q4_K_M GGUF | 2,04 / 2,62 GiB | 40,0-40,4 tok/s | 100 % / 100 % | 1,02 / 2,93 cm |
-| Gemma-4-E2B (este modelo) | Q4_K_M + F16-PLE GGUF | 2,57 GiB | 63,4 tok/s | 91,7 % / 100 % | 1,17 / 2,99 cm |
-| Qwen3.5-2B | Q4_K_M GGUF | 1,23 GiB | 86,4 tok/s | 100 % / 100 % | 1,23 / 3,62 cm |
-| Qwen3.5-0.8B | Q5_K_M GGUF | 0,55 GiB | 133,8 tok/s | 100 % / 100 % | 1,20 / 3,63 cm |
-| Qwen3.5-122B-A10B | AWQ-4bit + LoRA | A100 40/80 GB | 284,0 tok/s | 100 % / 100 % | 3,13 / 6,74 cm |
+| HEF-EmbodiedDirector-Gemma4-E2B | 4,65B (metadatos) | no disponible | 63,4 tok/s; MPJPE 1,17/2,99 cm; RawStrict 91,7% | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-4B (Slim/MaxPrec GGUF) | no disponible | no disponible | 40,0-40,4 tok/s; MPJPE 1,02/2,93 cm; RawStrict 100% | no disponible | GGUF, segun el autor |
+| Qwen3.5-2B (Q4_K_M GGUF) | no disponible | no disponible | 86,4 tok/s; MPJPE 1,23/3,62 cm; RawStrict 100% | no disponible | GGUF, segun el autor |
+| Qwen3.5-0.8B (Q5_K_M GGUF) | no disponible | no disponible | 133,8 tok/s; MPJPE 1,20/3,63 cm; RawStrict 100% | no disponible | GGUF, segun el autor |
 
-Frente a Qwen3.5-4B, este modelo ofrece mayor throughput (63,4 frente a 40,0-40,4 tok/s) y menor VRAM que la variante Q4_K_M, a costa de un RawStrict inferior (91,7 % frente a 100 %) y un MPJPE OOD_Hard ligeramente peor (2,99 frente a 2,93 cm). Frente a Qwen3.5-2B, es más lento pero con mejor MPJPE en dominio (1,17 frente a 1,23 cm).
+La comparativa se limita a los modelos que el propio autor incluye en su tabla; no se dispone de datos independientes de estos modelos en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: está entrenado para generación de movimiento esquelético y conversación básica, no como asistente general; su uso fuera del dominio HEF probablemente degrade la calidad.
-- Idiomas limitados a vietnamita e inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Longitud de contexto no documentada, lo que impide planificar aplicaciones que requieran ventanas largas.
-- Los benchmarks y métricas provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
-- El nombre del archivo GGUF (`q3_k_s`) no coincide exactamente con la etiqueta declarada (Q4_K_M + F16-PLE); conviene verificar la cuantización real antes de desplegar.
-- Riesgo de alucinación en las secuencias generadas fuera de distribución: el propio autor reporta una caída de calidad en OOD_Hard (MPJPE 2,99 cm frente a 1,17 cm en dominio).
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación por parte de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base google/gemma-4-E2B-it puede estar sujeto a los términos de Google; conviene revisar la licencia del modelo base antes de un despliegue comercial.
-- La fecha de creación del repositorio (diciembre de 2026) es posterior a la fecha actual, lo que debe tenerse en cuenta al evaluar la madurez y el soporte del artefacto.
+- Los datos de rendimiento, VRAM y metricas de cinematica proceden unicamente de la model card del autor; no hay evaluacion independiente ni benchmarks estandar publicados.
+- El modelo esta especializado en una tarea muy concreta (direccion de animacion 3D con esqueleto de 55 huesos); su utilidad como modelo de texto general no esta documentada.
+- Idiomas limitados a vietnamita e ingles; no se declara soporte de castellano.
+- La longitud de contexto no se especifica, lo que impide planificar aplicaciones con conversaciones largas.
+- El ajuste se realizo con datos destilados de Qwen3.5, por lo que puede heredar sesgos o patrones del modelo profesor; no se detalla la composicion del dataset.
+- Riesgo de alucinacion en instrucciones de animacion: las metricas reportadas (RawStrict 91,7%) indican que el 8,3% de los escenarios no cumplio la restriccion estricta, por lo que en produccion conviene validar las salidas antes de aplicarlas al personaje.
+- La licencia Apache 2.0 permite uso comercial del modelo, pero el personaje mostrado en las demos (Mornye, de Wuthering Waves) pertenece a Kuro Games y no se redistribuye; las demos son solo para evaluacion academica no comercial.
+- No se documentan capacidades de tool calling ni de agentes, lo que limita su integracion en pipelines complejos.
+- El repositorio incluye un LoRA en PyTorch sin documentacion sobre su uso independiente del GGUF.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Gemma4-E2B-GGUF
-- Código, gráficas, benchmarks y estudio 4-View: https://github.com/lecuong2512/Holistic-Embodied-Flow
-- Namespace del autor en Hugging Face: https://huggingface.co/lecuong25
-- Demo en vídeo (MP4): https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Gemma4-E2B-GGUF/resolve/main/demo_4view.mp4
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Hugging Face: https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Gemma4-E2B-GGUF
+- Repositorio de investigacion (codigo, studio y figuras): https://github.com/lecuong2512/Holistic-Embodied-Flow
+- Perfil del autor en Hugging Face: https://huggingface.co/lecuong25
+- Video de demostracion (4 vistas, 1080p): https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Gemma4-E2B-GGUF/resolve/main/demo_4view.mp4
+- Modelo base: `google/gemma-4-E2B-it` (referenciado en la model card; no se proporciona URL directa)

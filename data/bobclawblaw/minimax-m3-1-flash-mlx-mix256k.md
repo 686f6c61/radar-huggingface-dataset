@@ -2,99 +2,98 @@
 
 ## Resumen
 
-MiniMax-M3.1-Flash-MLX-mix256k es una conversión comunitaria del modelo MiniMax-M3.1-Flash de MiniMaxAI, publicada por el usuario BobClawblaw. Se trata de un checkpoint cuantizado con pérdida (lossy) diseñado específicamente para ejecutarse en un único Apple M5 Ultra con 256 GB de memoria unificada, mediante el motor Metal nativo de TensorFold (familia `minimax_m3`). No es un modelo nuevo ni un fine-tune: es una redistribución del release original con un esquema de cuantización mixta (3 y 4 bits en expertos, 8 bits en atención y capas densas) que reduce el peso total a unos 189 GiB.
+MiniMax-M3.1-Flash-MLX-mix256k es un checkpoint comunitario derivado de MiniMaxAI/MiniMax-M3.1-Flash, convertido por BobClawblaw para el motor nativo Metal de TensorFold (familia `minimax_m3`). Se trata de una cuantizacion con perdida (lossy) del modelo original, dimensionada para ejecutarse en un unico Apple M5 Ultra con 256 GB de memoria unificada. El modelo base es multimodal (`model_type` `minimax_m3_vl`, con el modelo de lenguaje bajo `text_config`) e incluye torre de vision y projector en bf16.
 
-El modelo base es un transformer multimodal de tipo MoE con 431.228.680.320 parámetros totales según los safetensors del repo, con una torre de visión (`minimax_m3_vl`) y un índice de atención tipo "lightning indexer". La conversión preserva la cabeza DSpark del release y añade el drafter DFlash2 de incoai para decodificación especulativa. La ventana de contexto efectiva en 256 GB es de 147.456 tokens con caché KV en bf16 exacta (el nombre "256k" proviene de los 262.144 tokens que permitía una caché int8).
+La conversion aplica cuantizacion afina de MLX con anchos mixtos: 4 bits en los expertos enrutados de las capas 22, 24 y 59 (las tres con mayor ganancia), 3 bits en los otros 57 expertos enrutados, y 8 bits en atencion, experto compartido, capas densas, embeddings y cabeza de salida. El checkpoint ocupa aproximadamente 189 GiB, incluyendo dos drafters (DSpark y DFlash2) de los que el motor carga solo uno.
 
-Su relevancia es acotada pero concreta: permite servir un MoE de más de 400.000 millones de parámetros en hardware de consumo profesional Apple, algo imposible con los pesos originales en NVFP4/MXFP8. La contrapartida es una degradación medible de calidad (KL medio de 0,295 y 78,4 % de acuerdo top-1 frente al release NVFP4) y la dependencia de un motor no estándar (TensorFold) que aún está en revisión mediante pull request.
+Su relevancia radica en que permite servir un modelo de la clase MiniMax-M3.1-Flash en hardware Apple Silicon de gama alta con una ventana efectiva de 147.456 tokens usando cache key/value en bf16 exacto (el nombre "mix256k" proviene de los 262.144 tokens que ofrecia con cache int8). No es un modelo autonomo: depende de TensorFold y no carga en mlx-lm ni mlx-vlm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (model_type `minimax_m3_vl`, LM bajo `text_config`), con lightning indexer y torre de visión |
-| Parametros totales | 431.228.680.320 |
+| Arquitectura | Transformer multimodal (`minimax_m3_vl`), con mezcla de expertos enrutados y experto compartido; modelo de lenguaje bajo `text_config` |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 147.456 tokens efectivos en 256 GB con caché KV bf16 (262.144 con caché int8 en el release de referencia) |
-| Tipos de cuantizacion | Expertos enrutados: 4-bit affine (grupos de 128) en capas 22, 24 y 59; 3-bit affine (grupos de 64) en las otras 57. Atención, experto compartido, capas densas, embeddings y cabeza de salida: 8-bit affine (grupos de 64). Router en fp32. Torre de visión en bf16 (convolución de patch en fp32) |
+| Longitud de contexto | 147.456 tokens con cache key/value bf16 exacto en 256 GB; 262.144 tokens con cache int8 |
+| Tipos de cuantizacion | Afina MLX: 4 bits (grupos de 128) en expertos enrutados de capas 22, 24 y 59; 3 bits (grupos de 64) en los otros 57; 8 bits (grupos de 64) en atencion, experto compartido, capas densas, embeddings y cabeza de salida; router en fp32; torre de vision y projector en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | MiniMax Community License (uso no comercial gratuito; uso comercial sujeto a atribución y aviso o autorización). El drafter DFlash2 es Apache-2.0 |
-| Formato de pesos | safetensors (layout MLX affine quantization), con ficheros separados `model-vision.safetensors`, `model-dspark.safetensors` y `model-dflash2.safetensors` |
+| Licencia | MiniMax Community License (uso no comercial gratuito; uso comercial sujeto a atribucion y aviso o autorizacion); el drafter DFlash2 es Apache-2.0 |
+| Formato de pesos | safetensors (layout MLX de cuantizacion afina); libreria `tensorfold`; ficheros `model-vision.safetensors`, `model-dspark.safetensors`, `model-dflash2.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del release MiniMax-M3.1-Flash: un transformer MoE multimodal con torre de visión y un mecanismo de atención con "lightning indexer" (proyecciones propias para q, k, v e índice). El modelo se distribuye con su `config.json` original, sustituyendo únicamente el bloque `quantization` de MLX y manteniendo los bloques `dflash2` y `dspark` de los drafters junto a él. Los expertos enrutados se refit por mínimos cuadrados a partir de los pesos NVFP4 del release (escalas y sesgos ajustados a los valores NVFP4, no un simple redondeo al más cercano), mientras que atención, experto compartido, capas densas, embeddings y cabeza de salida provienen de los pesos MXFP8 originales, exactos en bf16 antes de cuantizar.
+El modelo base es un transformer multimodal con mezcla de expertos (MoE) que combina expertos enrutados con un experto compartido, mas una torre de vision y un projector para entrada de imagenes. La conversion no reentrena el modelo: cada ancho de cuantizacion es un reajuste por minimos cuadrados de los pesos NVFP4 originales (escalas y sesgos ajustados a los valores NVFP4, no un simple redondeo al vecino mas cercano). La atencion (q, k, v y las proyecciones del indexador lightning) y el resto de componentes densos derivan de los pesos MXFP8 originales, exactos en bf16 antes de cuantizar. El router se mantiene en fp32 tal como se publico.
 
-No hay información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en la información proporcionada; esos datos corresponden al release original de MiniMaxAI y no se detallan aquí. La innovación técnica destacable de este checkpoint es doble: por un lado, la cuantización mixta por capas (4 bits solo donde más se gana, 3 bits en el resto) y, por otro, la integración de dos drafters para decodificación especulativa —la cabeza DSpark del release y DFlash2 de incoai— de los que el motor carga solo uno.
+La innovacion tecnica principal es el esquema de cuantizacion mixta orientado a memoria: se asignan 4 bits solo a las tres capas de expertos donde la perdida de calidad es menor, 3 bits al resto de expertos y 8 bits a los componentes sensibles. El checkpoint incluye dos drafters para decodificacion especulativa: el DSpark del release original y el DFlash2 de incoai, con sus proyecciones en el mismo layout afino. Segun la model card, el motor TensorFold carga uno de los dos. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredadas del modelo base MiniMax-M3.1-Flash.
-- Procesamiento multimodal: incluye torre de visión y proyector en bf16, por lo que conserva la capacidad de entrada de imágenes del release.
-- Decodificación especulativa mediante drafters DSpark y DFlash2, con ganancia de velocidad en el motor TensorFold.
-- Ventana de contexto larga: 147.456 tokens efectivos con caché KV bf16 exacta en un M5 Ultra de 256 GB.
-- Router en fp32, lo que preserva la selección de expertos del release sin cuantizar.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en el modelo de lenguaje subyacente.
+- Capacidades multimodales: torre de vision y projector en bf16, con entrada de imagenes.
+- Atencion con indexador lightning y ventana larga (hasta 147.456 tokens con cache bf16 en 256 GB).
+- Decodificacion especulativa mediante drafters DSpark y DFlash2.
+- Ejecucion nativa en Apple Silicon via TensorFold (familia `minimax_m3`, Metal).
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de gran escala en hardware Apple: el checkpoint está dimensionado para caber en un único M5 Ultra con 256 GB, lo que permite ejecutar un modelo de más de 400.000 millones de parámetros en una estación de trabajo sin clúster de GPUs.
-- Procesamiento de documentos largos: con 147.456 tokens de contexto efectivo se pueden analizar contratos, informes o bases de código extensas en una sola pasada, manteniendo la caché KV en bf16 exacta para preservar la fidelidad de la atención.
-- Análisis de imágenes con texto asociado: la torre de visión en bf16 permite tareas de descripción, extracción de información o respuesta a preguntas sobre capturas, diagramas y documentos escaneados.
-- Prototipado e investigación en cuantización: el checkpoint sirve como referencia reproducible para estudiar el impacto de esquemas mixtos 3/4/8 bits sobre un MoE multimodal, con métricas de KL y acuerdo top-1 publicadas.
-- Evaluación de decodificación especulativa: al incluir dos drafters (DSpark y DFlash2) con el mismo layout affine, permite comparar su rendimiento y su impacto en la calidad en un entorno controlado.
-- Desarrollo de aplicaciones de escritorio con privacidad por diseño: al ejecutarse íntegramente en local sobre Apple Silicon, es adecuado para flujos donde los datos no pueden salir del dispositivo (sanidad, legal, análisis interno).
-- Experimentación con contextos largos bajo restricciones de memoria: útil para medir el compromiso entre ventana (mix256k) y calidad (mix34) en un mismo hardware.
+- Inferencia local en Apple Silicon de gama alta: el checkpoint esta dimensionado para servir en un unico Apple M5 Ultra con 256 GB, lo que permite ejecutar un modelo de la clase MiniMax-M3.1-Flash sin GPU dedicada ni infraestructura en la nube, usando el motor Metal de TensorFold.
+- Procesamiento de documentos largos: la ventana de 147.456 tokens con cache bf16 exacto permite analizar contratos, informes o bases de codigo extensas en una sola pasada, con menor riesgo de degradacion por cuantizacion de la cache.
+- Analisis de imagenes y documentos escaneados: la torre de vision en bf16 sin cuantizar (solo la convolucion de patch en fp32) permite tareas de descripcion, extraccion de informacion y respuesta a preguntas sobre imagenes.
+- Evaluacion comparativa de cuantizaciones: el checkpoint publica metricas de divergencia KL y acuerdo top-1 frente a los pesos NVFP4 del release, lo que lo hace util como referencia para estudiar el impacto de esquemas de cuantizacion mixta en modelos MoE.
+- Investigacion en decodificacion especulativa: al incluir dos drafters intercambiables (DSpark y DFlash2), sirve para comparar estrategias de aceleracion de inferencia sobre el mismo modelo base.
+- Prototipado no comercial de asistentes multimodales: la licencia MiniMax Community permite uso no comercial gratuito, adecuado para proyectos de investigacion y demos academicas.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son métricas de fidelidad frente a los pesos NVFP4 del release, medidas con divergencia KL de siguiente token y acuerdo top-1 sobre 1.024 posiciones de un chat, en modo teacher-forced y con caché KV bf16 exacta (engine cb35b7c28):
+La model card publica metricas de fidelidad frente a los pesos NVFP4 del release: divergencia KL de next-token y acuerdo top-1, calculadas sobre las 1.024 posiciones de una conversacion, con teacher forcing y cache key/value bf16 exacto de TensorFold (engine cb35b7c28).
 
-| Checkpoint | KL medio | Acuerdo top-1 |
+| Checkpoint | Mean KL | Acuerdo top-1 |
 |---|---|---|
-| mix34 | 0,244 | 80,7 % |
-| mix256k | 0,295 | 78,4 % |
+| mix34 | 0.244 | 80,7% |
+| mix256k | 0.295 | 78,4% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: aproximadamente 189 GiB de pesos en total (DSpark y DFlash2 incluidos, aunque el motor carga un solo drafter). El checkpoint está dimensionado para un Apple M5 Ultra con 256 GB de memoria unificada.
-- GPU recomendadas: Apple M5 Ultra con 256 GB. No está pensado para GPUs NVIDIA ni AMD; el layout es MLX affine y el motor es Metal nativo.
-- Cabe en GPU de consumo: no en el sentido habitual (RTX 4090, 24 GB). Solo es viable en hardware Apple Silicon de gama alta con memoria unificada suficiente.
-- Opciones de despliegue: exclusivamente TensorFold, familia `minimax_m3` (pull request #1235, en revisión), con la receta `BobClawblaw/minimax-m31-flash-mlx-m5-ultra`. El checkpoint no carga en mlx-lm ni en mlx-vlm.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card remite a la receta para los datos de velocidad.
+- Memoria: aproximadamente 189 GiB de pesos (DSpark y DFlash2 incluidos; el motor carga un solo drafter), dimensionado para un Apple M5 Ultra con 256 GB de memoria unificada.
+- Ventana efectiva: 147.456 tokens con cache key/value bf16 exacto en 256 GB; 262.144 tokens con cache int8.
+- GPU: orientado a Apple Silicon (Metal). No se proporcionan requisitos para GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: no disponible; el checkpoint esta pensado para memoria unificada de Apple Silicon de gama alta.
+- Despliegue: exclusivamente TensorFold, familia `minimax_m3` (pull request #1235, en revision), con la receta `BobClawblaw/minimax-m31-flash-mlx-m5-ultra`. No carga en mlx-lm ni mlx-vlm.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-M3.1-Flash-MLX-mix256k (este) | 431,2 B | 147.456 tokens (256 GB, KV bf16) | Mixta 3/4/8 bits affine | MiniMax Community | Hugging Face, motor TensorFold |
-| MiniMax-M3.1-Flash (release original) | 431,2 B (según safetensors del derivado) | 262.144 tokens con caché int8 | NVFP4 (expertos) y MXFP8 (resto) | MiniMax Community | Hugging Face, MiniMaxAI |
-| MiniMax-M3.1-Flash-MLX mix34 | 431,2 B | no disponible | Mixta 3/4/8 bits affine (más agresiva) | MiniMax Community | Hugging Face, BobClawblaw |
+| MiniMax-M3.1-Flash-MLX-mix256k | no disponible | 147.456 (bf16) / 262.144 (int8) | KL 0.295, top-1 78,4% frente a NVFP4 | MiniMax Community | Hugging Face, requiere TensorFold |
+| MiniMax-M3.1-Flash-MLX-mix34 | no disponible | no disponible | KL 0.244, top-1 80,7% frente a NVFP4 | MiniMax Community | Mencionado en la model card; intercambia ventana por calidad |
+| MiniMaxAI/MiniMax-M3.1-Flash (release) | no disponible | no disponible | Referencia NVFP4 | MiniMax Community | Hugging Face |
 
-La comparación con alternativas de otros fabricantes (por ejemplo, MoE abiertos de tamaño similar) no está disponible en la información proporcionada.
+No se dispone de datos de parametros ni de contexto del release original en la informacion proporcionada, por lo que la comparativa se limita a las variantes de cuantizacion documentadas.
 
 ## Limitaciones y advertencias
 
-- Cuantización con pérdida: la KL media de 0,295 y el 78,4 % de acuerdo top-1 implican una degradación real frente al release NVFP4; no es apta para tareas donde la fidelidad exacta al modelo original sea crítica.
-- Dependencia de un motor no estándar: el checkpoint no carga en mlx-lm ni en mlx-vlm y requiere TensorFold con el pull request #1235, todavía en revisión; esto introduce riesgo de mantenimiento y de compatibilidad futura.
-- Ventana efectiva menor de lo que sugiere el nombre: "256k" hace referencia a los 262.144 tokens con caché int8; con caché bf16 exacta en 256 GB la ventana real es de 147.456 tokens.
-- Licencia restrictiva para uso comercial: la MiniMax Community License es gratuita solo para uso no comercial; el uso comercial exige atribución y el aviso o la autorización que describe la licencia.
-- Licencias mezcladas: el drafter DFlash2 es de incoai bajo Apache-2.0, distinta de la del checkpoint principal; conviene revisar ambas antes de redistribuir.
-- Idiomas soportados no documentados: no hay información sobre cobertura lingüística en la model card.
-- Sesgos y alucinaciones: no se documentan análisis específicos; al ser una conversión del release, hereda los sesgos y el riesgo de alucinación del modelo base, que tampoco se detallan.
-- Hardware muy específico: la viabilidad práctica está limitada a Apple M5 Ultra con 256 GB; no hay soporte documentado para otras plataformas.
-- Repositorio con pocas señales de validación comunitaria: 468 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia externa sobre su comportamiento en producción.
+- Conversion con perdida: la cuantizacion mixta introduce degradacion medible (KL 0.295 y 78,4% de acuerdo top-1 frente al release NVFP4).
+- Dependencia de motor: no carga en mlx-lm ni mlx-vlm; requiere TensorFold con la familia `minimax_m3`, cuyo pull request #1235 estaba en revision en el momento de la model card.
+- Hardware muy especifico: 189 GiB de pesos exigen un Apple M5 Ultra con 256 GB; no es desplegable en equipos de consumo convencionales.
+- Licencia: uso comercial restringido por la MiniMax Community License (requiere atribucion y aviso o autorizacion); el drafter DFlash2 tiene licencia Apache-2.0 independiente.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; aplican los riesgos habituales de modelos de lenguaje generativos.
+- Idiomas soportados: no disponible.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/BobClawblaw/MiniMax-M3.1-Flash-MLX-mix256k
+- Checkpoint en Hugging Face: https://huggingface.co/BobClawblaw/MiniMax-M3.1-Flash-MLX-mix256k
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash
 - Drafter DFlash2: https://huggingface.co/incoai/MiniMax-M3.1-Flash-DFlash2
 - Motor TensorFold: https://github.com/ashhart/TensorFold
-- Pull request del motor (familia `minimax_m3`): https://github.com/ashhart/TensorFold/pull/1235
-- Receta de despliegue: https://github.com/BobClawblaw/minimax-m31-flash-mlx-m5-ultra
+- Pull request de soporte `minimax_m3`: https://github.com/ashhart/TensorFold/pull/1235
+- Receta de conversion: https://github.com/BobClawblaw/minimax-m31-flash-mlx-m5-ultra
+- Licencia: https://huggingface.co/BobClawblaw/MiniMax-M3.1-Flash-MLX-mix256k/blob/main/LICENSE

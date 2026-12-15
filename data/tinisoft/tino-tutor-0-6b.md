@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Tino Tutor 0.6B es un ajuste fino completo del modelo base Qwen3-0.6B desarrollado por Tinisoft, un estudio que ha convertido sus fichas de ejercicios en papel en un videojuego educativo de escritorio llamado Tino's Code Adventure. El modelo no es un asistente general ni un depurador de codigo: su unica funcion es transformar un diagnostico ya resuelto por el motor del juego (un "finding" sobre por que el programa del nino fallo) en una unica pregunta motivadora, formulada en el idioma del menor. El publico objetivo son ninos de 8 a 12 anos que aprenden Python moviendo a un perro llamado Tino por un tablero.
+Tino Tutor 0.6B es un ajuste fino completo de Qwen3-0.6B desarrollado por Tinisoft, disenado como tutor conversacional para ninos de 8 a 12 anos que aprenden Python mediante un juego llamado Tino's Code Adventure. El modelo no depura codigo ni responde preguntas generales: su unica tarea es convertir un "hallazgo" (finding) ya diagnosticado por el motor del juego en una pregunta alentadora en el idioma del nino.
 
-La relevancia de este modelo no reside en su capacidad bruta, sino en el problema concreto que resuelve: Qwen3-0.6B responde en alfabeto latino aproximadamente la mitad de las veces cuando se le pide tamil, lo que rompe la experiencia para un nino tamil. El ajuste fino eleva esa tasa al 100% en el conjunto de evaluacion del autor, y lo hace con un modelo de 596 millones de parametros que cabe en 378 MB cuantizado en Q4_K_M, apto para descarga dentro de un juego de escritorio.
+Con 596 millones de parametros y una ventana de contexto heredada de Qwen3-0.6B (no especificada en la model card), el modelo cubre cinco registros linguisticos: ingles, tamil, tanglish (tamil codigo-mezclado), hindi y hinglish. Su relevancia radica en cerrar una brecha concreta del modelo base: Qwen3-0.6B responde en escritura latina aproximadamente la mitad de las veces cuando se le pide tamil, mientras que este ajuste alcanza el 100 % de respuestas usables segun la guarda de ejecucion del propio juego.
 
-Arquitectonicamente hereda la estructura transformer densa de Qwen3-0.6B, con licencia Apache-2.0 y soporte para ingles, tamil, hindi y sus registros mezclados (Tanglish y Hinglish). Es un caso ejemplar de modelo ultraespecializado: renuncia deliberadamente a la generalidad para garantizar consistencia de formato, idioma y tono dentro de un pipeline cerrado.
+La model card es explicita sobre el alcance: el modelo forma parte de un arnes mayor que ejecuta el codigo del nino contra un tablero real, identifica el error y entrega al modelo un finding ya resuelto. Fuera de ese contexto, el rendimiento cae drasticamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-0.6B) |
+| Arquitectura | Transformer (heredada de Qwen3-0.6B) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (378 MB); safetensors en bf16 (1,2 GB) |
-| Idiomas soportados | en, ta, hi, ademas de Tanglish y Hinglish (registros code-mixed) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 378 MB); safetensors en bf16 (1,2 GB) |
+| Idiomas soportados | en, ta, hi (incluye registros code-mixed: tanglish y hinglish) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) y GGUF (llama.cpp / NobodyWho) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer denso de 0,6 mil millones de parametros, y se somete a un ajuste fino completo (no LoRA) durante 3 epocas con learning rate 1e-5 en bf16. La perdida se calcula exclusivamente sobre los turnos del asistente, con un ejemplo de entrenamiento por turno. El conjunto de datos consta de 570 conversaciones sinteticas estudiante/tutor en cinco idiomas, generadas a partir de situaciones reales: el juego muta cada una de las 20 soluciones de sus fichas en los errores tipicos de los ninos (un bucle con una iteracion de menos, turnos intercambiados, un bucle desenrollado a mano, dos puntos ausentes), ejecuta las 161 variantes contra su propio evaluador y solo entonces pide a un modelo mayor (gemma-4-26B) que redacte el intercambio. Cada respuesta generada se contrasta con la guarda que el juego aplica en tiempo de ejecucion y se descarta si no la supera.
+El modelo es un ajuste fino completo (full fine-tune) sobre Qwen3-0.6B, con 3 epocas, tasa de aprendizaje 1e-5, precision bf16 y calculo de perdida unicamente en los turnos del asistente, con un ejemplo de entrenamiento por turno. El conjunto de datos consta de 570 conversaciones sinteticas estudiante/tutor en cinco idiomas.
 
-El split se realiza por *finding*, no por conversacion, de modo que las cinco versiones idiomaticas de una misma situacion nunca quedan repartidas entre entrenamiento y evaluacion; esto evita fuga de informacion entre idiomas. No se menciona en la informacion disponible el uso de RLHF o DPO; el proceso descrito es un ajuste supervisado con filtrado por guarda. La innovacion tecnica destacable no es arquitectonica sino de diseno del dato: la separacion estricta entre el diagnostico (que hace el juego, de forma determinista) y la verbalizacion (que hace el modelo) elimina la clase de alucinacion mas peligrosa en este dominio, la invencion de tableros o errores inexistentes.
+Los datos no son inventados: el juego muta cada una de sus 20 soluciones de hoja de ejercicios en los errores tipicos que cometen los ninos (un bucle con una iteracion de menos, turnos intercambiados, un bucle desenrollado a mano, dos puntos ausentes), ejecuta las 161 variantes con su propio evaluador y solo entonces pide a un modelo mayor (gemma-4-26B) que redacte el intercambio. Cada respuesta generada se comprueba contra la guarda que el juego aplica en tiempo de ejecucion y se descarta si no la supera.
+
+El particionado de entrenamiento y evaluacion se hace por *finding*, de modo que las cinco lenguas de una misma situacion nunca se reparten entre conjuntos. No se menciona el uso de RLHF ni DPO, ni innovaciones tecnicas especificas de decodificacion.
 
 ## Capacidades
 
-- Generacion de una unica pregunta motivadora en el idioma del nino a partir de un finding estructurado.
-- Consistencia de alfabeto: escribe tamil en escritura tamil y hindi en devanagari, sin derivar al alfabeto latino.
-- Registros code-mixed: responde en Tanglish y Hinglish ademas de los idiomas estandar.
-- Tonada adecuada para publico infantil de 8 a 12 anos, con refuerzo positivo y sin lenguaje tecnico.
-- No escribe codigo en ningun caso; esa restriccion forma parte del comportamiento entrenado.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo thinking, vision ni audio.
-- Multilingue limitado a los cinco registros citados; no cubre otras lenguas.
+- Generacion de texto conversacional en ingles, tamil, hindi y registros code-mixed (tanglish, hinglish).
+- Reformulacion de un finding tecnico en una pregunta alentadora dirigida a un nino de 8 a 12 anos.
+- Respuesta en el alfabeto correcto segun el idioma solicitado (tamil en escritura tamil, hindi en devanagari).
+- Mantenimiento de conversaciones multi-turno dentro del dominio del juego (evaluado con self-play sobre 24 conversaciones completas).
+- No escribe codigo por diseno: nunca genera programas Python.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso general.
+- No tiene vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Tutor embebido en Tino's Code Adventure: el motor del juego ejecuta el codigo del nino contra el tablero real, calcula el finding y se lo pasa al modelo, que devuelve una pregunta de una sola frase en el idioma configurado. Es el caso de uso para el que fue entrenado y el unico recomendado por el autor.
-- Localizacion automatica de pistas en tamil: el modelo garantiza escritura tamil correcta donde el base fallaba el 50% de las veces, lo que permite ofrecer la experiencia completa a ninos tamiles sin revisión manual de cada respuesta.
-- Soporte de aulas con alumnado mixto: al cubrir ingles, tamil, hindi, Tanglish y Hinglish, un mismo despliegue atiende a grupos linguisticamente heterogeneos sin multiples modelos.
-- Despliegue offline en equipos modestos: con 378 MB en Q4_K_M y ejecucion via llama.cpp o NobodyWho, el modelo corre en el portatil del colegio o en el ordenador familiar sin conexion ni GPU dedicada.
-- Generacion de material didactico derivado: dado un finding nuevo, el modelo produce variantes de pista que un disenador curricular puede revisar y fijar como texto estatico, reduciendo el coste de redaccion multilingue.
-- Base para ajustes finos en otros dominios educativos cerrados: el patron (diagnostico determinista + verbalizacion por modelo pequeno + guarda en tiempo de ejecucion) es reutilizable para matematicas, musica o robotica educativa, partiendo de este checkpoint como inicializacion.
+- Tutoria integrada en el juego Tino's Code Adventure: el motor del juego ejecuta el codigo del nino, genera un finding estructurado y el modelo lo convierte en una pregunta alentadora en el idioma configurado. Es el unico caso de uso previsto por el autor.
+- Localizacion automatica de retroalimentacion educativa en cinco registros: el mismo finding se reformula en ingles, tamil, tanglish, hindi o hinglish segun la preferencia del usuario, con 100 % de respuestas usables en la evaluacion.
+- Despliegue embebido en aplicaciones infantiles: el archivo GGUF Q4_K_M de 378 MB cabe en dispositivos de consumo y se integra con llama.cpp o NobodyWho, lo que permite ejecutar el tutor sin conexion.
+- Generacion de pistas pedagogicas a partir de metadatos estructurados: cualquier sistema que produzca un finding con campos (posicion actual, posicion objetivo, concepto ensenado) puede reutilizar el modelo como capa de verbalizacion.
+- Evaluacion de calidad de retroalimentacion educativa: el modelo y su guarda de ejecucion sirven como referencia para medir si otras respuestas de tutoria cumplen los criterios de idioma y formato.
+- Prototipado de tutores conversacionales de dominio estrecho: sirve como plantilla de ajuste fino de un modelo de 0.6B sobre datos sinteticos verificados por un evaluador externo.
+- Investigacion sobre code-mixed en modelos pequenos: los registros tanglish y hinglish, aunque no verificados a escala, ofrecen un punto de partida para estudiar generacion en registros mezclados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 121 prompts retenidos de 11 findings no vistos en entrenamiento, puntuados por la guarda de ejecucion del juego (una respuesta que la falla es una que el juego no muestra):
+Evaluacion sobre 121 prompts retenidos de 11 findings no vistos, puntuados por la guarda de ejecucion del juego:
 
-| Modelo | Utilizables | Escritura correcta | Tamil | Hindi |
+| Modelo | Usables | Escritura correcta | Tamil | Hindi |
 |---|---|---|---|---|
-| Qwen3-0.6B (base) | 83,5% | 85,1% | 50% | 68% |
-| Tino Tutor 0.6B | 100% | 100% | 100% | 100% |
-| Tino Tutor 0.6B Q4_K_M | 98,3% | 100% | 100% | 100% |
+| Qwen3-0.6B (base) | 83,5 % | 85,1 % | 50 % | 68 % |
+| Tino Tutor 0.6B | 100 % | 100 % | 100 % | 100 % |
+| Tino Tutor 0.6B Q4_K_M | 98,3 % | 100 % | 100 % | 100 % |
 
-Perdida en retenido: 2,37 → 1,51 (perplejidad 10,7 → 4,5).
+Perdida en retencion: 2,37 → 1,51 (perplejidad 10,7 → 4,5).
 
-Autojuego sobre 24 conversaciones completas, realimentando las respuestas del propio modelo en lugar de las de referencia:
+Self-play sobre 24 conversaciones completas, realimentando las respuestas del propio modelo:
 
-| Modelo | Todos los turnos utilizables | Se repite | Responde a pregunta directa |
+| Modelo | Todos los turnos usables | Se repite | Responde a pregunta directa |
 |---|---|---|---|
-| Base | 75,0% | 41,7% | 50,0% |
-| Tino Tutor 0.6B | 100% | 8,3% | 79,2% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; el autor evalua exclusivamente con la guarda de su propio producto.
+| Base | 75,0 % | 41,7 % | 50,0 % |
+| Tino Tutor 0.6B | 100 % | 8,3 % | 79,2 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en Q4_K_M (378 MB de pesos mas overhead de contexto); aproximadamente 1,5-2 GB en bf16.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas; tambien funciona en CPU, que es el escenario previsto por el autor para un juego de escritorio.
-- Cabe holgadamente en GTX 1050, RTX 3050, RTX 4060 y en graficas integradas modernas; no requiere A100 ni H100.
-- Opciones de despliegue: llama.cpp y NobodyWho (runtime del juego) para el GGUF; transformers y text-generation-inference para los safetensors. Compatible con endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano, la generacion de una frase corta en CPU es del orden de fracciones de segundo a pocos segundos, pero no hay medicion publicada.
+- VRAM estimada: aproximadamente 1,5-2 GB en bf16 (pesos de 1,2 GB mas overhead de activaciones y KV cache); aproximadamente 0,5-1 GB con el GGUF Q4_K_M de 378 MB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y tambien en GPUs integradas o CPU.
+- Cabe en GPU consumer: si, en practicamente todas las disponibles en el mercado.
+- Opciones de despliegue: llama.cpp y NobodyWho para el GGUF; transformers para safetensors; tambien es compatible con text-generation-inference y endpoints segun los tags del Hub.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Tino Tutor 0.6B | 596 M | no disponible | en, ta, hi, Tanglish, Hinglish | Apache-2.0 | Tutor cerrado para un juego concreto |
-| Qwen3-0.6B (base) | 596 M | no disponible | multilingue amplio | Apache-2.0 | Modelo generalista pequeno |
-| Qwen3-1.7B | 1,7 mil M | no disponible | multilingue amplio | Apache-2.0 | Modelo generalista de mayor capacidad |
-| Gemma 3 1B | 1 mil M | no disponible | multilingue amplio | terminos Gemma | Modelo generalista pequeno |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Tino Tutor 0.6B | 596 M | no disponible | Apache-2.0 | Tutor de dominio estrecho, 5 registros |
+| Qwen3-0.6B (base) | 596 M | no disponible | Apache-2.0 | Modelo generalista multilingue |
+| Gemma 3 1B | ~1 B | no disponible | Gemma Terms | Modelo generalista pequeno |
+| SmolLM2 360M | 360 M | no disponible | Apache-2.0 | Modelo generalista pequeno |
 
-Frente a los generalistas, Tino Tutor pierde toda capacidad fuera de su dominio a cambio de consistencia del 100% en formato, idioma y tono dentro del pipeline del juego. Para cualquier tarea que no sea verbalizar un finding de Tino's Code Adventure, el modelo base o un generalista de tamano similar es la eleccion correcta.
+Frente al modelo base, Tino Tutor mejora la tasa de respuestas usables del 83,5 % al 100 % y la adherencia al alfabeto tamil del 50 % al 100 %, a costa de perder capacidades generales fuera del dominio del juego. Frente a alternativas generalistas del mismo orden de tamano, la ventaja es la especializacion en tutoria infantil multilingue con registros code-mixed; la desventaja es que no sirve como asistente general.
 
 ## Limitaciones y advertencias
 
-- Estrechez extrema: conoce un solo juego, 20 tableros y 12 tipos de finding. Fuera de ese dominio es un modelo de 0,6B con una fuerte tendencia a hacer preguntas sobre perros.
-- No depura codigo ni responde preguntas generales; usarlo como asistente produce resultados deficientes y potencialmente enganosos.
-- Dos findings estan poco respaldados: `wrong_tile` y `pass_long` cuentan con 6 y 12 conversaciones de entrenamiento respectivamente, por lo que sus respuestas seran mas debiles.
-- Los registros code-mixed no estan verificados a escala: Tanglish y Hinglish se muestrearon a mano y se leyeron bien, pero ningun hablante nativo ha revisado las 190 filas.
-- La cuantizacion Q4_K_M cuesta un 1,7% de utilizables (dos respuestas Tanglish demasiado largas de 121).
-- Todos los datos son sinteticos: los ninos de las conversaciones son la idea de un modelo de 26B sobre como hablan los ninos.
-- Riesgo de alucinacion relevante si se le pide razonar sobre el estado del tablero en lugar de limitarse a reformular un finding ya calculado.
-- Licencia Apache-2.0, sin restricciones para uso comercial, heredada del modelo base Qwen3-0.6B.
-- El modelo no incluye la guarda de ejecucion; esta vive en el juego. Desplegarlo sin una validacion equivalente elimina la principal salvaguarda del sistema.
+- Dominio muy estrecho: conoce un unico juego, 20 tableros y 12 tipos de finding. Fuera de ese ambito es un modelo de 0.6B con tendencia a formular preguntas sobre perros.
+- Dos findings estan poco cubiertos: `wrong_tile` y `pass_long` se apoyan en 6 y 12 conversaciones de entrenamiento respectivamente; cabe esperar respuestas mas debiles.
+- Los registros code-mixed (tanglish y hinglish) no estan verificados a escala: se muestrearon a mano y se leyeron bien, pero ningun hablante nativo ha revisado las 190 filas.
+- La cuantizacion Q4_K_M cuesta un 1,7 % de usabilidad (dos respuestas tanglish demasiado largas de 121).
+- Datos completamente sinteticos: los ninos del conjunto de entrenamiento son la idea de un modelo de 26B sobre como hablan los ninos.
+- No debe usarse para depurar codigo ni como asistente general: el autor advierte que el modelo describira tableros inexistentes con gran confianza.
+- Licencia Apache-2.0, sin restricciones conocidas para uso comercial, heredada de Qwen3-0.6B.
+- Riesgo de alucinacion relevante si se le pide analizar programas o responder fuera del formato de finding esperado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tinisoft/tino-tutor-0.6b
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio del juego Tino's Code Adventure: https://gitea.tinisoft.in/agents/Tino-PaperAndPen
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B

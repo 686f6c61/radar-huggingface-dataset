@@ -2,95 +2,87 @@
 
 ## Resumen
 
-Distilbart-xsum-12-6-ONNX es una conversión a formato ONNX del modelo sshleifer/distilbart-xsum-12-6, un modelo de resumen abstractivo de tipo BART destilado y afinado sobre el corpus XSum. Lo desarrolla el usuario Younicorn, que publica en un único repositorio los grafos ONNX en varias precisiones (fp16, fp8, int16, q4f16, q8 y una cuantización propia denominada yd-q4sf16). El modelo resuelve la tarea de generar resúmenes de una sola frase a partir de artículos de noticias, con un enfoque muy extractivo y de alta compresión propio de XSum.
+DistilBART-xsum-12-6-ONNX es una exportación a formato ONNX del modelo de resumen de texto `sshleifer/distilbart-xsum-12-6`, publicada por el usuario Younicorn. El modelo base es un DistilBART (variante destilada de BART) con 12 capas de codificador y 6 de decodificador, afinado para la tarea de resumen abstractivo sobre el conjunto de datos XSum. Esta versión ONNX empaqueta el modelo en múltiples precisiones (fp16, fp8, int16, q4f16 y q8) dentro de un mismo repositorio, de modo que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente sin depender de PyTorch.
 
-La relevancia de esta ficha no está en el modelo base, que es un destilado de BART de tamaño moderado y ya conocido, sino en el empaquetado: ofrece variantes cuantizadas listas para ejecutarse con ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, NPU o CPU, con pesos externos adjuntos. El repositorio ocupa 4,9 GB e incluye las métricas de calidad y velocidad medidas por el autor sobre una RTX 4070 Ti.
-
-No se dispone de información sobre el pipeline declarado, los idiomas soportados ni el número exacto de parámetros en la información proporcionada; el modelo base es un DistilBART de 12 capas en encoder y 6 en decoder, del que se puede inferir la arquitectura, pero no se confirman aquí los recuentos de parámetros.
+La relevancia de esta ficha radica en que ofrece una alternativa cuantizada y portable del modelo original, con pesos externos (`*.onnx_data`) y métricas de fidelidad respecto al grafo float32 de referencia. El repositorio ocupa 4,9 GB e incluye variantes que cubren desde GPU de consumo hasta CPU y WebAssembly. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo BART destilado (DistilBART, 12 capas encoder / 6 capas decoder segun el nombre del modelo base) |
+| Arquitectura | BART destilado (encoder-decoder transformer, 12 capas encoder / 6 capas decoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (W8A8 E4M3), int16 (A16W8), q4f16, q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | fp16, fp8 (W8A8), int16 (A16W8), q4f16 (4-bit pesos, compute fp16), q8 (int8 dinamico) |
+| Idiomas soportados | no disponibles (modelo base entrenado principalmente en ingles) |
 | Licencia | apache-2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es sshleifer/distilbart-xsum-12-6, un BART destilado con 12 capas en el encoder y 6 en el decoder, afinado sobre el corpus XSum para resumen abstractivo de una sola frase. La destilación reduce el coste computacional respecto al BART-large original manteniendo el esquema encoder-decoder con atención completa. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo base `sshleifer/distilbart-xsum-12-6` es un DistilBART, una destilación de BART con 12 capas en el codificador y 6 en el decodificador, afinado para resumen abstractivo sobre el corpus XSum. La model card de esta exportación no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información corresponde al modelo original y no se reproduce aquí.
 
-La aportación de este repositorio es la exportación a ONNX en múltiples precisiones, con los grafos organizados como `onnx/{componente}_{precision}.onnx` y pesos externos al lado. El autor indica que las variantes que perdían calidad fueron eliminadas y que los grafos float32 de referencia no se publican. La variante yd-q4sf16 es una cuantización propietaria del autor que promedia 4,5 bits y usa cómputo en float16.
+La innovación técnica de esta ficha es la exportación multimensión a ONNX: los grafos se publican en cinco precisiones distintas, con pesos externos separados, y se documenta la fidelidad de cada una respecto al grafo float32 de referencia mediante similitud coseno (1 = idéntico). Las variantes que perdieron calidad o no aportaron ventaja fueron eliminadas. El grafo float32 de referencia no se publica.
 
 ## Capacidades
 
-- Generación de resúmenes abstractivos de una sola frase, orientados al estilo XSum (muy compresivos y frecuentemente extractivos).
-- Ejecución en ONNX Runtime desde Python, C++, C# y transformers.js.
-- Despliegue en GPU, WebGPU, NPU (variante int16) y CPU (variante q8).
-- Cuantizaciones con pesos externos que permiten cargar el grafo sin embeber los tensores en el archivo ONNX.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de resumen abstractivo de artículos y documentos en inglés.
+- Ejecución en múltiples backends ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT.
+- Soporte de cuantización para despliegue en GPU, CPU, NPU y navegador.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni multilingüismo.
+- No se documenta modo thinking ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Resumen de noticias en pipelines de medios: el modelo está afinado sobre XSum, por lo que genera titulares y sumarios de una frase a partir de artículos largos, adecuado para alimentar portadas o boletines automáticos.
-- Generación de resúmenes en el navegador con transformers.js y WebGPU: la variante fp16 o q4f16 permite ejecutar el modelo en cliente sin enviar el texto a un servidor.
-- Procesamiento por lotes en CPU con la variante q8: útil para resumir grandes volúmenes de documentos en servidores sin GPU, sacrificando velocidad pero manteniendo una calidad de rougeL en torno al 22,35 % en cnn-dailymail según el autor.
-- Integración en aplicaciones .NET o C++ mediante ONNX Runtime: el formato ONNX con pesos externos simplifica el despliegue en entornos empresariales donde no se quiere depender de PyTorch.
-- Resumen de actas, correos o hilos de soporte en sistemas con restricciones de memoria: la variante yd-q4sf16 ocupa 678 MB y requiere unos 1.043 MB de VRAM, por lo que cabe en GPUs de gama media y en entornos embebidos.
-- Prototipado rápido de funcionalidades de resumen en productos internos: al estar disponible en varias precisiones en un mismo repositorio, se puede comparar calidad y coste sin cambiar de modelo.
+- Resumen automático de noticias: el modelo está afinado sobre XSum, un corpus de artículos de la BBC, por lo que es adecuado para generar resúmenes de una frase de noticias en inglés.
+- Integración en aplicaciones web del lado del cliente: la variante q4f16 (353 MB) o q8 (359 MB) puede cargarse con transformers.js y WebGPU/WASM para resumir texto sin enviar datos a un servidor.
+- Procesamiento por lotes en CPU: la variante q8 (0,42 artículos/s, 700 MB) permite resumir documentos en entornos sin GPU, como funciones serverless o contenedores ligeros.
+- Servicio de resumen en GPU de consumo: la variante fp16 (715 MB, 5,4 artículos/s en RTX 4070 Ti) ofrece el mejor equilibrio entre fidelidad y velocidad para un servicio de resumen en producción.
+- Despliegue en TensorRT: la variante fp8 (513 MB, fidelidad 0,995 respecto a float32) está pensada para entornos NVIDIA con TensorRT.
+- Aplicaciones embebidas o de borde: la variante int16 (975 MB, fidelidad 0,998) está orientada a NPU, CPU, WebNN y WASM, útil en dispositivos con aceleradores de inferencia.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA salvo en las precisiones solo CPU. La calidad se mide con rougeL sobre cnn-dailymail (mayor es mejor) o con fidelidad al grafo float32 (coseno, 1 = idéntico).
+| Precision | Tamano | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|
+| fp16 | 715 MB | rougeL 22,14 % (cnn-dailymail) | 5,4 articulos/s (GPU) | 1.179 MB |
+| fp8 | 513 MB | fidelidad a float32: 0,995 | no disponible | no disponible |
+| int16 | 975 MB | fidelidad a float32: 0,998 | no disponible | no disponible |
+| q4f16 | 353 MB | rougeL 23,49 % (cnn-dailymail) | 5,7 articulos/s (GPU) | 835 MB |
+| q8 | 359 MB | rougeL 22,35 % (cnn-dailymail) | 0,42 articulos/s (CPU) | 700 MB |
 
-| Precision | Tamano | Entorno | Calidad | Velocidad | VRAM |
-|---|---|---|---|---|---|
-| fp16 | 1.304 MB | GPU, WebGPU | rougeL 22,32 % | 5,3 items/s | 1.553 MB |
-| fp8 | 513 MB | CUDA, TensorRT | fidelidad 0,995 | no disponible | no disponible |
-| int16 | 975 MB | NPU | fidelidad 0,998 | no disponible | no disponible |
-| q4f16 | 729 MB | GPU, WebGPU | rougeL 23,77 % | 4,8 items/s | 1.139 MB |
-| q8 | 707 MB | CPU | rougeL 22,35 % | no disponible | no disponible |
-| yd-q4sf16 | 678 MB | GPU, CPU, wasm | rougeL 23,69 % | 5,7 items/s | 1.043 MB |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo está orientado exclusivamente a resumen.
+Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La memoria indicada es la del proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1.043 MB (yd-q4sf16) y 1.553 MB (fp16) según las mediciones del autor en una RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para las variantes cuantizadas; RTX 4070 Ti o superior para las mediciones publicadas. La variante fp8 requiere hardware compatible con FP8 (por ejemplo, GPUs Hopper o Ada con soporte TensorRT).
-- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs de gama media y baja; la variante q8 está pensada para CPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU para navegador, TensorRT para fp8 y NPU para int16.
-- Latencia y throughput: 5,3 items/s en fp16, 4,8 items/s en q4f16 y 5,7 items/s en yd-q4sf16 sobre RTX 4070 Ti; no hay datos de latencia para el resto de precisiones.
+- VRAM estimada: entre 700 MB (q8 en CPU) y 1.179 MB (fp16 en GPU) en carga ligera; el pool de memoria por defecto de ONNX Runtime puede incrementar el consumo.
+- GPU recomendadas: NVIDIA RTX 4070 Ti (medida de referencia); cualquier GPU con CUDA para fp16, fp8 y q4f16; TensorRT para fp8.
+- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs de 8 GB o menos en carga ligera.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, WASM, WebNN, TensorRT.
+- Latencia y throughput: 5,4 artículos/s (fp16 en GPU), 5,7 artículos/s (q4f16 en GPU), 0,42 artículos/s (q8 en CPU). No se publican latencias por artículo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad resumen | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/distilbart-xsum-12-6-ONNX | no disponible (DistilBART 12/6) | no disponible | rougeL 22,32-23,77 % en cnn-dailymail | apache-2.0 | ONNX multi-precision |
-| sshleifer/distilbart-xsum-12-6 | no disponible (DistilBART 12/6) | no disponible | no disponible en esta ficha | apache-2.0 | PyTorch safetensors |
-| sshleifer/distilbart-cnn-12-6 | no disponible (DistilBART 12/6) | no disponible | no disponible en esta ficha | apache-2.0 | PyTorch safetensors |
-| facebook/bart-large-xsum | no disponible (BART-large) | no disponible | no disponible en esta ficha | apache-2.0 | PyTorch safetensors |
+| Younicorn/distilbart-xsum-12-6-ONNX | no disponible | no disponible | rougeL 22,14-23,49 % (cnn-dailymail) | apache-2.0 | Hugging Face, formato ONNX |
+| sshleifer/distilbart-xsum-12-6 | no disponible | no disponible | no disponible en esta ficha | apache-2.0 | Hugging Face, formato PyTorch |
+| Otros modelos de resumen | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a la familia BART/DistilBART porque no se dispone de datos de benchmarks de alternativas en la información proporcionada. La diferencia principal de esta ficha frente a los originales es el empaquetado ONNX multi-precision y la cuantización propia del autor.
+No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en resumen; no es adecuado para generación abierta, código, matemáticas ni diálogo.
-- El estilo XSum produce resúmenes muy compresivos y a menudo extractivos, con riesgo de omitir matices o introducir frases no presentes en el original.
-- No se documentan los idiomas soportados; el modelo base está entrenado principalmente en inglés, por lo que el rendimiento en castellano es incierto.
-- No se dispone de información sobre sesgos del modelo base ni sobre evaluaciones de robustez.
-- La variante fp8 requiere hardware compatible con FP8; la int16 está pensada para NPU y puede no ejecutarse en GPU convencional.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir las mediciones de fidelidad del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales.
+- El modelo base está entrenado principalmente en inglés; no se documentan idiomas soportados y el rendimiento en castellano no está garantizado.
+- Es un modelo de resumen abstractivo y puede generar contenido no fiel al texto original (alucinaciones).
+- No se documentan sesgos conocidos en la model card, pero al derivar de un corpus de noticias (XSum) puede heredar sesgos de ese dominio.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base `sshleifer/distilbart-xsum-12-6`.
+- El grafo float32 de referencia no se publica, por lo que la reproducibilidad exacta respecto a la referencia no es posible fuera de las métricas reportadas.
+- Las variantes fp8 e int16 no tienen mediciones de velocidad ni memoria en la model card.
+- El repositorio ocupa 4,9 GB, lo que puede ser excesivo para entornos con almacenamiento limitado; conviene descargar solo la precisión necesaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/distilbart-xsum-12-6-ONNX
+- Hugging Face: https://huggingface.co/Younicorn/distilbart-xsum-12-6-ONNX
 - Modelo base: https://huggingface.co/sshleifer/distilbart-xsum-12-6
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

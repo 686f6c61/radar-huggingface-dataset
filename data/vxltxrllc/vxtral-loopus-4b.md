@@ -2,49 +2,57 @@
 
 ## Resumen
 
-Vxtral-loopus-4b es un modelo base de generacion de texto desarrollado por el usuario vxltxrllc, derivado mediante fine-tuning del modelo multimodal de audio Voxtral-Mini-3B-2507 de Mistral AI. El modelo incorpora una arquitectura que el autor denomina "recurrent-depth" y "continuous-features", orientada a la generacion conversacional de texto en siete idiomas (ingles, ruso, aleman, espanol, frances, japones, tailandes y chino). Con 4.015 millones de parametros y pesos en formato safetensors, se distribuye bajo licencia Apache 2.0, aunque el acceso esta restringido y requiere aceptar condiciones en Hugging Face.
+vxtral-loopus-4b es un modelo de generacion de texto de la familia "vxtral", desarrollado por el usuario vxltxrllc y publicado en Hugging Face con acceso restringido (gated). Se trata de un modelo base afinado a partir de mistralai/Voxtral-Mini-3B-2507 y de un derivado propio (vxltxrllc/voxtral-mini-3b-text-llama), con 4.015.331.329 parametros de pesos completos y un tamano de repositorio de 8,0 GB en formato safetensors.
 
-La relevancia del modelo radica en su origen: parte de un modelo de audio (Voxtral) y se reentrena como modelo de texto, lo que sugiere un interes en reutilizar representaciones multimodales para tareas puramente textuales. El repositorio incluye codigo personalizado (`custom_code`), lo que implica que la arquitectura no es estandar y requiere confiar en la implementacion del autor para cargarlo. El modelo es muy reciente (creado en octubre de 2026) y cuenta con un volumen de descargas muy bajo (15), por lo que su validacion por parte de la comunidad es practicamente inexistente.
+La propuesta tecnica distintiva es la arquitectura "loopus" de profundidad recurrente (recurrent-depth), una variante que reutiliza bloques del transformer en lugar de apilar capas independientes, lo que permite aumentar la profundidad efectiva de computo sin incrementar proporcionalmente el numero de parametros. El modelo se distribuye bajo licencia Apache 2.0 y esta orientado a generacion de texto conversacional, con soporte declarado para ocho idiomas (ingles, ruso, aleman, espanol, frances, japones, tailandes y chino), aunque el campo de idioma del Hub solo lista "en".
 
-Se trata de un modelo base, no instruct, sin datos publicados de benchmarks ni de proceso de alineacion (RLHF/DPO). Su interes principal es experimental: explorar arquitecturas recurrentes en profundidad sobre un backbone de audio-LLM reconvertido a texto, con soporte multilingue declarado en ocho idiomas.
+Su relevancia actual es limitada pero ilustrativa: se trata de un experimento de investigacion de bajo perfil (24 descargas, 1 like) que explora tecnicas de profundidad recurrente sobre un backbone multimodal reconvertido a texto, con codigo personalizado (custom_code) que requiere confiar en implementaciones remotas para cargarlo en transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con "recurrent-depth" y "continuous-features" (custom_code), derivada de Voxtral-Mini-3B-2507 |
-| Parametros totales | 4.015.331.329 (4,015 B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | Transformer con profundidad recurrente ("loopus", recurrent-depth), codigo personalizado |
+| Parametros totales | 4.015.331.329 (aproximadamente 4,02 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | en, ru, de, es, fr, ja, th, zh (segun tags; la model card solo declara "en") |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni cuantizaciones precalculadas) |
+| Idiomas soportados | en, ru, de, es, fr, ja, th, zh (segun tags; el campo de idioma del Hub solo indica "en") |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Libreria | transformers (con custom_code) |
+| Modelo base | mistralai/Voxtral-Mini-3B-2507 y vxltxrllc/voxtral-mini-3b-text-llama |
+| Dataset de entrenamiento | HuggingFaceFW/fineweb (segun tag) |
+| Tamano del repositorio | 8,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mistralai/Voxtral-Mini-3B-2507`, un modelo multimodal de audio de Mistral, y se reentrena como modelo de texto con una arquitectura que el autor etiqueta como "recurrent-depth" y "continuous-features". La etiqueta `custom_code` indica que la implementacion no es la estandar de transformers y que el repositorio incluye codigo propio para definir las capas. No se dispone de documentacion tecnica sobre como se implementa la recurrencia en profundidad ni sobre el mecanismo de "continuous features".
+El modelo se construye sobre mistralai/Voxtral-Mini-3B-2507, un modelo de la familia Voxtral de Mistral AI, y sobre un derivado intermedio del propio autor (voxtral-mini-3b-text-llama) que adapta ese backbone a generacion de texto pura. La innovacion principal es la capa "loopus" de profundidad recurrente: en lugar de un stack convencional de capas con pesos independientes, el modelo aplica de forma iterada un mismo bloque (o conjunto de bloques) un numero configurable de veces, de modo que la profundidad de computo puede ajustarse en inferencia sin cambiar el numero de parametros. Este enfoque es el mismo principio que popularizaron trabajos como Universal Transformers o, mas recientemente, modelos con "looped" o "recurrent depth" como Geiping et al. (2025).
 
-En cuanto a datos, los tags mencionan `HuggingFaceFW/fineweb` como dataset de texto y `vxltxrllc/fleurs-multilingual-voxtral-features`, un dataset propio de caracteristicas derivadas de FLEURS (el corpus multilingue de speech de Google). Esto sugiere un entrenamiento que combina texto de FineWeb con representaciones extraidas del modelo de audio original sobre FLEURS, probablemente para preservar o transferir capacidades multilingues del backbone Voxtral. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo fases de RLHF o DPO. El modelo es un base model, por lo que no se declara alineacion.
+El entrenamiento parte de pesos preentrenados y utiliza HuggingFaceFW/fineweb como dataset de ajuste segun los metadatos del Hub. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, la existencia de fases de RLHF, DPO o SFT supervisado, ni sobre tecnicas auxiliares como decodificacion especulativa. El modelo se etiqueta como "base-model", lo que sugiere que no ha pasado por un ajuste de instrucciones completo, aunque tambien lleva la etiqueta "conversational".
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo base (sin instrucciones explicitas de alineacion).
-- Capacidades multilingues declaradas en ocho idiomas: ingles, ruso, aleman, espanol, frances, japones, tailandes y chino.
-- Herencia potencial de representaciones del backbone de audio Voxtral, aunque no se documenta soporte de audio en la practica.
+- Generacion de texto autoregresiva en modo conversacional.
+- Razonamiento de multiples pasos mediante profundidad recurrente configurable (el numero de iteraciones del bloque "loopus" puede ajustarse, segun la arquitectura declarada).
+- Soporte multilingue declarado para ocho idiomas: ingles, ruso, aleman, espanol, frances, japones, tailandes y chino.
+- Capacidad de codigo y matematicas: no disponible (no se documenta ni se aportan benchmarks).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles en la documentacion.
-- No se declaran capacidades de codigo ni matematicas de forma especifica.
+- Soporte de agentes: no disponible.
+- Modo "thinking" o etiquetas think: no disponible en la informacion proporcionada.
+- Vision y audio: no disponible; aunque el backbone Voxtral-Mini-3B-2507 es multimodal, este derivado se publica como modelo de generacion de texto.
+- Capacidades especiales adicionales: no disponible.
 
 ## Casos de uso
 
-- Experimentacion en arquitecturas recurrentes: el modelo sirve como banco de pruebas para estudiar el efecto de la "recurrent-depth" sobre un backbone preentrenado, comparando con el Voxtral original en tareas de texto.
-- Investigacion en transferencia audio-texto: permite evaluar si las representaciones aprendidas por un audio-LLM (Voxtral) mejoran el modelado de texto multilingue, usando el dataset de features de FLEURS como puente.
-- Generacion de texto multilingue en prototipos: para pruebas de continuacion de texto en espanol, frances, aleman, ruso, japones, tailandes y chino, siempre con validacion manual por tratarse de un base model sin alineacion.
-- Fine-tuning posterior para tareas especificas: al ser un base model con licencia Apache 2.0, puede servir de punto de partida para ajuste supervisado en dominios concretos (atencion al cliente, resumen, clasificacion) una vez validada su calidad base.
-- Estudio de tokenizacion y cobertura multilingue: util para analizar como un modelo derivado de audio maneja idiomas no latinos (japones, tailandes, chino) en comparacion con modelos de texto nativos.
-- Docencia y formacion: ejemplo practico de reconversion de un modelo multimodal a texto con codigo personalizado, util en cursos de arquitecturas de transformers y fine-tuning.
+- Experimentacion en investigacion sobre profundidad recurrente: el modelo sirve como banco de pruebas para medir como varia la calidad de generacion al aumentar el numero de iteraciones del bloque "loopus" en inferencia, sin reentrenar. Es adecuado porque expone la profundidad como hiperparametro de computo.
+- Generacion de texto conversacional multilingue en prototipos: con soporte declarado para ocho idiomas, puede emplearse en demos de chat en espanol, frances, aleman o japones, aunque la falta de benchmarks obliga a validar la calidad real por idioma antes de cualquier uso serio.
+- Fine-tuning ligero sobre dominio especifico: al ser un modelo base de 4 B con licencia Apache 2.0 y pesos safetensors, es viable aplicar LoRA o QLoRA sobre corpus propios (por ejemplo, documentacion tecnica en espanol) en una unica GPU de 24 GB.
+- Estudio comparativo de arquitecturas: util para comparar frente a transformers densos de tamano similar (3-4 B) el coste/beneficio de la profundidad recurrente en terminos de latencia y calidad.
+- Generacion de texto en entornos con restricciones de memoria: con 4 B de parametros, cabe cuantizado en 8 bits en GPUs consumer de 8-12 GB, lo que permite desplegarlo en estaciones de trabajo sin infraestructura de datacenter.
+- Base para destilacion o adaptacion a tareas de clasificacion y resumen: al ser un modelo base, puede afinarse para tareas concretas de NLP (resumen, extraccion de entidades) con datasets pequenos.
+- Evaluacion de la cadena de dependencias de modelos derivados: permite analizar como se comporta un backbone multimodal (Voxtral) reconvertido a texto puro, util para quienes estudian transferencia entre modalidades.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +60,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 8 GB solo para pesos (4,015 B x 2 bytes), mas overhead de activaciones y cache KV; en la practica, 10-12 GB como minimo.
-- En cuantizacion de 8 bits: alrededor de 4-5 GB de pesos; en 4 bits, aproximadamente 2-3 GB, aunque no se documentan pesos GGUF ni cuantizaciones oficiales.
-- GPU recomendadas: A100 o H100 para inferencia en fp16 sin cuantizar con margen; RTX 4090 (24 GB) o RTX 3090 (24 GB) para fp16 con comodidad; RTX 4080 (16 GB) o RTX 4070 Ti (12 GB) para fp16 ajustado o cuantizacion.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en fp16, y en tarjetas de 8 GB con cuantizacion (no oficial).
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la via principal, dado que el modelo usa `custom_code`. vLLM, llama.cpp, Ollama o TGI no estan confirmados para esta arquitectura personalizada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8 GB solo para pesos (4,02 B x 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 9 y 12 GB segun longitud de contexto.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4-5 GB de pesos, total alrededor de 6-8 GB.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2-2,5 GB de pesos, total alrededor de 4-5 GB (si se generan pesos GGUF/AWQ, no disponibles en el repo).
+- GPU recomendadas: NVIDIA A100 40/80 GB o H100 para despliegue de produccion con contexto largo; RTX 4090 (24 GB) para inferencia comoda en FP16; RTX 3090 (24 GB) equivalente.
+- Cabe en GPU consumer: si, en RTX 4090, 3090, 4080 (16 GB) en FP16, y en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4070) con cuantizacion de 8 o 4 bits.
+- Opciones de despliegue: transformers con custom_code (requiere trust_remote_code=True y acceso gated); vLLM, llama.cpp, Ollama y TGI no estan confirmados para esta arquitectura loopus con codigo personalizado, por lo que su compatibilidad es no disponible.
+- Latencia y throughput estimados: no disponible. La profundidad recurrente anade un coste de computo proporcional al numero de iteraciones del bloque, por lo que la latencia dependera del valor configurado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Acceso |
 |---|---|---|---|---|---|
-| vxtral-loopus-4b | 4,015 B | no disponible | Apache 2.0 | Gated en HF | Base model, custom_code, derivado de Voxtral |
-| mistralai/Voxtral-Mini-3B-2507 | ~3 B | no disponible | no disponible en esta ficha | Publico en HF | Modelo base original de audio; multimodal |
-| Modelos de texto de ~4 B (p. ej. Qwen o Llama de 3-4 B) | 3-4 B | 8k-128k segun modelo | variable | Publicos en HF | Alternativas estandar de texto con ecosistema amplio |
+| vxtral-loopus-4b | 4,02 B | no disponible | Transformer con profundidad recurrente (loopus) | Apache 2.0 | Gated |
+| mistralai/Voxtral-Mini-3B-2507 (base) | ~3 B | no disponible en esta ficha | Transformer multimodal (audio/texto) | no disponible en esta ficha | Publico |
+| Qwen2.5-3B | 3,09 B | 32.768 tokens (ampliable) | Transformer denso | Apache 2.0 (variantes) | Publico |
+| Llama-3.2-3B | 3,21 B | 131.072 tokens | Transformer denso | Llama 3.2 Community License | Gated |
+| Gemma-2-2B | 2,61 B | 8.192 tokens | Transformer denso | Gemma Terms of Use | Gated |
 
-La comparacion directa con modelos de texto de tamano similar es limitada porque no hay benchmarks publicados de vxtral-loopus-4b. Frente al Voxtral original, la diferencia clave es la conversion a texto puro y la arquitectura recurrente; frente a modelos de texto convencionales de 3-4 B, la ventaja potencial es el soporte multilingue derivado de FLEURS, pero sin datos de rendimiento no puede confirmarse.
+La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento del modelo evaluado, por lo que la comparacion es estructural (parametros, contexto, licencia) y no de calidad. La ventaja diferencial de vxtral-loopus-4b es la profundidad recurrente configurable; sus desventajas son la ausencia de benchmarks publicados, el acceso gated y la dependencia de codigo personalizado.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineacion: no esta entrenado para seguir instrucciones ni para conversacion asistida; puede generar contenido inapropiado o divagante.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni tareas multilingues.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para uso en produccion y para auditoria.
-- `custom_code`: la carga requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; riesgo de seguridad y de mantenimiento si el repo cambia.
-- Idiomas: los tags declaran ocho idiomas, pero la model card solo indica "en"; la cobertura real de espanol, japones, tailandes, etc. no esta verificada.
-- Contexto desconocido: no se documenta la longitud de ventana, lo que impide planificar casos de uso con documentos largos.
-- Riesgo de alucinacion: alto en un base model sin RLHF y sin datos de evaluacion.
-- Comunidad practicamente inexistente (15 descargas, 1 like): sin validacion independiente ni issues reportados.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de garantias y de evaluacion hace recomendable una validacion exhaustiva antes de cualquier despliegue en produccion.
-- No se documentan cuantizaciones oficiales ni soporte en motores de inferencia estandar (vLLM, llama.cpp), lo que limita el despliegue eficiente.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni en tareas multilingues, por lo que no es apto para produccion sin evaluacion propia.
+- Modelo base: la etiqueta "base-model" indica que probablemente no ha recibido un ajuste de instrucciones completo; puede requerir prompting cuidadoso o fine-tuning antes de uso conversacional.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a pipelines automatizados y despliegues en CI.
+- Codigo personalizado: la carga exige trust_remote_code=True, lo que implica ejecutar codigo del autor del repositorio; riesgo de seguridad y de rotura con actualizaciones de transformers.
+- Idiomas: aunque se declaran ocho idiomas, el campo de idioma del Hub solo indica "en" y no hay evaluacion por idioma; la calidad en espanol, japones, tailandes o chino es desconocida.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo (RAG, analisis de documentos extensos) sin medirla.
+- Riesgo de alucinacion: inherente a modelos de 4 B sin ajuste de instrucciones; especialmente alto en tareas factuales y multilingues.
+- Sesgos: no hay informacion sobre composicion del dataset de ajuste (solo se cita fineweb), por lo que no se pueden caracterizar sesgos conocidos.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Voxtral-Mini-3B-2507 puede tener condiciones propias que no se detallan en la informacion disponible; conviene verificar la cadena de licencias antes de uso comercial.
+- Popularidad muy baja (24 descargas, 1 like): no hay comunidad que haya validado el modelo, y el mantenimiento del repositorio no esta garantizado.
+- Compatibilidad de despliegue incierta: la arquitectura loopus con codigo personalizado puede no ser soportada por vLLM, llama.cpp, Ollama o TGI, limitando las opciones de servido en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vxltxrllc/vxtral-loopus-4b
+- Hugging Face: https://huggingface.co/vxltxrllc/vxtral-loopus-4b
 - Modelo base: https://huggingface.co/mistralai/Voxtral-Mini-3B-2507
-- Dataset de texto: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Dataset de features multilingues: https://huggingface.co/datasets/vxltxrllc/fleurs-multilingual-voxtral-features
+- Modelo intermedio: https://huggingface.co/vxltxrllc/voxtral-mini-3b-text-llama
+- Dataset citado: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Paper de referencia sobre profundidad recurrente (Geiping et al., 2025): no disponible en la informacion proporcionada
+- Blog, demo o repositorio adicionales: no disponible en la informacion proporcionada

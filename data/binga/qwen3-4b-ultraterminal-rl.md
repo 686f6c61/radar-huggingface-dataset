@@ -2,86 +2,99 @@
 
 ## Resumen
 
-Qwen3-4B UltraTerminal agent RL es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario binga en Hugging Face. Su proposito es especializar un modelo de 4.000 millones de parametros en tareas de trabajo del conocimiento ejecutadas por un agente que opera mediante herramientas de shell y de ficheros: redaccion y revision de contratos, presentacion de formularios oficiales y manipulacion de hojas de calculo. El entrenamiento se realizo con GRPO ambiental dentro del entorno Halo 1.3.0, con un evaluador externo (Harbor grader) que asigna una recompensa binaria de 1 o 0 por tarea.
+`binga/qwen3-4b-ultraterminal-rl` es un adaptador LoRA entrenado con GRPO sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario binga para la competición White Circle Halo. El adaptador especializa al modelo en tareas de "knowledge work" ejecutadas por un agente que utiliza herramientas de shell y de ficheros (contratos, trámites, hojas de cálculo), evaluadas mediante un grader de Harbor con recompensa binaria 1/0.
 
-El adaptador es relevante no tanto por su rendimiento absoluto como por su caracter experimental y reproducible: forma parte de la competicion White Circle Halo y publica tanto las trayectorias como los checkpoints y el codigo de entrenamiento. La mejora medida es modesta y estrecha: la tasa de exito pasa del 0,25 % del modelo base al 4,5 % del adaptador sobre 50 tareas de evaluacion retenidas, con 8 intentos por tarea. El autor reconoce explicitamente que 14 de los 18 aciertos provienen de solo 2 tareas.
+El interés del adaptador radica en su naturaleza experimental y reproducible: se distribuye como PEFT LoRA (r32, alpha 64, sobre las proyecciones q/k/v/o) entrenado durante 10 pasos de GRPO con pérdida DAPO y beta 0, sobre un subconjunto de 5 tareas de entrenamiento. El autor reporta una mejora de 6x en tasa de aprobación frente al modelo base (4,75% frente a 0,75% en el conjunto agregado de 50 tareas held-out con 8 intentos cada una), aunque con una ganancia estrecha concentrada en 2 tareas.
 
-Se distribuye como adaptador PEFT (formato safetensors) de aproximadamente 0,1 GB, con licencia Apache-2.0, la misma que el modelo base. No se publican especificaciones propias de contexto, idiomas o cuantizacion mas alla de las heredadas del modelo base, por lo que en esta ficha se indican como no disponibles cuando no constan en la informacion proporcionada.
+El adaptador no modifica la arquitectura del modelo base: hereda la arquitectura transformer de Qwen3-4B-Instruct-2507, su ventana de contexto y sus capacidades multilingües. Se publica bajo licencia Apache-2.0, la misma que el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-4B-Instruct-2507 |
-| Parametros totales | 4.000 millones en el modelo base; el adaptador LoRA es de rango 32 (alpha 64) sobre q/k/v/o |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el harness de evaluacion usa 32k tokens |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (adaptador LoRA sobre Qwen/Qwen3-4B-Instruct-2507) |
+| Parametros totales | No disponible (el adaptador LoRA es de rango 32; el modelo base Qwen3-4B tiene aproximadamente 4.000 millones de parámetros, dato no confirmado en la información proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.000 tokens (configurado en el harness de evaluación; el modelo base Qwen3-4B-Instruct-2507 soporta contexto nativo de 262.144 tokens según documentación pública de Qwen, no confirmado en la información proporcionada) |
+| Tipos de cuantizacion | No disponible (el adaptador LoRA se distribuye en safetensors; la cuantización aplica al modelo base) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (PEFT LoRA adapter) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parametros. El ajuste fino emplea LoRA con rango 32 y alpha 64 sobre las proyecciones q, k, v y o, lo que mantiene un coste de entrenamiento bajo y permite distribuir unicamente el adaptador. El objetivo de entrenamiento es GRPO ambiental (environmental-grpo) implementado en Halo 1.3.0, con perdida DAPO y beta 0, es decir, sin termino de regularizacion KL respecto a la politica de referencia.
+El adaptador se aplica sobre Qwen/Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3. El entrenamiento se realizó con el entorno Halo 1.3.0 mediante GRPO (Group Relative Policy Optimization) con pérdida DAPO y beta 0, configurado como LoRA de rango 32, alpha 64, aplicado a las proyecciones q, k, v y o. Se usaron 8 intentos por tarea y 40 intentos por paso, con learning rate 5e-5 durante 10 pasos, sobre 2 GPU H200 en HF Jobs y sandboxes de 8 GB.
 
-El entrenamiento se realizo con 8 intentos por tarea y 40 intentos por paso, tasa de aprendizaje 5e-5 y 10 pasos, sobre sandboxes de Hugging Face de 8 GB y 2 GPU H200 en Hugging Face Jobs. Los datos provienen del conjunto binga/ultraterminal-halo-100, dividido en 50 tareas de entrenamiento y 50 de evaluacion por grupo de origen sin solapamiento; para el entrenamiento solo se usaron las 5 tareas de la mitad de entrenamiento que el modelo base resolvia ocasionalmente. La recompensa la otorga un evaluador Harbor con salida binaria.
+Los datos de entrenamiento provienen del dataset `binga/ultraterminal-halo-100`, dividido en 50 tareas de entrenamiento y 50 de evaluación por grupo de origen sin grupos compartidos. Solo se entrenó con las 5 tareas de la mitad de entrenamiento que el modelo base resolvía ocasionalmente (`splits/rl_train_tasks.txt`). La recompensa la proporciona un grader de Harbor con salida binaria 1/0. El harness de evaluación usa 12 turnos, contexto de 32.000 tokens y temperatura 0,7.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de multiples pasos orientado a tareas de agente.
-- Uso de herramientas de shell y de ficheros para manipular el sistema de archivos y ejecutar comandos.
-- Ejecucion de tareas de trabajo del conocimiento: redaccion de contratos, presentacion de formularios y edicion de hojas de calculo.
-- Soporte de tool calling y de flujos de agente con varias interacciones (el harness de evaluacion emplea 12 turnos).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento con etiquetas think: heredado del modelo base Qwen3, no documentado de forma especifica en la model card del adaptador.
+- Generación de texto conversacional y razonamiento multi-turno heredados del modelo base Qwen3-4B-Instruct-2507.
+- Uso de herramientas de shell y de ficheros en un bucle de agente para completar tareas de knowledge work (contratos, trámites, hojas de cálculo).
+- Razonamiento multi-paso dentro de un harness de agente limitado a 12 turnos.
+- Capacidades multilingües heredadas del modelo base (idiomas concretos no disponibles en la información proporcionada).
+- Capacidades de código y matemáticas heredadas del modelo base (no evaluadas específicamente en el adaptador).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido específicas del adaptador.
 
 ## Casos de uso
 
-- Automatizacion de tareas administrativas sobre terminal: el agente puede inspeccionar directorios, leer ficheros y ejecutar comandos para completar encargos acotados, aprovechando las herramientas de shell que el adaptador ha visto durante el entrenamiento.
-- Edicion y revision de contratos: el modelo puede abrir documentos, localizar clausulas y aplicar modificaciones mediante herramientas de ficheros, un escenario alineado con las tareas de UltraTerminal empleadas en el ajuste.
-- Rellenado de formularios oficiales: dado un conjunto de ficheros de entrada, el agente puede extraer datos y volcarlos en las plantillas correspondientes, con verificacion posterior por el evaluador.
-- Manipulacion de hojas de calculo: tareas de agregacion, transformacion y validacion de datos tabulares ejecutadas a traves de scripts y utilidades de linea de comandos.
-- Investigacion sobre RL para agentes: el adaptador, sus trayectorias y sus checkpoints sirven como caso reproducible para estudiar GRPO ambiental con recompensas binarias en entornos de terminal.
-- Evaluacion comparativa de harnesses: al publicarse el codigo y los registros de ejecucion, permite medir el efecto de correcciones del harness (por ejemplo, el arreglo del bug de ruta de la herramienta de ficheros) frente al efecto del propio entrenamiento.
-- Prototipado de agentes de bajo coste: al ser un adaptador sobre un modelo de 4.000 millones de parametros, puede desplegarse en infraestructura modesta para pruebas de concepto de automatizacion ofimatica.
+- Automatización de tareas administrativas con agente: el adaptador puede ejecutar tareas de knowledge work (rellenar contratos, tramitar formularios, manipular hojas de cálculo) mediante un bucle de agente con herramientas de shell y ficheros, aprovechando la ventana de 32.000 tokens configurada en el harness.
+- Investigación en RL para agentes: el adaptador y sus datos de evaluación sirven como caso reproducible de GRPO con recompensa binaria sobre tareas de agente, con código y trayectorias publicados en el dataset `binga/qwen3-4b-heldout-eval-runs`.
+- Evaluación de harnesses de agente: el autor documenta que un arreglo del harness (corrección de ruta del file-tool y stop guard) eleva al modelo base de 0,25% a 4,2% de tasa de aprobación sin entrenamiento, lo que convierte este adaptador en una referencia para medir el impacto del harness frente al del fine-tuning.
+- Prototipado de agentes de terminal en entornos sandbox: el adaptador se entrenó con sandboxes de 8 GB y herramientas de shell, por lo que es adecuado para experimentar con agentes que operan en entornos aislados.
+- Benchmarking de eficiencia de RL: el autor reporta coste por tarea resuelta de 0,035 USD frente a 0,226 USD del modelo base (a 5 USD/h de GPU, sin contar CPU del sandbox), útil para estudios de coste-efectividad de fine-tuning con RL.
+- Docencia y experimentación con LoRA y GRPO: el adaptador es un ejemplo pequeño (repo de 0,1 GB) y reproducible de un pipeline completo de entrenamiento RL con PEFT sobre un modelo de 4B.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Aciertos | Tasa de exito | Tareas resueltas al menos una vez |
-|---|---|---|---|
-| Base (Qwen3-4B-Instruct-2507) | 1 / 400 | 0,25 % | 1 / 50 |
-| Este adaptador | 18 / 400 | 4,5 % | 5 / 50 |
+Resultados agregados sobre 50 tareas held-out con 8 intentos cada una (400 intentos por modelo, pooled sobre todas las ejecuciones limpias):
 
-Datos sobre 50 tareas de evaluacion retenidas con 8 intentos por tarea, mismo harness para ambas filas (12 turnos, contexto de 32k, temperatura 0,7). El autor senala que 14 de los 18 aciertos proceden de 2 tareas. En la mitad de entrenamiento (50 tareas), el modelo base obtiene 6/400 y el adaptador 16/400. Con correcciones del harness y sin entrenamiento, el modelo base alcanza 12/390 (arreglo de ruta) y 16/378 (arreglo de ruta mas guarda de parada); no hay cifra del adaptador sobre el harness corregido.
+| Modelo | Tasa de aprobación (%) | Aprobaciones | Intentos | Latencia por intento (s) | Coste por intento ($) | Coste por tarea resuelta ($) |
+|---|---|---|---|---|---|---|
+| Qwen3-4B base | 0,75 | 7 | 936 | 46,8 | 0,0017 | 0,226 |
+| Qwen3-4B + RL paso 10 (este adaptador) | 4,75 | 38 | 800 | 98,1 | 0,0017 | 0,035 |
+
+Resultados detallados con el harness antiguo (50 tareas held-out x 8 intentos, 12 turnos, contexto 32k, temperatura 0,7):
+
+| Modelo | Aprobaciones | Tasa de aprobación | Tareas resueltas al menos una vez |
+|---|---|---|---|
+| Base | 1 / 400 | 0,25% | 1 / 50 |
+| Este adaptador | 18 / 400 | 4,5% | 5 / 50 |
+
+Notas del autor: la ganancia es estrecha (14 de las 18 aprobaciones provienen de 2 tareas); la ejecución usó el harness antiguo con un bug en la ruta del file-tool; con solo arreglos de harness y sin entrenamiento, el modelo base alcanza 12/390 (arreglo de ruta) y 16/378 (arreglo de ruta + stop guard). No hay cifra del adaptador sobre el harness corregido. En las 50 tareas de la mitad de entrenamiento: base 6/400, adaptador 16/400.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; al tratarse de un adaptador sobre un modelo de 4.000 millones de parametros, la VRAM depende de la cuantizacion del modelo base y no consta en la informacion proporcionada.
-- GPU recomendadas: no disponibles en la model card; el entrenamiento se realizo con 2 GPU H200 en Hugging Face Jobs y sandboxes de 8 GB.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible; depende del modelo base cuantizado y del runtime empleado.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT; los runtimes concretos (vLLM, llama.cpp, Ollama, TGI) no se detallan en la model card.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 0,1 GB en disco; requiere cargar el modelo base Qwen3-4B-Instruct-2507 (aproximadamente 8 GB en bf16/fp16, dato estimado).
+- VRAM estimada para inferencia: aproximadamente 9-10 GB en bf16 con el adaptador cargado; en cuantización 4-bit del modelo base, alrededor de 3-4 GB (estimación no confirmada en la información proporcionada).
+- GPU recomendadas: el autor entrenó y evaluó en H200; para inferencia caben en RTX 4090 (24 GB) en bf16 y en GPUs consumer de 8-12 GB si se cuantiza el modelo base.
+- Opciones de despliegue: PEFT con transformers; el adaptador puede integrarse con vLLM, TGI o llama.cpp tras fusionar el LoRA con el modelo base (no documentado en la información proporcionada).
+- Latencia y throughput: el autor reporta 98,1 s por intento con 128 intentos concurrentes en una H200 para el adaptador, frente a 46,8 s del modelo base en las mismas condiciones; el adaptador duplica la latencia por intento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la eval del autor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea (tasa de aprobación) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| binga/qwen3-4b-ultraterminal-rl | 4.000 M (base) + LoRA r32 | no disponible (harness a 32k) | 18/400 (4,5 %) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | 4.000 M | no disponible | 1/400 (0,25 %) | Apache-2.0 | Hugging Face |
-| Alternativas de agentes de terminal de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-4B-Instruct-2507 (base) | ~4B | 32k en el harness | 0,75% (agregado) / 0,25% (run detallado) | Apache-2.0 | Hugging Face |
+| Este adaptador (Qwen3-4B + RL paso 10) | ~4B + LoRA r32 | 32k en el harness | 4,75% (agregado) / 4,5% (run detallado) | Apache-2.0 | Hugging Face |
+| Modelos comparables de 4B en tareas de agente de terminal | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de terceros que permitan comparar este adaptador con otros modelos de agente de terminal en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros adaptadores o modelos de tamaño similar en la misma tarea de agente de terminal en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La mejora es estrecha y de baja magnitud absoluta: 4,5 % de tasa de exito y 14 de 18 aciertos concentrados en 2 tareas, lo que limita la generalizacion a tareas nuevas.
-- El resultado se obtuvo con un harness que contenia un bug en la ruta de la herramienta de ficheros; con las correcciones del harness el modelo base mejora sin entrenamiento, y no hay cifra del adaptador sobre el harness corregido.
-- Riesgo de alucinacion y de ejecucion incorrecta de comandos: el agente opera sobre shell y ficheros, por lo que un error puede tener efectos destructivos si no se aisla en un sandbox.
-- Sesgos conocidos: no documentados en la informacion proporcionada; se heredan los del modelo base Qwen3-4B-Instruct-2507.
-- Limitaciones de contexto e idioma: no documentadas de forma especifica para el adaptador; el harness de evaluacion usa 32k tokens.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las tareas del conjunto de datos conservan sus licencias originales, que deben revisarse por separado.
-- Para produccion se recomienda tratar el adaptador como un experimento reproducible y no como un componente listo para uso general, dado el reducido numero de pasos de entrenamiento (10) y de tareas utilizadas (5).
+- Ganancia estrecha: 14 de las 18 aprobaciones del adaptador provienen de 2 tareas; la mejora no es generalizable a toda la distribución de tareas.
+- El resultado de 4,5% se obtuvo con un harness antiguo que contenía un bug en la ruta del file-tool; con el harness corregido y sin entrenamiento, el modelo base alcanza 4,2%, por lo que parte de la mejora atribuida al adaptador podría deberse al harness.
+- No hay cifra del adaptador sobre el harness corregido; el autor lo indica explícitamente.
+- Entrenado solo con 5 tareas de la mitad de entrenamiento y 10 pasos de GRPO: riesgo alto de sobreajuste a esas tareas concretas.
+- Latencia duplicada por intento (98,1 s frente a 46,8 s) en las condiciones de evaluación del autor.
+- Riesgo de alucinación en tareas de agente no evaluado específicamente; el adaptador hereda los sesgos del modelo base Qwen3-4B-Instruct-2507.
+- Idiomas soportados no disponibles en la información proporcionada; no se ha evaluado el comportamiento multilingüe del adaptador.
+- Las tareas del dataset conservan sus licencias upstream; el uso comercial del adaptador está permitido por Apache-2.0, pero debe verificarse la licencia de las tareas subyacentes.
+- El adaptador es un LoRA PEFT: requiere cargar el modelo base Qwen/Qwen3-4B-Instruct-2507 y no es un modelo autónomo.
+- Uso experimental y de competición (White Circle Halo Competition); no hay evidencia de uso en producción.
 
 ## Enlaces
 
@@ -89,4 +102,4 @@ No se dispone de datos de benchmarks de terceros que permitan comparar este adap
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
 - Copia del modelo base del autor: https://huggingface.co/binga/Qwen3-4B-Instruct-2507
 - Dataset de tareas: https://huggingface.co/datasets/binga/ultraterminal-halo-100
-- Dataset de ejecuciones y checkpoints: https://huggingface.co/datasets/binga/qwen3-4b-heldout-eval-runs
+- Dataset de ejecuciones y evaluación: https://huggingface.co/datasets/binga/qwen3-4b-heldout-eval-runs

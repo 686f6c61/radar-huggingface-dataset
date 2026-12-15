@@ -5,7 +5,7 @@
   "author": "Aitherium",
   "url": "https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Full384",
   "created_at": "2026-12-11T22:29:30.000Z",
-  "updated_at": "2026-12-13T00:36:16.000Z",
+  "updated_at": "2026-12-15T00:52:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

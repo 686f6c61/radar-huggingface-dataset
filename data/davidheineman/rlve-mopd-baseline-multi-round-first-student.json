@@ -48,9 +48,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+      "title": "How to Bathe an Infant: 11 Steps (with Pictures) - wikiHow",
+      "url": "https://www.wikihow.com/Bathe-an-Infant",
+      "snippet": "Feb 19, 2026 · Bathing a newborn for the first time can be a little daunting. It is important to keep babies safe and cozy, especially …"
+    },
+    {
+      "title": "Baby’s First Bath: How to Bathe a Newborn - TheBump.com",
+      "url": "https://www.thebump.com/a/what-to-know-about-baby-s-first-bath",
+      "snippet": "Aug 7, 2023 · Check out our foolproof guide on how to bathe a newborn to learn everything you’ll need to know about baby’s first …"
     }
   ]
 }

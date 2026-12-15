@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "alphaedge-ai/siglip2-so400m-patch16-512-kan-32768",
+  "slug": "alphaedge-ai-siglip2-so400m-patch16-512-kan-32768",
+  "author": "alphaedge-ai",
+  "url": "https://huggingface.co/alphaedge-ai/siglip2-so400m-patch16-512-kan-32768",
+  "created_at": "2026-06-05T13:02:51.000Z",
+  "updated_at": "2026-12-15T03:34:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-image-classification",
+  "library": "sentence-transformers",
+  "languages": [
+    "kn"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "siglip",
+    "trimmed",
+    "zero-shot-image-classification",
+    "kn",
+    "dataset:lbourdois/fineweb-2-trimming",
+    "arxiv:2502.14786",
+    "base_model:google/siglip2-so400m-patch16-512",
+    "base_model:quantized:google/siglip2-so400m-patch16-512",
+    "license:apache-2.0",
+    "region:eu"
+  ],
+  "likes": 0,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": 879392434,
+  "parameters_human": "879.4M",
+  "storage_bytes": 3518200482,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "google/siglip2-so400m-patch16-512",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

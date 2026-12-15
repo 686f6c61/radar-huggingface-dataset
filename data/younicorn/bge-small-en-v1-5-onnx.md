@@ -2,95 +2,91 @@
 
 ## Resumen
 
-Younicorn/bge-small-en-v1.5-ONNX es una redistribución en formato ONNX del modelo de embeddings BAAI/bge-small-en-v1.5, publicado por el usuario Younicorn. El modelo original, desarrollado por el Beijing Academy of Artificial Intelligence (BAAI), es un transformer BERT de pequeno tamano especializado en generacion de embeddings para recuperacion de informacion (retrieval), similitud semantica y tareas de ranking. Esta version no altera los pesos conceptualmente: empaqueta el mismo modelo base en grafos ONNX con varias precisiones (fp16, fp8, int16, q8f16 y una cuantizacion dinamica propia de 4.5 bits), lo que permite ejecutarlo en ONNX Runtime desde Python, C++, C#, WebGPU o transformers.js sin depender de PyTorch.
+Younicorn/bge-small-en-v1.5-ONNX es una conversión a formato ONNX del modelo de embeddings BAAI/bge-small-en-v1.5, publicado por el usuario Younicorn. El modelo original es un encoder tipo BERT de la familia BGE (BAAI General Embedding) orientado a recuperación de información y búsqueda semántica, y esta versión empaqueta en un único repositorio gráficos ONNX en cinco precisiones distintas (fp32, fp16, fp8, int16 y una cuantización dinámica propia denominada yd-q4sf16).
 
-La relevancia de esta publicacion es practica: concentra en un unico repositorio todas las precisiones del modelo con pesos externos (`*.onnx_data`), de modo que un mismo pipeline puede elegir el grafo segun el hardware disponible (GPU, NPU, CPU o WebAssembly) sin reexportar el modelo. El autor reporta metricas de calidad (nDCG@10 en retrieval sobre bitext-fr-en y squad-en) y de rendimiento medidas en una RTX 4070 Ti, lo que facilita la seleccion de variante.
+El interés de esta publicación radica en que permite desplegar el modelo de embeddings en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT), sin depender de PyTorch, y con opciones de cuantización que reducen el tamaño hasta 27 MB con pérdidas de calidad mínimas medidas en tareas de retrieval. El repositorio ocupa 0,4 GB e incluye pesos externos (`*.onnx_data`) junto a cada grafo.
 
-El repositorio tiene un tamano de 0.2 GB, licencia MIT (heredada del modelo base) y no registra descargas ni likes en el momento de la consulta. No se proporcionan datos sobre composicion del dataset de entrenamiento original ni sobre el proceso de cuantizacion mas alla de la descripcion de cada precision.
+La relevancia actual es práctica: los modelos de embeddings pequeños como bge-small-en-v1.5 se usan habitualmente en pipelines de RAG, búsqueda semántica y clasificación, y disponer de variantes ONNX cuantizadas facilita su ejecución en CPU, GPU de consumo y entornos web o edge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder), modelo base BAAI/bge-small-en-v1.5 |
-| Parametros totales | no disponible (el modelo base bge-small-en-v1.5 tiene ~33M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | BERT (encoder transformer) del modelo base BAAI/bge-small-en-v1.5; exportado a ONNX |
+| Parametros totales | no disponible (el modelo base bge-small-en-v1.5 tiene ~33 M, dato no explicitado en la información proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8f16 (pesos 8 bits, computo fp16), yd-q4sf16 (Youni Dynamic, 4.5 bits de media, computo fp16) |
-| Idiomas soportados | no disponible (el modelo base esta orientado a ingles) |
+| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), yd-q4sf16 (Youni Dynamic, ~4,5 bits de media con cómputo fp16) |
+| Idiomas soportados | no disponible (el modelo base es en inglés, según su nombre, pero la model card no lo declara) |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es BAAI/bge-small-en-v1.5, un encoder transformer de tipo BERT de la familia BGE (BAAI General Embedding), disenado para producir representaciones densas de frases y pasajes. Esta version ONNX no reentrena ni modifica el modelo: exporta los grafos a ONNX Runtime y genera variantes cuantizadas. El autor indica que los grafos float32 son la referencia a partir de la cual se construyen las demas precisiones y que no se publican; las variantes que perdian calidad fueron descartadas y no se listan.
+Esta publicación no entrena un modelo nuevo: es una exportación y cuantización de BAAI/bge-small-en-v1.5 a ONNX. El modelo base es un encoder transformer tipo BERT de la familia BGE, diseñado para generar embeddings de texto para recuperación y búsqueda semántica. La model card no detalla datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO), por lo que esos datos deben consultarse en la ficha del modelo original.
 
-La innovacion tecnica de esta publicacion es la cuantizacion `yd-q4sf16` (Youni Dynamic), que promedia 4.5 bits por peso manteniendo computo en float16 y alcanza 27 MB de tamano con una perdida de calidad medida de aproximadamente 1.5 puntos de nDCG@10 en bitext-fr-en respecto a fp16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO; esos detalles corresponden a la model card original de BAAI, no incluida en la informacion proporcionada.
+La innovación técnica de esta versión es el conjunto de precisiones ofrecidas y su caracterización empírica. Se publican cinco variantes: `fp16` (67 MB), `fp32` (133 MB), `fp8` (34 MB, FP8 E4M3 con activaciones y pesos en 8 bits), `int16` (70 MB, activaciones int16 y pesos int8) y `yd-q4sf16` (27 MB, cuantización dinámica propia de Younicorn con 4,5 bits de media y cómputo en float16). Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas y no se listan. El grafo fp32 se publica como referencia de la que se derivan los demás.
 
 ## Capacidades
 
-- Generacion de embeddings densos para frases y pasajes, orientados a retrieval y similitud semantica.
-- Busqueda semantica y recuperacion de documentos (el autor reporta nDCG@10 en retrieval sobre bitext-fr-en y squad-en).
-- Ranking y re-ranking de candidatos en pipelines de RAG.
-- Clustering y deduplicacion de textos por similitud coseno.
-- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, WebGPU, WebAssembly y transformers.js.
-- Seleccion de precision segun hardware: GPU (fp16, fp8, q8f16), NPU (int16), CPU y wasm (q8f16, yd-q4sf16).
-- No soporta generacion de texto, tool calling, agentes ni vision: es un modelo de embeddings, no un modelo generativo.
+- Generación de embeddings de texto para recuperación de información y búsqueda semántica (tarea principal del modelo base).
+- Ejecución mediante ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM y TensorRT, según la precisión.
+- Cuantización selectiva por precisión: fp16 y fp32 para máxima fidelidad, fp8 para TensorRT/CUDA, int16 para NPU/CPU/WebNN/WASM y yd-q4sf16 para el menor tamaño.
+- No es un modelo generativo: no produce texto, no hace razonamiento conversacional ni tool calling.
+- No dispone de capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Busqueda semantica en produccion: indexar documentos con el grafo `q8f16` o `yd-q4sf16` en CPU y consultar con `fp16` en GPU, usando la misma API de ONNX Runtime y sin dependencia de PyTorch.
-- RAG sobre documentacion tecnica: generar embeddings de chunks y de la consulta del usuario con la variante `fp16` (nDCG@10 de 82.02 % en squad-en) para recuperar pasajes relevantes antes de pasarlos a un LLM generativo.
-- Deduplicacion de catalogos: comparar embeddings de titulos y descripciones de productos con similitud coseno; la variante `yd-q4sf16` de 27 MB permite procesar lotes grandes en CPU con perdida de calidad acotada.
-- Busqueda en el navegador: desplegar el grafo `q8f16` o `yd-q4sf16` mediante transformers.js/WebAssembly para busqueda semantica local sin enviar datos a un servidor.
-- Clasificacion y clustering de tickets de soporte: agrupar incidencias por similitud de embeddings y enrutarlas a equipos especializados, ejecutando el modelo en una NPU con la variante `int16`.
-- Filtrado previo en pipelines de moderacion: calcular similitud entre mensajes y una lista de patrones conocidos para priorizar revision humana, con throughput alto en GPU (hasta 7651 items/s en q8f16 segun el autor).
-- Evaluacion de similitud entre pares de frases en tareas multilingues de recuperacion (el autor reporta resultados en bitext-fr-en, aunque el modelo base esta orientado a ingles).
+- Búsqueda semántica en aplicaciones web: el modelo genera embeddings de consultas y documentos; la variante fp16 o yd-q4sf16 permite ejecutarlo en el navegador vía transformers.js o WASM sin backend dedicado.
+- Pipelines de RAG (retrieval-augmented generation): se usa como recuperador para indexar y consultar fragmentos de documentos antes de pasarlos a un LLM generativo; su tamaño reducido (27-67 MB) facilita el despliegue junto al generador.
+- Clasificación y deduplicación de textos: los embeddings sirven para agrupar documentos similares o detectar duplicados en grandes corpus, ejecutando la variante int16 en CPU.
+- Servicio de embeddings en producción con TensorRT: la variante fp8 (34 MB, 4357,8 queries/s en RTX 4070 Ti según la model card) es adecuada para alto throughput en GPU NVIDIA.
+- Despliegue en dispositivos edge o NPU: la variante int16 (70 MB) está pensada para NPU, CPU, WebNN y WASM, donde no hay GPU disponible.
+- Prototipado y validación de calidad: la variante fp32 (133 MB) sirve como referencia para comparar la fidelidad (cosine similarity) de las cuantizaciones antes de elegir una para producción.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, salvo las precisiones indicadas como solo CPU. La calidad se mide como nDCG@10 en retrieval (mayor es mejor).
+La model card proporciona métricas de retrieval (ndcg10) y rendimiento medido en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | bitext-fr-en nDCG@10 | squad-en nDCG@10 | Velocidad (items/s) | VRAM |
-|---|---|---|---|---|---|---|
-| fp16 | 67 MB | GPU, WebGPU | 72.31 % | 82.02 % | 7102.5 | 467 MB |
-| fp8 | 34 MB | CUDA, TensorRT | 71.99 % | 81.64 % | 5890.3 | 723 MB |
-| int16 | 70 MB | NPU | 72.21 % | 81.82 % | 122.7 | 799 MB |
-| q8f16 | 47 MB | GPU, wasm | 72.27 % | 82.05 % | 7651.4 | 437 MB |
-| yd-q4sf16 | 27 MB | GPU, CPU, wasm | 70.80 % | 82.11 % | 6564.2 | 363 MB |
+| Precision | Tamano | Retrieval bitext-fr-en (ndcg10) | Retrieval squad-en (ndcg10) | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 67 MB | 72,31 % | 82,02 % | 3465,4 queries/s | 279 MB |
+| fp32 | 133 MB | 72,29 % | 82,04 % | 2671,2 queries/s | 385 MB |
+| fp8 | 34 MB | 71,99 % | 81,64 % | 4357,8 queries/s | 250 MB |
+| int16 | 70 MB | 72,21 % | 81,82 % | no medido | no medido |
+| yd-q4sf16 | 27 MB | 70,80 % | 82,11 % | 2035,4 queries/s | 235 MB |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MTEB) para esta version ONNX; los datos anteriores son los unicos reportados por el autor.
+La fidelidad se define como la similitud coseno de las salidas respecto al grafo fp32 sobre entradas reales (1 = idéntico). La velocidad y memoria de fp8 corresponden a su ganancia sobre fp16 en TensorRT aplicada a la fila de fp16. Los huecos en la tabla indican que esa precisión no se midió en sus propias condiciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 363 MB (yd-q4sf16) y 799 MB (int16) segun las mediciones del autor en RTX 4070 Ti; el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA para fp16/fp8/q8f16; TensorRT para fp8; el autor midio en una RTX 4070 Ti de 12 GB.
-- GPU consumer: si, cabe en GTX/RTX de gama media y baja; tambien en iGPU via WebGPU con las variantes adecuadas.
-- NPU: la variante `int16` esta pensada para aceleradores NPU.
-- CPU y navegador: `q8f16` y `yd-q4sf16` funcionan en CPU y WebAssembly; `yd-q4sf16` requiere WebGPU solo cuando ningun MatMul esta a 8 bits.
-- Despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT para fp8; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de embeddings).
-- Latencia y throughput: hasta 7651.4 items/s con q8f16 en la GPU medida; 122.7 items/s con int16 en NPU.
+- VRAM estimada para inferencia: entre 235 MB (yd-q4sf16) y 385 MB (fp32) de memoria de proceso en carga ligera, según las mediciones de la model card; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA para fp16/fp32/fp8/yd-q4sf16; fp8 requiere TensorRT o CUDA. La medición de referencia se hizo en una RTX 4070 Ti (12 GB).
+- Cabe en GPU de consumo: sí, con amplio margen; incluso la variante fp32 (385 MB) cabe en cualquier GPU con más de 1 GB de VRAM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, WebGPU, WASM, WebNN, TensorRT y NPU para int16.
+- Latencia y throughput: 2671,2 queries/s (fp32), 3465,4 queries/s (fp16), 4357,8 queries/s (fp8 en TensorRT) y 2035,4 queries/s (yd-q4sf16) en RTX 4070 Ti; int16 sin medición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Younicorn/bge-small-en-v1.5-ONNX | no disponible (base ~33M) | no disponible | ONNX (multiples precisiones) | MIT | Hugging Face |
-| BAAI/bge-small-en-v1.5 | no disponible (base ~33M) | no disponible | safetensors/PyTorch | MIT | Hugging Face |
-| Otras variantes ONNX de bge-small-en-v1.5 | no disponible | no disponible | ONNX | MIT | Hugging Face |
+| Younicorn/bge-small-en-v1.5-ONNX | no disponible (~33 M en el base) | no disponible | ONNX (5 precisiones) | MIT | Conversión cuantizada con métricas de fidelidad y velocidad |
+| BAAI/bge-small-en-v1.5 | ~33 M | no disponible | PyTorch/safetensors | MIT | Modelo original; requiere PyTorch o conversión propia |
+| bge-base-en-v1.5 | no disponible | no disponible | PyTorch/safetensors | MIT | Variante mayor de la familia BGE, mayor coste de inferencia |
+| bge-m3 | no disponible | no disponible | PyTorch/safetensors | MIT | Modelo multilingüe de la familia BGE, mucho mayor |
 
-No se dispone en la informacion proporcionada de datos de rendimiento de los modelos comparables ni de alternativas de la misma categoria con metricas verificables; la comparativa se limita a lo anterior.
+La comparativa se limita a miembros de la familia BGE porque la información proporcionada no incluye otros modelos comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- El modelo base esta orientado al ingles; los resultados en bitext-fr-en son del autor y no garantizan un rendimiento multilingue general.
-- La cuantizacion yd-q4sf16 pierde aproximadamente 1.5 puntos de nDCG@10 en bitext-fr-en respecto a fp16; validar la variante elegida sobre el dominio propio antes de produccion.
-- No se publican los grafos float32 de referencia, lo que dificulta reproducir la fidelidad declarada.
-- Riesgo de sesgos heredados del corpus de entrenamiento original de BAAI, no documentado en esta ficha.
-- El repositorio no registra descargas ni likes y fue creado en diciembre de 2026; no hay evidencia de mantenimiento ni de validacion independiente.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base BAAI/bge-small-en-v1.5.
-- No se dispone de informacion sobre latencia en CPU ni en NPU mas alla de los datos del autor.
+- Es un modelo de embeddings, no generativo: no responde preguntas ni produce texto; solo devuelve vectores.
+- El modelo base es en inglés (`en` en el nombre); no hay declaración de idiomas soportados en la model card, por lo que el rendimiento en castellano no está garantizado.
+- La cuantización yd-q4sf16 reduce la calidad en bitext-fr-en (70,80 % frente a 72,29 % de fp32) aunque mejora ligeramente en squad-en (82,11 %); conviene validar en el dominio concreto antes de adoptarla.
+- Las métricas de velocidad y memoria se midieron en un hardware concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y con carga ligera; no son extrapolables sin validación.
+- La variante fp8 depende de TensorRT o CUDA y no es portable a CPU, WASM o WebGPU.
+- Licencia MIT, sin restricciones conocidas para uso comercial, heredada del modelo base.
+- Repositorio con 41 descargas y 0 likes: es una publicación reciente y poco validada por la comunidad; conviene verificar la integridad de los grafos antes de usarla en producción.
+- No se han publicado datos de sesgos ni de alucinación específicos para esta conversión.
 
 ## Enlaces
 

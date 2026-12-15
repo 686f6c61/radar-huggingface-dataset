@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Atlas S2 (3M) es un modelo de prediccion de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model, en concreto la entrega numero 49 de la serie y el modelo 46 de los 56 publicados. Su tarea especifica es la prediccion de las siguientes 24 horas de concentracion de PM2.5 en estaciones de monitorizacion de calidad del aire en India, empleando datos de las estaciones CPCB (14 redes y 263 estaciones) procedentes del conjunto de datos publico de Kaggle "Time Series Air Quality Data of India (2010-2023)".
+Atlas S2 (3M) es un modelo de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model, concretamente el modelo numero 46 de 56 publicados y el numero 49 de la numeracion interna de la serie. Resuelve una tarea muy concreta: predecir las siguientes 24 horas de concentracion de PM2.5 en estaciones de monitorizacion de calidad del aire en India.
 
-El modelo tiene 2.950.392 parametros y se distribuye como un unico checkpoint de PyTorch (`49_atlas_scale_3m.pt`, 11,8 MB) que incluye los pesos, la configuracion de entrenamiento, los metadatos y los registros de resultados. Es relevante como ejemplo de modelo compacto de dominio especifico orientado a pronostico espacio-temporal, no como modelo de lenguaje: no procesa texto ni dispone de capacidades generativas, de razonamiento o de tool calling.
+El modelo tiene 2.950.392 parametros y se entrenó sobre datos de estaciones CPCB de toda India (14 redes, 263 estaciones) procedentes del dataset de Kaggle "Time Series Air Quality Data of India (2010-2023)". Es un modelo de escalado experimental dentro de una escalera de parametros: la version de 3M obtuvo una validacion de 9.139, una mejora del 0,38 % respecto a la version de 1M, pero el autor lo marca explicitamente como "not adopted" (no adoptado) por no superar el criterio de seleccion de la serie.
 
-La model card indica explicitamente que esta version no fue adoptada ("not adopted"): su validacion registrada es de 9.139, solo un 0,38 % mejor que la version de 1M parametros, lo que sugiere que el incremento de capacidad no aporto una mejora suficiente frente a la variante inferior de la escalera de parametros de la familia Atlas.
+Su relevancia es limitada y de nicho: no es un modelo de lenguaje ni un modelo fundacional generalista, sino una pieza de una investigacion abierta sobre modelado de mundo (world models) aplicado a forecasting espacio-temporal. Se publica bajo licencia Apache-2.0 con pesos en formato PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el codigo esta en el repositorio de GitHub del autor; la model card no describe la arquitectura) |
+| Arquitectura | no disponible (el codigo de arquitectura esta en el repositorio de GitHub del autor; la configuracion se guarda en `ck['cfg']`) |
 | Parametros totales | 2.950.392 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de series temporales; ventana de entrada no especificada) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precision original) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; los datos son de India) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch, sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | no disponible (modelo numerico de series temporales, no linguistico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`, state dict serializado con `torch.save`) |
+| Formato de pesos | PyTorch (`49_atlas_scale_3m.pt`, 11.827.269 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo; solo indica que el codigo de la arquitectura de esta version se encuentra en el repositorio de GitHub `paradoxailab/paradox-world-model` y que la configuracion de entrenamiento esta almacenada en el propio checkpoint bajo la clave `ck['cfg']`. El modelo pertenece a la familia Atlas, orientada a pronostico espacio-temporal, y su tarea declarada es la prediccion de las 24 horas siguientes de PM2.5 en estaciones.
+La model card no detalla la arquitectura interna del modelo; indica que el codigo de arquitectura de esta version esta en el repositorio de GitHub `paradoxailab/paradox-world-model` y que la configuracion de entrenamiento se almacena dentro del propio checkpoint en la clave `ck['cfg']`. El checkpoint contiene un diccionario con las claves `meta` (nombre, tarea, datos, parametros, resultado y run de origen), `weights` (state dict de PyTorch), `results` (todos los resultados registrados, el texto del record y los logs de entrenamiento) y `cfg`.
 
-Los datos de entrenamiento son las estaciones CPCB de toda India (14 redes, 263 estaciones) del conjunto de Kaggle "Time Series Air Quality Data of India (2010-2023)". No se especifica el numero de tokens ni de pasos de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste fino por refuerzo o preferencias (no procede en un modelo de pronostico). El entrenamiento se realizo el 2026-11-15 en el entorno de Kaggle `atlas-scale3m-s400` y la version se publico el 2026-11-17. El cambio declarado respecto a la version anterior es unicamente el escalado de parametros dentro de la escalera de la familia.
+El entrenamiento se realizo el 15 de noviembre de 2026 en un run de Kaggle identificado como `atlas-scale3m-s400`. Los datos de entrenamiento no se incluyen en el repositorio; sus fuentes y terminos se documentan en `DATA_SOURCES.md` del repositorio de GitHub. La tarea es forecasting espacio-temporal de PM2.5 a 24 horas sobre 263 estaciones de 14 redes CPCB en India. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de series temporales. El cambio respecto a la version anterior de la escalera de parametros (1M) es unicamente el aumento de parametros.
 
 ## Capacidades
 
-- Pronostico de series temporales: prediccion de las siguientes 24 horas de PM2.5 en estaciones de calidad del aire.
-- Modelado espacio-temporal: el entrenamiento con 14 redes y 263 estaciones sugiere el uso de dependencias entre estaciones, aunque la model card no detalla el mecanismo.
-- Inferencia en CPU: el checkpoint se puede cargar con `map_location="cpu"` y el tamano (11,8 MB) permite ejecucion sin GPU.
-- Inspeccion de metadatos y resultados: el checkpoint expone `meta`, `weights`, `results` y `cfg`, lo que facilita la auditoria del entrenamiento.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
-- No dispone de capacidades multilingues.
+- Prediccion de las siguientes 24 horas de PM2.5 en estaciones de monitorizacion de calidad del aire en India.
+- Modelado espacio-temporal sobre 263 estaciones y 14 redes de la CPCB.
+- Inferencia en PyTorch mediante carga directa del checkpoint (`torch.load`).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking, vision ni audio.
+- No se documentan capacidades adicionales fuera del forecasting de PM2.5.
 
 ## Casos de uso
 
-- Pronostico operativo de calidad del aire: generar la prediccion a 24 horas de PM2.5 por estacion para alimentar paneles de alerta sanitaria en ciudades indias, aprovechando que el modelo esta entrenado sobre la red CPCB completa.
-- Investigacion en modelos espacio-temporales compactos: servir como linea base de 3M parametros en experimentos de escalado dentro de la familia Atlas, comparando con las variantes de 1M y 10M.
-- Validacion de pipelines de datos CPCB: usar el checkpoint para comprobar la integridad y el preprocesado de series de calidad del aire antes de entrenar modelos mayores.
-- Educacion y prototipado: al ser un checkpoint de 11,8 MB ejecutable en CPU, permite demostrar un flujo completo de descarga, carga e inferencia en entornos docentes o de pruebas sin infraestructura GPU.
-- Analisis de escalado de parametros: el registro de resultados incluido en el checkpoint (`results`) permite estudiar la relacion entre capacidad y error de validacion en la escalera 1M-3M-10M.
-- Despliegue en dispositivos con recursos limitados: por su tamano, puede integrarse en servicios edge o contenedores ligeros para pronostico local de contaminacion.
+- Prediccion horaria de calidad del aire en India: el modelo genera las proximas 24 horas de PM2.5 para estaciones CPCB, util para sistemas de alerta temprana en ciudades con redes de monitorizacion.
+- Investigacion en world models espacio-temporales: sirve como punto de la escalera de parametros (1M, 3M, 10M) para estudiar como escala el error de validacion con el tamano del modelo.
+- Reproducibilidad de experimentos: el checkpoint incluye `meta`, `results`, `cfg` y logs, lo que permite auditar el run de entrenamiento y comparar con versiones vecinas de la serie.
+- Prototipado de pipelines de forecasting ambiental: integrable en un script de PyTorch que cargue el state dict y alimente series historicas de estaciones para generar predicciones a 24 horas.
+- Analisis comparativo de redes de monitorizacion: al cubrir 14 redes y 263 estaciones, permite estudiar el comportamiento del modelo por red o region.
+- Docencia y formacion en series temporales: modelo pequeno (2,95M parametros) y de carga sencilla en CPU, adecuado para demostrar forecasting espacio-temporal sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Atlas S2 (3M) | Referencia indicada |
-|---|---|---|
-| Error de validacion | 9.139 | 9.139 / 1,0038 ≈ 9.104 en la version de 1M (mejora del +0,38 %) |
+| Metrica | Valor |
+|---|---|
+| Validacion (version 3M) | 9.139 |
+| Mejora frente a la version de 1M | +0,38 % |
+| Estado | not adopted (no adoptado por el autor) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros); no aplican a este tipo de modelo. La unica metrica registrada es el error de validacion de 9.139, sin que la model card especifique la unidad ni la metrica exacta (por ejemplo, RMSE o MAE).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; no aplican a un modelo de series temporales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 11,8 MB y el modelo tiene 2,95M parametros.
-- GPU recomendadas: no requiere GPU; cualquier GPU con al menos 1 GB de memoria es suficiente. Funciona en CPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, e incluso iGPU) y en Raspberry Pi o entornos similares.
-- Opciones de despliegue: PyTorch nativo mediante `torch.load` y `huggingface_hub.hf_hub_download`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint pesa 11,8 MB en disco y el modelo tiene 2,95M parametros, por lo que cabe holgadamente en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se requieren; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es mas que suficiente, y la inferencia en CPU es viable.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`) desde `huggingface_hub`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Tarea | Contexto | Licencia | Estado |
 |---|---|---|---|---|---|
-| Atlas S2 (3M) | 2.950.392 | PM2.5 a 24 h, India | no disponible | Apache-2.0 | no adoptado |
-| Atlas (1M) | ~1M (no confirmado) | PM2.5 a 24 h, India | no disponible | Apache-2.0 (presumible) | referencia de la comparacion (+0,38 % peor) |
-| Atlas S3 (10M) | ~10M (no confirmado) | PM2.5 a 24 h, India | no disponible | Apache-2.0 (presumible) | siguiente en la escalera |
+| Atlas S2 (3M) | 2.950.392 | Forecasting PM2.5 24 h, India | no disponible | Apache-2.0 | not adopted |
+| Atlas S1 (1M) | no disponible (referencia de la escalera) | Forecasting PM2.5 24 h, India | no disponible | Apache-2.0 | version previa de la serie |
+| Atlas S3 (10M) | no disponible (referencia de la escalera) | Forecasting PM2.5 24 h, India | no disponible | Apache-2.0 | version siguiente de la serie |
 
-No se dispone de informacion sobre modelos de terceros comparables en la documentacion proporcionada.
+No se dispone de modelos externos comparables en la informacion proporcionada; las unicas alternativas documentadas son las versiones vecinas de la propia serie Paradox World Model.
 
 ## Limitaciones y advertencias
 
-- Modelo no adoptado por el propio autor: la model card lo marca como "not adopted" por una mejora marginal (+0,38 %) frente a la version de 1M.
-- Dominio muy restringido: solo predice PM2.5 a 24 horas en estaciones CPCB de India; no es transferible sin reentrenamiento.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
-- Arquitectura no documentada en la model card; es necesario consultar el repositorio de GitHub para reproducirla.
-- Datos de entrenamiento no incluidos: solo se enlazan sus fuentes y terminos en `DATA_SOURCES.md`.
-- Metrica de validacion (9.139) sin unidad ni definicion explicita; dificulta la comparacion con otros trabajos.
-- Riesgo de sesgo geografico y temporal: entrenado solo con estaciones indias y el periodo 2010-2023.
-- Licencia Apache-2.0 permite uso comercial, pero la falta de documentacion sobre el rendimiento en produccion desaconseja su despliegue sin validacion propia.
-- Repositorio de 0,0 GB y sin descargas ni likes en el momento de la consulta; ecosistema y soporte muy limitados.
+- El autor marca el modelo como "not adopted": no supera el criterio de seleccion de la serie pese a la mejora del 0,38 % frente a la version de 1M.
+- El modelo esta especializado exclusivamente en PM2.5 en India; no generaliza a otros contaminantes, regiones ni tareas.
+- Los datos de entrenamiento no se incluyen en el repositorio, lo que limita la reproducibilidad completa del entrenamiento.
+- La arquitectura no se describe en la model card; hay que consultar el repositorio de GitHub para conocerla.
+- No hay informacion sobre sesgos, riesgo de alucinacion en el sentido linguistico (no aplica) ni sobre el dominio de validez temporal de las predicciones.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo es un artefacto de investigacion sin garantias de rendimiento en produccion.
+- El modelo se publica con 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopcion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/paradoxailab/atlas-scale-3m
 - Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
-- Registro de la version: https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
+- Record de la version: https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
 - Indice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
 - Citacion: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Version anterior (Atlas-P): https://huggingface.co/paradoxailab/atlas-p
-- Version siguiente (Atlas S3, 10M): https://huggingface.co/paradoxailab/atlas-scale-10m
-- Todos los modelos de la serie: https://huggingface.co/paradoxailab/paradox-world-model-series
-- Sitio del autor: https://paradoxailab.com
+- Version anterior (#48 Atlas-P): https://huggingface.co/PARADOXAIlabs/atlas-p
+- Version siguiente (#50 Atlas S3, 10M): https://huggingface.co/PARADOXAIlabs/atlas-scale-10m
+- Todos los modelos de la serie: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Web del autor: https://paradoxailab.com

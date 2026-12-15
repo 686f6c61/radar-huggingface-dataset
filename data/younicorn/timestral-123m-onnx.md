@@ -2,82 +2,90 @@
 
 ## Resumen
 
-Timestral-123M-ONNX es la version en formato ONNX del modelo base mistralai/Timestral-123M, publicada por el usuario Younicorn. Se trata de una conversion de pesos a grafos ONNX con cuantizacion, pensada para su ejecucion mediante ONNX Runtime en distintos lenguajes (Python, C++, C#, transformers.js). El repositorio empaqueta varias precisiones en un mismo espacio bajo el patron `onnx/{component}_{precision}.onnx`, con los pesos externos en ficheros `*.onnx_data`.
+`Younicorn/timestral-123m-ONNX` es una conversión a ONNX del modelo base `mistralai/Timestral-123M`, publicada por el usuario Younicorn. Se trata de una familia de grafos ONNX cuantizados en varias precisiones (fp16 y una cuantización dinámica propia denominada Youni Dynamic) orientados a la inferencia de modelos de series temporales, no a generación de texto. El repositorio agrupa todas las precisiones en un único lugar con pesos externos adyacentes (`*.onnx_data`), de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente.
 
-El modelo base, Timestral-123M, procede de Mistral AI y, segun las metricas de la model card, esta orientado a tareas de prediccion de series temporales (forecasting), no a generacion de texto general. Las medidas reportadas se refieren a MASE sobre los conjuntos M4-hourly y Tourism-monthly, lo que confirma ese enfoque. El modelo tiene 123 millones de parametros y se distribuye bajo licencia mistral-modified-mit.
+El modelo base tiene 123 millones de parámetros y está especializado en predicción de series temporales, como evidencian las métricas publicadas (MASE sobre los conjuntos m4-hourly y tourism-monthly). La relevancia de esta conversión radica en que ofrece alternativas ligeras y portables para desplegar el modelo en GPU, CPU, WebGPU y WASM con un coste de memoria y tamaño reducido: 246 MB en fp16 y 137 MB en la cuantización yd-q8mbf16.
 
-La relevancia de esta publicacion es practica: ofrece grafos ONNX listos para inferencia con cuantizacion de 8 bits y una variante propia denominada Youni Dynamic, con metricas de velocidad y VRAM medidas sobre una RTX 4070 Ti. El repositorio ocupa 0,5 GB y no registra descargas ni likes en el momento de la consulta.
+La ficha se redacta a partir de la información disponible en Hugging Face y la model card; los datos no presentes se marcan explícitamente como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Timestral-123M de Mistral AI; orientado a series temporales) |
-| Parametros totales | 123 millones (segun nombre del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo base de series temporales; arquitectura interna no detallada en la información proporcionada) |
+| Parámetros totales | 123 millones (según el nombre del modelo base) |
+| Parámetros activos | no aplica (no es un modelo MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16, q8bf16, yd-q8mbf16 (Youni Dynamic, 8,4 bits de media) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | fp16 (float16) y yd-q8mbf16 (Youni Dynamic, 8,4 bits de media con cómputo en bfloat16) |
+| Idiomas soportados | no disponible (modelo orientado a series temporales, no a texto) |
 | Licencia | mistral-modified-mit |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Timestral-123M en la documentacion proporcionada. El nombre y las metricas de evaluacion (MASE sobre M4-hourly y Tourism-monthly) indican que el modelo esta especializado en prediccion de series temporales. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO.
+La información disponible no detalla la arquitectura interna del modelo base `mistralai/Timestral-123M` ni su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es el proceso de conversión y cuantización realizado por Younicorn: se generan grafos ONNX por componente y precisión (`onnx/{component}_{precision}.onnx`) con pesos externos, y se publican únicamente las variantes que mantienen la calidad o aportan ventajas. Los grafos en float32 son la referencia a partir de la cual se construyen las demás precisiones, pero no se publican.
 
-La innovacion tecnica de esta publicacion es la conversion a ONNX con multiples precisiones y el esquema de cuantizacion propio "Youni Dynamic", que logra 8,4 bits de media manteniendo la calidad del grafo en bfloat16. La model card indica que las variantes que perdian calidad fueron eliminadas y que los grafos en float32, usados como referencia, no se publican.
+La cuantización `yd-q8mbf16` (Youni Dynamic) emplea 8,4 bits de media con cómputo en bfloat16 y está orientada a CUDA. La variante `fp16` usa pesos y cómputo en float16 y es portable a GPU, CPU, WebGPU y WASM. La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = idéntico).
 
 ## Capacidades
 
-- Prediccion de series temporales (forecasting), segun las metricas MASE reportadas sobre M4-hourly y Tourism-monthly.
-- Inferencia mediante ONNX Runtime en Python, C++, C# y transformers.js.
-- Ejecucion en CUDA (precisions bf16, q8bf16, yd-q8mbf16).
-- Soporte de cuantizacion de 8 bits con computo en bfloat16.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling, agentes ni multilingues.
+- Predicción de series temporales (forecasting), evaluada con la métrica MASE sobre los conjuntos m4-hourly y tourism-monthly.
+- Ejecución en múltiples entornos mediante ONNX Runtime: GPU con CUDA, CPU, WebGPU y WASM.
+- Carga directa desde Python, C++, C# y transformers.js.
+- Dos precisiones publicadas con compromisos distintos de tamaño, velocidad y memoria.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes; el modelo está orientado a series temporales.
+- Capacidades multilingües: no disponibles (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Prediccion de demanda horaria: el modelo puede generar forecasts sobre series con patrones horarios, con un MASE de 0,67 en M4-hourly en la precision bf16, adecuado para planificacion de capacidad.
-- Prevision de demanda turistica mensual: con MASE de 1,33 en Tourism-monthly, sirve para estimar flujos de visitantes y ajustar recursos estacionales.
-- Integracion en aplicaciones .NET o C++: al distribuirse como grafos ONNX, se puede cargar directamente desde C# o C++ sin dependencias de Python.
-- Despliegue en navegador o edge con transformers.js: los grafos ONNX permiten ejecutar el modelo en entornos JavaScript.
-- Servicios de forecasting de baja latencia: la variante yd-q8mbf16 alcanza 520,0 items/s con 443 MB de VRAM en una RTX 4070 Ti, apta para procesar lotes de series en tiempo casi real.
-- Prototipado en GPU de consumo: las tres precisiones caben en 12 GB de VRAM (625 MB, 455 MB y 443 MB respectivamente), lo que permite desplegar en estaciones de trabajo con GPUs consumer.
+- Predicción de demanda horaria: usar la variante `fp16` o `yd-q8mbf16` para generar pronósticos sobre series horarias (como las del conjunto m4-hourly), con un MASE de 0,66-0,67 y un rendimiento de 439-571 series por segundo en una RTX 4070 Ti.
+- Pronóstico de flujos turísticos mensuales: aplicar el modelo a series mensuales (tourism-monthly, MASE 1,33) para planificación de capacidad y recursos.
+- Despliegue en navegador: emplear la variante `fp16` vía WebGPU o WASM para inferencia de series temporales en cliente sin backend dedicado.
+- Integración en aplicaciones .NET o C++: cargar los grafos ONNX directamente desde C# o C++ en pipelines de análisis de series existentes.
+- Procesamiento por lotes en CPU: usar `fp16` en CPU para escenarios sin GPU donde el tamaño reducido (246 MB) y la memoria contenida (561 MB) son críticos.
+- Servicio de forecasting de alta concurrencia en GPU: desplegar `yd-q8mbf16` en CUDA para maximizar el número de series procesadas por segundo con menor huella de memoria (387 MB).
+- Prototipado con transformers.js: integrar el modelo en aplicaciones JavaScript/TypeScript para experimentación rápida con series temporales.
 
 ## Benchmarks y rendimiento
 
-| Precision | Tamano | Calidad | Velocidad | VRAM |
-|---|---|---|---|---|
-| bf16 | 246 MB | M4-hourly MASE 0,67; Tourism-monthly MASE 1,33 | 321,3 items/s | 625 MB |
-| q8bf16 | 131 MB | M4-hourly MASE 0,68; Tourism-monthly MASE 1,33 | 453,1 items/s | 455 MB |
-| yd-q8mbf16 | 137 MB | M4-hourly MASE 0,67; Tourism-monthly MASE 1,33 | 520,0 items/s | 443 MB |
+Los datos publicados en la model card corresponden a métricas de forecasting y rendimiento medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-Medidas sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 en CUDA. No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+| Precisión | Tamaño | Ejecución | Calidad (MASE) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 246 MB | GPU, CPU, WebGPU, WASM | m4-hourly: 0,66 · tourism-monthly: 1,33 | 571,2 series/s (GPU) | 561 MB |
+| yd-q8mbf16 | 137 MB | CUDA | m4-hourly: 0,67 · tourism-monthly: 1,33 | 439,6 series/s | 387 MB |
+
+La fidelidad frente al grafo float32 se mide como similitud coseno (1 = idéntico), pero no se publican valores numéricos concretos de esa métrica. No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 625 MB (bf16), 455 MB (q8bf16) y 443 MB (yd-q8mbf16) en inferencia CUDA.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; las medidas se tomaron en una RTX 4070 Ti.
-- Cabe en GPU de consumo: si, con margen amplio; el consumo maximo medido es de 625 MB.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C# y transformers.js; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 321,3 items/s (bf16), 453,1 items/s (q8bf16) y 520,0 items/s (yd-q8mbf16) en la RTX 4070 Ti. No se reportan cifras para mxfp4, fp8 ni int16 por falta de hardware adecuado.
+- VRAM estimada: 561 MB de memoria de proceso en fp16 y 387 MB en yd-q8mbf16 en carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: la medición de referencia se realizó en una NVIDIA RTX 4070 Ti (12 GB); yd-q8mbf16 requiere CUDA.
+- Cabe en GPU de consumo: sí, con amplio margen, dado el reducido consumo de memoria (inferior a 1 GB).
+- Opciones de despliegue: ONNX Runtime en Python, C++, C# y transformers.js; la variante fp16 es compatible con GPU, CPU, WebGPU y WASM.
+- Latencia y throughput: 571,2 series/s en GPU para fp16 y 439,6 series/s para yd-q8mbf16 (medidos en RTX 4070 Ti).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento de alternativas.
+No se dispone de información sobre modelos comparables en la información proporcionada. La única comparación interna disponible es entre las dos precisiones publicadas:
+
+| Precisión | Tamaño | Velocidad (GPU) | Memoria | MASE m4-hourly |
+|---|---|---|---|---|
+| fp16 | 246 MB | 571,2 series/s | 561 MB | 0,66 |
+| yd-q8mbf16 | 137 MB | 439,6 series/s | 387 MB | 0,67 |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni riesgos de alucinacion; al tratarse de un modelo de forecasting, el riesgo principal es el error de prediccion, reflejado en los valores de MASE.
-- No se especifican idiomas soportados ni longitud de contexto.
-- El modelo esta especializado en series temporales; no debe asumirse capacidad de generacion de texto o codigo.
-- La licencia mistral-modified-mit puede imponer restricciones al uso comercial; conviene revisar los terminos del modelo base antes de desplegarlo en produccion.
-- Los grafos en float32 de referencia no se publican, lo que limita la verificacion independiente de la fidelidad de las cuantizaciones.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso o validacion por parte de la comunidad.
-- Las cifras de velocidad y VRAM corresponden a un unico hardware (RTX 4070 Ti) y pueden variar en otros entornos.
+- El modelo está orientado a series temporales; no debe esperarse capacidad de generación de texto ni de razonamiento lingüístico.
+- No se documentan sesgos conocidos ni riesgos de alucinación específicos; al no ser un modelo de lenguaje, el riesgo de alucinación textual no aplica, pero la calidad del pronóstico depende de la distribución de las series de entrada.
+- La variante yd-q8mbf16 está restringida a CUDA; para CPU, WebGPU o WASM debe usarse fp16.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la medición de fidelidad coseno directamente.
+- La licencia mistral-modified-mit es la del modelo base; deben revisarse sus términos para uso comercial.
+- Las métricas de rendimiento se midieron en un hardware concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29); otros entornos pueden variar.
+- El repositorio tiene un uso muy bajo (44 descargas, 0 likes) y no se ha publicado pipeline ni idiomas soportados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/timestral-123m-ONNX
+- Hugging Face: https://huggingface.co/Younicorn/timestral-123m-ONNX
 - Modelo base: https://huggingface.co/mistralai/Timestral-123M
-- Licencia: https://huggingface.co/mistralai/Timestral-123M
+- Licencia (referencia del modelo base): https://huggingface.co/mistralai/Timestral-123M

@@ -2,95 +2,92 @@
 
 ## Resumen
 
-CodecOPSD-H3-Image es un adaptador LoRA desarrollado por HikariDawn que se aplica sobre el modelo base MiniMax-H3-Image de MiniMaxAI para generación de imágenes a partir de referencias visuales (reference-to-image). El adaptador implementa la técnica CodecOPSD (On-Policy Codec Distillation), que poda tokens de condición redundantes mediante un códec de vídeo y entrena una LoRA pequeña sobre los tokens conservados usando autodestilación on-policy. El problema que resuelve es el coste computacional creciente de los generadores secuenciales, que anexan cada imagen o vídeo de referencia a la secuencia de tokens de entrada.
+CodecOPSD-H3-Image es un adaptador LoRA de poda de tokens condicionales desarrollado por HikariDawn sobre el modelo base MiniMaxAI/MiniMax-H3-Image, orientado a generación de imagen por referencia (reference-to-image). Su objetivo es reducir el coste computacional que introduce la concatenación de imágenes de referencia en la secuencia de tokens de entrada: en lugar de procesar todos los tokens de condición, aplica un códec de vídeo para podar los redundantes y entrena un LoRA pequeño sobre los tokens conservados mediante destilación on-policy.
 
-En el modelo base MiniMax-H3-Image, cada referencia añadida incrementa linealmente el número de tokens de condición, lo que encarece el denoising. CodecOPSD elimina aproximadamente el 65% de los tokens de referencia y acelera el denoising unas 2 veces, manteniendo una calidad prácticamente inalterada. El adaptador tiene un tamaño de repositorio de 3,3 GB y se distribuye como LoRA en FP32 con rank y alpha de 128.
+La relevancia del adaptador radica en la eficiencia: según la model card, elimina aproximadamente el 65 % de los tokens de referencia en MiniMax-H3-Image y acelera el denoising unas 2 veces, manteniendo una calidad prácticamente sin cambios. El repositorio ocupa 3,3 GB e incluye un fichero LoRA en FP32 con rank y alpha de 128 (2,6 GB), además de la configuración y las licencias requeridas.
 
-La relevancia actual del modelo radica en que aborda un cuello de botella práctico de los pipelines de generación condicionada por referencia: el coste de atención cuadrático respecto al número de tokens de condición. Al reducir la longitud efectiva de la secuencia, permite escenarios con múltiples referencias que antes resultaban prohibitivos en términos de latencia y memoria.
+El adaptador se publica bajo la MiniMax-H3-Image Community License Agreement, por lo que hereda las restricciones de uso del modelo base. Está etiquetado únicamente en inglés y su pipeline es image-to-image.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer de difusión MiniMax-H3-Image (pipeline diffusers) |
-| Parametros totales | no disponible (LoRA de 2,6 GB en FP32; el modelo base no se especifica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (limitada por la secuencia de tokens de condición del modelo base) |
-| Tipos de cuantizacion | LoRA en FP32; el text encoder del base se carga en FP8 (fp8) |
-| Idiomas soportados | en |
-| Licencia | minimax-h3-image-community-license-agreement |
-| Formato de pesos | safetensors (codecopsd_minimax_h3_image.safetensors) |
+| Arquitectura | LoRA (rank 128, alpha 128) sobre el transformer de MiniMax-H3-Image; poda de tokens de condición mediante códec de vídeo y destilación on-policy |
+| Parametros totales | No disponible (el adaptador LoRA pesa 2,6 GB en FP32; los parámetros del modelo base no se detallan) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El adaptador se distribuye en FP32; el text encoder del pipeline puede cargarse en FP8 (parámetro `text_encoder_fp8="fp8"`) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MiniMax-H3-Image Community License Agreement (license: other) |
+| Formato de pesos | safetensors (`codecopsd_minimax_h3_image.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre los módulos MiniMax-H3 de diffusers y se integra como un `DiffusionPipeline` con una etapa de poda por códec situada delante del transformer. La poda elimina tokens de condición redundantes mediante un códec de vídeo, y sobre los tokens conservados se entrena una LoRA de rank y alpha 128 mediante autodestilación on-policy. El resultado es un adaptador de 2,6 GB en FP32 que modifica el comportamiento del transformer de difusión del modelo base sin alterar su arquitectura subyacente.
+El adaptador no modifica la arquitectura del transformer de MiniMax-H3-Image, sino que actúa en la fase de preprocesado de condiciones: un códec de vídeo identifica y elimina los tokens de referencia redundantes antes de que entren en el transformer. Sobre los tokens conservados se entrena un LoRA de rank y alpha 128 mediante destilación on-policy, de modo que el modelo adaptado aprende a reproducir el comportamiento del modelo base con una secuencia de condición mucho más corta.
 
-El entrenamiento emplea la estrategia on-policy self-distillation: el modelo estudiante (con poda) aprende a imitar al modelo profesor (sin poda) sobre las trayectorias que él mismo genera, lo que alinea la distribución de entrenamiento con la de inferencia. En el modelo base MiniMax-H3-Image la poda elimina cerca del 65% de los tokens de referencia y acelera el denoising aproximadamente 2 veces. En la variante Ref2VA del mismo proyecto, la poda alcanza el 70% de los tokens con 1,87 veces más velocidad de denoising, y hasta 8,4 veces con más condiciones (tres vídeos de referencia, referencias de mayor resolución, más fotogramas y mayor tasa de poda).
+La model card indica que el pipeline completo es un `DiffusionPipeline` de diffusers construido sobre los módulos propios de MiniMax-H3, con la poda del códec delante del transformer. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es precisamente el esquema CodecOPSD (On-Policy Codec Distillation), que combina poda basada en códec con destilación on-policy para mantener la calidad tras reducir la condición.
 
 ## Capacidades
 
-- Generación de imágenes condicionada por referencias visuales (reference-to-image): compone elementos de varias imágenes de entrada según el prompt, por ejemplo colocar un objeto de una imagen sobre una escena de otra.
-- Poda de tokens de condición mediante códec de vídeo, con reducción aproximada del 65% de los tokens de referencia en el modelo base.
-- Aceleración del denoising de aproximadamente 2 veces respecto al modelo base sin poda.
-- Integración con el ecosistema diffusers mediante `MiniMaxH3ImageCodecOPSDPipeline`.
-- Carga del adaptador mediante `load_condition_lora` con el fichero safetensors.
-- Soporte de offload a CPU (`enable_model_cpu_offload`) para reducir requisitos de memoria.
-- Control de reproducibilidad mediante semilla del generador de torch.
-- Capacidades multilingües: solo inglés (en).
+- Generación de imagen condicionada por referencias (reference-to-image): el pipeline acepta varias imágenes de referencia y un prompt que las referencia mediante marcadores del tipo `<Picture 1>`, `<Picture 2>`.
+- Poda de tokens de condición: reduce aproximadamente el 65 % de los tokens de referencia en MiniMax-H3-Image.
+- Aceleración del denoising: alrededor de 2 veces más rápido que el modelo base en esta variante de imagen (hasta 8,4 veces en la variante de vídeo con más condiciones).
+- Integración con diffusers: se carga como LoRA sobre el transformer mediante `load_condition_lora` y soporta `enable_model_cpu_offload`.
+- Soporte de text encoder en FP8 para reducir el consumo de memoria.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general ni audio; el modelo está especializado en generación de imagen.
 
 ## Casos de uso
 
-- Composición de producto en escena: colocar un objeto recortado de una imagen de referencia sobre una imagen de fondo, como en el ejemplo de la model card ("Put the lamp on the desk"), aprovechando la poda de tokens para mantener la latencia baja.
-- Edición de imágenes con múltiples referencias: pipelines que combinan dos o más imágenes de entrada (objeto, estilo, fondo) donde el coste de tokens crecía con cada referencia y ahora se reduce cerca del 65%.
-- Prototipado rápido en demos Gradio: el repositorio incluye un `app.py ref2image` que arranca un demo Gradio, adecuado para validar el adaptador antes de integrarlo en producción.
-- Generación de variaciones controladas: uso de semillas fijas con `torch.Generator().manual_seed(42)` para reproducir composiciones y comparar resultados entre configuraciones.
-- Despliegue en entornos con memoria limitada: el offload a CPU del pipeline permite ejecutar el adaptador en GPUs de gama media, aunque el modelo base y el text encoder en FP8 condicionan el presupuesto total.
-- Investigación en eficiencia de difusión: el adaptador sirve como referencia reproducible para estudiar poda de tokens de condición y autodestilación on-policy en generadores secuenciales.
-- Integración en flujos de diseño asistido: generación de bocetos compuestos a partir de referencias de mobiliario, materiales o iluminación, con menor coste por iteración gracias a la aceleración del denoising.
+- Generación de imagen por referencia en producción: el adaptador permite componer escenas a partir de varias imágenes de referencia (por ejemplo, colocar un objeto de una foto en el escritorio de otra) con un coste de tokens de condición mucho menor, lo que reduce el tiempo de denoising en pipelines de generación por lotes.
+- Prototipado rápido de composiciones visuales: con una aceleración de unas 2 veces en el denoising, es adecuado para iterar prompts y referencias en un entorno de diseño o demo interactiva (la model card incluye una demo Gradio y un HF Space).
+- Servicios de generación de imagen con múltiples referencias: al podar el 65 % de los tokens de referencia, el coste por petición baja en escenarios donde el usuario aporta varias imágenes de entrada.
+- Integración en pipelines de diffusers: al ser un LoRA cargable sobre el transformer de MiniMax-H3-Image, se puede incorporar en aplicaciones existentes basadas en diffusers sin cambiar el modelo base.
+- Demos y espacios de Hugging Face: el repositorio incluye un Space de demostración (`HikariDawn/CodecOPSD-H3-Image`), útil para evaluar la calidad antes de desplegar.
+- Investigación en eficiencia de modelos generativos: el esquema CodecOPSD es un caso de estudio reproducible para medir el impacto de la poda de tokens de condición con destilación on-policy.
+- Generación de imagen en entornos con memoria limitada: el uso de `enable_model_cpu_offload` y text encoder en FP8 facilita ejecutar el pipeline en GPUs con VRAM moderada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas internas de eficiencia: reducción de aproximadamente el 65% de los tokens de referencia y aceleración del denoising de aproximadamente 2 veces en MiniMax-H3-Image, y en la variante Ref2VA una reducción del 70% de tokens con 1,87 veces más velocidad y hasta 8,4 veces con más condiciones.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de eficiencia: aproximadamente un 65 % de tokens de referencia eliminados y unas 2 veces de aceleración en el denoising para MiniMax-H3-Image (frente a un 70 % de tokens eliminados y 1,87 veces de aceleración en la variante de vídeo Ref2VA, con hasta 8,4 veces en configuraciones con más condiciones).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador LoRA ocupa 2,6 GB en FP32 y el repositorio completo 3,3 GB, a lo que hay que sumar el modelo base MiniMax-H3-Image y el text encoder en FP8.
-- GPU recomendadas: no disponibles en la información proporcionada; el uso de `enable_model_cpu_offload` sugiere que el pipeline completo puede no caber en GPUs de consumo sin offload.
-- ¿Cabe en GPU de consumo? No confirmado; el offload a CPU está soportado para reducir el pico de memoria.
-- Opciones de despliegue: pipeline diffusers `MiniMaxH3ImageCodecOPSDPipeline` del paquete `codecopsd`, demo Gradio (`python app.py ref2image`) y descarga de modelos base mediante `python -m codecopsd.download minimax_h3_image --no-examples`.
-- Latencia y throughput estimados: no disponibles en valores absolutos; se reporta una aceleración relativa de aproximadamente 2 veces en el denoising respecto al modelo base.
+- VRAM estimada para inferencia: no disponible de forma explícita. El adaptador LoRA ocupa 2,6 GB en FP32 y el repositorio completo 3,3 GB; el modelo base MiniMax-H3-Image no se detalla en la información disponible.
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no disponible; el pipeline ofrece `enable_model_cpu_offload` y text encoder en FP8, lo que sugiere que puede ejecutarse con offloading en GPUs de VRAM limitada, pero no se confirma en la información disponible.
+- Opciones de despliegue: pipeline de diffusers (`MiniMaxH3ImageCodecOPSDPipeline`), demo Gradio (`python app.py ref2image`) y HF Space. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de imagen).
+- Latencia y throughput estimados: no disponible; solo se indica una aceleración aproximada de 2 veces en el denoising respecto al modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Contexto / tokens de condición | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CodecOPSD-H3-Image | LoRA sobre MiniMax-H3-Image | Reference-to-image | Poda ~65% de tokens de referencia | MiniMax-H3-Image Community License | Hugging Face, demo Gradio |
-| CodecOPSD-H3-Ref2VA | LoRA sobre MiniMax-H3 Ref2VA | Reference-to-video | Poda ~70% de tokens; hasta 8,4x más rápido con más condiciones | MiniMax-H3 Community License (según modelo base) | Hugging Face, demo Gradio |
-| MiniMax-H3-Image (base) | Modelo de difusión | Reference-to-image | Sin poda; todos los tokens de referencia | MiniMax-H3-Image Community License | Hugging Face |
-| Qwen-Image 2.1 / FLUX 3 Image Klein | Generadores secuenciales | Generación de imagen | Sin poda en la versión pública; CodecOPSD "coming soon" | no disponible | Hugging Face (modelos base) |
+| Modelo | Tipo | Tarea | Poda de tokens | Aceleración denoising | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CodecOPSD-H3-Image | LoRA sobre MiniMax-H3-Image | Reference-to-image | ~65 % de tokens de referencia | ~2x | MiniMax-H3-Image Community License | Hugging Face (este repo) |
+| CodecOPSD-H3-Ref2VA | LoRA sobre MiniMax-H3 Ref2VA | Reference-to-video | ~70 % de tokens de condición | 1,87x (hasta 8,4x) | MiniMax-H3 Community License | Hugging Face |
+| MiniMax-H3-Image (base) | Modelo base | Reference-to-image | Sin poda | 1x (referencia) | MiniMax-H3-Image Community License | Hugging Face |
+
+La model card menciona además adaptadores CodecOPSD en preparación para Cosmos 3 Nano, Qwen-Image 2.1 y FLUX 3 Image Klein, pero no están publicados en la información disponible. No se dispone de datos de benchmarks de calidad para comparar numéricamente con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés como idioma, según el campo `language` de la model card.
-- Es un adaptador LoRA, no un modelo autónomo: requiere el modelo base MiniMax-H3-Image y el text encoder en FP8 para funcionar.
-- La licencia es la MiniMax-H3-Image Community License Agreement, no una licencia open source estándar; el uso comercial está sujeto a los términos del acuerdo y al NOTICE obligatorio.
-- No se han publicado evaluaciones de calidad objetivas (FID, CLIP, benchmarks de fidelidad) que cuantifiquen la degradación introducida por la poda; la afirmación de "calidad casi inalterada" es del autor.
-- La poda del 65% de tokens puede degradar casos con referencias muy detalladas o composiciones complejas; no se documentan umbrales de fallo.
-- Riesgo de alucinación visual inherente a los modelos de difusión condicionados: el modelo puede inventar detalles no presentes en las referencias.
-- Sesgos conocidos del modelo base no documentados en la información disponible.
-- El repositorio depende de código externo (GitHub Kiteretsu77/CodecOPSD) y de un paper con identificador arXiv 2611.31184; la reproducibilidad depende de la versión del paquete `codecopsd`.
-- No se especifican requisitos mínimos de VRAM ni GPUs validadas, lo que dificulta planificar el despliegue.
+- El adaptador está etiquetado solo en inglés; no se documenta soporte multilingüe.
+- La licencia es la MiniMax-H3-Image Community License Agreement, no una licencia permisiva estándar; conviene revisar sus restricciones antes de uso comercial, ya que los pesos son derivados del modelo base.
+- No se han publicado benchmarks de calidad (FID, CLIP, etc.) en la información disponible; la afirmación de "calidad casi sin cambios" proviene de la model card y no está respaldada por métricas detalladas en el repositorio.
+- La poda de tokens puede afectar a escenas con muchas referencias o referencias de alta resolución; la model card no detalla el comportamiento en esos casos para la variante de imagen.
+- El adaptador requiere el modelo base MiniMax-H3-Image y el código CodecOPSD; no es autónomo.
+- El repositorio se actualizó por última vez en diciembre de 2026 y algunas variantes (Cosmos 3 Nano, Qwen-Image 2.1, FLUX 3 Image Klein) están marcadas como "coming soon", por lo que su disponibilidad no está garantizada.
+- No se documentan sesgos conocidos ni riesgos de alucinación específicos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HikariDawn/CodecOPSD-H3-Image
+- Repositorio Hugging Face: https://huggingface.co/HikariDawn/CodecOPSD-H3-Image
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Variante Ref2VA: https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA
+- Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/492fd8c4eca666f1085f57e30738c1e0d86b3439/LICENSE
 - Repositorio GitHub: https://github.com/Kiteretsu77/CodecOPSD
 - Página del proyecto: https://kiteretsu77.github.io/CodecOPSD_website/
-- Galería: https://kiteretsu77.github.io/CodecOPSD_website/#gallery-h3img
-- Paper: https://arxiv.org/abs/2611.31184
-- Demo (imagen): https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image
-- Demo (Ref2VA): https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA
+- Paper (arXiv): https://arxiv.org/abs/2611.31184
+- Demo HF Space (imagen): https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image
+- Demo HF Space (Ref2VA): https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA
 - Colección de modelos: https://huggingface.co/collections/HikariDawn/codecopsdopsd-6b04b49f98f5b4b68c5f7f9a
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/492fd8c4eca666f1085f57e30738c1e0d86b3439/LICENSE
+- Variante Ref2VA: https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA
+- Modelo base Ref2VA: https://huggingface.co/MiniMaxAI/MiniMax-H3

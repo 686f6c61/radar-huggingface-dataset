@@ -52,6 +52,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Dutch WhisperX. 64 IFA recordings with human timing labels.",
+      "metric": "Model files (MB)",
+      "value": 631.01
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Dutch WhisperX. 64 IFA recordings with human timing labels.",
+      "metric": "Median boundary error (ms)",
+      "value": 35
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Dutch WhisperX. 64 IFA recordings with human timing labels.",
+      "metric": "90th percentile boundary error (ms)",
+      "value": 96
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Dutch WhisperX. 64 IFA recordings with human timing labels.",
+      "metric": "Words with both times identical to stock (count out of 792)",
+      "value": 792
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Dutch WhisperX. 64 IFA recordings with human timing labels.",
+      "metric": "Denominator for words with both times identical to stock",
+      "value": 792
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Dutch WhisperX. 64 IFA recordings with human timing labels.",
+      "metric": "Reference model files (GB)",
+      "value": 1.26
+    }
+  ],
   "sources": []
 }

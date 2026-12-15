@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Ling-3.2-air-NVFP4 es una versión cuantizada en NVFP4 del modelo multimodal inclusionAI/Ling-3.2-air, publicada por Xylolabs. Se trata de un transformer de tipo MoE (Mixture of Experts) con capacidades de visión y lenguaje (pipeline image-text-to-text), que mantiene el esquema de atención KDA y Gated MLA del modelo original. La cuantización afecta exclusivamente a las proyecciones de los expertos enrutados del MoE, dejando en BF16 sin pérdida el codificador visual, el proyector, las capas densas iniciales, la atención y el `lm_head`.
+Ling-3.2-air-NVFP4 es una version cuantizada en NVFP4 del modelo multimodal y MoE inclusionAI/Ling-3.2-air, publicada por Xylolabs. Se trata de un checkpoint de 77,89 GB en 17 ficheros safetensors que aplica cuantizacion OBS/GPTQ a las 62.976 proyecciones de expertos enrutados del MoE (capas 2 a 41 mas la capa MTP 42), manteniendo en BF16 sin perdida el encoder de vision, el proyector, las capas densas 0 y 1, la atencion KDA y Gated MLA, los expertos compartidos, los routers, los embeddings y el `lm_head`.
 
-El modelo resuelve el problema de desplegar un MoE multimodal de gran tamaño (127.920.654.544 parámetros totales, 77,89 GB de pesos) con un formato de 4 bits compatible con vLLM y `compressed-tensors`. La innovación principal es el uso de Full-Hessian Block-OBS combinado con GPTQ intra-bloque y escalas globales unificadas por experto, lo que reduce el error de cuantización frente a una cuantización RTN del mismo tamaño.
+El modelo resuelve el problema de servir un MoE multimodal de gran tamano con requisitos de memoria reducidos en hardware Blackwell, usando FP4 E2M1 con escalas de bloque FP8 E4M3 y grupo de 16. La relevancia actual radica en que es una de las primeras builds NVFP4 calibradas (no RTN) de un modelo de la familia bailing_moe_v3_vl, con metricas de fidelidad frente al checkpoint BF16 publicadas (KL medio de 0,0397 en W4A16 y 0,0746 en W4A4).
 
-Es relevante ahora porque permite servir un modelo de ~128 mil millones de parámetros con pesos de 4 bits (grupo 16, FP4 E2M1 con escalas FP8 E4M3) en infraestructura de GPU moderna, manteniendo una fidelidad alta respecto al checkpoint BF16 original según las métricas de KL y top-1 publicadas por el autor.
+El modelo base pertenece a inclusionAI, se distribuye bajo licencia MIT y esta orientado a tareas image-text-to-text y conversacionales. No se dispone de datos publicados sobre numero de parametros, longitud de contexto ni idiomas soportados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (bailing_moe_v3_vl) con atención KDA y Gated MLA |
-| Parametros totales | 127.920.654.544 |
+| Arquitectura | bailing_moe_v3_vl (MoE multimodal con atencion KDA y Gated MLA) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (grupo 16, FP4 E2M1 con escalas FP8 E4M3); W4A16 y W4A4; resto de tensores en BF16 |
-| Idiomas soportados | no disponible (calibración bilingüe según la model card) |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1, grupo 16, escalas FP8 E4M3); W4A16 y W4A4; resto de tensores en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (17 shards, `compressed-tensors` `nvfp4-pack-quantized`); también GGUF en repo separado |
+| Formato de pesos | safetensors (17 shards, 77,89 GB), compressed-tensors `nvfp4-pack-quantized`; existe build GGUF |
+| Pipeline | image-text-to-text |
+| Libreria | transformers (requiere `--trust-remote-code`) |
+| Modelo base | inclusionAI/Ling-3.2-air (relacion: quantized) |
+| Descargas / likes | 54 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal con 512 expertos enrutados por capa en las capas 2 a 41, más una capa MTP (layer 42). La arquitectura combina atención KDA y Gated MLA, un codificador visual con proyector (333 tensores que se mantienen en BF16), capas densas 0 y 1, expertos compartidos, routers, embeddings y `lm_head`. Esta ficha corresponde a una cuantización, no a un entrenamiento nuevo: no se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre su composición de dataset o etapas de RLHF/DPO.
+La arquitectura es un transformer MoE multimodal de la familia `bailing_moe_v3_vl`, con 512 expertos enrutados por capa en las capas 2 a 41 y en la capa MTP (multi-token prediction) 42, sumando 62.976 proyecciones de experto (`gate_proj`, `up_proj`, `down_proj`). Incluye atencion KDA y Gated MLA, expertos compartidos, routers, capas densas en las capas 0 y 1, y un tower de vision con proyector lineal de 333 tensores. La cuantizacion se aplica exclusivamente a las proyecciones de expertos enrutados; el resto de componentes se conserva en BF16.
 
-La innovación técnica está en el proceso de cuantización: las 62.976 proyecciones de expertos enrutados (`gate_proj`, `up_proj`, `down_proj`) se calibran con Full-Hessian Block-OBS, GPTQ intra-bloque de 16 columnas, shrinkage empírico-bayesiano ponderado por hits para expertos poco activados, refit Gauss-Seidel de escalas FP8 E4M3 y descenso por coordenadas E2M1 sobre 128 x 1024 tokens de calibración bilingües. Se usan escalas globales unificadas por experto (`w1_weight_global_scale == w3_weight_global_scale`) para compatibilidad exacta con FusedMoE de vLLM. El autor reporta una reducción del 57,67% en Hessian-MSE frente a RTN.
+El proceso de cuantizacion es OBS/GPTQ con calibracion sobre un corpus bilingue, partiendo de la release upstream en FP8 con bloque 128, que se dequantiza a BF16 como referencia. Se usan escalas globales unificadas por experto para `gate_proj` y `up_proj` (`w1_weight_global_scale == w3_weight_global_scale`) para compatibilidad exacta con FusedMoE de vLLM. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno.
-- Procesamiento de imagen y texto combinados (image-text-to-text).
-- Razonamiento y respuesta a instrucciones heredados del modelo base.
-- Capacidades multilingües (idiomas exactos no disponibles; calibración bilingüe).
-- Compatibilidad con tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Modo thinking, visión o audio especiales: solo visión confirmada por el pipeline; otros no disponibles.
+- Generacion de texto y comprension de imagenes (pipeline image-text-to-text).
+- Razonamiento multimodal: entrada conjunta de imagen y texto.
+- Modo conversacional multi-turno.
+- Razonamiento multi-paso mediante la capa MTP (multi-token prediction) del modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (el corpus de calibracion se describe como bilingue, pero no se detallan los idiomas).
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Asistente multimodal conversacional: el modelo acepta imagen y texto y genera respuestas, adecuado para interfaces de atención al cliente que reciben capturas o documentos escaneados.
-- Análisis de documentos con imágenes: extracción y descripción de contenido visual combinado con texto en flujos de digitalización.
-- Despliegue en producción con vLLM: al estar empaquetado en `compressed-tensors` y soportar `--trust-remote-code`, se integra directamente en servidores vLLM existentes sin conversión adicional.
-- Servicio de inferencia con memoria reducida: los pesos en 4 bits (77,89 GB) permiten servir un MoE de ~128B en GPUs con menos VRAM que el checkpoint BF16 equivalente.
-- Evaluación de fidelidad de cuantización: útil como referencia para comparar técnicas de cuantización NVFP4 (W4A16 frente a W4A4) con métricas KL y top-1 publicadas.
-- Prototipado de pipelines imagen-texto: gracias a la licencia MIT y al formato estándar de transformers, sirve para experimentación académica y comercial sin restricciones de licencia.
-- Benchmarking de infraestructura: permite medir throughput y latencia de un MoE multimodal cuantizado en hardware con soporte FP4.
+- Analisis de documentos con imagenes: el modelo acepta pares imagen-texto, por lo que puede extraer informacion de capturas, diagramas o formularios escaneados y responder preguntas sobre ellos en una misma conversacion.
+- Asistentes conversacionales multimodales: la naturaleza conversacional del checkpoint permite gestionar dialogos multi-turno donde el usuario adjunta imagenes; la cuantizacion NVFP4 reduce el coste de servir el modelo en produccion.
+- Despliegue en infraestructura Blackwell con vLLM: el checkpoint esta preparado para `vllm serve Xylolabs/Ling-3.2-air-NVFP4 --trust-remote-code`, con escalas unificadas por experto para FusedMoE, lo que simplifica la integracion en pipelines de inferencia de alta concurrencia.
+- Evaluacion de cuantizacion en investigacion: los datos de KL y top-1 frente al BF16 publicados (WikiText-2, Chat, Held-out) permiten usar esta build como referencia para estudiar el impacto de NVFP4 en un MoE multimodal.
+- Generacion de codigo o matematicas: no disponible como capacidad verificada en la informacion proporcionada.
+- RAG multimodal: combinando el tower de vision en BF16 (sin perdida) con el MoE cuantizado, puede indexar y consultar corpus con imagenes manteniendo alta fidelidad en la parte visual.
+- Fine-tuning o adaptacion: al conservar embeddings, routers, expertos compartidos y `lm_head` en BF16, la build es mas adecuada para adaptaciones ligeras que una cuantizacion agresiva de todos los tensores.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad publicadas por el autor frente al checkpoint BF16 completo (control self-KL 0.000000), sobre WikiText-2, Chat y Held-out (posiciones 256..510):
+Metricas de fidelidad frente al checkpoint BF16 (posiciones 256..510), publicadas por el autor:
 
-| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answers |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs NVFP4 (W4A16) | 77,89 GB | 0,063899 | 90,82% | 0,023379 | 94,62% | 0,031913 | 92,73% | 0,039730 | 6/7 |
 | Xylolabs NVFP4 (W4A4) | 77,89 GB | 0,116903 | 87,78% | 0,045701 | 92,86% | 0,061222 | 90,07% | 0,074609 | 6/7 |
-| RTN NVFP4 (W4A16) | 77,89 GB | 0,074006 | 90,07% | 0,036533 | 93,28% | 0,042286 | 92,03% | 0,050942 | no disponible |
-| RTN NVFP4 (W4A4) | 77,89 GB | 0,130589 | 86,80% | 0,055889 | 91,84% | 0,071427 | 89,35% | 0,085969 | no disponible |
+| RTN NVFP4 mismo tamano (W4A16) | 77,89 GB | 0,074006 | 90,07% | 0,036533 | 93,28% | 0,042286 | 92,03% | 0,050942 | no disponible |
+| RTN NVFP4 mismo tamano (W4A4) | 77,89 GB | 0,130589 | 86,80% | 0,055889 | 91,84% | 0,071427 | 89,35% | 0,085969 | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 77,89 GB; con overhead de activaciones y caché KV se recomienda al menos 96-120 GB de VRAM para W4A16, y algo más para W4A4.
-- GPU recomendadas: H100 (80 GB) requiere tensor parallelism de al menos 2 GPUs; A100 80 GB igualmente con TP≥2; GPUs con soporte nativo FP4 (Blackwell, B200) son las más adecuadas.
-- Cabe en consumer GPU: no de forma individual; una RTX 4090 (24 GB) no puede alojar los pesos completos. Se necesitaría un clúster multi-GPU o descarga parcial de expertos.
-- Opciones de despliegue: vLLM (`vllm serve Xylolabs/Ling-3.2-air-NVFP4 --trust-remote-code`); también existe build GGUF para llama.cpp/Ollama en repo separado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el checkpoint pesa 77,89 GB en disco; en BF16 los tensores no cuantizados (vision, atencion, routers, embeddings, `lm_head`) requieren memoria adicional. No se proporciona una estimacion oficial de VRAM.
+- GPU recomendadas: hardware con soporte NVFP4 (familia Blackwell, p. ej. B200); no se detallan modelos concretos en la informacion proporcionada.
+- Compatibilidad con GPU consumer: no disponible; el tamano de 77,89 GB descarta GPUs consumer de gama alta actuales en un solo dispositivo.
+- Opciones de despliegue: vLLM (`vllm serve ... --trust-remote-code`) es la via documentada; existe build GGUF para llama.cpp, pero no se detalla su uso.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.2-air-NVFP4 (este) | 127,9B | no disponible | NVFP4 W4A16/W4A4 | MIT | Hugging Face |
-| Ling-3.2-air (base) | 127,9B | no disponible | BF16 / FP8 bloque-128 | MIT | Hugging Face |
-| Ling-3.2-air-GGUF | 127,9B | no disponible | GGUF (varias) | MIT | Hugging Face |
+| Xylolabs/Ling-3.2-air-NVFP4 | no disponible | no disponible | NVFP4 (W4A16/W4A4) | MIT | Hugging Face (54 descargas) |
+| inclusionAI/Ling-3.2-air | no disponible | no disponible | FP8 bloque 128 | MIT (segun modelo base) | Hugging Face |
+| Xylolabs/Ling-3.2-air-GGUF | no disponible | no disponible | GGUF | MIT | Hugging Face |
+| RTN NVFP4 mismo tamano | no disponible | no disponible | NVFP4 RTN | no disponible | Referencia en benchmarks del autor |
 
-No se dispone de datos de rendimiento de modelos comparables de otros autores en la información proporcionada.
+No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce degradación medible: el Mean KL de 0,039730 (W4A16) y 0,074609 (W4A4) implica divergencia respecto al BF16, con top-1 de 90,82% y 87,78% respectivamente.
-- W4A4 presenta mayor pérdida de fidelidad que W4A16; para tareas sensibles se recomienda W4A16.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: inherente al modelo base; no cuantificado en la información disponible.
-- Idiomas soportados no documentados; la calibración es bilingüe, lo que puede afectar a idiomas no cubiertos.
-- Longitud de contexto no documentada; verificar en la model card del modelo base antes de usarlo en producción.
-- Licencia MIT: permite uso comercial sin restricciones, pero el usuario debe cumplir las condiciones del modelo base.
-- Requiere `--trust-remote-code` por el código personalizado (`custom_code`), lo que implica ejecutar código del repositorio.
-- El repo tiene 0 descargas y 0 likes; validación comunitaria inexistente.
+- La cuantizacion NVFP4 introduce perdida de fidelidad medible: KL medio de 0,0397 en W4A16 y 0,0746 en W4A4 frente al BF16, con top-1 de 90,82% y 87,78% en WikiText-2 respectivamente.
+- En el test de respuestas ("Answers") la build W4A16 acierta 6 de 7; no se detalla el fallo.
+- El modelo base solo se distribuye en FP8 bloque 128, por lo que la referencia BF16 se obtiene por dequantizacion, no de un checkpoint BF16 oficial.
+- Requiere `--trust-remote-code` en transformers y vLLM, con el riesgo de seguridad que implica ejecutar codigo remoto.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; aplica el riesgo general de los modelos generativos.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: MIT, permite uso comercial con atribucion; no se detallan restricciones adicionales del modelo base.
+- Caveat de produccion: la cuantizacion solo cubre las proyecciones de expertos enrutados; el resto de tensores en BF16 eleva el consumo de memoria por encima de lo que sugiere el peso en disco.
+- Solo 54 descargas y 0 likes: ecosistema de validacion limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-air-NVFP4
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
 - Build GGUF: https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF
-- Repositorio de herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Detalles de benchmarks: BENCHMARKS.md (en el repo)
-- CSV de precisión: accuracy-by-size.csv (en el repo)
+- Detalles de benchmark: BENCHMARKS.md (en el repositorio)
+- CSV de precision por tamano: accuracy-by-size.csv (en el repositorio)
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,102 +2,92 @@
 
 ## Resumen
 
-rf-detr-small-ONNX es una conversión a formato ONNX del modelo Roboflow/rf-detr-small, un detector de objetos basado en la arquitectura RF-DETR (Real-Time Detection Transformer) desarrollada por Roboflow. El repositorio, publicado por el usuario Younicorn, no contiene un modelo nuevo sino un conjunto de grafos ONNX del modelo original en múltiples precisiones numéricas, pensados para su despliegue en entornos de inferencia heterogéneos: GPU, CPU, NPU, WebGPU y WebAssembly.
+`Younicorn/rf-detr-small-ONNX` es un repositorio de grafos ONNX del modelo de deteccion de objetos `Roboflow/rf-detr-small`, publicado por el usuario Younicorn. No es un modelo entrenado desde cero, sino una conversion y cuantizacion del modelo base de Roboflow a formato ONNX en cinco precisiones distintas (`fp32`, `fp16`, `int16`, `int8` y `q8`), con pesos externos en ficheros `*.onnx_data` adyacentes.
 
-La aportación principal es la disponibilidad de once variantes de precisión en un único repositorio, con pesos externos adjuntos (`.onnx_data`), de modo que cualquier programa que use ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente sin conversión adicional. Las variantes incluyen desde `fp16` (58 MB) hasta opciones cuantizadas de 4 bits de tan solo 19 MB, pasando por esquemas propietarios "Youni Dynamic" con precisión media entre 4,5 y 9,0 bits.
+El valor principal del repositorio es la portabilidad: al estar en ONNX, cualquier runtime compatible (ONNX Runtime en Python, C++, C#, o transformers.js en navegador) puede cargar los grafos directamente, sin depender de PyTorch. Ademas, incluye variantes cuantizadas pensadas para CPU, NPU y WebNN/WASM, con tamanos que van de 31 MB a 115 MB por programa.
 
-El modelo es relevante para desarrolladores que necesitan desplegar detección de objetos en tiempo real en hardware variado —desde navegadores hasta NPUs— manteniendo control explícito sobre el compromiso entre fidelidad numérica, tamaño y plataforma de ejecución. La licencia Apache 2.0 del modelo base se conserva.
+Es relevante para desarrolladores que necesitan desplegar deteccion de objetos en entornos sin GPU dedicada, en el navegador o en hardware de borde, y que quieren elegir el compromiso entre fidelidad numerica, velocidad y memoria. El repo ocupa 0.7 GB y tiene 41 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (Real-Time Detection Transformer), según modelo base Roboflow/rf-detr-small |
+| Arquitectura | RF-DETR (transformer de deteccion de objetos), exportado a grafos ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión para detección de objetos) |
-| Tipos de cuantizacion | fp16, int16 (A16W8), int8 (W8A8), q4f16, q8, q8f16, yd-q4mf16, yd-q4sf16, yd-q4xf16, yd-q8mf16, yd-q8xf16 |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`.onnx_data`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | fp32, fp16, int16 (A16W8), int8 estatico (W8A8), q8 dinamico (int8 en pesos y activaciones) |
+| Idiomas soportados | no disponibles (modelo de vision) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); precisiones: `fp16` 58 MB, `fp32` 115 MB, `int16` 37 MB, `int8` 37 MB, `q8` 31 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es RF-DETR-small de Roboflow, un detector de objetos basado en transformer en tiempo real. La model card del repositorio no aporta detalles sobre la arquitectura interna, el número de parámetros, los datos de entrenamiento ni el proceso de ajuste (RLHF/DPO no aplica a un detector). Toda esa información debe consultarse en la model card del modelo base Roboflow/rf-detr-small.
+El modelo base es `Roboflow/rf-detr-small`, un detector de objetos basado en arquitectura RF-DETR (Real-time Detection Transformer). Este repositorio no incluye informacion sobre el entrenamiento del modelo base: no se detallan el numero de tokens, la composicion del dataset, ni si hubo tecnicas de ajuste como RLHF o DPO. Tampoco se especifican los hiperparametros de la conversion a ONNX ni el proceso de cuantizacion.
 
-La contribución técnica de este repositorio es la conversión y cuantización a ONNX. Se publican once grafos organizados como `onnx/{component}_{precision}.onnx`, cada uno con su fichero de pesos externo. Los esquemas "Youni Dynamic" (`yd-*`) aplican precisión mixta por grafo: por ejemplo, `yd-q4mf16` promedia 4,85 bits, `yd-q4sf16` 4,5 bits, `yd-q4xf16` 5,3 bits, `yd-q8mf16` 8,4 bits y `yd-q8xf16` 9,0 bits, todos con cómputo en float16. Los grafos float32 de referencia se usaron para medir la fidelidad pero no se publican. Las variantes que perdieron calidad fueron descartadas y no aparecen listadas.
+La innovacion tecnica del repositorio es la publicacion conjunta de todas las precisiones en un mismo espacio de nombres (`onnx/{component}_{precision}.onnx`), lo que permite comparar fidelidad, velocidad y memoria entre variantes. Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas, y el grafo float32 de referencia se publica tambien.
 
 ## Capacidades
 
-- Detección de objetos en imágenes (tarea propia del modelo base RF-DETR).
-- Inferencia en múltiples backends: GPU CUDA, CPU, NPU, WebGPU y WebAssembly, según la precisión elegida.
-- Ejecución en navegador mediante WebGPU o wasm (variantes `fp16`, `q4f16`, `q8f16`, `yd-*`).
-- Ejecución en NPU con las variantes `int16` e `int8`.
-- Ejecución en CPU con `int8`, `q8` y las variantes `yd-*`.
-- Compatibilidad con TensorRT mediante la variante `int8`.
-- Carga directa desde Python, C++, C# y transformers.js a través de ONNX Runtime.
-- No se documentan capacidades de tool calling, agentes, multilingüismo ni generación de texto, por tratarse de un modelo de visión.
+- Deteccion de objetos en imagenes mediante grafos ONNX del modelo RF-DETR.
+- Ejecucion en multiples backends: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM, WebNN, TensorRT y NPU.
+- Seleccion de precision segun el hardware: `fp16` y `fp32` para GPU/CPU/WebGPU/WASM; `int16` para NPU/CPU/WebNN/WASM; `int8` para NPU/TensorRT/CPU/WebNN/WASM; `q8` para CPU/WASM.
+- No se mencionan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues, al tratarse de un modelo de vision.
+- No se menciona soporte de vision generativa, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Detección de objetos en el navegador: usar la variante `q4f16` (20 MB) o `fp16` (58 MB) con WebGPU para ejecutar detección en tiempo real sin backend, adecuado para aplicaciones web de análisis de imágenes o vídeo en cliente.
-- Despliegue en dispositivos de borde con NPU: la variante `int8` (37 MB, W8A8) está pensada para NPUs y TensorRT, lo que permite integrar detección en cámaras inteligentes o sistemas embebidos con acelerador dedicado.
-- Procesamiento por lotes en CPU: `q8` (31 MB, int8 dinámico) o `yd-q8mf16` (33 MB) ofrecen fidelidad alta (0,987 y 1,000 respecto a float32) para pipelines de servidor sin GPU.
-- Aplicaciones web ligeras con wasm: `q8f16` (33 MB) y `yd-q8xf16` (35 MB) mantienen fidelidad 1,000 a float32 y funcionan en wasm, útiles cuando WebGPU no está disponible.
-- Integración en servicios .NET o C++: al ser ONNX estándar con pesos externos, se puede cargar desde C# o C++ con ONNX Runtime en aplicaciones de escritorio o servicios industriales de inspección visual.
-- Prototipado rápido multiplataforma: disponer de todas las precisiones en un solo repositorio permite comparar latencia y calidad en el hardware objetivo sin reconvertir el modelo, por ejemplo para seleccionar la variante óptima antes de fijar un despliegue en producción.
-- Análisis de imágenes en entornos con memoria limitada: la variante `yd-q4sf16` (19 MB) reduce el peso del modelo al mínimo documentado, adecuada para dispositivos con restricciones severas de almacenamiento o ancho de banda.
+- Deteccion de objetos en navegador: los grafos `fp16` y `fp32` corren en WebGPU y WASM, lo que permite inferencia en cliente sin servidor y sin enviar imagenes fuera del dispositivo.
+- Despliegue en CPU sin GPU: las variantes `q8` (31 MB, 3.7 runs/s, 128 MB de memoria) e `int8` (37 MB, 5.5 runs/s, 121 MB) estan pensadas para CPU y WASM, adecuadas para entornos con recursos limitados.
+- Inferencia en GPU de consumo: `fp16` alcanza 78.6 runs/s y `fp32` 80.6 runs/s en una RTX 4070 Ti con 335 MB y 491 MB de memoria respectivamente, util para pipelines de vision en tiempo real en estaciones de trabajo.
+- Hardware de borde con NPU: la variante `int16` (A16W8, 37 MB) esta orientada a NPU, WebNN y WASM, con fidelidad 0.994 respecto a float32.
+- Integracion en aplicaciones C++ o C#: al ser ONNX, los grafos se cargan directamente en runtimes nativos sin dependencia de PyTorch, lo que simplifica el empaquetado de aplicaciones de escritorio.
+- Optimizacion con TensorRT: la variante `int8` estatica (W8A8) esta indicada para TensorRT, con fidelidad 0.951 y 5.5 runs/s en las condiciones medidas.
+- Comparacion de compromisos de cuantizacion: al publicarse todas las precisiones juntas, permite evaluar en un mismo pipeline la relacion entre fidelidad (1.000, 0.994, 0.987, 0.951), velocidad y memoria antes de elegir una variante para produccion.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica la fidelidad de cada precisión respecto al grafo float32 (similitud coseno sobre entradas reales), no métricas de detección (mAP, etc.) ni cifras de velocidad o VRAM (las columnas correspondientes están vacías). Se reproducen los datos disponibles:
+No se han publicado resultados de benchmarks de deteccion (mAP, COCO, etc.) en la informacion disponible. La model card solo aporta metricas de fidelidad, velocidad y memoria de las variantes ONNX respecto al grafo float32:
 
-| Precision | Tamano | Plataformas | Fidelidad a float32 |
-|---|---|---|---|
-| fp16 | 58 MB | GPU, WebGPU | 1.000 |
-| int16 | 37 MB | NPU | 0.994 |
-| int8 | 37 MB | NPU, TensorRT, CPU | 0.951 |
-| q4f16 | 20 MB | GPU, WebGPU | 0.908 |
-| q8 | 31 MB | CPU | 0.987 |
-| q8f16 | 33 MB | GPU, wasm | 1.000 |
-| yd-q4mf16 | 21 MB | GPU, CPU, wasm | 0.962 |
-| yd-q4sf16 | 19 MB | GPU, CPU, wasm | 0.962 |
-| yd-q4xf16 | 22 MB | GPU, CPU, wasm | 0.967 |
-| yd-q8mf16 | 33 MB | GPU, CPU, wasm | 1.000 |
-| yd-q8xf16 | 35 MB | GPU, CPU, wasm | 1.000 |
+| Precision | Tamano | Ejecuta en | Fidelidad (coseno vs fp32) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 58 MB | GPU, CPU, WebGPU, WASM | 1.000 | 78.6 runs/s (GPU) | 335 MB |
+| fp32 | 115 MB | GPU, CPU, WebGPU, WASM | referencia | 80.6 runs/s (GPU) | 491 MB |
+| int16 | 37 MB | NPU, CPU, WebNN, WASM | 0.994 | no disponible | no disponible |
+| int8 | 37 MB | NPU, TensorRT, CPU, WebNN, WASM | 0.951 | 5.5 runs/s | 121 MB |
+| q8 | 31 MB | CPU, WASM | 0.987 | 3.7 runs/s | 128 MB |
 
-No se han publicado resultados de benchmarks de detección (mAP, latencia, throughput) en la información disponible.
+Las mediciones se hicieron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. Una ejecucion ("run") corresponde a una llamada de todos los componentes sobre entradas grabadas. La memoria indicada es la del proceso bajo carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño de los grafos oscila entre 19 MB y 58 MB, por lo que el peso en memoria es reducido. Las mediciones de VRAM de la model card están vacías.
-- GPU de referencia usada para las mediciones: NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA.
-- Cabe en GPU de consumo: sí, dado el tamaño de los grafos (19-58 MB); cualquier GPU con soporte CUDA o WebGPU debería poder cargarlos.
-- Aceleradores: NPU (variantes `int16` e `int8`), TensorRT (`int8`), WebGPU (`fp16`, `q4f16`, `q8f16`, `yd-*` cuando ningún MatMul está a 8 bits).
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js; TensorRT para `int8`.
-- Latencia y throughput: no disponibles (las columnas de velocidad de la model card están vacías).
+- VRAM/memoria estimada en inferencia: 335 MB (`fp16`), 491 MB (`fp32`), 121 MB (`int8`), 128 MB (`q8`); `int16` no disponible.
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es la GPU usada en las mediciones; no se detallan otras GPU recomendadas.
+- Cabe en GPU de consumo: si, segun las mediciones en RTX 4070 Ti; no se especifican otras GPU de consumo concretas.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, WebGPU, WASM, WebNN, TensorRT y NPU.
+- Latencia y throughput estimados: 78.6 runs/s (`fp16`, GPU), 80.6 runs/s (`fp32`, GPU), 5.5 runs/s (`int8`), 3.7 runs/s (`q8`); `int16` no disponible. La velocidad de `int8` y `q8` se midio en las condiciones propias de cada precision (CPU), no en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El propio repositorio se define como una conversión del modelo Roboflow/rf-detr-small, por lo que la comparación natural sería contra el modelo base en float32, pero no se publican métricas de detección ni de velocidad que permitan una comparación cuantitativa.
+No se dispone de datos de benchmarks de deteccion ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa con alternativas de la misma categoria se considera no disponible. Como referencia interna del propio repositorio, la comparativa entre precisiones es la siguiente:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Variante | Tamano | Fidelidad | Velocidad | Memoria |
 |---|---|---|---|---|
-| rf-detr-small-ONNX | no disponible | no aplica | Apache 2.0 | Hugging Face (ONNX) |
-| Roboflow/rf-detr-small | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| fp32 | 115 MB | referencia | 80.6 runs/s (GPU) | 491 MB |
+| fp16 | 58 MB | 1.000 | 78.6 runs/s (GPU) | 335 MB |
+| int16 | 37 MB | 0.994 | no disponible | no disponible |
+| q8 | 31 MB | 0.987 | 3.7 runs/s | 128 MB |
+| int8 | 37 MB | 0.951 | 5.5 runs/s | 121 MB |
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una conversión a ONNX del modelo base; cualquier limitación de RF-DETR-small se hereda.
-- La model card no documenta sesgos, tasas de error de detección ni dominios de aplicación validados.
-- La fidelidad se mide como similitud coseno frente a float32, no como precisión de detección: una fidelidad de 0,908 (`q4f16`) no equivale directamente a una caída de mAP del 9,2 %.
-- Las variantes `int8` (0,951 de fidelidad) y `q4f16` (0,908) son las que más se alejan de float32; conviene validarlas en el conjunto de datos objetivo antes de usarlas en producción.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir las mediciones de fidelidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-12-12): no hay evidencia de uso o validación por terceros.
-- No se documentan idiomas ni capacidades de texto porque el modelo es exclusivamente de visión.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribución correspondiente y verificarse las condiciones del modelo base.
-- Las variantes `yd-*` con WebGPU solo funcionan cuando ningún MatMul está a 8 bits, según la model card.
+- No se han publicado resultados de benchmarks de deteccion (mAP u otras metricas de calidad del detector) en la informacion disponible; solo hay metricas de fidelidad numerica frente al grafo float32.
+- La fidelidad coseno no equivale a calidad de deteccion: una variante con fidelidad 0.951 (`int8`) puede degradar la precision del detector en casos concretos no medidos aqui.
+- Las mediciones de velocidad y memoria corresponden a un unico entorno (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y a carga ligera; lotes mayores o pools de memoria por defecto consumen mas.
+- No se detallan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma, al tratarse de un modelo de vision sin informacion al respecto.
+- La licencia es apache-2.0, heredada de `Roboflow/rf-detr-small`; no se indican restricciones adicionales para uso comercial en la informacion disponible.
+- El repositorio tiene 0 likes y 41 descargas, y fue creado y actualizado en diciembre de 2026; no hay evidencia de mantenimiento continuado ni de soporte del autor.
+- No se especifican los componentes internos del grafo ONNX ni el contrato de entradas/salidas, por lo que la integracion requiere inspeccionar los ficheros del repositorio.
 
 ## Enlaces
 

@@ -2,95 +2,97 @@
 
 ## Resumen
 
-mitsume-v1-medium-mlx es la edición cuantizada para Apple Silicon (MLX) de mitsume-v1-medium, un modelo especializado en conversión kana-kanji para motores de entrada de japonés (IME). Lo desarrolla sizumita y no es un modelo de lenguaje generativo al uso: es un sistema de dos etapas compuesto por un Pruner (que reduce el espacio de candidatos de conversión) y dos CharLM separados, uno directo y otro inverso, que puntúan las lecturas candidatas. El modelo base declara 252,5 millones de parámetros en FP16; el repositorio empaqueta los pesos cuantizados en INT4 afín de MLX con un tamaño de 189,6 MB frente a los 422,5 MB en FP16.
+mitsume-v1-medium-mlx es la edición cuantizada en formato MLX de mitsume-v1-medium, un modelo especializado en conversión kana-kanji para sistemas de entrada japoneses (IME). Lo desarrolla el autor sizumita y está pensado para ejecutarse en Apple Silicon mediante el framework MLX, con pesos en safetensors cuantizados a INT4 con cuantización afín (bits=4, group_size=64).
 
-La relevancia de esta ficha es doble. Por un lado, aborda un problema muy concreto y difícil del procesado del japonés: la conversión de una secuencia de kana a la combinación correcta de kanji, kana y palabras extranjeras, tarea con alta ambigüedad y dependiente del contexto. Por otro, demuestra una estrategia de despliegue en local: cuantización INT4 afín de MLX con group_size=64 que conserva el 95,0 % de precisión Acc@1 en AJIMEE Bench frente al 95,5 % del modelo base FP16, con una reducción de tamaño superior al 50 %.
+No es un modelo generativo de propósito general: es un sistema híbrido compuesto por un Pruner de 3 capas y dos CharLM (forward y reverse) de 12 capas cada uno, que trabaja junto a un léxico morfológico (Mozc + SudachiDict) para convertir lecturas en kana a texto kanji con alta precisión. El modelo base declara 252,5 millones de parámetros totales, aunque los metadatos del Hub informan de 109.134.781 parámetros en los pesos completos.
 
-El modelo está pensado para integrarse en mitsume-engine, un motor escrito en Rust con backend mitsume-ggml que carga de forma nativa pesos safetensors cuantizados con MLX. No es, por tanto, un modelo para generar texto libre, sino un componente de un pipeline de IME que requiere un formato de pesos, un vocabulario de caracteres y un léxico específicos.
+Su relevancia radica en que ofrece una precisión del 95,0% de Acc@1 en AJIMEE Bench con un peso de solo 189,6 MB (frente a 422,5 MB en FP16), lo que lo hace viable para despliegue local en portátiles Apple Silicon sin depender de servicios en la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pruner (Transformer de 3 capas + EdgeStack de 2 capas + embeddings de palabras hasheados INT8) y dos CharLM (directo e inverso) de 12 capas cada uno |
-| Parametros totales | 109.134.781 en el safetensors del repo; la model card declara 252,5M para el modelo base FP16 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX Affine INT4 (bits=4, group_size=64) en las capas lineales del CharLM; Pruner en FP16 sin perdida e INT8 en embeddings de palabras hasheados |
-| Idiomas soportados | ja (japones) |
-| Licencia | Apache 2.0 para pesos, config y vocab; el lexicon.dict incorpora material de Mozc (BSD-3-Clause) y SudachiDict (Apache-2.0) |
-| Formato de pesos | safetensors (MLX affine quantized), con config.json, vocab.json, lexicon.dict y english.dat |
+| Arquitectura | Híbrida: Pruner (Transformer de 3 capas + EdgeStack de 2 capas) + dos CharLM (forward y reverse) de 12 capas, d_model=768, 12 cabezas, ffn=3072 |
+| Parámetros totales | 252,5M (según model card); 109.134.781 en metadatos del Hub |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | MLX Affine INT4 (bits=4, group_size=64) en capas lineales del CharLM; Pruner en FP16 sin pérdida + embeddings de palabras con hash INT8 |
+| Idiomas soportados | Japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en dos componentes. El Pruner es un Transformer de 3 capas con d_model=256, 4 cabezas de atención y self-conditioning en la capa 2, combinado con un EdgeStack de 2 capas y ffn=512, más embeddings de palabras hasheados de 1.000.003 entradas por 64 dimensiones en INT8. Su función es reducir el grafo de candidatos de conversión antes de la puntuación. Los CharLM son dos modelos separados, directo e inverso, de 12 capas cada uno con d_model=768, 12 cabezas y ffn=3072, cuantizados en INT4 afín de MLX. El modelo inverso puntúa la coherencia de la lectura dada la superficie y el directo la de la superficie dada la lectura, lo que permite una verificación bidireccional de cada candidato.
+El modelo combina un componente de selección de candidatos (Pruner) con dos modelos de lenguaje a nivel de carácter (CharLM), uno directo y otro inverso. El Pruner consta de un Transformer de 3 capas con d_model=256, 4 cabezas y autocondicionamiento en la capa 2, más un EdgeStack de 2 capas con ffn=512 y embeddings de palabras con hash INT8 de dimensión 1.000.003 × 64. Los CharLM tienen 12 capas cada uno con d_model=768, 12 cabezas y ffn=3072, y son los únicos componentes cuantizados a INT4.
 
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos figuran como no disponibles. La innovación técnica destacable es la combinación de un pruner estructural con dos modelos de caracteres complementarios y un léxico externo (Mozc y SudachiDict) mapeado en memoria, junto con la preservación del Pruner en FP16 e INT8 para no degradar la etapa de filtrado mientras se cuantiza agresivamente el CharLM.
+La cuantización se aplica exclusivamente a las capas lineales del CharLM mediante cuantización afín de MLX (bits=4, group_size=64), mientras que el Pruner se mantiene en FP16 sin pérdida y los embeddings de palabras con hash en INT8. Según la model card, esta configuración retiene el 95,0% de Acc@1 en AJIMEE Bench respecto al modelo base FP16 (95,5%). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Conversión kana-kanji para IME en japonés: transforma lecturas en kana a la superficie correcta con kanji, kana y términos extranjeros.
-- Puntuación bidireccional de candidatos mediante CharLM directo e inverso.
-- Reducción del espacio de búsqueda de candidatos mediante el Pruner.
-- Manejo de palabras extranjeras mecanografiadas en romaji mediante el léxico english.dat.
-- Integración con diccionarios Mozc y SudachiDict a través del lexicon.dict mapeado en memoria.
-- Ejecución en CPU a través de mitsume-ggml y en backends MLX de Apple Silicon.
-- No soporta generación de texto libre, tool calling, razonamiento multi-paso, visión, audio ni modo de razonamiento con etiquetas think.
+- Conversión kana-kanji para sistemas de entrada japoneses (IME), con precisión del 95,0% de Acc@1 y 0,52% de CER en AJIMEE Bench.
+- Selección de candidatos mediante el Pruner con embeddings de palabras con hash y EdgeStack.
+- Modelado bidireccional del texto japonés a nivel de carácter mediante los CharLM forward y reverse.
+- Integración con léxico morfológico Mozc + SudachiDict en formato de lattice binario mapeado en memoria (lexicon.dict).
+- Soporte de léxico de inglés escrito en romaji (english.dat).
+- Compatibilidad con backends MLX de Apple Silicon y con mitsume-engine (mitsume-ggml carga de forma nativa pesos safetensors cuantizados con MLX affine).
+- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Motor de entrada japonés en macOS: el modelo se carga desde mitsume-engine con backend MLX y convierte las lecturas kana del usuario en texto con kanji en tiempo real, aprovechando el formato INT4 para reducir el uso de memoria en equipos con Apple Silicon.
-- IME en dispositivos con recursos limitados: los 189,6 MB del bundle permiten integrar la conversión en aplicaciones de escritorio o utilidades ligeras sin renunciar al 95,0 % de Acc@1 del modelo cuantizado.
-- Evaluación y reproducción de resultados: el binario mitsume-ggml-eval permite ejecutar AJIMEE Bench sobre el bundle descargado y verificar la precisión reportada antes de desplegar.
-- Procesamiento por lotes de texto japonés: dado un corpus de lecturas kana, el CharLM directo e inverso puede puntuar y seleccionar la superficie más probable para tareas de normalización o generación de furigana inversa.
-- Investigación en conversión kana-kanji: la separación entre Pruner y CharLM facilita experimentos de ablación sobre cada componente sin reentrenar el sistema completo.
-- Integración en editores y herramientas de productividad: al ser un componente de pipeline con formato de pesos estable, puede incorporarse en editores de código o suites ofimáticas que necesiten entrada japonesa nativa.
+- Conversión kana-kanji en escritorio Apple Silicon: el modelo puede integrarse en un IME local que convierta lecturas en kana a kanji en tiempo real, aprovechando su tamaño de 189,6 MB y la compatibilidad nativa con MLX para ejecutarse sin GPU dedicada.
+- Teclado japonés en aplicaciones web o Electron: al ser un bundle compacto con léxico mapeado en memoria, puede embeberse en el proceso de la aplicación para ofrecer conversión sin latencia de red.
+- Corrección de errores de conversión en pipelines de texto japonés: los CharLM forward y reverse permiten puntuar candidatos y detectar conversiones incorrectas en textos ya producidos, con un CER de 0,52%.
+- Sistemas de búsqueda y normalización de texto japonés: el Pruner y el léxico morfológico permiten normalizar lecturas y generar formas kanji canónicas para indexación.
+- Evaluación y benchmarking local de IME: el bundle incluye el script mitsume-ggml-eval y el formato de AJIMEE Bench, lo que permite reproducir métricas en CPU o Apple Silicon sin infraestructura externa.
+- Prototipado de IME en entornos de investigación: al ser Apache 2.0 y con pesos abiertos, se puede modificar el léxico (lexicon.dict) o el vocabulario (vocab.json) para dominios específicos como nombres propios o terminología técnica.
+- Despliegue en dispositivos con recursos limitados: con 189,6 MB en INT4 frente a 422,5 MB en FP16, es adecuado para portátiles y equipos con poca memoria unificada.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Parametros | Cuantizacion | Tamano | AJIMEE Bench Acc@1 | CER |
+| Modelo | Parámetros | Cuantización | Tamaño safetensors | AJIMEE Bench Acc@1 | CER |
 |---|---:|---|---:|---:|---:|
-| mitsume-v1-xsmall-mlx | 27,6M | INT8 | 34,0 MB | 89,0 % | 1,48 % |
-| mitsume-v1-small-mlx | 47,7M | INT8 | 55,4 MB | 90,5 % | 1,16 % |
-| mitsume-v1-medium-mlx | 252,5M (base) | INT4 | 189,6 MB | 95,0 % | 0,52 % |
-| mitsume-v1-medium (FP16) | 252,5M | FP16 | 422,5 MB | 95,5 % | no disponible |
+| mitsume-v1-nano-mlx | 9,95M | INT8 | 12,5 MB | 90,0% | 1,26% |
+| mitsume-v1-xsmall-mlx | 27,6M | INT8 | 34,0 MB | 89,0% | 1,48% |
+| mitsume-v1-small-mlx | 47,7M | INT8 | 55,4 MB | 90,5% | 1,16% |
+| mitsume-v1-medium-mlx | 252,5M | INT4 | 189,6 MB | 95,0% | 0,52% |
+| mitsume-v1-medium (FP16) | 252,5M | FP16 | 422,5 MB | 95,5% | No disponible |
 
-AJIMEE Bench se define en la model card como una prueba de coincidencia exacta de frase sobre 200 elementos. La cuantización INT4 conserva el 95,0 % de Acc@1 frente al 95,5 % del modelo base FP16. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el bundle completo ocupa 189,6 MB en disco; la carga en memoria es del mismo orden, muy por debajo de 1 GB.
-- GPU recomendadas: no requiere GPU dedicada; está diseñado para CPU y para backends MLX en Apple Silicon.
-- Cabe en cualquier GPU de consumo e incluso en sistemas sin GPU; el binario de evaluación se ejecuta con --device cpu.
-- Opciones de despliegue: mitsume-engine con el binario mitsume-ggml-eval (Rust, compilación con cargo build --release), backends MLX de Apple Silicon y carga nativa de safetensors cuantizados con MLX affine.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: 189,6 MB de pesos en INT4; el bundle completo ocupa 0,7 GB en disco, incluyendo léxico y vocabulario.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; también ejecutable en CPU con mitsume-ggml.
+- Cabe en GPU de consumo: sí, en cualquier Apple Silicon y en CPU convencional; no requiere GPU dedicada NVIDIA.
+- Opciones de despliegue: MLX (backend nativo Apple Silicon), mitsume-engine (mitsume-ggml, compilado con Cargo/Rust), y carga nativa de safetensors cuantizados con MLX affine.
+- Latencia y throughput: la model card incluye gráficas de latencia en CPU Intel (assets/ajimee_bench_latency_intel.png), pero no se proporcionan cifras numéricas en el texto disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Tamano | AJIMEE Acc@1 | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| mitsume-v1-medium-mlx | 252,5M (base) | INT4 | 189,6 MB | 95,0 % | Apache 2.0 | Hugging Face |
-| mitsume-v1-small-mlx | 47,7M | INT8 | 55,4 MB | 90,5 % | Apache 2.0 | Hugging Face |
-| mitsume-v1-xsmall-mlx | 27,6M | INT8 | 34,0 MB | 89,0 % | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | AJIMEE Bench Acc@1 | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| mitsume-v1-medium-mlx | 252,5M | No disponible | 95,0% | Apache 2.0 | Hugging Face (MLX) |
+| mitsume-v1-small-mlx | 47,7M | No disponible | 90,5% | Apache 2.0 | Hugging Face (MLX) |
+| mitsume-v1-xsmall-mlx | 27,6M | No disponible | 89,0% | Apache 2.0 | Hugging Face (MLX) |
+| mitsume-v1-nano-mlx | 9,95M | No disponible | 90,0% | Apache 2.0 | Hugging Face (MLX) |
 
-No se dispone de información sobre modelos comparables de otros autores para la tarea específica de conversión kana-kanji en la información proporcionada.
+No se dispone de información sobre modelos comparables de otros autores en la misma categoría (conversión kana-kanji para IME) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en conversión kana-kanji para japonés; no es un modelo de propósito general ni admite instrucciones en lenguaje natural.
-- Solo soporta el idioma japonés; no se ha validado su comportamiento en otros idiomas.
-- Riesgo de conversiones incorrectas en lecturas ambiguas o nombres propios no cubiertos por el léxico Mozc/SudachiDict.
-- La cuantización INT4 introduce una pérdida de 0,5 puntos porcentuales en Acc@1 respecto al modelo base FP16.
-- El despliegue requiere mitsume-engine y su binario mitsume-ggml; no es directamente compatible con vLLM, llama.cpp, Ollama o TGI.
-- La licencia Apache 2.0 cubre los pesos, config y vocab, pero el lexicon.dict incorpora material de Mozc (BSD-3-Clause) y SudachiDict (Apache-2.0), cuyas condiciones deben respetarse en la redistribución.
-- No se han publicado datos sobre sesgos, robustez ante entradas adversarias ni comportamiento en producción a gran escala.
+- El modelo está especializado exclusivamente en conversión kana-kanji para japonés; no es un modelo de propósito general y no debe usarse para generación de texto, razonamiento o tareas fuera de su dominio.
+- La longitud de contexto no está documentada, lo que limita su uso en entradas muy largas sin validación previa.
+- El léxico incluido (lexicon.dict) está construido a partir de Mozc (BSD-3-Clause) y SudachiDict (Apache 2.0); su uso comercial debe respetar ambas licencias además de la Apache 2.0 de los pesos.
+- Los CharLM están cuantizados a INT4, lo que introduce una pérdida de 0,5 puntos porcentuales de Acc@1 respecto al modelo FP16 (95,0% frente a 95,5%).
+- No se documentan sesgos conocidos ni tasas de alucinación, aunque al tratarse de un sistema de conversión con léxico cerrado el riesgo de alucinación es estructuralmente bajo.
+- La ejecución está orientada a Apple Silicon (MLX) o a CPU mediante mitsume-ggml; no se documenta soporte para GPU NVIDIA ni para frameworks como vLLM, TGI o llama.cpp.
+- El número de parámetros difiere entre la model card (252,5M) y los metadatos del Hub (109.134.781), lo que conviene verificar antes de planificar recursos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sizumita/mitsume-v1-medium-mlx
 - Modelo base: https://huggingface.co/sizumita/mitsume-v1-medium
-- Variante small: https://huggingface.co/sizumita/mitsume-v1-small-mlx
-- Variante xsmall: https://huggingface.co/sizumita/mitsume-v1-xsmall-mlx
-- Repositorio del motor: https://github.com/sizumita/mitsume-engine
+- Repositorio mitsume-engine: https://github.com/sizumita/mitsume-engine
+- Modelos de la familia: https://huggingface.co/sizumita/mitsume-v1-nano-mlx, https://huggingface.co/sizumita/mitsume-v1-xsmall-mlx, https://huggingface.co/sizumita/mitsume-v1-small-mlx
 - Mozc: https://github.com/google/mozc
 - SudachiDict: https://github.com/WorksApplications/SudachiDict

@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Este repositorio contiene graficos ONNX del modelo `microsoft/llmlingua-2-xlm-roberta-large-meetingbank`, una herramienta de compresion de prompts basada en XLM-RoBERTa-large. No es un modelo generativo: es un componente especializado que selecciona los tokens mas informativos de un prompt para reducir su longitud antes de enviarlo a un LLM, manteniendo la calidad de la respuesta. El autor del repositorio es Younicorn, que publica el modelo base de Microsoft en formato ONNX con multiples precisiones.
+`Younicorn/llmlingua-2-xlm-roberta-large-meetingbank-ONNX` es una exportación a formato ONNX del modelo `microsoft/llmlingua-2-xlm-roberta-large-meetingbank`, una herramienta de compresión de prompts basada en XLM-RoBERTa-large. Lo publica el usuario Younicorn y su función no es generar texto, sino reducir la longitud de prompts y contextos antes de enviarlos a un LLM, manteniendo la información esencial mediante clasificación token a token.
 
-La relevancia practica esta en el despliegue: al convertir los pesos a ONNX, el modelo puede ejecutarse en cualquier runtime compatible (Python, C++, C#, transformers.js) y en hardware muy diverso, desde CPU hasta WebGPU o NPU. El repositorio incluye cinco precisiones distintas (fp16, fp8, int16, q8 y yd-q4sf16) con tamanos que van de 351 MB a 1.332 MB, lo que permite elegir el equilibrio entre velocidad, memoria y fidelidad al grafo float32 de referencia.
+El repositorio agrupa varias precisiones en un único paquete (`fp16`, `fp8`, `int16`, `q8` y `yd-q4sf16`), con pesos externos en ficheros `*.onnx_data`, de modo que cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente. El tamaño total del repositorio es de 3,9 GB, aunque cada precisión individual ocupa entre 351 MB y 1.332 MB.
 
-La tarea concreta que resuelve es la compresion de prompts: segun las metricas aportadas en la model card, en el dataset squad-en conserva entre el 74 % y el 75 % del contenido relevante segun la precision. El repositorio ocupa 3,9 GB e incluye los pesos externos (`*.onnx_data`) junto a cada grafico.
+Su relevancia actual radica en que permite desplegar compresión de contexto en entornos con recursos limitados (GPU consumer, CPU, WebGPU, WASM o NPU) sin depender de PyTorch, con métricas de fidelidad y velocidad medidas por el autor en una RTX 4070 Ti de 12 GB y un Intel i7-8700K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa-large (encoder transformer) convertido a ONNX |
-| Parametros totales | no disponible (modelo base: XLM-RoBERTa-large) |
+| Arquitectura | XLM-RoBERTa-large (transformer encoder, base de LLMLingua-2) |
+| Parametros totales | no disponible (el modelo base XLM-RoBERTa-large tiene ~560 M, dato no explicitado en la ficha) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico), yd-q4sf16 (4,5 bits medios) |
-| Idiomas soportados | no disponible (el modelo base XLM-RoBERTa es multilingue, pero la model card no lo detalla) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinámico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media) |
+| Idiomas soportados | no disponible (el modelo base es multilingüe por ser XLM-RoBERTa) |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `microsoft/llmlingua-2-xlm-roberta-large-meetingbank`, un encoder XLM-RoBERTa-large afinado para la tarea de compresion de prompts. LLMLingua-2 reformula la compresion como una clasificacion token a token: el encoder decide que tokens conservar y cuales descartar, en lugar de generar una version resumida del texto. El sufijo `meetingbank` indica el conjunto de datos de ajuste empleado. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base es `microsoft/llmlingua-2-xlm-roberta-large-meetingbank`, un encoder XLM-RoBERTa-large ajustado para la tarea de compresión de prompts de LLMLingua-2. En lugar de generar texto, el modelo clasifica cada token de entrada como conservado o descartado, permitiendo comprimir el prompt antes de pasarlo a un LLM. El sufijo `meetingbank` indica que el ajuste se realizó sobre el corpus MeetingBank.
 
-La aportacion de este repositorio es puramente de despliegue: los graficos ONNX se generan a partir de un grafo float32 de referencia (no publicado) y se ofrecen en cinco precisiones. La variante `yd-q4sf16` (Youni Dynamic) usa 4,5 bits de media con computo en float16; `fp8` emplea FP8 E4M3 con pesos y activaciones a 8 bits (W8A8); `int16` usa activaciones int16 con pesos int8 (A16W8); `q8` es cuantizacion int8 dinamica para CPU. Las variantes que perdian calidad fueron descartadas segun la model card.
+Esta ficha concreta no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica de esta exportación es la disponibilidad de múltiples precisiones ONNX con métricas propias de fidelidad (similitud coseno frente al grafo float32) y rendimiento, medidas por el autor en ONNX Runtime 1.29 sobre una RTX 4070 Ti (12 GB) y un Intel i7-8700K.
 
 ## Capacidades
 
-- Compresion de prompts: selecciona los tokens mas informativos de un texto de entrada para reducir su longitud antes de enviarlo a un LLM.
-- Clasificacion token a token: salida por token que indica conservar o descartar.
-- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js.
-- Aceleracion por hardware segun precision: GPU y WebGPU (fp16), CUDA y TensorRT (fp8), NPU (int16), CPU (q8), GPU/CPU/wasm (yd-q4sf16).
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-step: es un componente auxiliar, no un LLM.
-- Capacidades multilingues: no confirmadas en la informacion disponible, aunque el modelo base XLM-RoBERTa es multilingue.
+- Compresión de prompts y contextos largos mediante clasificación token a token (no es un modelo generativo).
+- Ejecución en múltiples backends gracias al formato ONNX: Python, C++, C#, transformers.js, WebGPU, WASM y NPU.
+- Precisión configurable según el hardware: `fp16` para GPU/CPU/WebGPU/WASM, `fp8` para TensorRT/CUDA, `int16` para NPU/CPU/WebNN/WASM, `q8` para CPU/WASM y `yd-q4sf16` para GPU/CPU/WASM.
+- Calidad medida en compresión de prompts (squad-en, porcentaje conservado): 74,00 % en `fp16`, 74,50 % en `fp8`, 74,00 % en `int16`, 75,00 % en `q8` y 74,00 % en `yd-q4sf16`.
+- Velocidad medida: 93,1 textos/s en GPU con `fp16`, 77,3 textos/s en GPU con `yd-q4sf16` y 3,2 textos/s en CPU con `q8`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Reduccion de costes de inferencia en produccion: insertar el modelo como paso previo al LLM para recortar el prompt y disminuir tokens de entrada facturados, manteniendo el 74-75 % del contenido relevante en squad-en.
-- Ampliacion efectiva del contexto: comprimir documentos largos antes de pasarlos a un LLM con ventana limitada, de modo que quepa mas informacion util en el mismo numero de tokens.
-- Despliegue en el navegador: usar la variante `yd-q4sf16` (351 MB) con WebGPU o wasm para comprimir prompts en cliente sin enviar el texto completo al servidor.
-- Procesamiento en CPU sin GPU: la variante `q8` (561 MB) permite ejecutar la compresion en servidores sin acelerador, util en pipelines por lotes.
-- Aceleracion en NPU: la variante `int16` esta pensada para hardware con NPU, adecuada en dispositivos de borde o portatiles con acelerador neuronal.
-- Integracion en pipelines RAG: comprimir los fragmentos recuperados antes de la generacion para reducir el coste por consulta manteniendo la senal relevante.
-- Servicio de compresion como microservicio: exponer el grafo ONNX detras de una API para que varios sistemas compartan el mismo componente de compresion.
+- Compresión de contexto en pipelines RAG: antes de enviar los documentos recuperados a un LLM, se pasa el contexto por este modelo para eliminar tokens redundantes y reducir coste y latencia de la llamada al modelo generativo.
+- Reducción de costes en APIs de LLM: al comprimir prompts largos en producción se disminuye el número de tokens facturados por petición, manteniendo la información relevante según la métrica de calidad del 74 % en squad-en.
+- Despliegue en el navegador: la precisión `q8` o `fp16` con WebGPU/WASM permite comprimir prompts en el cliente sin enviar el contexto completo a un servidor, útil en aplicaciones web con requisitos de privacidad.
+- Procesamiento de transcripciones de reuniones: el ajuste sobre MeetingBank lo hace adecuado para comprimir actas y transcripciones antes de resumirlas con un LLM.
+- Integración en servicios C++ o C#: al ser ONNX con pesos externos, se puede cargar directamente en aplicaciones nativas sin dependencias de Python.
+- Ejecución en dispositivos con NPU: la precisión `int16` (A16W8) está pensada para NPU, CPU, WebNN y WASM, lo que permite compresión en hardware de borde.
+- Servicio de compresión en CPU de bajo coste: con `q8` el proceso consume 313 MB y ofrece 3,2 textos/s, suficiente para cargas moderadas sin GPU.
 
 ## Benchmarks y rendimiento
 
-Metricas aportadas en la model card (calidad medida como porcentaje de contenido conservado en la tarea de compresion de prompts sobre squad-en; velocidad y VRAM medidas en una NVIDIA RTX 4070 Ti de 12 GB con ONNX Runtime 1.29 y CUDA, salvo las precisiones solo CPU):
+El autor publica métricas propias de fidelidad y velocidad por precisión, no benchmarks estándar de LLM (MMLU, HumanEval, GSM8K, etc.):
 
-| Precision | Tamano | Ejecuta en | Calidad (squad-en) | Velocidad | VRAM |
+| Precision | Tamano | Ejecuta en | Calidad (squad-en, conservado %) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 1.119 MB | GPU, WebGPU | conservado 74,00 % | 76,1 items/s | 1.393 MB |
-| fp8 | 561 MB | CUDA, TensorRT | conservado 74,50 % | no disponible | no disponible |
-| int16 | 1.332 MB | NPU | conservado 74,00 % | no disponible | no disponible |
-| q8 | 561 MB | CPU | conservado 75,00 % | no disponible | no disponible |
-| yd-q4sf16 | 351 MB | GPU, CPU, wasm | conservado 74,00 % | 75,4 items/s | 599 MB |
+| fp16 | 1.119 MB | GPU, CPU, WebGPU, WASM | 74,00 | 93,1 textos/s (GPU) | 1.275 MB |
+| fp8 | 561 MB | TensorRT, CUDA | 74,50 | no medido | no medido |
+| int16 | 1.332 MB | NPU, CPU, WebNN, WASM | 74,00 | no medido | no medido |
+| q8 | 561 MB | CPU, WASM | 75,00 | 3,2 textos/s | 313 MB |
+| yd-q4sf16 | 351 MB | GPU, CPU, WASM | 74,00 | 77,3 textos/s (GPU) | 555 MB |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es generativo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.393 MB en fp16 y 599 MB en yd-q4sf16 (medidos en RTX 4070 Ti).
-- GPU recomendadas: cualquier GPU con soporte CUDA para fp16 y fp8; TensorRT para fp8. La RTX 4070 Ti es la referencia medida.
-- Cabe en GPU de consumo: si, todas las variantes caben en GPUs consumer con 4 GB o mas de VRAM; yd-q4sf16 ocupa menos de 600 MB.
-- CPU: la variante q8 esta disenada para CPU y la yd-q4sf16 tambien puede ejecutarse en CPU y wasm.
-- NPU: la variante int16 esta pensada para aceleradores neuronales.
-- Opciones de despliegue: cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 76,1 items/s en fp16 y 75,4 items/s en yd-q4sf16 sobre RTX 4070 Ti; sin datos para el resto de precisiones.
+- VRAM estimada para inferencia: entre 313 MB (`q8` en CPU) y 1.275 MB (`fp16` en GPU) según la precisión y el backend; el tamaño de los pesos va de 351 MB (`yd-q4sf16`) a 1.332 MB (`int16`).
+- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB); `fp16` y `yd-q4sf16` están indicadas para GPU con CUDA, y `fp8` para TensorRT/CUDA.
+- Cabe en GPU consumer: sí, con holgura en cualquier GPU con al menos ~2 GB de VRAM en las precisiones medidas.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, WASM, WebNN y NPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 93,1 textos/s en GPU con `fp16`, 77,3 textos/s en GPU con `yd-q4sf16` y 3,2 textos/s en CPU con `q8`, medidos en una RTX 4070 Ti y un Intel i7-8700K con ONNX Runtime 1.29.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Younicorn/llmlingua-2-xlm-roberta-large-meetingbank-ONNX | Compresor de prompts | no disponible | no disponible | MIT | ONNX (5 precisiones) | Multiples precisiones y pesos externos |
-| microsoft/llmlingua-2-xlm-roberta-large-meetingbank | Compresor de prompts | no disponible | no disponible | MIT | safetensors (modelo base) | Referencia original, sin conversion ONNX |
-| LLMLingua (version anterior) | Compresor de prompts | no disponible | no disponible | MIT | no disponible | Metodo previo basado en perplejidad; no comparable directamente en precisiones ONNX |
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/llmlingua-2-xlm-roberta-large-meetingbank-ONNX | no disponible (base XLM-RoBERTa-large) | no disponible | 74,00–75,00 % (squad-en, conservado) | MIT | ONNX, 5 precisiones |
+| microsoft/llmlingua-2-xlm-roberta-large-meetingbank | no disponible | no disponible | no disponible en esta ficha | MIT | PyTorch (modelo base) |
+| Otros modelos de compresión de prompts | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La única comparación directa documentada es con el modelo base de Microsoft, del que esta ficha es una exportación ONNX cuantizada en varias precisiones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, codigo ni respuestas; solo clasifica tokens para compresion.
-- La calidad se ha medido unicamente en squad-en (74-75 % de contenido conservado); el comportamiento en otros dominios o idiomas no esta documentado.
-- Los graficos float32 de referencia no se publican, por lo que la fidelidad exacta de cada precision solo puede comprobarse con las metricas aportadas.
-- Velocidad y VRAM solo se han medido para fp16 y yd-q4sf16; fp8 e int16 requieren hardware especifico (FP8, NPU) no medido.
-- Riesgo de perdida de informacion: al conservar en torno al 74 % del contenido, parte del prompt se descarta; en tareas sensibles a detalles puede degradar la respuesta del LLM.
-- Idiomas soportados no confirmados en la model card; el modelo base es multilingue pero no hay evaluacion por idioma.
-- Licencia MIT: permite uso comercial, pero conviene verificar la licencia del modelo base de Microsoft por si hubiera condiciones adicionales.
-- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad; conviene probar los grafos antes de usarlos en produccion.
+- No es un modelo generativo: no produce texto ni responde preguntas, solo clasifica tokens para comprimir prompts.
+- La calidad se ha medido únicamente en compresión de prompts sobre squad-en (74–75 % de tokens conservados); no hay datos de otros dominios ni idiomas.
+- Los grafos float32 de referencia no se publican, por lo que no se puede reproducir la fidelidad frente a ellos sin el modelo base.
+- Las métricas de velocidad y memoria corresponden a una configuración concreta (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y a una carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
+- Algunas precisiones (`fp8`, `int16`) no tienen velocidad ni memoria medidas.
+- La longitud de contexto y los idiomas soportados no están documentados en esta ficha.
+- El repositorio ocupa 3,9 GB en total por incluir todas las precisiones; conviene descargar solo la precisión necesaria.
+- Licencia MIT, sin restricciones conocidas para uso comercial, pero conviene verificar las condiciones del modelo base de Microsoft.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/llmlingua-2-xlm-roberta-large-meetingbank-ONNX
 - Modelo base: https://huggingface.co/microsoft/llmlingua-2-xlm-roberta-large-meetingbank
-- Repositorio LLMLingua (Microsoft): no disponible en la informacion proporcionada
-- Paper de LLMLingua-2: no disponible en la informacion proporcionada
-- Documentacion de ONNX Runtime: no disponible en la informacion proporcionada

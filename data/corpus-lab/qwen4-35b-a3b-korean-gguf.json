@@ -5,7 +5,7 @@
   "author": "Corpus-Lab",
   "url": "https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-GGUF",
   "created_at": "2026-12-07T23:53:49.000Z",
-  "updated_at": "2026-12-12T12:40:20.000Z",
+  "updated_at": "2026-12-15T03:39:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 5,
-  "downloads_30d": 8410,
+  "downloads_30d": 10958,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

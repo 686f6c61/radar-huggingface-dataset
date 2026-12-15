@@ -2,102 +2,103 @@
 
 ## Resumen
 
-modernbert-large-japanese-manga-char es un modelo de lenguaje enmascarado (masked LM) a nivel de carácter para japonés, especializado en texto de manga, anime y videojuegos (ACG). Lo desarrolla el usuario muscgab y parte de tohoku-nlp/bert-large-japanese-char-v2, un encoder BERT grande de Tohoku NLP, sobre el que se aplica preentrenamiento continuado primero con la arquitectura BERT original y después tras convertir los pesos a la arquitectura ModernBERT. El resultado es un encoder de 24 capas, tamaño oculto 1024, 16 cabezas y FFN de 4096, con unos 424 millones de parámetros y un vocabulario de 19.456 entradas donde cada token corresponde a un único carácter.
+`modernbert-large-japanese-manga-char` es un modelo de lenguaje enmascarado (masked language model) a nivel de caracter para japones, especializado en texto de manga, anime y videojuegos (ACG). Lo desarrolla el usuario `muscgab` y parte de `tohoku-nlp/bert-large-japanese-char-v2`, sobre el que aplica preentrenamiento continuado con arquitectura ModernBERT.
 
-El modelo resuelve la predicción de tokens enmascarados en texto japonés conversacional y de ficción, un dominio en el que los encoders generalistas rinden peor por la presencia de jerga, onomatopeyas, variantes de escritura y diálogo informal. Su ventana máxima es de 256 posiciones, incluyendo los tokens especiales [CLS] y [SEP], y los pesos se distribuyen en bfloat16 en un único archivo safetensors de aproximadamente 0,8 GB.
+El modelo resuelve tareas de relleno de huecos (fill-mask) y puntuacion de frases en japones a nivel de caracter, un enfoque util cuando el texto contiene variantes ortograficas, furigana, onomatopeyas o dialogos informales frecuentes en manga. Su relevancia radica en que adapta un encoder japones generalista a un dominio (ACG) con vocabulario cerrado de 19.456 caracteres y ventana de 256 posiciones.
 
-Es relevante para tareas de NLP japonés centradas en narrativa y diálogo: resolución de referencias, normalización de texto, detección de errores tipográficos o caracteres confundibles y evaluación de fluidez en corpus ACG. La licencia es Apache-2.0, heredada del modelo base, y el repositorio incluye además una cabeza opcional de detección de tokens reemplazados (RTD) procedente de la etapa final de entrenamiento.
+Tiene aproximadamente 424 millones de parametros, 24 capas, hidden size 1024 y 16 cabezas de atencion. Se distribuye en `safetensors` en bfloat16 bajo licencia Apache 2.0, con un repo de 0,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | ModernBERT (encoder transformer), 24 capas, hidden size 1024, 16 cabezas, FFN 4096 |
-| Parametros totales | 423.695.360 (aprox. 424M) |
+| Parametros totales | ~424M (423.695.360 segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 posiciones, incluyendo [CLS] y [SEP] |
+| Longitud de contexto | 256 posiciones, incluyendo `[CLS]` y `[SEP]` |
 | Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | japonés (ja) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors en bfloat16; rtd_head.safetensors opcional) |
-| Vocabulario | 19.456 entradas, un carácter por token |
-| Tarea | fill-mask (masked LM) |
+| Idiomas soportados | japones (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `model.safetensors` (bfloat16); cabeza opcional `rtd_head.safetensors` |
+| Vocabulario | 19.456 entradas, un caracter por token; ids desde 19.445 sin uso |
 | Modelo base | tohoku-nlp/bert-large-japanese-char-v2 |
+| Pipeline | fill-mask |
 | Libreria | transformers (probado con 4.48) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer ModernBERT de 24 capas con tamaño oculto 1024, 16 cabezas de atención y FFN de 4096, adaptado a un vocabulario carácter a carácter de 19.456 entradas. El entrenamiento se organizó en tres etapas. La primera consistió en preentrenamiento continuado sobre la arquitectura BERT original partiendo de bert-large-japanese-char-v2, con unos 3.600 millones de caracteres de texto ACG. La segunda convirtió los pesos a la arquitectura ModernBERT y continuó el entrenamiento con aproximadamente 4.300 millones de caracteres adicionales. La tercera etapa, la final, procesó 17.700 millones de caracteres nuevos entre el paso 78.016 y el 372.950, ejecutada sobre dos NPU Ascend 910B3; los pesos publicados son la media móvil exponencial (EMA) en el paso 372.950.
+El modelo es un encoder ModernBERT de 24 capas con hidden size 1024, 16 cabezas y FFN de 4096. El vocabulario es de 19.456 entradas con un caracter por token, y la longitud maxima es de 256 posiciones incluyendo `[CLS]` y `[SEP]`. Los pesos liberados son los pesos EMA (media movil exponencial) en el paso de entrenamiento 372.950.
 
-Los datos de la etapa final combinan el corpus ACG con líneas de diálogo extraídas de Novels-23M, mezcladas 1:1 por caracteres. El 30% de los segmentos ACG se dividen en frases sueltas y los segmentos se remuestrean por longitud; el corpus ACG se agotó a mitad de etapa y parte de él se vio por segunda vez. El objetivo es masked LM con 30% de enmascaramiento y esquema 80/10/10, al que se añaden dos términos auxiliares: uno con peso 0,2 que plantea una elección por pares entre caracteres visualmente confundibles, y otro con peso 0,5 de detección de tokens reemplazados aplicado al 20% de los segmentos. La optimización usó AdamW con tasa de aprendizaje constante de 1e-4 sin decaimiento, 65.536 tokens por paso y ventanas de 256 caracteres.
+El entrenamiento se realizo en tres fases. Primero, preentrenamiento continuado con arquitectura BERT original desde `bert-large-japanese-char-v2` sobre unos 3,6B de caracteres de texto ACG. Segundo, conversion de pesos a arquitectura ModernBERT y preentrenamiento continuado con unos 4,3B de caracteres adicionales. Tercero, una etapa final con 17,7B de caracteres nuevos (paso 78.016 a 372.950) ejecutada en dos NPU Ascend 910B3.
+
+En la etapa final los datos fueron el corpus ACG y lineas de dialogo extraidas de Novels-23M, mezclados 1:1 por caracteres; el 30% de los segmentos ACG se dividieron en frases individuales y los segmentos se remuestrearon por longitud. El corpus ACG se agoto a mitad de etapa y parte de el se vio por segunda vez. El objetivo fue masked LM con 30% de masking (esquema 80/10/10) mas dos terminos auxiliares con pesos 0,2 (eleccion por pares entre caracteres visualmente confundibles) y 0,5 (replaced-token detection sobre el 20% de los segmentos). La optimizacion uso AdamW con tasa de aprendizaje constante de 1e-4 sin decaimiento, 65.536 tokens por paso y ventanas de 256 caracteres.
 
 ## Capacidades
 
-- Predicción de tokens enmascarados (fill-mask) a nivel de carácter en texto japonés, incluyendo diálogo informal y narrativa ACG.
-- Modelado de lenguaje bidireccional útil para puntuación de fluidez de frases mediante métricas de verosimilitud como PLL-word-l2r.
-- Detección de tokens reemplazados mediante la cabeza RTD opcional incluida en el repositorio.
-- Discriminación entre caracteres visualmente confundibles (kanji similares, variantes de voicing y kana pequeños), reforzada explícitamente durante el entrenamiento.
-- Manejo de onomatopeyas, jerga y registros propios de manga, anime y videojuegos, gracias al corpus de preentrenamiento.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: es un encoder masked LM, no un modelo generativo instruido.
-- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento extendido.
-- Capacidad multilingüe limitada al japonés; no se documenta soporte de otros idiomas.
+- Relleno de huecos (fill-mask) a nivel de caracter en japones.
+- Puntuacion de frases candidatas mediante pseudo-log-likelihood (PLL-word-l2r), util para ranking y seleccion.
+- Cabeza auxiliar opcional de replaced-token detection (`rtd_head.safetensors`).
+- Modelado de texto de dominio ACG: dialogos de manga, anime y videojuegos.
+- Manejo de variantes ortograficas y glifos propios del japones mediante un esquema de normalizacion especifico (NFC por grafema, NFKC solo para ASCII de ancho completo y katakana de medio ancho, unificacion de glifos variantes, colapso de puntos en marcas de pausa).
+- No soporta generacion autoregresiva (es encoder de masked LM).
+- No incluye tokenizer de `transformers` en el repositorio: el mapeo caracter-id se hace a partir de `vocab.txt`.
+- No dispone de tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
 
-- Corrección y normalización de texto japonés en pipelines editoriales de manga: el modelo permite detectar caracteres anómalos o mal transcritos en OCR de bocadillos, puntuando candidatos con fill-mask y eligiendo el de mayor verosimilitud.
-- Puntuación de fluidez en corpus de diálogo: usando la métrica PLL-word-l2r descrita por el autor, se puede ordenar o filtrar frases generadas o traducidas en proyectos de localización de manga y videojuegos.
-- Detección de errores tipográficos y confusiones de kanji: la cabeza RTD y el término auxiliar de pares confundibles permiten construir un clasificador de tokens sospechosos en textos de ficción.
-- Anonimización y etiquetado de entidades en guiones: el encoder sirve como base para fine-tuning de NER o clasificación de tokens sobre diálogo ACG, aprovechando su vocabulario carácter a carácter para nombres propios poco frecuentes.
-- Recuperación de texto y búsqueda semántica en archivos de manga: los embeddings del encoder pueden alimentar un índice vectorial para localizar pasajes similares en corpus de guiones, con la limitación de dividir documentos en ventanas de 256 caracteres.
-- Evaluación automática de traducciones de japonés a otros idiomas: calcular la verosimilitud del texto japonés de referencia frente a variantes candidatas ayuda a detectar traducciones que suenan antinaturales en el registro ACG.
-- Filtrado de calidad en datasets de narrativa: puntuar líneas de diálogo extraídas de fuentes masivas (por ejemplo, Novels-23M) para descartar fragmentos corruptos o con caracteres extraños antes de usarlos en entrenamiento.
+- Restauracion de texto en manga digitalizado: el modelo rellena caracteres perdidos u ocultos por globos de texto o ruido de escaneo, aprovechando el contexto de 256 caracteres y su vocabulario especifico de caracteres japoneses.
+- Correccion ortografica de dialogos ACG: permite detectar y sustituir caracteres mal transcritos en dialogos de manga, anime o videojuegos, donde las variantes de glifos y la ortografia informal son frecuentes.
+- Puntuacion y ranking de traducciones o transcripciones: usando PLL-word-l2r se pueden comparar frases candidatas y elegir la mas probable, util en pipelines de post-edicion.
+- Deteccion de errores de OCR en japones: al modelar caracteres individualmente, sirve para identificar posiciones improbables en una transcripcion OCR y proponer alternativas.
+- Aumento de datos para entrenamiento de modelos japoneses: generar variantes plausibles de frases ACG enmascarando y rellenando caracteres para ampliar corpus de dominio.
+- Filtrado de corpus por calidad o dominio: puntuar frases y descartar aquellas con baja probabilidad bajo el modelo, mejorando la seleccion de texto ACG para otros entrenamientos.
+- Analisis de confundibilidad de caracteres: la cabeza opcional de replaced-token detection y el termino auxiliar de pares confundibles permiten estudiar que caracteres se confunden entre si en japones.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark de cloze de opción múltiple construido a partir del diálogo de Manga109-s, con dos tareas de 5.000 ítems cada una sobre cuadros de texto reservados de 10 títulos no usados en la selección del modelo. Cada ítem tiene la respuesta original y tres distractores aleatorios con la misma categoría gramatical, escritura, longitud y banda de frecuencia; se excluyen caracteres parecidos, variantes de voicing y kana pequeños, y sinónimos. La puntuación se realiza con PLL-word-l2r y el nivel de azar es 0,25. Los resultados numéricos se presentan en las figuras del repositorio (cloze_vs_public_models.png, cloze_training_history.png, cloze_final_stage.png y dev_mlm_loss.png), pero los valores concretos no están disponibles en el texto de la información proporcionada.
+El autor publica un benchmark de cloze de opcion multiple construido a partir de dialogos de Manga109-s. Los items provienen de cajas de texto reservadas de 10 titulos no usados para seleccion de modelo. Hay dos tareas de 5.000 items cada una:
 
-| Benchmark | Resultado |
-|---|---|
-| Cloze de palabra (Manga109-s, 5.000 ítems) | cifra no disponible en el texto; ver figura cloze_vs_public_models.png |
-| Cloze de carácter (Manga109-s, 5.000 ítems) | cifra no disponible en el texto; ver figura cloze_vs_public_models.png |
-| JGLUE u otros benchmarks de dominio general | no evaluado |
+- Word cloze: se enmascara un sustantivo comun de 2 a 6 caracteres.
+- Character cloze: se enmascara un caracter dentro de una palabra de contenido.
+
+Cada item tiene el texto original y tres distractores aleatorios con la misma categoria gramatical, escritura, longitud y banda de frecuencia. Se excluyen caracteres visualmente parecidos, variantes de sonorizacion y kana pequeno, y sinonimos. Cada frase candidata se puntua con PLL-word-l2r (Kauf & Ivanova, 2023) y se elige la de mayor puntuacion. El nivel de azar es 0,25. El texto original se considera correcto y los items no se verificaron manualmente.
+
+Los resultados numericos concretos no estan disponibles en el texto de la model card; solo se referencian graficas (`cloze_vs_public_models.png`, `cloze_training_history.png`, `cloze_final_stage.png`, `dev_mlm_loss.png`) que comparan la precision con encoders japoneses publicos y a lo largo del entrenamiento. No se han publicado resultados de benchmarks estandar como JGLUE en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 0,85 GB solo para pesos (424M parámetros), más memoria para activaciones y el vocabulario; en la práctica, menos de 2 GB con lotes pequeños.
-- En cuantización de 8 bits cabría en torno a 0,5 GB y en 4 bits alrededor de 0,3 GB, aunque el autor no publica versiones cuantizadas ni recetas de cuantización.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4 GB de VRAM es suficiente (RTX 3060, RTX 4060, RTX 4090). Para entrenamiento o fine-tuning a gran escala se recomiendan A100, H100 o NPU Ascend 910B3, esta última usada por el autor.
-- Cabe holgadamente en GPU consumer; también puede ejecutarse en CPU para inferencia de un solo ejemplo, dado el tamaño reducido del modelo.
-- Opciones de despliegue: transformers (probado con 4.48) es la vía documentada; al ser un encoder masked LM, no es compatible de forma directa con motores de generación como vLLM o TGI para chat, aunque puede servirse como modelo de embeddings o de clasificación de tokens con infraestructura estándar. No se documenta soporte de llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,85 GB en bfloat16 para los pesos (424M parametros), mas overhead de activaciones; en cuantizacion de 8 bits rondaria 0,45 GB y en 4 bits unos 0,25 GB (estimacion, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bfloat16; modelos como RTX 3060, RTX 4090, A100 o H100 son suficientes y sobrados.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con soporte bfloat16 o float16; tambien es viable en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: `transformers` (probado con 4.48) es la via documentada; al ser un encoder ModernBERT, es compatible con frameworks de inferencia que soporten esa arquitectura, aunque el autor no documenta despliegue con vLLM, llama.cpp, Ollama ni TGI. No hay GGUF publicado.
+- Latencia y throughput estimados: no disponible. Con 256 posiciones y 424M de parametros, la inferencia por secuencia es ligera en GPU de consumo, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| modernbert-large-japanese-manga-char | 424M | 256 caracteres | Masked LM carácter, dominio ACG | Apache-2.0 | Hugging Face |
-| tohoku-nlp/bert-large-japanese-char-v2 | no disponible en la información | no disponible en la información | Masked LM carácter, japonés general | no disponible en la información | Hugging Face |
-| Encoders japoneses públicos incluidos en la figura cloze_vs_public_models.png | no disponible | no disponible | Masked LM | no disponible | Hugging Face |
+| modernbert-large-japanese-manga-char | ~424M | 256 caracteres | ACG (manga, anime, juegos) | Apache 2.0 | Hugging Face |
+| tohoku-nlp/bert-large-japanese-char-v2 | no disponible en la informacion | no disponible | Japones general | no disponible en la informacion | Hugging Face |
+| Encoders japoneses publicos comparados en la grafica del autor | no disponible | no disponible | Japones general | no disponible | no disponible |
 
-La comparación cuantitativa con encoders japoneses públicos se presenta únicamente en la figura cloze_vs_public_models.png del repositorio; los valores numéricos no están disponibles en el texto proporcionado. El modelo base bert-large-japanese-char-v2 es la referencia natural, ya que este modelo parte de él y lo especializa en ACG.
+El modelo base `tohoku-nlp/bert-large-japanese-char-v2` es la referencia directa: mismo enfoque a nivel de caracter, pero sin especializacion en ACG. La model card menciona una comparativa grafica con encoders japoneses publicos, pero no detalla nombres ni cifras en el texto disponible, por lo que no se puede construir una comparativa numerica rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ventana máxima de 256 caracteres: cualquier entrada más larga debe dividirse en fragmentos, lo que rompe la coherencia en documentos extensos.
-- El benchmark de cloze cubre solo 10 títulos de manga y se generó automáticamente, por lo que algunos distractores podrían ser también aceptables; los ítems no fueron verificados manualmente.
-- No se ha evaluado en benchmarks de dominio general como JGLUE, así que su rendimiento fuera del dominio ACG es desconocido.
-- El texto de Manga109-s se eliminó del entrenamiento de la etapa final por coincidencia exacta, pero este filtrado no se comprobó en las etapas anteriores, lo que introduce un posible riesgo de contaminación del benchmark.
-- Las fuentes del corpus ACG no están completamente documentadas; Novels-23M se distribuye bajo Apache-2.0 para uso de aprendizaje automático.
-- Manga109 contiene obras de hace unos 40 años y parte de su contenido puede resultar inapropiado según los estándares actuales.
-- Riesgo de alucinación y sesgos: al ser un masked LM, no genera texto libre, pero sus predicciones pueden reflejar sesgos presentes en el corpus ACG y en Novels-23M, no documentados por el autor.
-- El repositorio no incluye todavía el normalizador de texto ni un tokenizer de transformers; el ejemplo de uso mapea caracteres a ids manualmente, lo que complica la integración en producción.
-- Los ids desde 19.445 en adelante no se usan y deben excluirse de las predicciones.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento subyacentes antes de un despliegue comercial.
+- Entradas de mas de 256 caracteres deben dividirse en fragmentos; no hay mecanismo de ventana deslizante documentado.
+- El benchmark de cloze cubre solo 10 titulos de manga y se genero automaticamente, por lo que algunos distractores pueden ser tambien aceptables.
+- El modelo no se ha evaluado en benchmarks de dominio general como JGLUE.
+- El texto de Manga109-s se elimino de los datos de la etapa final por coincidencia exacta, pero este filtrado no se comprobo en las etapas anteriores, lo que introduce riesgo de contaminacion en las fases 1 y 2.
+- Las fuentes upstream del corpus ACG no se detallan en la informacion disponible, lo que limita la trazabilidad de los datos.
+- No incluye tokenizer de `transformers`; el usuario debe mapear caracteres a ids con `vocab.txt` y aplicar la normalizacion descrita, que no usa NFKC completo. Un mapeo incorrecto degrada la calidad de las predicciones.
+- Los ids desde 19.445 en adelante estan sin uso y deben excluirse de las predicciones.
+- Al ser un modelo de masked LM y no generativo, no sirve para generacion autoregresiva, tool calling ni tareas de agente.
+- Riesgo de alucinacion en el sentido de predicciones plausibles pero incorrectas en huecos ambiguos; el propio benchmark usa distractores que pueden ser validos.
+- Sesgos: no se documentan analisis de sesgo; el dominio ACG puede sobrerrepresentar ciertos registros y estilos de dialogo.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las condiciones de los datos de entrenamiento no detallados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/muscgab/modernbert-large-japanese-manga-char
 - Modelo base: https://huggingface.co/tohoku-nlp/bert-large-japanese-char-v2
-- Paper de PLL-word-l2r (Kauf e Ivanova, 2023): https://arxiv.org/abs/2305.10588
-- Paper de Manga109 (Aizawa et al., IEEE MultiMedia 2020): https://doi.org/10.1109/mmul.2020.2987895
-- Paper de Manga109-v2026 (Baek et al., ICML Workshop 2026): referencia bibliográfica incluida en la model card, sin URL en la información proporcionada
+- Paper de PLL-word-l2r (Kauf & Ivanova, 2023): https://arxiv.org/abs/2305.10588

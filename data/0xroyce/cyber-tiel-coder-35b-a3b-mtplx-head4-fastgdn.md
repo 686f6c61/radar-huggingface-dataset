@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Cyber-Tiel-Coder-35B-A3B-MTPLX-Head4-FastGDN es un repack optimizado para Apple Silicon del modelo peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-MLX-oQ4e-MTP, un modelo de arquitectura Qwen3_5Moe orientado a generación de código y ciberseguridad. El autor del repack es 0xroyce, que aplica una serie de optimizaciones de cuantización, kernels Metal personalizados y decodificación especulativa (MTP) para maximizar el rendimiento en Macs con memoria unificada de 36 GB.
+Cyber-Tiel-Coder-35B-A3B-MTPLX-Head4-FastGDN es un reempaquetado optimizado para Apple Silicon del modelo Cyber-Tiel-Coder-35B-A3B (Qwen3.5 MoE) de peculiar-ragdoll, mantenido por 0xroyce. El modelo original es un transformer MoE de 35,95B parámetros totales con 3B activos, 256 expertos con top_k=8, 30 capas Gated DeltaNet O(1) y 10 capas de atención completa, orientado a tareas de programación y ciberseguridad, pensado para sesiones de agentes de código tipo Claude Code de 15K–24K tokens.
 
-El modelo base tiene 34.660.610.688 parámetros totales (35,95B según la model card) con 3B activos, al ser un MoE con 256 expertos y top_k=8. La arquitectura combina 30 capas O(1) Gated DeltaNet con 10 capas de atención completa, lo que reduce drásticamente el crecimiento de la caché KV en sesiones largas. Está pensado para sesiones de agente tipo Claude Code de 15K a 24K tokens, con una ventana de contexto configurada de 24.576 tokens.
+La aportación de 0xroyce es un repack MTPLX con MTP nativo (42 tensores MTP) que corrige un bug de doble desplazamiento en las normas del tronco de mlx-lm/mtplx, eleva la aceptación de decodificación especulativa MTP1 del 6,25% al 97,5% y reduce el uso de memoria y latencia mediante cuantización 4-bit MSE en `lm_head`, `embed_tokens` y proyecciones GDN/seleccionadas. El resultado son tasas de generación de 103–118 tok/s en un Mac con 36 GB de memoria unificada (M3 Max), lo que lo convierte en una opción práctica para ejecutar un modelo de 35B en local con hardware de consumo de Apple.
 
-La relevancia de este pack radica en sus cifras de rendimiento medidas: 103-118 tok/s de decodificación en un M3 Max de 30 núcleos GPU, con 18,7 GiB de RAM cargada. El autor corrige un bug de doble desplazamiento de normas en el trunk del modelo upstream que colapsaba la aceptación de MTP al 6,25%, y lo eleva al 97,5%. Todo el trabajo se publica bajo licencia MIT.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5Moe (MoE híbrida: 30 capas Gated DeltaNet + 10 capas full-attention) |
-| Parametros totales | 34.660.610.688 (35,95B) |
-| Parametros activos | 3B (256 expertos, top_k=8) |
-| Longitud de contexto | 24.576 tokens (configurada en el serve de referencia) |
-| Tipos de cuantizacion | 4-bit MSE gs=64 en lm_head/embed_tokens y proyecciones GDN/atención; 8-bit en 246 módulos sensibles; expertos switch_mlp en 4-bit gs=64 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Qwen3_5Moe (transformer MoE híbrido: 30 capas Gated DeltaNet O(1) + 10 capas de atención completa) |
+| Parámetros totales | 35,95B |
+| Parámetros activos | 3B (256 expertos, top_k=8) |
+| Longitud de contexto | No especificada en la ficha; el README recomienda `CTX_SIZE=8192` y menciona sesiones de 15K–24K tokens |
+| Tipos de cuantización | 4-bit MSE (oQ4e), con cuantización selectiva 4-bit en `lm_head`, `embed_tokens` y proyecciones GDN/atención (FastGDN) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX, 4-bit) |
+| Formato de pesos | safetensors (MLX) + sidecar `mtp.safetensors` |
+| Librería | mlx |
+| Tamaño del repo | 26,9 GB (descarga recomendada: 20,1 GB) |
+| Memoria en carga | 18,7 GiB (tronco 18,25 GiB) |
+| Decodificación especulativa | MTP nativo (42 tensores), aceptación MTP1 del 97,5% |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE de tipo Qwen3_5Moe con 40 capas en total: 30 capas de Gated DeltaNet (atención lineal con coste O(1) por token) y 10 capas de atención completa. Los 256 expertos enrutados usan top_k=8, con 42 tensores MTP nativos para decodificación especulativa. Esta combinación híbrida hace que el crecimiento de la caché KV sea de solo 22,5 KB/token, ya que 30 de las 40 capas no almacenan KV cache tradicional.
+El modelo base es un Qwen3_5Moe de 35,95B parámetros con 3B activos, compuesto por 30 capas Gated DeltaNet de complejidad O(1) y 10 capas de atención completa, con 256 expertos y top_k=8. Esta combinación híbrida reduce el coste de atención en contextos largos manteniendo capacidad de razonamiento. El modelo incorpora 42 tensores MTP nativos para decodificación especulativa.
 
-No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF/DPO en la información proporcionada. El pack de 0xroyce no reentrena el modelo: aplica optimizaciones de inferencia sobre el checkpoint de peculiar-ragdoll. Entre las innovaciones técnicas destacan la corrección del bug de doble desplazamiento de normas del trunk (que movía 42 tensores mtp.* a un sidecar mtp.safetensors), la cuantización selectiva 4-bit MSE con gs=64, la poda del draft head FR-Spec 64K, el prefill GDN bloqueado-secuencial y un kernel Metal propio de fusión Whole-MoE v7 aplicado a 41/41 bloques sin coste adicional de RAM.
+No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO. El repack de 0xroyce introduce tres cambios técnicos: (1) mover los 42 tensores `language_model.mtp.*` a un sidecar `mtp.safetensors` para corregir el bug de doble `+1.0` en las normas del tronco que corrompía las salidas y hundía la aceptación MTP al 6,25%; (2) cuantización 4-bit MSE de `lm_head` y `embed_tokens` (`K=2048`, `qmv_fast`), reduciendo 510 MB de RAM y acelerando `lm_head` 1,73× (2,19 ms → 1,27 ms); (3) cuantización selectiva 4-bit MSE (`FastGDN`) solo en las 110 proyecciones grandes GDN y de atención completa (`K=2048/4096`). También incluye un kernel Metal personalizado Whole-MoE v7.
 
 ## Capacidades
 
-- Generación de texto y código en flujos conversacionales y de agente.
-- Especialización declarada en ciberseguridad y coding (tags cybersecurity y coding).
-- Decodificación especulativa MTP nativa con profundidad 2 y aceptación medida del 86,4% / 56,1% por paso.
-- Integración con Claude Code como backend local vía servidor compatible.
-- Soporte de sesiones multi-turno largas (15K-24K tokens) con prefix caching.
-- Capacidad de tool calling y agentes: no confirmada explícitamente en la información disponible.
+- Generación de texto y conversación multi-turno.
+- Programación y edición de código, incluida reutilización de líneas sin cambios en ediciones de una línea.
+- Ciberseguridad (etiqueta `cybersecurity` en el modelo base).
+- Razonamiento matemático (el README muestra un ejemplo sobre la hipótesis de Riemann).
+- Modo de razonamiento con etiquetas think, ocultable en la interfaz.
+- Decodificación especulativa MTP nativa para respuestas rápidas.
+- Integración con flujos de agentes de código tipo Claude Code.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible.
-- Capacidades de visión: los pesos vision_tower.* fueron eliminados del pack, por lo que la entrada es solo texto.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Sesiones de Claude Code en local: el pack está ajustado para cargas de 15K-24K tokens con TTFT en caliente de 1,08-1,96 s y decodificación de 71-86 tok/s en código nuevo, lo que permite usar un agente de código sin conexión a APIs externas.
-- Asistencia a auditorías de ciberseguridad: dado su entrenamiento orientado a cybersecurity, puede revisar fragmentos de código, explicar vulnerabilidades y proponer mitigaciones en un flujo conversacional local.
-- Generación de código en Mac de 36 GB: con 18,7 GiB cargados y 118 tok/s en codegen directo, es viable para autocompletado y generación de funciones en el IDE sin GPU dedicada.
-- Prototipado de agentes multi-paso: la ventana de 24K tokens y el bajo crecimiento de KV permiten mantener historiales largos de herramientas y resultados sin reventar la memoria.
-- Evaluación de modelos MoE en Apple Silicon: sirve como banco de pruebas reproducible con benchmarks públicos del autor (warmup, short, 1.8K, 6.8K, TTFT frío/caliente).
-- Despliegue de servidor OpenAI-compatible local: el script serve-cyber-tiel.sh expone un endpoint en el puerto 8000 que clientes tipo Claude Code pueden consumir.
-- Investigación sobre decodificación especulativa: los tensores MTP y la configuración FR-Spec permiten estudiar la aceptación de draft tokens y el trade-off latencia/throughput.
+- Asistente de programación local en Mac: el modelo puede responder preguntas sobre código y editar archivos directamente en el equipo con 18,7 GiB de memoria, sin depender de la nube, gracias a su cuantización 4-bit y al repack MLX.
+- Sesiones de agentes de código tipo Claude Code: está ajustado para sesiones de 15K–24K tokens, por lo que puede mantener contexto de repositorio y múltiples archivos en una conversación de agente.
+- Explicación de código y preguntas técnicas: el README demuestra preguntas de matemáticas y explicaciones de archivos con respuestas en 2,73 s frente a 7,97 s con decodificación especulativa activada.
+- Edición incremental de archivos: con la reutilización de líneas, una edición de una línea se devuelve en 2,59 s frente a 3,98 s, adecuado para iteraciones rápidas sobre un mismo archivo.
+- Análisis de seguridad y revisión de código: el modelo base está etiquetado como `cybersecurity`, por lo que puede usarse para revisar fragmentos de código en busca de patrones inseguros en un entorno local aislado.
+- Seguimiento de conversaciones largas sobre un mismo archivo: colocar el archivo antes de la pregunta permite al modelo evitar releerlo, ahorrando más de 21 segundos en tres preguntas de seguimiento según las mediciones del autor.
+- Prototipado de herramientas de chat local: el repositorio incluye un servidor (`serve-cyber-tiel.sh`) y un cliente de ejemplo, útil para integrar el modelo en una interfaz web local o en scripts.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Apple M3 Max, GPU de 30 núcleos, 36 GB de memoria unificada, powermode 2, suite quick con 2 repeticiones, depth=2 y caché SSD desactivada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El README incluye mediciones de latencia propias en un M3 Max de 36 GB:
 
-| Configuración | RAM cargada | Warmup (32t) | Short (220t) | Contexto 1.8K | Prefijo compartido | Decode 6.8K | TTFT 6.8K frío/caliente |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Upstream oQ4e stock | 20,6 GiB | — | 86,28 tok/s | 96,19 tok/s | 84,16 tok/s | 78,69 tok/s | 6,44 s / 29 ms |
-| + Head4 | 20,1 GiB | 98,2 tok/s | 87,37 tok/s | 90,56 tok/s | 93,10 tok/s | 82,53 tok/s | 6,36 s / 28 ms |
-| + FR-Spec 64K + Blocked GDN | 20,1 GiB | 101,7 tok/s | 91,63 tok/s | 96,78 tok/s | 98,06 tok/s | 91,39 tok/s | 6,17 s / 28 ms |
-| + Metal Whole-MoE v7 | 20,1 GiB | 108,0 tok/s | 89,36 tok/s | 104,18 tok/s | 102,06 tok/s | 95,02 tok/s | 6,18 s / 28 ms |
-| Este pack | 18,7 GiB | 114,8 tok/s | 104,53 tok/s | 110,69 tok/s | 108,60 tok/s | 102,97 tok/s | 5,96 s / 11 ms |
-
-Datos adicionales del autor: 118,04 tok/s en codegen Python directo con mtplx chat (verify 16,33 ms, draft/step 2,14 ms); en carga Claude Code de 16K-22K tokens, TTFT frío de 18,9 s a 16,5K tokens (873 tok/s de prefill) y TTFT caliente de 1,08-1,96 s con prefix cache. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Escenario | Antes | Después |
+|---|---|---|
+| Respuesta matemática completa (Cyber-Tiel) | 7,97 s | 2,73 s |
+| Respuesta matemática completa (Inkling) | 5,88 s | 3,86 s |
+| Tres preguntas de seguimiento sobre archivo (Cyber-Tiel) | 22,29 s | 0,74 s |
+| Tres preguntas de seguimiento sobre archivo (Inkling) | 57,56 s | 2,82 s |
+| Edición de una línea | 3,98 s | 2,59 s |
+| Aceptación MTP1 | 6,25% | 97,5% |
+| Latencia de `lm_head` | 2,19 ms | 1,27 ms |
+| Throughput | — | 103–118 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada: 18,7 GiB cargados en el pack completo; el upstream stock requiere 20,6 GiB. El repo ocupa 26,9 GB en disco.
-- Hardware objetivo: Macs Apple Silicon con 36 GB de memoria unificada (probado en M3 Max, GPU de 30 núcleos).
-- En Macs de 36 GB con aplicaciones pesadas abiertas, el autor recomienda pasar --allow-swap para evitar errores HTTP 507 cuando la RAM libre baja de 3 GiB.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas; el formato es MLX y los kernels son Metal, por lo que no hay ruta de despliegue CUDA documentada.
-- Despliegue: mtplx (>=2.13.3) en modo serve con --generation-mode mtp, o el repositorio Inkling-2-Mini-Cyber-Optimisation con serve-cyber-tiel.sh. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput y latencia: 103-118 tok/s de decode; prefill de 873 tok/s en frío a 16,5K tokens y 1.139 tok/s en el benchmark de 6,8K; TTFT caliente de 11 ms con prefijo cacheado.
-- Verificar que macOS no esté en Low Power Mode (pmset -g debe mostrar powermode 0 o 2).
+- VRAM/memoria unificada estimada: 18,7 GiB en carga (tronco 18,25 GiB); el README recomienda un Mac con 36 GB de memoria o más.
+- GPU recomendadas: Apple Silicon M3 o superior; las mediciones se hicieron en un M3 Max de 36 GB.
+- Almacenamiento: unos 25 GB libres para el modelo y herramientas; la descarga es de 20,1 GB.
+- Cabe en GPU de consumo: sí, en Apple Silicon con al menos 36 GB de memoria unificada. No se indica compatibilidad con GPU NVIDIA.
+- Opciones de despliegue: MLX con el servidor incluido (`serve-cyber-tiel.sh`), `mtplx` y `mlx-lm`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 103–118 tok/s en M3 Max de 36 GB; respuestas de ejemplo entre 0,74 s y 2,73 s según el escenario.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cyber-Tiel-Coder-35B-A3B-MTPLX-Head4-FastGDN (este) | 35,95B totales / 3B activos | 24.576 | 103-118 tok/s en M3 Max 36 GB | MIT | Hugging Face, MLX |
-| peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-MLX-oQ4e-MTP (upstream) | 35,95B totales / 3B activos | no disponible | 78-96 tok/s en M3 Max 36 GB | MIT | Hugging Face, MLX |
-| Qwen3_5Moe de referencia | 35,95B totales / 3B activos | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa se limita al modelo upstream y a la arquitectura base, ya que no se han proporcionado datos de benchmarks de modelos alternativos de la misma categoría.
+| Cyber-Tiel-Coder-35B-A3B-MTPLX-Head4-FastGDN | 35,95B totales / 3B activos | No especificado (recomendado 8192) | 103–118 tok/s en M3 Max; MTP1 97,5% | MIT | Hugging Face (MLX) |
+| peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-MLX-oQ4e-MTP | 35,95B totales / 3B activos | No disponible | Aceptación MTP1 6,25% (bug de normas) | MIT | Hugging Face (MLX) |
+| Inkling (referenciado en el README) | No disponible | No disponible | Respuestas más lentas en las mismas pruebas | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El pack elimina los pesos vision_tower.*, por lo que no admite entrada de imágenes.
-- Solo funciona en Apple Silicon con MLX y kernels Metal; no hay soporte CUDA ni ruta documentada para GPU NVIDIA.
-- El contexto máximo probado es de 24.576 tokens; superarlo no está validado en la información disponible.
-- El modelo upstream presentaba un bug de doble desplazamiento de normas que corrompía salidas y hundía la aceptación MTP al 6,25%; usar el upstream sin la corrección del sidecar mtp.safetensors produce resultados degradados.
-- En Macs de 36 GB con poca RAM libre puede devolver HTTP 507 si no se activa --allow-swap.
-- No se han publicado evaluaciones de sesgos, alucinación ni calidad en benchmarks estándar; el rendimiento reportado es exclusivamente de velocidad.
-- Los idiomas soportados no están documentados.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción.
-- El repositorio tiene 100 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- El modelo está empaquetado exclusivamente para Apple Silicon con MLX; no es directamente ejecutable en GPU NVIDIA ni en CPU convencional sin conversión.
+- El README advierte de que las respuestas rápidas con decodificación especulativa pueden omitir detalles, por lo que conviene verificar respuestas importantes.
+- Los tiempos de latencia publicados se midieron en un M3 Max de 36 GB y pueden variar según el hardware.
+- No se dispone de información sobre sesgos, idiomas soportados ni evaluación de alucinación.
+- La longitud de contexto real no está especificada; el README recomienda `CTX_SIZE=8192` y menciona sesiones de hasta 24K tokens, pero no se confirma el máximo.
+- El modelo base está orientado a ciberseguridad y programación; su comportamiento fuera de esos dominios no está documentado.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las condiciones del modelo base de peculiar-ragdoll.
+- El repositorio tiene 178 descargas y 0 likes, por lo que la validación comunitaria es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/0xroyce/Cyber-Tiel-Coder-35B-A3B-MTPLX-Head4-FastGDN
 - Modelo base: https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-MLX-oQ4e-MTP
 - Repositorio de optimización y benchmarks: https://github.com/0xroyce/Inkling-2-Mini-Cyber-Optimisation
-- Script de benchmark: https://github.com/0xroyce/Inkling-2-Mini-Cyber-Optimisation/blob/main/benchmarks/bench_api.py
 - Perfil del autor: https://github.com/0xroyce
+- Ejemplo de resultados (hipótesis de Riemann): https://github.com/0xroyce/Inkling-2-Mini-Cyber-Optimisation/blob/main/results/26_riemann_hypothesis.md
+- Gráfica de tiempos de respuesta: https://raw.githubusercontent.com/0xroyce/Inkling-2-Mini-Cyber-Optimisation/main/docs/answer-times.png

@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Ultimate-OCR-5-Autocorrect es un modelo publicado en Hugging Face por el usuario Lucasgitguy-co bajo licencia Apache 2.0. El nombre sugiere un sistema de reconocimiento optico de caracteres (OCR) con una capa de autocorreccion integrada, aunque la model card publicada no incluye ninguna descripcion funcional, arquitectura, datos de entrenamiento ni ejemplos de uso que permitan confirmarlo. Se trata, por tanto, de un repositorio practicamente vacio de documentacion tecnica.
+Ultimate-OCR-5-Autocorrect es un modelo de visión-lenguaje especializado en lectura de documentos (OCR) y corrección ortográfica, desarrollado por el usuario Lucasgitguy-co. Se construye como un ajuste fino (fine-tuning) sobre Ultimate-OCR-4-Autocorrect, que a su vez deriva de la familia Qwen 3.5, y está orientado a un fallo concreto observado en clientes de chat con imágenes: la tendencia a devolver una única línea de descripción en lugar de una transcripción completa del documento.
 
-El modelo no cuenta con descargas ni interacciones registradas en el momento de la consulta, y su fecha de creacion y actualizacion coincide (11 de diciembre de 2026), lo que apunta a una publicacion inicial sin mantenimiento posterior. No se declara pipeline, idiomas soportados ni formato de pesos.
+El modelo incorpora una plantilla Jinja que convierte un prompt genérico como "What is in this picture?" en una instrucción de extracción de texto, mitigando la repetición de encabezados en páginas densas. Se distribuye en formato safetensors para Transformers y en GGUF (Q5_K_M) con su correspondiente archivo mmproj para llama.cpp, lo que permite ejecución local en equipos de consumo. El repositorio ocupa 3,1 GB y acumula 755 descargas.
 
-Dado que la unica informacion disponible es la etiqueta de licencia y la region de publicacion (US), esta ficha no puede validar ninguna de las capacidades que el nombre del modelo insinua. Cualquier evaluacion practica requeriria inspeccionar directamente los archivos del repositorio, que no se han proporcionado en la informacion de partida.
+Su relevancia radica en que aborda un caso de uso práctico —la transcripción fiable de documentos en entornos locales— con un entrenamiento ligero y verificable, aunque con limitaciones claras en cuanto a generalización y calidad de OCR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (familia Qwen 3.5, pipeline image-text-to-text) |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q5_K_M (cuantización estándar en v5; dinámica en v4) |
+| Idiomas soportados | No disponible (los datos de entrenamiento usan texto corto en neerlandés e inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors, GGUF (con mmproj.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente contiene la declaracion de licencia (`license: apache-2.0`) y no incluye secciones de descripcion, datos de entrenamiento, proceso de alineacion (RLHF, DPO) ni innovaciones tecnicas. No es posible determinar si se trata de un transformer, un modelo multimodal, un sistema basado en reglas o un pipeline de OCR con postprocesado.
+El modelo parte de Ultimate-OCR-4-Autocorrect, basado en Qwen 3.5, y se ajusta mediante LoRA de rango 8 aplicado a los residuos de los últimos ocho bloques del modelo de lenguaje, actualizando 450.560 parámetros que posteriormente se fusionan en pesos BF16. El entrenamiento se realizó localmente en una CPU Apple silicon con 128 mini-documentos generados sintéticamente, que contienen texto corto en neerlandés e inglés, precios, fechas, códigos y líneas de cabecera y pie, además de tres prompts distintos.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el origen de los datos. La ausencia de metadatos como `pipeline_tag`, `library_name` o `base_model` impide incluso confirmar que el repositorio contenga pesos de un modelo entrenado y no solo artefactos auxiliares.
+La entropía cruzada media en modo teacher-forced sobre 12 ejemplos generados adicionales pasó de 0,4878 a 0,1007 tras el ajuste. La validación emplea el mismo generador que el entrenamiento, por lo que no mide generalización a documentos reales. En una prueba de regresión con cuatro imágenes sintéticas adicionales (174 caracteres de referencia), con el prompt "What is in this picture?" y decodificación greedy, el modelo produjo 0 ediciones de caracteres frente a 1599 del modelo v4. Esta comparación usa builds Q5_K_M (cuantización dinámica para v4 y estándar para v5) y normaliza los espacios en blanco; se trata de una prueba pequeña que no establece la precisión general de OCR.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card.
-- El nombre del repositorio sugiere funcionalidad de OCR y autocorreccion, pero no hay evidencia tecnica que lo respalde.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de razonamiento extendido, vision, audio ni ninguna otra capacidad especial.
+- Extracción de texto de imágenes de documentos (OCR) con soporte para texto impreso y manuscrito (etiquetas `ocr` y `handwriting`).
+- Corrección ortográfica y reformulación de texto extraído; el autor recomienda la versión literal para citas exactas o identificadores.
+- Conversación multimodal image-text-to-text mediante plantillas de chat.
+- Plantilla Jinja incluida que transforma prompts genéricos en instrucciones de extracción y reduce la repetición de encabezados en páginas densas.
+- Ejecución local con llama.cpp (GGUF + mmproj) y con Transformers (safetensors).
+- Integración con un runner en Python que combina extracción nativa de texto, Tesseract para diseños impresos y un captioner opcional VisionPsy2.
+- No se documenta soporte explícito de tool calling, agentes, modo thinking, audio ni otras capacidades avanzadas.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades reales del modelo. Los siguientes escenarios son hipoteticos y requeririan validacion previa contra los archivos del repositorio:
-
-- Digitalizacion de documentos escaneados: solo si el modelo implementa realmente un pipeline OCR funcional, extremo no confirmado.
-- Correccion automatica de transcripciones: dependeria de una capa de autocorreccion que no esta documentada.
-- Procesamiento por lotes de facturas o formularios: requeriria conocer el formato de entrada y salida, no disponible.
-- Extraccion de texto en aplicaciones moviles: sin datos de tamano ni requisitos de hardware, no evaluable.
-- Integracion en flujos de accesibilidad (lectura de texto para personas con discapacidad visual): sin garantias de calidad ni idiomas soportados.
-- Preprocesado en pipelines de RAG sobre documentos fisicos: sin informacion sobre precision ni formato de salida.
-
-En todos los casos, la recomendacion tecnica es no desplegar el modelo en produccion hasta verificar su contenido y comportamiento real.
+- Digitalización de documentos en local: el modelo permite transcribir páginas escaneadas sin enviar datos a servicios en la nube, usando llama.cpp con el GGUF Q5_K_M y el mmproj asociado, lo que resulta adecuado para documentos con datos sensibles.
+- Corrección ortográfica de transcripciones: tras una extracción OCR, el modelo puede normalizar erratas y reformular frases, útil en pipelines de digitalización de archivos históricos o administrativos.
+- Procesamiento de documentos densos por lotes: el runner en Python combina Tesseract para diseños impresos y el modelo para texto manuscrito o corrección, permitiendo generar un transcript único y una descripción Markdown separada.
+- Integración en clientes de chat con imágenes: la plantilla Jinja convierte consultas genéricas en instrucciones de extracción, evitando que el cliente devuelva solo una línea de descripción en lugar de la transcripción completa.
+- Extracción de campos estructurados en documentos cortos: precios, fechas, códigos y líneas de cabecera y pie, que son el tipo de contenido presente en los datos de entrenamiento del modelo.
+- Pruebas de regresión de pipelines OCR: el modelo puede servir como referencia para comparar ediciones de caracteres entre versiones de un sistema de transcripción, tal como hizo el autor con v4 y v5.
+- Lectura de notas manuscritas en neerlandés e inglés: aunque el autor advierte que la calidad en manuscrito no está establecida, el modelo está etiquetado para handwriting y puede usarse con revisión humana posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo reporta métricas internas de entrenamiento y una prueba de regresión:
+
+| Prueba | Ultimate-OCR-4 | Ultimate-OCR-5 |
+|---|---|---|
+| Entropía cruzada teacher-forced (12 ejemplos) | 0,4878 | 0,1007 |
+| Ediciones de caracteres (4 imágenes sintéticas, 174 caracteres de referencia) | 1599 | 0 |
+
+Ambas pruebas usan datos sintéticos generados por el mismo generador que el entrenamiento y no permiten extrapolar precisión general de OCR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta formato de pesos compatible con ninguno de estos motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 3,1 GB y el GGUF Q5_K_M es el artefacto principal para ejecución local, por lo que el modelo cabe en GPUs de consumo con 8 GB o más de VRAM, aunque el autor no publica cifras.
+- GPU recomendadas: no disponibles; el entrenamiento se realizó en CPU Apple silicon, lo que sugiere que la inferencia es viable en hardware modesto.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más, dado el tamaño del GGUF Q5_K_M, aunque no hay confirmación oficial.
+- Opciones de despliegue: llama.cpp (llama-mtmd-cli con mmproj.gguf), Transformers con model.safetensors, y el runner Python del autor en GitHub.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la arquitectura, el tamano y las capacidades del modelo. A modo de referencia, los sistemas OCR open source habituales (como Tesseract, PaddleOCR o los modelos de la familia TrOCR) publican arquitectura, tamanos de parametros, idiomas soportados y metricas de precision en sus repositorios, datos que aqui no estan disponibles.
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Ultimate-OCR-5-Autocorrect | no disponible | no disponible | Apache 2.0 | practicamente inexistente |
-| Tesseract | no aplica (motor clasico) | no aplica | Apache 2.0 | extensa |
-| PaddleOCR | variable por submodelo | no aplica | Apache 2.0 | extensa |
-| TrOCR | ~334M (base) | no aplica | MIT | extensa |
-
-La comparativa con estos sistemas solo es orientativa: no se ha verificado que Ultimate-OCR-5-Autocorrect realice tareas equivalentes.
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (OCR multimodal de tamaño similar) ni métricas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar que el repositorio contenga un modelo funcional.
-- Cero descargas y cero interacciones: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Riesgo elevado de que el nombre del modelo no refleje sus capacidades reales; no debe asumirse funcionalidad OCR sin comprobacion directa.
-- Sin datos sobre sesgos, riesgo de alucinacion o limitaciones de idioma.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de informacion sobre el origen de los datos de entrenamiento impide evaluar riesgos legales asociados.
-- No apto para produccion sin una auditoria previa del contenido del repositorio y de sus pesos.
+- El entrenamiento y la validación usan el mismo generador sintético, por lo que la generalización a documentos reales no está demostrada.
+- El modelo puede omitir, duplicar, traducir, inventar o reescribir texto; el autor recomienda revisar letra pequeña, fechas, identificadores, orden de tablas, nombres, manuscritos, texto tachado y mezclas de idiomas.
+- Las descripciones fuera de tema pueden generar más ediciones de caracteres que caracteres de referencia.
+- La plantilla Jinja puede ser ignorada por algunos clientes, en cuyo caso se recomienda usar el prompt "Extract the text in the image." con decodificación greedy.
+- La estirpe de entrenamiento original incluye IAM, GNHK y FUNSD; el archivo NOTICE recoge términos de datos anteriores, incluidos los términos de investigación no comercial de IAM, lo que puede afectar a usos comerciales derivados de esa estirpe aunque la licencia del modelo sea Apache 2.0.
+- La actualización v5 usa solo imágenes sintéticas y no incluye ningún modelo de caption externo.
+- Los idiomas soportados no están declarados oficialmente; los datos de entrenamiento usan neerlandés e inglés.
+- El recuento de parámetros y la longitud de contexto no están disponibles, lo que dificulta estimar requisitos de despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-5-Autocorrect
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo base: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
+- Runner Python: https://github.com/Gitguy268/Ultimate-OCR-5

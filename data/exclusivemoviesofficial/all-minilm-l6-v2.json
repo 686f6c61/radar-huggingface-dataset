@@ -5,7 +5,7 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/all-MiniLM-L6-v2",
   "created_at": "2026-12-09T04:05:09.000Z",
-  "updated_at": "2026-12-13T07:08:29.000Z",
+  "updated_at": "2026-12-15T02:56:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 22713728,
   "parameters_human": "22.7M",
@@ -73,7 +73,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

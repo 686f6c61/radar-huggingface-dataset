@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO",
   "created_at": "2026-12-11T11:11:17.000Z",
-  "updated_at": "2026-12-13T01:44:02.000Z",
+  "updated_at": "2026-12-14T18:06:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,9 +24,9 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 116,
+  "likes": 117,
   "downloads_30d": 32523,
-  "trending_score": 22.4,
+  "trending_score": 23.099999999999998,
   "parameters": 20480458752,
   "parameters_human": "20.48B",
   "storage_bytes": 877114390170,
@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AtomicChat (Atomic Chat) - Hugging Face",
-      "url": "https://huggingface.co/AtomicChat",
-      "snippet": "AtomicChat/CCORE-Web-Coder-4B-GGUF ... AtomicChat/GigaChat4-37B-A4B-GGUF ... AtomicChat/Voltron-1.1-Mini-Uncensored …Read more"
-    },
-    {
-      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
-      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
-      "snippet": "Dec 4, 2026 · Qwen4-35B-A3B Uncensored GGUF Downloads with a separate n-gram table Download every shard for your chosen …Read more"
-    }
-  ]
+  "sources": []
 }

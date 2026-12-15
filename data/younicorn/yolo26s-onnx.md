@@ -2,83 +2,89 @@
 
 ## Resumen
 
-yolo26s-ONNX es un repositorio de grafos ONNX derivados del modelo de detección de objetos yolo26s, publicado por el usuario Younicorn en Hugging Face. El modelo original forma parte de la familia YOLO mantenida por Ultralytics y se distribuye a través de sus releases de assets en GitHub. Este repositorio no entrena un modelo nuevo: convierte los pesos originales a formato ONNX para permitir su ejecución en cualquier runtime compatible con ONNX Runtime, incluyendo Python, C++, C# o transformers.js.
+yolo26s-ONNX es un repositorio de grafos ONNX del modelo de deteccion de objetos yolo26s, publicado por el usuario Younicorn. No se trata de un modelo de lenguaje, sino de una exportacion de un modelo de vision por computador de la familia YOLO (Ultralytics) a formato ONNX, con dos precisiones disponibles: fp16 y fp32. El repositorio agrupa todos los grafos en un unico lugar con pesos externos (`.onnx_data`), de modo que cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente.
 
-La relevancia del repositorio radica en la portabilidad: al publicar el grafo en formato ONNX con pesos externos, el modelo puede desplegarse en entornos donde no se dispone de PyTorch ni de las dependencias de Ultralytics. La model card documenta únicamente una precisión publicada, fp16, con métricas medidas sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y backend CUDA.
+El modelo resuelve la tarea de deteccion de objetos sobre imagenes, con un tamano de repositorio de 0,1 GB y pesos que van de 20 MB (fp16) a 39 MB (fp32). Su relevancia radica en la portabilidad: al estar exportado a ONNX, puede ejecutarse en GPU, CPU, WebGPU y WASM sin depender del ecosistema PyTorch, lo que facilita el despliegue en entornos de produccion y en el navegador.
 
-El tamaño del repositorio indicado en Hugging Face es de 0.0 GB y las descargas e interacciones registradas son cero, lo que sugiere un artefacto recién creado y con escasa validación comunitaria. No se dispone de información sobre parámetros totales, longitud de contexto ni idiomas, ya que se trata de un modelo de visión por computador y no de un modelo de lenguaje.
+La licencia es AGPL-3.0, heredada del modelo original de Ultralytics, lo que condiciona su uso en productos propietarios. El modelo fue creado el 12 de diciembre de 2026 y actualizado el 14 de diciembre de 2026, con 54 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de deteccion de objetos de la familia YOLO; arquitectura interna no detallada en la model card) |
+| Arquitectura | YOLO (red neuronal convolucional de deteccion de objetos, familia yolo26s de Ultralytics); no disponible el detalle interno exacto |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (unica precision publicada); el autor indica que las variantes que perdian calidad fueron eliminadas |
-| Idiomas soportados | no disponible (no aplica a un modelo de deteccion visual) |
+| Tipos de cuantizacion | fp16 y fp32 (variantes que perdian calidad o no aportaban se eliminaron) |
+| Idiomas soportados | no disponible (modelo de vision, sin idiomas) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo original yolo26s ni su proceso de entrenamiento. Se trata de un modelo de detección de objetos de la familia YOLO distribuido por Ultralytics, cuyo checkpoint de referencia se publica como `yolo26s.pt` en los assets de GitHub de la organización. El repositorio de Younicorn se limita a exportar ese checkpoint a grafos ONNX, organizados como `onnx/{component}_{precision}.onnx` con los pesos externos en ficheros `*.onnx_data` adyacentes.
+La arquitectura corresponde a yolo26s, un detector de objetos de la familia YOLO distribuido por Ultralytics. El repositorio no describe la arquitectura interna ni los datos de entrenamiento; se limita a publicar los grafos ONNX derivados del modelo original `yolo26s.pt`. No se dispone de informacion sobre el numero de tokens, composicion del dataset, ni si hubo tecnicas de alineacion como RLHF o DPO (no aplicables a un detector de vision).
 
-No se especifican en la información disponible el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si hubo fases de ajuste fino con RLHF o DPO (lo cual, por otra parte, no resulta habitual en modelos de detección). Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El único detalle técnico aportado es que los grafos float32 son la referencia a partir de la cual se construyen las demás precisiones, y que esos grafos float32 no se publican.
+La innovacion tecnica destacable es la exportacion a ONNX con pesos externos y la inclusion de dos precisiones (fp16 y fp32) en un mismo repositorio, con mediciones de fidelidad (similitud coseno respecto al grafo fp32) y rendimiento en un entorno concreto (NVIDIA RTX 4070 Ti de 12 GB e Intel i7-8700K con ONNX Runtime 1.29). El grafo fp32 se publica como referencia de la que se construyen los demas.
 
 ## Capacidades
 
-- Detección de objetos sobre imágenes, evaluada sobre el conjunto coco-val según la model card.
-- Ejecución mediante cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js).
-- Despliegue en GPU y en WebGPU para la precisión fp16 publicada.
-- Inferencia con pesos en fp16 (float16 en pesos y cómputo).
-- No se documentan capacidades de segmentación, clasificación, pose, tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje, al tratarse de un modelo de visión.
-- No se documentan capacidades multilingües.
+- Deteccion de objetos sobre imagenes (tarea principal del modelo, evaluada en coco-val).
+- Ejecucion en GPU, CPU, WebGPU y WASM mediante ONNX Runtime.
+- Carga directa desde Python, C++, C#, transformers.js y cualquier programa compatible con ONNX Runtime.
+- Precision fp16 (pesos y computo en float16) y fp32 (pesos y computo en float32).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Detección de objetos en pipelines de visión por computador en producción: el grafo ONNX puede cargarse directamente con ONNX Runtime en servicios backend escritos en Python, C++ o C#, sin necesidad de instalar PyTorch ni el paquete Ultralytics.
-- Despliegue en navegador mediante WebGPU: la precisión fp16 está marcada como ejecutable en WebGPU, lo que permite integrar la detección en aplicaciones web del lado del cliente con transformers.js u otros runtimes ONNX para JavaScript.
-- Prototipado rápido en entornos con GPU de consumo: con 387 MB de VRAM medidos en una RTX 4070 Ti, el modelo cabe holgadamente en tarjetas de gama media y permite iterar sobre datasets propios sin infraestructura dedicada.
-- Sistemas de videovigilancia o análisis de imágenes por lotes: la velocidad medida de 36.1 items/s en la configuración de referencia permite procesar flujos moderados de imágenes en una sola GPU.
-- Integración en aplicaciones de escritorio o embebidas basadas en C# o C++: al ser un artefacto ONNX estándar, se puede enlazar con ONNX Runtime en aplicaciones nativas sin dependencias de Python.
-- Evaluación comparativa de precisión y velocidad entre backends: el repositorio permite medir el rendimiento de un mismo grafo en distintos runtimes (CPU, CUDA, WebGPU) con una única fuente de pesos.
-- Automatización de anotación de datasets: el modelo puede preetiquetar imágenes para revisión humana, reduciendo el coste de construcción de datasets propios.
+- Deteccion de objetos en aplicaciones web: los grafos ONNX pueden cargarse con transformers.js o WebGPU directamente en el navegador, lo que permite ejecutar deteccion en el cliente sin backend, con un peso de 20 MB en fp16.
+- Despliegue en produccion con ONNX Runtime: al no depender de PyTorch, el modelo se integra en servicios C++, C# o Python con una huella de memoria de 295 MB (fp16) o 381 MB (fp32) en carga ligera, adecuado para contenedores y entornos embebidos.
+- Procesamiento de video en tiempo real en GPU: con 36,7 imagenes/s en fp16 sobre una RTX 4070 Ti, es viable para pipelines de analisis de video con deteccion por fotograma.
+- Analisis de imagenes en CPU: la precision fp32 alcanza 49,0 imagenes/s en el entorno medido, lo que permite deteccion en servidores sin GPU.
+- Integracion en aplicaciones de escritorio: al cargarse desde C# o C++, encaja en herramientas de escritorio que necesitan deteccion local sin servicios en la nube.
+- Prototipado rapido de pipelines de vision: el repositorio incluye el grafo fp32 de referencia y el fp16, lo que facilita comparar fidelidad y rendimiento antes de elegir una precision para produccion.
+- Sistemas de conteo o localizacion de objetos en entornos con recursos limitados: el tamano de 20 MB en fp16 y la ejecucion en WASM permiten desplegar en dispositivos con poca memoria.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card corresponden a la precisión fp16, medidos en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y backend CUDA:
+Los datos publicados en la model card son mediciones propias del autor en una NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas respecto al grafo fp32 sobre entradas reales (1 = identico). El tamano es lo que carga un programa (un decodificador fusionado o su par dividido, no ambos). La memoria es la que ocupa el proceso en carga ligera.
 
-| Precision | Tamano | Calidad | Velocidad | VRAM |
-|---|---|---|---|---|
-| fp16 | 20 MB | deteccion coco-val: f1 71.28 %; detection coco-val-agreement: agreement 90.70 % | 36.1 items/s | 387 MB |
+| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 20 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 71,28 % · detection coco-val-agreement: agreement 90,70 % | 36,7 imagenes/s (GPU) | 295 MB |
+| fp32 | 39 MB | GPU, CPU, WebGPU, WASM | detection coco-val: f1 69,26 % | 49,0 imagenes/s (GPU) | 381 MB |
 
-No se han publicado resultados para otras precisiones ni comparaciones con modelos alternativos en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 387 MB en la configuración fp16 medida sobre RTX 4070 Ti.
-- GPU de referencia empleada por el autor: NVIDIA RTX 4070 Ti (12 GB).
-- Cabe en GPU de consumo: sí, con amplio margen, dado el reducido consumo de VRAM medido.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, JavaScript/WebGPU); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión.
-- Latencia y throughput: 36.1 items/s medidos en la configuración de referencia; no se aportan datos de latencia por imagen ni de otros backends.
+- VRAM estimada para inferencia: no se publica VRAM especifica; la memoria del proceso en carga ligera es de 295 MB (fp16) y 381 MB (fp32), que es una cota inferior, ya que un batch mayor o el pool de memoria por defecto de ONNX Runtime consumen mas.
+- GPU recomendadas: el autor midio sobre una NVIDIA RTX 4070 Ti (12 GB) con CUDA; no se especifican otras GPU.
+- Cabe en GPU de consumo: si, con 295-381 MB de memoria de proceso es compatible con practicamente cualquier GPU consumer; el autor lo valido en una RTX 4070 Ti.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU y WASM; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: 36,7 imagenes/s en fp16 (GPU) y 49,0 imagenes/s en fp32 (GPU) en el entorno medido; no se publican latencias por imagen ni throughput en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de detección ni datos de modelos alternativos de la misma familia.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada. Como referencia, el propio repositorio compara sus dos precisiones:
+
+| Modelo | Precision | Tamano | Calidad (coco-val f1) | Velocidad (GPU) | Memoria | Licencia |
+|---|---|---|---|---|---|---|
+| yolo26s-ONNX | fp16 | 20 MB | 71,28 % | 36,7 imagenes/s | 295 MB | AGPL-3.0 |
+| yolo26s-ONNX | fp32 | 39 MB | 69,26 % | 49,0 imagenes/s | 381 MB | AGPL-3.0 |
+
+No se conocen en la informacion disponible alternativas como yolo11, yolo12 u otros detectores exportados a ONNX con los que comparar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 es copyleft fuerte: el uso comercial o la integración en servicios en red puede obligar a liberar el código fuente de la aplicación que lo incorpora. Es imprescindible revisar las implicaciones legales antes de un despliegue en producción.
-- Solo se publica la precisión fp16; no hay variantes int8 ni fp32 disponibles en el repositorio, lo que limita el ajuste fino de rendimiento en CPU.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la conversión ni auditar la fidelidad completa respecto al checkpoint original.
-- El repositorio muestra cero descargas y cero interacciones, y un tamaño de 0.0 GB registrado, lo que indica ausencia de validación por parte de la comunidad.
-- No se documentan sesgos del modelo original ni tasas de error por clase o por tipo de imagen; las métricas publicadas son agregadas sobre coco-val.
-- No se especifican los parámetros del modelo original ni la versión exacta del checkpoint `yolo26s.pt` empleado, lo que dificulta la trazabilidad.
-- Al ser un modelo de detección, no ofrece generación de texto, razonamiento ni soporte multilingüe; cualquier expectativa en ese sentido es inaplicable.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un detector entrenado sobre coco-val, su rendimiento fuera de las clases de COCO no esta documentado.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de falsos positivos y falsos negativos en deteccion, con un f1 de 71,28 % en fp16 y 69,26 % en fp32 sobre coco-val.
+- Limitaciones de contexto o idioma: no aplica (modelo de vision); no se documentan limitaciones de resolucion de entrada ni de dominio.
+- Restricciones de licencia: AGPL-3.0, heredada de Ultralytics; el uso comercial en productos propietarios requiere cumplir con las obligaciones de la AGPL (distribucion del codigo fuente bajo la misma licencia), lo que puede ser un caveat importante para produccion.
+- Caveats para produccion: las mediciones de velocidad y memoria se hicieron en un unico entorno (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo. Las variantes que perdian calidad o no aportaban se eliminaron, por lo que solo existen fp16 y fp32.
+- El repositorio no documenta la arquitectura interna, el numero de parametros ni el proceso de entrenamiento, lo que limita la evaluacion tecnica en profundidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Younicorn/yolo26s-ONNX
-- Checkpoint original (Ultralytics assets): https://github.com/ultralytics/assets/releases/latest/download/yolo26s.pt
+- Hugging Face: https://huggingface.co/Younicorn/yolo26s-ONNX
+- Modelo original (Ultralytics): https://github.com/ultralytics/assets/releases/latest/download/yolo26s.pt

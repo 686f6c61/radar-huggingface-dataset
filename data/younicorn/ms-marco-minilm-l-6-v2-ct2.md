@@ -2,86 +2,90 @@
 
 ## Resumen
 
-ms-marco-MiniLM-L-6-v2-CT2 es una conversion al formato CTranslate2 del cross-encoder `cross-encoder/ms-marco-MiniLM-L6-v2`, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de una redistribucion optimizada para inferencia del conocido reranker de Sentence Transformers, pensada para integrarse en pipelines de recuperacion de informacion (RAG, busqueda semantica) donde la latencia y el consumo de memoria son criticos.
+ms-marco-MiniLM-L-6-v2-CT2 es una conversion a CTranslate2 del cross-encoder `cross-encoder/ms-marco-MiniLM-L-6-v2`, publicada por el usuario Younicorn. Se trata de un modelo de reranking de pasajes disenado para reordenar resultados de recuperacion documental (por ejemplo, los devueltos por un retriever como BM25 o un modelo denso) puntuando pares consulta-documento. El modelo original es un MiniLM-L6 de 6 capas afinado sobre el conjunto MS MARCO para la tarea de reranking.
 
-El modelo original es un transformer MiniLM de 6 capas entrenado como cross-encoder sobre el dataset MS MARCO para la tarea de reordenacion de pasajes. Recibe un par consulta-documento y devuelve una puntuacion de relevancia, lo que permite refinar los resultados de un retriever inicial (tipicamente bi-encoder o BM25). Su tamano reducido lo hace apto para despliegues en CPU o GPU de gama baja.
+La relevancia de esta publicacion radica en el formato: CTranslate2 es un runtime de inferencia optimizado para CPU y GPU que permite cargar el mismo modelo con distintas precisiones en tiempo de carga. El repositorio incluye dos carpetas (`float16/` y `int8_float16/`) con pesos ya convertidos, lo que reduce la friccion de despliegue en pipelines de busqueda y RAG. El tamano total del repositorio es de aproximadamente 0,1 GB.
 
-La aportacion concreta de esta version es el empaquetado en CTranslate2 con dos carpetas de pesos preconvertidos (`float16/` de 47 MB e `int8_float16/` de 25 MB) y la posibilidad de seleccionar el tipo de computo en tiempo de carga entre un amplio conjunto de opciones (float16, bfloat16, int8, int16 para CPU Intel, etc.). El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia Apache 2.0.
+No se dispone de informacion sobre el pipeline declarado, los idiomas soportados ni el numero exacto de parametros en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MiniLM (cross-encoder), 6 capas, derivado de `cross-encoder/ms-marco-MiniLM-L6-v2` |
-| Parametros totales | no disponible (el modelo base MiniLM-L6 tiene del orden de 22,7 M de parametros, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Cross-encoder basado en MiniLM-L6 (transformer, 6 capas) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (este ultimo para CPU Intel); dos carpetas almacenadas: `float16/` e `int8_float16/` |
-| Idiomas soportados | no disponible (el modelo base esta orientado a ingles por el dataset MS MARCO) |
+| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un cross-encoder basado en MiniLM con 6 capas de transformer. A diferencia de un bi-encoder, que codifica consulta y documento por separado, el cross-encoder procesa ambos concatenados y produce una unica puntuacion de relevancia, lo que mejora la precision del ranking a costa de un mayor coste computacional por par evaluado. Por eso se emplea tipicamente en una segunda fase de reordenacion sobre un conjunto acotado de candidatos.
+El modelo es un cross-encoder derivado de `cross-encoder/ms-marco-MiniLM-L-6-v2`, que a su vez parte de una arquitectura MiniLM de 6 capas. Los cross-encoders procesan conjuntamente la consulta y el documento como una sola secuencia, produciendo una puntuacion de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. El modelo base fue afinado sobre el conjunto MS MARCO para la tarea de reranking de pasajes.
 
-El entrenamiento original corresponde al modelo `cross-encoder/ms-marco-MiniLM-L6-v2` de Sentence Transformers, afinado sobre el dataset MS MARCO para la tarea de ranking de pasajes. Esta publicacion de Younicorn no aporta entrenamiento adicional: es una conversion de los pesos a CTranslate2. La innovacion practica es el empaquetado con dos variantes de pesos y la flexibilidad de seleccionar el tipo de computo al cargar, permitiendo elegir entre precision (float16) y tamano reducido (int8_float16, la mitad de descarga) segun el entorno de despliegue.
+La publicacion de Younicorn no aporta detalles sobre el proceso de entrenamiento, el numero de tokens vistos, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica de esta version concreta es la conversion a CTranslate2: el repositorio almacena dos variantes de pesos y permite seleccionar el tipo de computo en el momento de la carga, incluyendo tipos int8 y bfloat16 no almacenados explicitamente. Segun la model card, la carpeta `float16/` puede cargarse como cualquiera de los tipos float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 o int16 (este ultimo para CPU Intel), mientras que `int8_float16/` ocupa la mitad de espacio y se carga como tipos int8.
 
 ## Capacidades
 
-- Reordenacion de pasajes (reranking): puntua la relevancia de un par consulta-documento para refinar resultados de un retriever.
-- Busqueda semantica en dos fases: actua como segunda etapa tras BM25 o un bi-encoder.
-- Puntuacion de similitud consulta-documento para filtrar candidatos en pipelines RAG.
-- Inferencia optimizada mediante CTranslate2 con seleccion de tipo de computo en carga.
-- Despliegue ligero en CPU (incluye soporte int16 para CPUs Intel) y en GPU.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un modelo discriminativo de ranking, no generativo.
-- Capacidades multilingues: no disponible; el modelo base esta entrenado sobre MS MARCO, principalmente en ingles.
+- Reranking de pasajes: puntua pares consulta-documento para reordenar resultados de recuperacion.
+- Integracion en pipelines de busqueda y RAG como etapa de segunda fase tras un retriever.
+- Inferencia en CPU y GPU mediante CTranslate2 con seleccion de precision en carga.
+- Ejecucion con cuantizacion int8 para reducir huella de memoria y tamano de descarga.
+- Soporte de tipos de computo float16, bfloat16, int8 y float32 segun la carpeta cargada.
+- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Reordenacion en pipelines RAG: tras recuperar los N documentos mas similares con un bi-encoder, el cross-encoder puntua cada par consulta-pasaje y reordena para enviar solo los mas relevantes al modelo generativo, reduciendo ruido y coste de contexto.
-- Busqueda empresarial sobre documentacion interna: integrar el modelo como etapa de reranking en un buscador sobre wikis o repositorios, aprovechando su bajo coste en CPU para servir consultas concurrentes.
-- Filtrado de candidatos en sistemas de preguntas y respuestas: puntuar pares pregunta-pasaje extraidos de un corpus para seleccionar la evidencia antes de la respuesta.
-- Deduplicacion y seleccion de evidencia: puntuar multiples fragmentos recuperados y descartar los de baja relevancia antes de la sintesis.
-- Despliegue en entornos con recursos limitados: la variante `int8_float16/` de 25 MB permite ejecutar el reranker en contenedores pequenos o en CPU sin GPU dedicada.
-- Evaluacion offline de sistemas de recuperacion: usar las puntuaciones para medir y comparar la calidad de distintos retrievers sobre un conjunto de validacion.
-- Servicio de ranking de baja latencia en produccion: al ser un modelo de 6 capas, el coste por par es bajo y encaja en una etapa de reordenacion sobre decenas de candidatos por consulta.
+- Reranking en pipelines RAG: tras recuperar los N mejores candidatos con un retriever (BM25 o denso), el modelo reordena los pasajes por relevancia antes de pasarlos al LLM generador, mejorando la precision del contexto inyectado.
+- Busqueda empresarial: reordenar resultados de un indice interno de documentos para que los mas relevantes aparezcan primero en la interfaz de busqueda.
+- Sistemas de preguntas y respuestas extractivas: seleccionar el pasaje que contiene la respuesta antes de extraerla, reduciendo falsos positivos del retriever.
+- Despliegue en CPU sin GPU: gracias a la conversion CTranslate2 y a la variante int8, el modelo puede ejecutarse en servidores sin acelerador grafico con una huella de memoria reducida.
+- Filtrado de candidatos en motores de recomendacion de contenido textual: puntuar la afinidad entre una consulta o perfil y un conjunto de documentos candidatos.
+- Evaluacion offline de relevancia: generar puntuaciones de relevancia para conjuntos de pares consulta-documento en tareas de evaluacion de sistemas de recuperacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card proporciona resultados de calidad y rendimiento medidos en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA, cada carpeta con su propio tipo de computo. La metrica de calidad es nDCG@10 en el conjunto reranking squad-en.
+
+| Carpeta | Tamano | Ejecucion | Calidad (nDCG@10, %) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| `float16/` | 47 MB | CUDA, CPU | 95,69 | 32,8 queries/s (GPU) | 281 MB |
+| `int8_float16/` | 25 MB | CUDA, CPU | 95,69 | 28,4 queries/s (GPU) | 281 MB |
+
+La memoria indicada corresponde al consumo del proceso con carga ligera; lotes mayores incrementan el uso. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; la variante `float16/` ocupa 47 MB en disco y la `int8_float16/` 25 MB, por lo que la huella en memoria es del orden de decenas de MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo no requiere A100 ni H100. Una RTX 4090 o incluso GPUs de gama baja lo ejecutan con holgura.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo, e incluso en CPU.
-- Opciones de despliegue: CTranslate2 (formato nativo del repositorio); tambien puede usarse el modelo base original con Sentence Transformers o con frameworks compatibles con cross-encoders.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de un modelo de 6 capas, se espera baja latencia por par, pero no se aportan cifras.
+- VRAM estimada: aproximadamente 281 MB de memoria de proceso en carga ligera segun la model card, con lotes mayores requiriendo mas memoria.
+- GPU recomendadas: la medicion de referencia se realizo en una NVIDIA RTX 4070 Ti (12 GB); el modelo es lo suficientemente pequeno para caber en cualquier GPU consumer moderna.
+- Cabe en GPU consumer: si, con amplio margen, dado el tamano de 47 MB (float16) o 25 MB (int8_float16).
+- Opciones de despliegue: CTranslate2 (runtime nativo del formato), con soporte CUDA y CPU; no se documentan otros formatos como GGUF, Ollama o vLLM.
+- Latencia y throughput: 32,8 queries/s en GPU con la variante float16 y 28,4 queries/s con int8_float16, medidos en una RTX 4070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Calidad (nDCG@10 squad-en) | Licencia | Formato |
 |---|---|---|---|---|---|
-| ms-marco-MiniLM-L-6-v2-CT2 (este) | no disponible (base MiniLM-L6) | no disponible | Cross-encoder reranking | Apache 2.0 | CTranslate2 |
-| cross-encoder/ms-marco-MiniLM-L6-v2 | no disponible (base MiniLM-L6) | no disponible | Cross-encoder reranking | Apache 2.0 | safetensors / PyTorch |
-| Otros rerankers de la familia MiniLM (p. ej. variantes L-12) | no disponible | no disponible | Cross-encoder reranking | Apache 2.0 | safetensors / PyTorch |
+| ms-marco-MiniLM-L-6-v2-CT2 | no disponible | no disponible | 95,69 % | Apache 2.0 | CTranslate2 |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | no disponible | no disponible | no disponible | Apache 2.0 | PyTorch (safetensors) |
+| Otras variantes de reranking MiniLM | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia principal frente al modelo base es el formato y la optimizacion para inferencia (CTranslate2 con seleccion de computo en carga), no la calidad del ranking, que hereda del original. Frente a variantes de 12 capas, este modelo prioriza velocidad y tamano sobre precision.
+La unica comparacion directa disponible es con el modelo base `cross-encoder/ms-marco-MiniLM-L-6-v2`, del que esta publicacion es una conversion a CTranslate2. No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo discriminativo de ranking; no genera texto ni soporta instrucciones, tool calling ni razonamiento multi-paso.
-- El modelo base esta entrenado sobre MS MARCO, predominantemente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Riesgo de sesgo heredado del dataset MS MARCO y de la distribucion de pasajes de entrenamiento.
-- La puntuacion de relevancia es relativa al par evaluado; no debe interpretarse como probabilidad calibrada sin validacion.
-- Al ser una conversion de terceros (usuario Younicorn, sin descargas ni likes registrados), conviene validar la fidelidad de los pesos frente al modelo original antes de usarlo en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base original.
-- No se documentan limitaciones de longitud de contexto; verificar el maximo soportado por el tokenizador del modelo base antes de procesar documentos largos.
+- Es un modelo de reranking, no un modelo generativo: no produce texto ni responde preguntas directamente.
+- No se documentan los idiomas soportados; el modelo base esta entrenado principalmente para ingles (conjunto MS MARCO y evaluacion squad-en).
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (limitado en una tarea de puntuacion) ni comportamiento fuera de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base original.
+- El repositorio tiene un numero muy bajo de descargas (47) y ningun like, lo que sugiere poca validacion comunitaria; conviene evaluar el modelo en el dominio objetivo antes de usarlo en produccion.
+- La longitud de contexto no esta documentada, lo que limita saber el tamano maximo de par consulta-documento que puede procesarse.
+- El rendimiento medido (32,8 queries/s) corresponde a una carga ligera; cargas en produccion con lotes mayores pueden degradar la latencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/ms-marco-MiniLM-L-6-v2-CT2
-- Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2
-- Documentacion de CTranslate2: https://opennmt.net/CTranslate2/
-- Sentence Transformers (cross-encoders): https://www.sbert.net/
+- Hugging Face: https://huggingface.co/Younicorn/ms-marco-MiniLM-L-6-v2-CT2
+- Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2
+- CTranslate2: https://github.com/OpenNMT/CTranslate2

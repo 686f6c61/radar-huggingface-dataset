@@ -44,6 +44,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "JacobsFarmextra/farm_birds (validation split)",
+      "metric": "mAP@0.5",
+      "value": 0.561
+    },
+    {
+      "task": null,
+      "dataset": "JacobsFarmextra/farm_birds (validation split)",
+      "metric": "mAP@0.5:0.95",
+      "value": 0.326
+    },
+    {
+      "task": null,
+      "dataset": "JacobsFarmextra/farm_birds (validation split)",
+      "metric": "Precision",
+      "value": 0.642
+    },
+    {
+      "task": null,
+      "dataset": "JacobsFarmextra/farm_birds (validation split)",
+      "metric": "Recall",
+      "value": 0.286
+    }
+  ],
   "sources": []
 }

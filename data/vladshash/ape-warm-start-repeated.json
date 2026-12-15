@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "VladShash/ape-warm-start-repeated",
+  "slug": "vladshash-ape-warm-start-repeated",
+  "author": "VladShash",
+  "url": "https://huggingface.co/VladShash/ape-warm-start-repeated",
+  "created_at": "2026-12-14T21:07:27.000Z",
+  "updated_at": "2026-12-14T21:08:13.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "llama-factory",
+    "full",
+    "generated_from_trainer",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8834325495,
+  "storage_human": "8.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Building interoperable ZKP credential systems",
+      "url": "https://blog.identity.foundation/building-interoperable-zkp-credential-systems/",
+      "snippet": "Jul 15, 2020 · To that end, the DIF Claims & Credentials Working Group is starting a collaborative initiative to work on a range of ZKP …"
+    }
+  ]
+}

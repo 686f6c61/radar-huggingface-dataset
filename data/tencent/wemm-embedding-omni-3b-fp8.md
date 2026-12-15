@@ -2,92 +2,91 @@
 
 ## Resumen
 
-WeMM-Embedding-Omni-3B-FP8 es la versión cuantizada en FP8 del modelo de embeddings omnicanal WeMM-Embedding-Omni-3B, desarrollado por el WeChat Vision Team de Tencent. Se trata de un modelo de representación vectorial que proyecta texto, imágenes, documentos visuales, audio y vídeo en un espacio vectorial compartido, lo que permite búsquedas y recuperaciones cruzadas entre modalidades (por ejemplo, buscar un vídeo a partir de una consulta de texto o emparejar un audio con su descripción). Su relevancia radica en unificar en un único encoder tareas que tradicionalmente requerían varios modelos especializados.
+WeMM-Embedding-Omni-3B-FP8 es la versión cuantizada en FP8 del modelo de embeddings omnímodales WeMM-Embedding-Omni-3B, desarrollado por el equipo WeChat Vision de Tencent. Su propósito es proyectar texto, imágenes, documentos visuales, audio y vídeo a un espacio vectorial compartido, permitiendo búsqueda y recuperación entre modalidades (por ejemplo, consultar con texto y recuperar un vídeo o un audio). Es relevante porque unifica en un único codificador de 3.283.128.720 parámetros lo que habitualmente requiere varios modelos especializados, y porque la variante FP8 reduce el peso del repositorio a 5,7 GB para despliegue en producción.
 
-El modelo emplea un backbone de lenguaje de tipo Qwen3.5 con atención densa y un token dedicado `` del que se extrae el estado oculto de la última capa, normalizado en L2. Genera embeddings de 2048 dimensiones con soporte de Matryoshka (MRL), lo que permite truncar el vector a 64, 128, 256, 512 o 1024 dimensiones reduciendo coste de almacenamiento y latencia de búsqueda sin reentrenar. La variante FP8 conserva los pesos en E4M3FN solo para las proyecciones gate/up/down de la FFN del backbone de lenguaje, manteniendo el frontend multimedia y los pesos protegidos en precisión original.
-
-Esta ficha cubre la versión cuantizada, publicada el 7 de diciembre de 2026, con 3.283.128.720 parámetros totales y un repositorio de 5,7 GB. Es relevante ahora porque reduce los requisitos de VRAM frente al checkpoint BF16 y habilita despliegues de recuperación multimodal en GPUs con soporte de multiplicación matricial FP8, manteniendo la licencia Apache 2.0.
+El modelo se distribuye con el adaptador de Sentence Transformers 5.7.0 y requiere Transformers 5.11.0, además de una GPU con soporte de multiplicación matricial FP8 en CUDA. La arquitectura declarada en los metadatos es `qwen3_5`, con backbone de lenguaje denso y una dimensión de embedding completa de 2048, compatible con Matryoshka Representation Learning (dimensiones 64, 128, 256, 512, 1024 y 2048).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con backbone de lenguaje Qwen3.5 y frontend multimodal (visión, audio, vídeo) |
+| Arquitectura | Transformer denso con backbone de lenguaje `qwen3_5` y frontend multimodal (visión, audio, vídeo) |
 | Parámetros totales | 3.283.128.720 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8 (E4M3FN, weight-only con escalas FP32 estáticas por tensor); existen versiones BF16 y GGUF |
-| Idiomas soportados | no disponible |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | FP8 (E4M3FN weight-only con escalas FP32 estáticas por tensor); también existen versiones BF16 y GGUF del modelo base |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantizado FP8) |
+| Formato de pesos | safetensors (repo de 5,7 GB) |
+
+Dimensión de embedding completa: 2048. Dimensiones Matryoshka soportadas: 64, 128, 256, 512, 1024 y 2048. El embedding se obtiene del estado oculto de la última capa, normalizado en L2, correspondiente a un token dedicado `` colocado por defecto al final de la secuencia.
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre un backbone de lenguaje denso Qwen3.5 al que se añade un frontend multimedia que procesa imágenes, documentos visuales, audio y vídeo. Cada entrada se codifica en un embedding derivado del estado oculto de la última capa asociado al token ``, situado por defecto al final de la secuencia y normalizado en L2. La dimensión completa del embedding es 2048, con dimensiones Matryoshka nativas de 64, 128, 256, 512, 1024 y 2048, lo que permite elegir un compromiso entre precisión y coste de indexación.
+El modelo combina un backbone de lenguaje denso basado en `qwen3_5` con un frontend multimodal que procesa imágenes, vídeos (incluyendo su pista de audio mediante `use_audio_in_video=True`) y audio independiente. La representación final se extrae de un token especial `` situado al final de la entrada, y se normaliza en L2. El pooling Matryoshka permite truncar la dimensión del vector sin reentrenar, lo que facilita índices vectoriales de distinto coste.
 
-La cuantización FP8 aplica almacenamiento weight-only E4M3FN con escalas FP32 estáticas por tensor a las proyecciones gate, up y down de la FFN del backbone de lenguaje. En tiempo de ejecución en CUDA se calculan escalas de activación dinámicas y se ejecuta la multiplicación matricial en FP8, mientras que el frontend multimedia y los pesos protegidos conservan la precisión de origen. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la documentación proporcionada.
+La cuantización FP8 afecta únicamente a las proyecciones gate, up y down de la FFN del modelo de lenguaje, almacenadas en E4M3FN con escalas estáticas FP32 por tensor; en tiempo de ejecución en CUDA se calculan escalas dinámicas de activación y se ejecuta la multiplicación matricial en FP8. El frontend de medios y los pesos protegidos mantienen la precisión original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de embeddings multimodales unificados para texto, imagen, documento visual, audio y vídeo en un mismo espacio vectorial.
-- Codificación conjunta de vídeo con su banda sonora mediante el parámetro `use_audio_in_video=True`.
-- Procesamiento de entradas que intercalan varias modalidades (por ejemplo, imagen con texto de pie o vídeo con audio externo).
-- Recuperación cruzada entre modalidades: consultas de texto contra índices de imagen, vídeo o audio y viceversa.
-- Soporte de Matryoshka Representation Learning (MRL) con pooling y normalización nativos en dimensiones 64, 128, 256, 512, 1024 y 2048.
-- Interfaz compatible con Sentence Transformers (`encode_query`/`encode_document`) y con Transformers (`AutoModel`/`AutoProcessor`) mediante `trust_remote_code=True`.
-- Compatibilidad de despliegue con vLLM y SGLang según la documentación del repositorio.
-- No se documentan capacidades de tool calling, agentes ni modo de razonamiento extendido; el modelo está orientado a extracción de características y recuperación.
+- Generación de embeddings multimodales en un espacio vectorial compartido para texto, imagen, documento visual, audio y vídeo.
+- Codificación conjunta de vídeo y su banda sonora, y de entradas que intercalan varias modalidades.
+- Recuperación cross-modal: consultas de texto contra documentos de imagen, vídeo o audio, y viceversa.
+- Pooling Matryoshka con dimensiones seleccionables (64 a 2048) para equilibrar precisión y coste de almacenamiento.
+- Separación explícita entre `encode_query` y `encode_document` en el adaptador de Sentence Transformers.
+- Soporte de entrada con imagen acompañada de texto (caption) y de vídeo con pista de audio externa.
+- No es un modelo generativo: no realiza tool calling, razonamiento multi-paso ni generación de texto libre.
 
 ## Casos de uso
 
-- Búsqueda multimodal en catálogos de producto: indexar imágenes, vídeos demostrativos y fichas de texto de un catálogo en un único índice vectorial y permitir consultas en lenguaje natural que recuperen el artículo más relevante por similitud coseno.
-- Moderación y organización de archivos multimedia: generar embeddings de audio y vídeo para agrupar contenido similar, detectar duplicados o clasificar grabaciones por temática sin transcripción previa.
-- Recuperación aumentada (RAG) sobre documentación visual: indexar páginas de manuales, diagramas y capturas para que un sistema RAG recupere la figura o el documento correcto ante una pregunta técnica.
-- Búsqueda en archivos audiovisuales de medios: localizar fragmentos de vídeo o pistas de audio a partir de descripciones textuales, aprovechando la codificación conjunta de imagen y sonido.
-- Sistemas de recomendación cross-modal: calcular similitud entre el perfil textual de un usuario y el contenido multimedia del catálogo para sugerir vídeos, imágenes o audios afines.
-- Indexación a gran escala con dimensión reducida: usar las dimensiones MRL de 256 o 512 para abaratar almacenamiento y acelerar la búsqueda aproximada, reordenando después con la dimensión completa de 2048.
-- Detección de contenido duplicado entre modalidades: comparar un audio con su vídeo asociado o una imagen con su descripción para validar emparejamientos en pipelines de datos.
+- Búsqueda multimodal en catálogos de producto: indexar imágenes y fichas de texto en el mismo espacio vectorial y permitir consultas en lenguaje natural que recuperen el producto por su imagen o su descripción, usando la dimensión Matryoshka de 256 para reducir el tamaño del índice.
+- Recuperación de vídeo por contenido: codificar vídeos con sus fotogramas y banda sonora (`use_audio_in_video=True`) y responder consultas textuales del tipo "qué vídeo muestra una conversación", adecuado porque el modelo unifica vídeo y audio en un único vector.
+- Búsqueda en archivos de audio y transcripciones: indexar grabaciones de voz junto a documentos de texto para localizar la grabación que contiene una conversación concreta, aprovechando la codificación de audio independiente.
+- Deduplicación y clustering de contenido multimedia: generar embeddings de imágenes, vídeos y audios para agrupar contenido duplicado o similar en pipelines de moderación y curación de datasets.
+- Sistemas RAG multimodales: usar el modelo como codificador de recuperación en un pipeline RAG que indexe documentos visuales (PDF con figuras, capturas) y texto, y recupere los fragmentos relevantes antes de pasarlos a un LLM generador.
+- Búsqueda visual en documentación técnica: indexar diagramas, capturas de pantalla y texto de manuales para que los usuarios encuentren el gráfico o la sección relevante mediante una consulta textual.
+- Enrutado y clasificación de medios: calcular similitud entre una entrada multimedia y un conjunto de prototipos textuales para clasificar tickets, incidencias o contenidos en categorías predefinidas.
 
 ## Benchmarks y rendimiento
 
-La model card referencia la evaluación MMEB-v3 y una gráfica de puntuaciones por número de parámetros activos, pero los valores numéricos no están incluidos en la información proporcionada. No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card enlaza una sección de evaluación MMEB-v3, pero los valores numéricos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 5,7 GB en FP8; se recomienda reservar al menos 8-10 GB de VRAM para pesos, activaciones y buffers del frontend multimedia.
-- La GPU CUDA debe soportar multiplicación matricial FP8 (arquitecturas Hopper como H100, o Ada Lovelace como RTX 4090/L40S con soporte FP8).
-- GPUs recomendadas: H100 o A100 con FP8 nativo para producción; RTX 4090 para desarrollo y pruebas en consumer.
-- Despliegue: Sentence Transformers 5.7.0 con Transformers 5.11.0, además de vLLM y SGLang según la documentación del repositorio; también existe checkpoint GGUF para llama.cpp.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 5,7 GB en FP8; con overhead de activaciones y frontend multimodal se estima un consumo en torno a 7-10 GB en FP8, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: se requiere una GPU CUDA con soporte de multiplicación matricial FP8 (arquitecturas Hopper o Ada, como H100, L40S o RTX 4090). No se garantiza funcionamiento en GPUs sin soporte FP8 nativo.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) y GPUs Ada de gama alta; no se confirma soporte en GPUs consumer sin FP8.
+- Opciones de despliegue: Sentence Transformers 5.7.0, Transformers 5.11.0 con `trust_remote_code=True`, y serving nativo con vLLM y SGLang según la model card. Existe versión GGUF del modelo base para despliegues con llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeMM-Embedding-Omni-3B-FP8 | 3,28 B | no disponible | texto, imagen, documento, audio, vídeo | Apache 2.0 | Hugging Face (FP8, BF16, GGUF) |
-| WeMM-Embedding-Omni-3B (BF16) | 3,28 B | no disponible | texto, imagen, documento, audio, vídeo | Apache 2.0 | Hugging Face |
-| Alternativas omnicanal de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WeMM-Embedding-Omni-3B-FP8 | 3.283.128.720 | No disponible | Texto, imagen, vídeo, audio | Apache 2.0 | Hugging Face, ModelScope |
+| WeMM-Embedding-Omni-3B (BF16) | 3.283.128.720 | No disponible | Texto, imagen, vídeo, audio | Apache 2.0 | Hugging Face |
+| WeMM-Embedding-Omni-3B-GGUF | No disponible | No disponible | Texto, imagen, vídeo, audio | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos competidores en la información proporcionada para establecer una comparación cuantitativa fiable.
+No se dispone de datos de benchmarks ni de especificaciones de modelos competidores de otras familias en la información proporcionada, por lo que no se puede establecer una comparativa de rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- La cuantización FP8 puede introducir una pérdida de precisión en los embeddings respecto al checkpoint BF16; conviene validar la calidad de recuperación en el dominio concreto antes de migrar a producción.
-- Requiere GPU con soporte de multiplicación matricial FP8; en hardware sin esta capacidad el checkpoint no es utilizable tal cual y debe recurrirse a la versión BF16 o GGUF.
-- El uso de `trust_remote_code=True` implica ejecutar código personalizado del repositorio; auditar el código antes de desplegarlo en entornos sensibles.
-- No se documentan los idiomas soportados ni el comportamiento en lenguas distintas del inglés; el rendimiento multilingüe es desconocido.
-- No se publican datos sobre sesgos, tasa de alucinación ni robustez ante entradas adversariales.
-- La longitud máxima de contexto no está documentada, lo que limita la planificación de cargas con secuencias largas de vídeo o audio.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
-- El modelo es un encoder de embeddings, no un generador de texto; no debe emplearse para tareas generativas.
+- La cuantización FP8 exige hardware CUDA con soporte de multiplicación matricial FP8; en GPUs sin esa capacidad el modelo no funcionará correctamente o requerirá la versión BF16.
+- El adaptador de Sentence Transformers procesa las entradas de una lista de forma individual para aplicar una escala de activación dinámica por entrada, lo que puede afectar al throughput en lotes grandes.
+- No hay información sobre idiomas soportados; no se puede asumir un rendimiento multilingüe más allá de lo que indique la evaluación del modelo base.
+- No se han publicado resultados de benchmarks en la información disponible, por lo que no se puede verificar la calidad de recuperación frente a alternativas.
+- Al ser un modelo de embeddings y no generativo, no debe usarse para tareas de generación, razonamiento o tool calling.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar dicho código antes de desplegarlo en producción.
+- El modelo base tiene una fecha de creación de diciembre de 2026 y solo 151 descargas y 1 like en el momento de la consulta, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tencent/WeMM-Embedding-Omni-3B-FP8
+- Hugging Face: https://huggingface.co/tencent/WeMM-Embedding-Omni-3B-FP8
 - Modelo base BF16: https://huggingface.co/tencent/WeMM-Embedding-Omni-3B
 - Versión GGUF: https://huggingface.co/tencent/WeMM-Embedding-Omni-3B-GGUF
-- Colección WeMM-Embedding: https://huggingface.co/collections/tencent/wemm-embedding
+- Colección en Hugging Face: https://huggingface.co/collections/tencent/wemm-embedding
+- Colección en ModelScope: https://www.modelscope.cn/collections/WeChat-Vision/WeMM-Embedding
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Embedding
-- Informe técnico: https://arxiv.org/abs/2612.15097
-- Paper adicional referenciado: https://arxiv.org/abs/2608.24053
+- Technical Report: https://arxiv.org/abs/2612.15097
+- Paper adicional: https://arxiv.org/abs/2608.24053
 - Dataset de ejemplo de Sentence Transformers: https://huggingface.co/datasets/sentence-transformers/example-documents

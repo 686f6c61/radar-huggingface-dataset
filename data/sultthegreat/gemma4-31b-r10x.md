@@ -2,116 +2,118 @@
 
 ## Resumen
 
-Gemma-4-31B dense R10X es una cuantizacion del modelo `google/gemma-4-31B-it` realizada por el usuario sultthegreat, publicada bajo el identificador `sultthegreat/gemma4-31b-r10x`. Se trata de un checkpoint derivado que aplica una receta de cuantizacion propietaria denominada R10X, basada en una estructura de retícula diádica (dyadic-lattice) y orientada a reducir el peso del modelo original desde aproximadamente 62,5 GB hasta unos 25 GB, es decir, una compresion de en torno a 2,5 veces.
+`gemma4-31b-r10x` es una cuantización R10X del modelo denso `google/gemma-4-31B-it` de Google, publicada por el usuario `sultthegreat`. El checkpoint reduce el peso original de BF16 (aproximadamente 62,5 GB) a unos 25 GB, es decir, una compresión de en torno a 2,5x, manteniendo una calidad medida sobre un conjunto de prompts de evaluación. La técnica empleada es R10X, una cuantización basada en retículas diádicas (dyadic-lattice) con receta específica para modelos densos (`use_r10x=true`, `use_r10x_full=true`, `ssm_mode=false`).
 
-El modelo base es un transformer denso de 60 capas ocultas, segun se indica en la model card, y esta orientado a tareas de generacion de texto en ingles. La relevancia de esta publicacion no reside en el modelo en si, sino en el ejercicio de compresion: el autor publica mediciones de calidad emparejadas estudiante/profesor sobre conjuntos de prompts reservados, junto con registros de velocidad y advertencias explicitas sobre las limitaciones del artefacto.
+El modelo se distribuye en formato Candle, con un binario de motor propio incluido en el repositorio (`bin/r5x-gemma4-engine`) y una receta de cuantización (`recipe.json`). No es un modelo nuevo entrenado desde cero: es un artefacto de cuantización que requiere el snapshot original `google/gemma-4-31B-it` en BF16 para ejecutarse, ya que los pesos no se redistribuyen completos.
 
-Conviene subrayar desde el principio que el propio autor describe el checkpoint como un artefacto de calidad para hardware modesto y no como un modelo de chat interactivo, dado que la velocidad de decodificacion medida es de 0,1153 tok/s en dos GPUs de 8 GiB. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks estandar es muy limitada.
+Su relevancia radica en que demuestra que es posible ejecutar un modelo denso de 31B parámetros en hardware modesto (dos GPUs de 8 GiB, RTX 2080 SUPER + RTX 3060, 31 GiB de RAM) con calidad verificada, aunque a velocidades de decodificación muy bajas (0,1153 tok/s en la medición publicada). Es, por tanto, un artefacto orientado a verificación de calidad y experimentación, no a chat interactivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 60 capas ocultas (segun model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | R10X (reticula diadica, `use_r10x=true`, `use_r10x_full=true`) |
-| Idiomas soportados | en (ingles) |
-| Licencia | other (pesos bajo Google Gemma Terms; codigo, docs y datos de benchmark bajo MIT) |
-| Formato de pesos | no disponible (libreria candle; el modelo base no se redistribuye) |
+| Arquitectura | Transformer denso (60 capas ocultas), según la model card |
+| Parametros totales | 31B (heredados del modelo base `google/gemma-4-31B-it`) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | R10X (retícula diádica, `use_r10x_full=true`); checkpoint de ~25 GB frente a ~62,5 GB en BF16 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 (con enlace a la licencia de Gemma) |
+| Formato de pesos | Candle (checkpoint propio con `recipe.json`); requiere snapshot BF16 del modelo base |
+| Libreria | candle |
+| Tamano del repo | 26,5 GB |
+| Modelo base | google/gemma-4-31B-it |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-31B-it` es, segun la informacion proporcionada, un transformer denso con 60 capas ocultas. No se dispone de datos sobre el numero de parametros totales, la longitud de contexto nativa, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se detalla la innovacion arquitectonica del modelo original.
+El modelo base es `google/gemma-4-31B-it`, un transformer denso de 31B parámetros con 60 capas ocultas. La model card del checkpoint cuantizado no detalla la composición del dataset de entrenamiento del modelo base, el número de tokens, ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo original de Google y no se reproducen en esta ficha.
 
-La contribucion de esta publicacion es la receta de cuantizacion R10X, descrita como una retícula diadica con `use_r10x_full=true`, `ssm_mode=false` y sin capas expertas de doble pasada. El autor indica que la receta se documenta en el repositorio de publicacion, no en la model card. El proceso de verificacion compara el estudiante cuantizado con el profesor BF16 sobre los mismos tokens, con el profesor cargado mediante mmap por tensor para evitar el agotamiento de RAM del host. La calibracion se realizo, segun se menciona, sobre un corpus denominado Ising, sin que se detalle su composicion.
+La innovación técnica de este artefacto es la cuantización R10X, una técnica de retícula diádica (dyadic-lattice) aplicada en modo denso completo (`use_r10x_full=true`), sin modo SSM (`ssm_mode=false`) y sin capas de expertos de dos pasadas. La receta se registra en `recipe.json`. El proceso de verificación compara el estudiante cuantizado con el profesor BF16 sobre los mismos tokens, midiendo perplejidad de respuesta, Top1/Top5 y divergencia KL. La model card documenta además un fallo de memoria (OOM) al cargar el profesor de 4,6 GB de forma ansiosa, resuelto con carga mmap perezosa por tensor.
 
 ## Capacidades
 
-- Generacion de texto en ingles: el modelo hereda las capacidades del base `gemma-4-31B-it`, aunque la model card no las enumera.
-- Razonamiento y comprension de lenguaje: no documentado de forma explicita en la informacion disponible.
-- Generacion de codigo y matematicas: no documentado en la informacion disponible.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas en la informacion disponible.
+- Generación de texto en inglés, heredada del modelo base Gemma 4 31B.
+- Razonamiento y matemáticas (capacidades del modelo base; no se documentan métricas específicas en esta ficha).
+- Generación de código (capacidad del modelo base; no verificada en los benchmarks publicados).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma (`en`).
+- Modo de razonamiento (thinking): no disponible en la información proporcionada.
+- Visión o audio: no disponible en la información proporcionada.
+- Ejecución mediante motor Candle propio con comandos `generate`, `serve` y `gates`.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible para estudiar el impacto de la receta R10X sobre la perplejidad y la divergencia KL frente al profesor BF16, usando los conjuntos `verify.json`, `verify14.json` y `verify_v2.json`.
-- Investigacion sobre compresion extrema en hardware de gama baja: permite experimentar con modelos de gran tamano en configuraciones de dos GPUs de 8 GiB, aceptando velocidades de decodificacion muy reducidas.
-- Generacion por lotes no interactiva: dado su throughput de 0,1153 tok/s, resulta adecuado para procesos offline donde la latencia no es critica y prima la fidelidad al profesor.
-- Reproduccion de experimentos de calibracion: el autor publica los logs y el procedimiento en `docs/REPRODUCIBILITY.md`, lo que facilita replicar el pipeline con el snapshot local del modelo base.
-- Estudio de artefactos de medida: los valores de `final_h_cos` documentados como artefacto del denominador del wrapper permiten analizar errores de instrumentacion en pipelines de verificacion.
-- Docencia y formacion: util como caso practico de cuantizacion con retícula diadica y de las advertencias metodologicas asociadas (perplejidades no comparables entre ejecuciones, efectos de regularizacion en muestras pequenas).
+- Verificación de calidad de cuantización: el checkpoint incluye artefactos reproducibles (`verify.json`, `verify14.json`, `verify_v2.json`, `RUN.md`) que permiten replicar la comparación estudiante/profesor sobre los mismos tokens. Es adecuado para investigar técnicas de compresión de modelos densos de 31B.
+- Experimentación en hardware de gama media: con dos GPUs de 8 GiB y 31 GiB de RAM se puede cargar y ejecutar el modelo, lo que permite probar modelos de 31B en equipos que no soportarían el BF16 completo.
+- Evaluación offline por lotes: dado el throughput medido (0,1153 tok/s), el modelo es apto para generar respuestas en procesos batch sin requisitos de latencia, como la creación de datasets sintéticos o la evaluación de prompts.
+- Investigación sobre retículas diádicas: el repositorio incluye la receta y el binario del motor, útil para estudiar el impacto de R10X en perplejidad y divergencia KL.
+- Reproducción de pipelines de cuantización: el flujo documentado (`hf download`, `chmod`, ejecución del motor con `--recipe`) sirve como referencia para construir pipelines similares con Candle.
+- Benchmarking de motores de inferencia: los logs de carga, prefill y decode (`gen24a.log`, `gen-pool23.log`) permiten comparar el rendimiento del motor Candle frente a otras alternativas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son las mediciones internas del autor sobre prompts reservados, emparejadas estudiante/profesor. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Calidad medida sobre tres conjuntos de prompts, con estudiante y profesor emparejados en los mismos tokens:
 
-Ejecucion de 60 prompts (`verify_v2.json`):
+| Conjunto | Métrica | Estudiante R10X | Profesor BF16 |
+|---|---|---:|---:|
+| 60 prompts (held-out, 2.844 tokens de respuesta) | Response PPL | 23,46 | 27,01 |
+| 60 prompts | Top1 / Top5 | 87,84% / 97,03% | — |
+| 60 prompts | KL(GT) | 0,5325 | — |
+| 6 secuencias (375 tokens de respuesta) | Response PPL | 99,26 | 110,28 |
+| 6 secuencias | Top1 / Top5 | 82,77% / 94,93% | — |
+| 6 secuencias | KL(GT) | 0,8140 | — |
+| 6 secuencias | final_h_cos | 0,9499 | — |
+| 14 secuencias (686 tokens de respuesta) | Response PPL | 53,14 | 58,64 |
+| 14 secuencias | Top1 / Top5 | 84,27% / 96,11% | — |
+| 14 secuencias | KL(GT) | 0,6789 | — |
 
-| Metrica | Estudiante R10X | Profesor BF16 |
-|---|---:|---:|
-| Perplejidad de respuesta | 23,46 | 27,01 |
-| Top1 / Top5 | 87,84% / 97,03% | no disponible |
-| KL(GT) | 0,5325 | no disponible |
+Rendimiento de generación (48 tokens, pool de slabs por defecto, `QNEST_DENSE_LAZY=1`, 2 GPUs de 8 GiB):
 
-Ejecucion de 6 secuencias (`verify.json`):
+| Fase | Tiempo |
+|---|---:|
+| Carga | 64,14 s |
+| Prefill (40 tokens) | 10,31 s |
+| Decode | 416,23 s |
+| Throughput | 0,1153 tok/s |
 
-| Metrica | Estudiante R10X | Profesor BF16 |
-|---|---:|---:|
-| Perplejidad de respuesta | 99,26 | 110,28 |
-| Top1 / Top5 | 82,77% / 94,93% | no disponible |
-| KL(GT) | 0,8140 | no disponible |
-| final_h_cos | 0,9499 | no disponible |
-
-Ejecucion de 14 secuencias (`verify14.json`):
-
-| Metrica | Estudiante R10X | Profesor BF16 |
-|---|---:|---:|
-| Perplejidad de respuesta | 53,14 | 58,64 |
-| Top1 / Top5 | 84,27% / 96,11% | no disponible |
-| KL(GT) | 0,6789 | no disponible |
-
-El autor advierte que las perplejidades no son comparables entre ejecuciones (distintos conjuntos de tokens) y que una perplejidad del estudiante inferior a la del profesor refleja un efecto de regularizacion en muestras pequenas, no una superioridad sobre BF16. La lectura respaldada es que la calidad se mantiene con una compresion de aproximadamente 2,5 veces (de 62,5 GB a 25 GB) en los prompts evaluados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa unos 25 GB; en la prueba de generacion se ejecuto en 2 GPUs de 8 GiB con un pool de slabs presupuestado. Un presupuesto de 6144 MB (`QNEST_DENSE_BUDGET_MB=6144`) provoca OOM en tarjetas de 8 GiB.
-- GPUs recomendadas: no se especifican modelos concretos; la medicion se realizo en 2 GPUs de 8 GiB. No hay datos para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, en configuraciones multi-GPU de 8 GiB, con limitaciones severas de velocidad.
-- Opciones de despliegue: motores candle compilados con `--features cuda`; variables de entorno `QNEST_DENSE_LAZY=1` y `QNEST_DENSE_BUDGET_MB`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: carga de 64,14 s, prefill de 10,31 s para 40 tokens y decodificacion de 416,23 s para 48 tokens, equivalente a 0,1153 tok/s. En la ejecucion de 6 secuencias previa a la correccion del pool de slabs se midio 0,049 tok/s con una carga de 344,5 s desde HDD.
+- VRAM estimada: el checkpoint ocupa ~25 GB; con el pool de slabs por defecto cabe en 2 GPUs de 8 GiB (16 GiB totales) más RAM del sistema. El presupuesto `QNEST_DENSE_BUDGET_MB=6144` provoca OOM en tarjetas de 8 GiB.
+- RAM del sistema: 31 GiB en la máquina de medición; el profesor BF16 de 4,6 GB se carga por mmap perezoso.
+- GPU recomendadas: en la medición se usaron RTX 2080 SUPER + RTX 3060 (8 GiB cada una). No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: sí, en el escenario de dos GPUs de 8 GiB descrito, aunque con rendimiento muy bajo.
+- Opciones de despliegue: motor Candle incluido en `bin/r5x-gemma4-engine` (compilado con `--features cuda`); comandos `generate`, `serve` y `gates`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,1153 tok/s en decode con 48 tokens; carga de 64,14 s y prefill de 10,31 s. La model card advierte que el checkpoint no debe tratarse como modelo de chat interactivo hasta que mejore la planificación del motor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad medida | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| sultthegreat/gemma4-31b-r10x | no disponible | no disponible | PPL 23,46 en 60 prompts reservados | Gemma Terms (pesos) / MIT (codigo) | Hugging Face, 0 descargas |
-| google/gemma-4-31B-it (BF16) | no disponible | no disponible | PPL 27,01 en el mismo conjunto | Gemma Terms | Modelo base, no redistribuido aqui |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| gemma4-31b-r10x | 31B (denso) | no disponible | Apache-2.0 | Candle (R10X) | Cuantización de Gemma 4 31B; ~25 GB; requiere snapshot BF16 del base |
+| google/gemma-4-31B-it | 31B (denso) | no disponible | Apache-2.0 | BF16 (safetensors, presumible) | Modelo base original; ~62,5 GB; mayor requisito de memoria |
+| Alternativas de cuantización de Gemma 4 31B (GGUF, AWQ, GPTQ) | 31B | no disponible | Apache-2.0 | GGUF / otros | No disponibles en la información proporcionada |
 
-No se dispone de informacion sobre alternativas comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Velocidad muy reducida: 0,1153 tok/s en 2 GPUs de 8 GiB; el autor lo describe como artefacto de calidad, no como modelo de chat interactivo.
-- Perplejidades no comparables entre ejecuciones: cada conjunto de verificacion usa tokens distintos.
-- La perplejidad del estudiante inferior a la del profesor no debe interpretarse como superioridad sobre BF16; es un efecto de regularizacion en muestras pequenas.
-- Artefacto conocido en `final_h_cos`: los valores 0,019 y 0,020 en `verify14.json` y `verify_v2.json` son un artefacto del denominador del wrapper; debe usarse el valor de 0,9499 de la ejecucion de 6 secuencias.
-- Requiere el snapshot local de `google/gemma-4-31B-it`, que no se redistribuye con este checkpoint.
-- Los pesos estan sujetos a los Google Gemma Terms, con posibles restricciones para uso comercial; el codigo, la documentacion y los datos de benchmark son MIT.
-- Idioma limitado al ingles segun el campo `language`.
-- Sin datos publicados sobre sesgos, riesgo de alucinacion, longitud de contexto efectiva ni comportamiento en produccion.
-- Sin resultados en benchmarks estandar, por lo que no es posible situar el modelo frente a alternativas de forma objetiva.
-- Cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion externa por parte de la comunidad.
+- Sesgos conocidos: no documentados en la model card; heredados del modelo base Gemma 4 31B.
+- Riesgo de alucinación: no cuantificado en la información disponible; los benchmarks publicados miden perplejidad y coincidencia Top1/Top5, no veracidad factual.
+- Limitaciones de idioma: solo inglés (`en`).
+- Limitaciones de contexto: la longitud de contexto no está documentada en esta ficha.
+- Restricciones de licencia: Apache-2.0 con enlace a la licencia de Gemma; el código de cuantización, documentación y datos de benchmark del paquete R10X son MIT.
+- Caveats de calidad: las perplejidades no son comparables entre ejecuciones (distintos conjuntos de tokens); que la PPL del estudiante sea inferior a la del profesor es un efecto de regularización por muestra pequeña, no evidencia de superioridad sobre BF16. La lectura soportada es que la calidad se mantiene con ~2,5x de compresión.
+- Artefacto de medición: `final_h_cos` en `verify14.json` (0,019) y `verify_v2.json` (0,020) es un artefacto conocido del denominador del wrapper; debe usarse el valor de 6 secuencias (0,9499).
+- Rendimiento: 0,1153 tok/s en decode; la model card recomienda no usarlo como modelo de chat interactivo.
+- Dependencia del modelo base: el snapshot `google/gemma-4-31B-it` no se redistribuye; debe descargarse por separado.
+- Muestras pequeñas: los benchmarks se basan en N=6 a 60 prompts; se invita a replicación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sultthegreat/gemma4-31b-r10x
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Repositorio de publicacion: no disponible como URL en la informacion proporcionada (se menciona `docs/REPRODUCIBILITY.md` dentro del mismo)
-- Logs y artefactos citados: `teacher_v2_profile.json`, `gemma-teacher-v2.log`, `gen24a.log`, `gen-pool23.log`, `verify.json`, `verify14.json`, `verify_v2.json`, `eval_prompts_v2.json` (referenciados en la model card, sin URL directa)
-- Paper, blog o demo: no disponible
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Instrucciones de ejecución: `RUN.md` en el repositorio de Hugging Face

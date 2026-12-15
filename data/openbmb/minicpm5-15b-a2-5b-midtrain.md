@@ -2,103 +2,106 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Midtrain es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por OpenBMB (ModelBest) dentro de la familia MiniCPM5. Con 15.002.552.320 parámetros totales y aproximadamente 2.500 millones de parámetros activos por token, está disenado especificamente para agentes que se ejecutan en dispositivo (on-device), es decir, en telefonos moviles y ordenadores personales, sin depender de la nube. El sufijo "Midtrain" indica que se trata de un checkpoint intermedio de preentrenamiento, no una version final ajustada para instrucciones.
+MiniCPM5-15B-A2.5B-Midtrain es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por OpenBMB, perteneciente a la serie MiniCPM5 y concebido específicamente para agentes que se ejecutan en dispositivo (on-device). Con 15.000 millones de parámetros totales y aproximadamente 2.500 millones activos por token, el modelo busca ofrecer capacidades de agente generalista y de programación en teléfonos y ordenadores personales sin depender de la nube, manteniendo los datos privados del usuario en local.
 
-El modelo aborda el problema de ofrecer capacidades de agente generalista y de programacion con inferencia local eficiente y preservacion de la privacidad de los datos del usuario. Segun la model card, es compatible con arneses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy, y alcanza 52 tokens/s de decodificacion en un iPhone 18 Pro Max sin restricciones de memoria, o 30 tokens/s con unos 3 GB de uso de memoria.
+El modelo destaca por su eficiencia computacional: según la model card, alcanza 52 tokens/s en un iPhone 18 Pro Max sin restricciones de memoria y 30 tokens/s con un consumo de unos 3 GB, gracias a técnicas de prefetch de expertos (LES 1.0 y entrenamiento nativo de prefetch-routing). OpenBMB lo posiciona como el mejor LLM por debajo de 20.000 millones de parámetros en el índice AA-Index (puntuación 11) y reporta un nivel de razonamiento matemático de medalla de oro en competiciones como CMO 2026 e IMO 2026.
 
-Su relevancia actual radica en su densidad de capacidad: el autor afirma que supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parametros totales, y que obtiene una puntuacion de 11 en el indice AA-Index, liderando los modelos por debajo de 20B. Ademas, declara un certificado de oro en la Olimpiada Matematica China de 2026 (CMO 2026) con 123 sobre 126 y una puntuacion de 32 en la Olimpiada Internacional de Matematicas de 2026 (IMO 2026), por encima del corte de oro de 29.
+La ficha corresponde a la variante "Midtrain" del checkpoint, publicada bajo licencia Apache 2.0, con soporte para inglés y chino, contexto largo y tool calling, y pesos en formato safetensors compatibles con la librería transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (tipo `minicpm5_moe`) |
-| Parametros totales | 15.002.552.320 |
-| Parametros activos | ~2.500 millones (A2.5B) |
-| Longitud de contexto | no disponible (etiqueta `long-context`, sin cifra publicada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se detallan variantes GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer MoE disperso (minicpm5_moe) |
+| Parametros totales | 15B (según el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 2.5B (según el nombre del modelo; recuento sin verificar) |
+| Longitud de contexto | no disponible (etiquetado como "long-context", sin cifra publicada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de mezcla de expertos dispersa, identificada en la libreria de transformers como `minicpm5_moe`. El modelo activa aproximadamente 2.500 millones de parametros de un total de 15.000 millones, lo que reduce el coste computacional por token y lo hace viable en hardware de consumo. La model card menciona una innovacion clave: sobre la base de LES 1.0, incorpora entrenamiento nativo de prefetch-routing, que mejora la precision de prediccion del prefetch de expertos en torno a un 11% de media, lo que se traduce en menor latencia en inferencia local.
+MiniCPM5-15B-A2.5B emplea una arquitectura de transformer con capas de mezcla de expertos dispersa (MoE), con 15.000 millones de parámetros totales y unos 2.500 millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamaño. La model card menciona que el modelo se apoya en LES 1.0 e incorpora entrenamiento nativo de prefetch-routing, una técnica que mejora la precisión de predicción de expertos en aproximadamente un 11 % de media y que está orientada a acelerar la inferencia en hardware con memoria limitada.
 
-En cuanto a datos de entrenamiento, la model card lista los datasets utilizados: Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. Estos cubren texto web de alta calidad, matematicas, codigo y datos de SFT y RL orientados a agentes. No se especifica el numero exacto de tokens de entrenamiento ni la composicion porcentual del dataset. Al tratarse de un checkpoint "Midtrain", el modelo ha pasado por fases de preentrenamiento y parte del entrenamiento posterior, pero no constituye necesariamente la version final alineada para uso conversacional.
+Los datos de entrenamiento provienen de varios conjuntos publicados por OpenBMB: Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. La presencia de datasets específicos de SFT de agentes y de RL sugiere fases de ajuste supervisado y refuerzo orientadas a comportamiento agéntico y uso de herramientas, aunque la model card no detalla el número de tokens, la composición exacta ni los algoritmos concretos de alineamiento. El sufijo "Midtrain" indica que se trata de un checkpoint intermedio de la fase de preentrenamiento o midtraining, no necesariamente el modelo final ajustado para instrucciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento matematico de alto nivel: segun el autor, nivel de medalla de oro en IMO/CMO 2026.
-- Generacion y razonamiento sobre codigo, con capacidades de agente de programacion.
-- Soporte de tool calling y function calling (etiqueta `tool-calling`).
-- Capacidades de agente multi-paso, compatible con arneses como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
-- Contexto largo (etiqueta `long-context`; sin cifra concreta publicada).
-- Inferencia en dispositivo (edge-ai, on-device) con bajo uso de memoria (~3 GB en el escenario citado).
-- Capacidades multilingues limitadas a ingles y chino.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento matemático avanzado: la model card reporta medalla de oro en CMO 2026 (123/126) y puntuación 32 en IMO 2026, por encima del corte de oro de 29.
+- Capacidades de programación y de agente de código, con compatibilidad declarada con arneses como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
+- Soporte de tool calling / function calling, según las etiquetas del repositorio.
+- Soporte de agentes y razonamiento multi-paso, orientado a tareas de "work agent" y "coding agent".
+- Contexto largo (etiqueta "long-context", sin longitud concreta publicada).
+- Inferencia en dispositivo (edge-ai / on-device), con velocidades reportadas de 52 tokens/s en iPhone 18 Pro Max y 30 tokens/s con unos 3 GB de memoria.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- No se mencionan capacidades de visión, audio ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Agente de programacion local: integrado en arneses tipo Claude Code o Codex, el modelo puede ejecutar tareas de edicion de codigo, refactorizacion y generacion de tests directamente en el portatil del desarrollador, manteniendo el codigo propietario fuera de la nube.
-- Asistente personal en movil: con 30 tokens/s y ~3 GB de memoria en un telefono de gama alta, puede gestionar conversaciones multi-turno y tareas de agente sin conexion, preservando datos privados en el dispositivo.
-- Automatizacion de tareas con tool calling: el modelo puede invocar APIs, consultar calendarios o ejecutar scripts en un pipeline de agente, adecuado por su soporte nativo de function calling.
-- Tutoria matematica: dado su rendimiento declarado en competiciones de matematicas, puede resolver y explicar problemas de nivel olimpiada, util en plataformas educativas.
-- Procesamiento de documentos largos: la etiqueta de contexto largo permite resumir o extraer informacion de documentos extensos en ingles o chino.
-- Prototipado de agentes en investigacion: al ser un checkpoint intermedio con licencia Apache 2.0, es util para experimentar con tecnicas de routing de expertos y prefetch en entornos academicos.
-- Despliegue en entornos con requisitos de privacidad: sectores como sanidad o legal pueden ejecutar el modelo on-premise sin enviar datos sensibles a terceros.
+- Agente de código en local: el modelo puede integrarse en arneses tipo Claude Code o Codex para asistir en edición de código, generación de parches y ejecución de tareas multi-paso directamente en el portátil del desarrollador, sin enviar código propietario a servicios externos.
+- Asistente personal en móvil: gracias a su perfil on-device y a los 30 tokens/s con 3 GB de memoria, puede gestionar conversaciones multi-turno y automatizar tareas cotidianas (calendario, correo, notas) manteniendo los datos privados en el dispositivo.
+- Atención al cliente con contexto largo: la ventana de contexto extendida y el soporte de tool calling permiten mantener historiales largos de conversación y consultar sistemas internos mediante funciones, aunque la longitud exacta de contexto no está publicada.
+- Resolución de problemas matemáticos y tutoría: el rendimiento reportado a nivel de medalla de oro en olimpiadas lo hace adecuado para asistencia educativa en matemáticas avanzadas, con explicaciones paso a paso en inglés o chino.
+- Automatización de flujos de trabajo de oficina ("work agent"): el modelo puede orquestar llamadas a herramientas para redactar documentos, resumir correos o rellenar formularios en un entorno de escritorio.
+- Prototipado de agentes en investigación: al ser un checkpoint "Midtrain" con licencia Apache 2.0, es útil como base para experimentos de ajuste fino, evaluación de técnicas de routing de expertos o estudios de eficiencia en edge.
+- Despliegue en entornos con requisitos de privacidad: sectores como sanidad o banca pueden ejecutar el modelo en hardware local para tareas de clasificación, resumen o asistencia sin salida de datos a la nube.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | MiniCPM5-15B-A2.5B | Referencia indicada |
+| Benchmark | Resultado reportado | Notas |
 |---|---|---|
-| AA-Index | 11 (primero en modelos < 20B) | no disponible el resto de la tabla |
-| CMO 2026 (Olimpiada China) | 123 / 126 (oro oficial) | no disponible |
-| IMO 2026 (autoevaluacion) | 32 (corte de oro: 29) | no disponible |
-| Decodificacion en iPhone 18 Pro Max | 52 tokens/s (sin limite de memoria) | no disponible |
-| Decodificacion con ~3 GB de memoria | 30 tokens/s | no disponible |
+| AA-Index | 11 | Primer puesto entre modelos de menos de 20B según la model card |
+| CMO 2026 (finales) | 123 / 126 | Certificación oficial de medalla de oro |
+| IMO 2026 (autoevaluación) | 32 | Por encima del corte de oro (29) |
+| Decodificación en iPhone 18 Pro Max | 52 tokens/s | Sin restricciones de memoria |
+| Decodificación en iPhone 18 Pro Max | 30 tokens/s | Con unos 3 GB de memoria |
+| Precisión de prefetch de expertos | +11 % de media | Frente a la versión anterior (LES 1.0) |
 
-No se han publicado en la informacion disponible resultados detallados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar con cifras numericas comparables. La model card incluye un grafico radar de capacidades por dimension (conocimiento general, matematicas, codigo, seguimiento de instrucciones) que compara con Qwen3.6-35B-A3B, Qwen3.5-35B-A3B, Gemma-4-26B-A4B-it, LFM2.5-24B-A2B y Nemotron-Lightning-30B-A3B, pero sin valores numericos legibles en el texto extraido.
+La model card incluye además un radar de capacidades que compara el modelo con Qwen3.6-35B-A3B, Qwen3.5-35B-A3B, Gemma-4-26B-A4B-it, LFM2.5-24B-A2B y Nemotron-Lightning-30B-A3B en las dimensiones de conocimiento general, matemáticas, código y seguimiento de instrucciones, pero no se publican los valores numéricos de esas comparaciones en el texto disponible. No hay resultados publicados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 15.000 millones de parametros, en FP16 requeriria ~30 GB, en cuantizacion de 8 bits ~15 GB y en 4 bits ~8 GB (estimaciones orientativas, no confirmadas por el autor).
-- El autor reporta un escenario en dispositivo con ~3 GB de memoria, lo que implica una cuantizacion agresiva no especificada.
-- GPU recomendadas: no disponible en la informacion proporcionada. Para despliegue en servidor se necesitarian GPUs con suficiente VRAM para el formato elegido (por ejemplo, A100/H100 en FP16, o RTX 4090 con cuantizacion).
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con cuantizacion de 8 bits o inferior; no confirmado.
-- Opciones de despliegue: transformers (libreria declarada); no se confirman vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 52 tokens/s sin limite de memoria y 30 tokens/s con ~3 GB en iPhone 18 Pro Max (datos del autor).
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 15B parámetros totales y pesos en safetensors (repositorio de 30 GB), la inferencia en precisión completa requeriría del orden de 30 GB de memoria; con cuantización a 8 bits rondaría los 15 GB y a 4 bits unos 8 GB, aunque estas cifras son estimaciones generales y no aparecen en la model card.
+- GPU recomendadas: no disponible. El enfoque declarado es on-device (teléfonos y PC), no servidores con GPU de datacenter.
+- Cabe en GPU de consumo: no confirmado. Por tamaño, una GPU con 24 GB (RTX 4090) podría alojar el modelo cuantizado a 8 bits o menos, pero no hay datos oficiales.
+- Opciones de despliegue: compatible con transformers y con endpoints (etiqueta endpoints_compatible). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 52 tokens/s en iPhone 18 Pro Max sin restricciones de memoria y 30 tokens/s con unos 3 GB de memoria, según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B | 15B | ~2.5B | no disponible | Apache 2.0 | Orientado a on-device; AA-Index 11 |
-| Qwen3.6-35B-A3B | 35B | ~3B | no disponible | no disponible | Referencia declarada por el autor; superado en capacidad global segun la model card |
-| Qwen3.5-35B-A3B | 35B | ~3B | no disponible | no disponible | Incluido en el radar comparativo del autor |
-| Gemma-4-26B-A4B-it | 26B | ~4B | no disponible | no disponible | Incluido en el radar comparativo del autor |
-| LFM2.5-24B-A2B | 24B | ~2B | no disponible | no disponible | Incluido en el radar comparativo del autor |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B | 15B / 2.5B | no disponible | Apache 2.0 | Primer puesto en AA-Index entre modelos <20B según la model card |
+| Qwen3.6-35B-A3B | 35B / 3B | no disponible | no disponible | Superado por MiniCPM5 en capacidad global según la model card, con más del doble de parámetros totales |
+| Qwen3.5-35B-A3B | 35B / 3B | no disponible | no disponible | Incluido en el radar comparativo de la model card |
+| Gemma-4-26B-A4B-it | 26B / 4B | no disponible | no disponible | Incluido en el radar comparativo de la model card |
+| LFM2.5-24B-A2B | 24B / 2B | no disponible | no disponible | Incluido en el radar comparativo de la model card |
+| Nemotron-Lightning-30B-A3B | 30B / 3B | no disponible | no disponible | Incluido en el radar comparativo de la model card |
 
-Los datos de los modelos comparables no estan detallados en la informacion proporcionada mas alla de su presencia en el grafico radar; no se dispone de cifras de rendimiento verificables para una comparacion cuantitativa completa.
+Los datos de parámetros de los modelos comparables provienen de sus nombres y de la información de la model card; no se dispone de cifras de contexto, licencia ni benchmarks detallados para ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint "Midtrain": puede no estar completamente alineado para uso conversacional y presentar comportamientos menos pulidos que una version final instruida.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni evaluado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan tasas especificas.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- La longitud de contexto no se especifica numericamente, lo que dificulta planificar cargas de trabajo con documentos largos.
-- Las afirmaciones sobre rendimiento en IMO/CMO y AA-Index provienen del propio autor y no se han verificado de forma independiente en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos de los datasets de entrenamiento si se redistribuye el modelo.
-- El escenario de 3 GB de memoria implica cuantizacion no detallada; el rendimiento real puede variar segun el hardware y el runtime.
+- Es un checkpoint "Midtrain": puede no estar completamente ajustado para instrucciones ni para uso conversacional en producción, y su comportamiento puede diferir del modelo final de la serie.
+- Idiomas limitados a inglés y chino; no hay soporte declarado para castellano ni otros idiomas.
+- La longitud exacta de contexto no está publicada, por lo que no se puede garantizar el rendimiento en ventanas muy largas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado tasas de error ni evaluaciones de fidelidad.
+- Los resultados de CMO 2026 e IMO 2026 son autoevaluaciones o certificaciones reportadas por el autor; conviene verificarlos de forma independiente antes de usarlos como referencia en producción.
+- El recuento de parámetros (15B totales, 2.5B activos) proviene del nombre del modelo y no ha sido verificado según la propia plataforma.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo se distribuye como checkpoint intermedio sin garantías de calidad para tareas críticas.
+- No se dispone de información sobre sesgos conocidos, datos de evaluación de seguridad ni filtros de contenido.
+- El tamaño del repositorio (30 GB) implica requisitos de almacenamiento y memoria considerables para un modelo etiquetado como on-device, lo que puede limitar su despliegue en dispositivos con poca RAM sin cuantización adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Midtrain
-- Version en chino del README: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Midtrain/blob/main/README-cn.md
-- Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
-- Repositorio GitHub: https://github.com/OpenBMB/MiniCPM
+- Versión en chino del README: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Midtrain/blob/main/README-cn.md
 - MiniCPM Tech Report (arXiv 2506.07900): https://arxiv.org/pdf/2506.07900
-- arXiv 2602.09003: https://arxiv.org/abs/2602.09003
+- Segundo paper referenciado (arXiv 2602.09003): https://arxiv.org/abs/2602.09003
+- Repositorio GitHub: https://github.com/OpenBMB/MiniCPM
 - Wiki de MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
 - UltraData: https://openbmb.cn/ultradata/
+- Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo

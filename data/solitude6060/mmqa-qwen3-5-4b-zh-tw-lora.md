@@ -2,100 +2,91 @@
 
 ## Resumen
 
-`solitude6060/mmqa-qwen3.5-4b-zh-tw-lora` es un adaptador LoRA de rango 16 entrenado sobre el modelo base multimodal Qwen/Qwen3.5-4B. Lo desarrolla el usuario de Hugging Face solitude6060 y resuelve una tarea concreta: responder preguntas en chino tradicional sobre un documento de Wikipedia que se le suministra en el propio prompt, ya sea a partir del texto del documento, de su imagen o de ambos. El adaptador no aporta conocimiento nuevo: su funcion es forzar al modelo base a ceñirse al documento de referencia y a rechazar explicitamente las preguntas cuya respuesta no aparece en el material proporcionado.
+El modelo `solitude6060/mmqa-qwen3.5-4b-zh-tw-lora` es un adaptador LoRA de rango 16 desarrollado por el usuario solitude6060 sobre el modelo base Qwen/Qwen3.5-4B. Su propósito es responder preguntas en chino tradicional sobre un documento de Wikipedia proporcionado, ya sea a partir de su texto, de su imagen o de ambos. El adaptador fue entrenado mediante QLoRA sobre el conjunto de datos ysh1257/multimodal-ir-zh-tw-qa y seleccionado en el paso de optimizador 1095 por pérdida mínima de desarrollo (0,6728).
 
-El interes tecnico esta en que se trata de un ajuste QLoRA muy ligero (0,1 GB de repositorio) que mejora de forma medible la fidelidad al contexto: en el conjunto de desarrollo, el F1 por tokens sube de 0,480 a 0,656 y el F1 de rechazo en preguntas sin respuesta pasa de 0,725 a 0,983. El entrenamiento se hizo con Unsloth sobre una unica RTX 4090, lo que lo convierte en un ejemplo realista de adaptacion de un modelo vision-lenguaje de 4B en hardware de consumo.
+El modelo resuelve un problema concreto de question answering fundamentado en documentos (document-grounded QA) en chino tradicional, una tarea en la que el modelo base muestra debilidades notables. Según las métricas publicadas, el adaptador mejora el Token F1 de 0,517 a 0,708 en el split de test oficial y reduce la tasa de respuestas incorrectas según el juez LLM de 0,101 a 0,030. Es relevante porque demuestra que un ajuste LoRA ligero (0,1 GB de pesos) puede especializar un modelo multimodal de 4B parámetros para una tarea concreta con recursos de una sola GPU de consumo.
 
-La relevancia actual es doble: por un lado, demuestra que el paradigma de adaptadores pequenos sigue siendo competitivo para tareas de QA documental con grounding estricto; por otro, aporta una evaluacion honesta con particion a nivel de documento y un juez LLM, algo poco habitual en adaptadores de este tamano. La licencia CC-BY-SA-4.0 (heredada del dataset) condiciona su uso comercial.
+El modelo tiene 4.000 millones de parámetros (heredados del base), admite entrada de texto e imagen y está etiquetado únicamente para el idioma chino (zh). Se distribuye bajo licencia CC-BY-SA-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen3.5-4B con atencion hibrida Gated DeltaNet |
-| Parametros totales | No disponible (adaptador de rango 16; el modelo base Qwen3.5-4B no detalla el desglose en la informacion proporcionada) |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con adaptador LoRA de rango 16 |
+| Parametros totales | 4.000 millones (modelo base); el adaptador LoRA ocupa 0,1 GB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens de presupuesto de entrada en entrenamiento; contexto nativo del base no disponible |
-| Tipos de cuantizacion | QLoRA 4-bit NormalFloat con doble cuantizacion en entrenamiento; el adaptador se distribuye en safetensors BF16 |
-| Idiomas soportados | Chino tradicional (zh); el base soporta mas idiomas pero el adaptador solo se entreno y evaluo en zh |
-| Licencia | CC-BY-SA-4.0 (base Apache-2.0) |
-| Formato de pesos | safetensors (adapter_model.safetensors) |
+| Longitud de contexto | Presupuesto de entrada de 4.096 tokens; imágenes redimensionadas a un máximo de 280 tokens visuales |
+| Tipos de cuantizacion | Entrenamiento en QLoRA con pesos base en 4-bit NormalFloat con doble cuantización; el adaptador se distribuye en safetensors (precisión no especificada) |
+| Idiomas soportados | Chino tradicional (zh) |
+| Licencia | CC-BY-SA-4.0 (modelo base: Apache-2.0) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-4B, un modelo vision-lenguaje que combina un tower de vision con un decoder de lenguaje que incorpora proyecciones Gated DeltaNet (una variante de atencion lineal/SSM hibrida). El LoRA tiene rango 16, alpha 32 y dropout 0, y se inserta en las proyecciones de atencion, en las proyecciones de entrada y salida de Gated DeltaNet y en las proyecciones gate, up y down de la feed-forward de cada capa del decoder. El tower de vision, el proyector, los embeddings y la cabeza de salida quedan congelados, de modo que el adaptador solo ajusta el comportamiento del decoder de lenguaje.
+El adaptador se aplica sobre las proyecciones de atención, las proyecciones de entrada y salida de Gated DeltaNet y las proyecciones gate, up y down del feed-forward de cada capa del decodificador de lenguaje del modelo base Qwen3.5-4B. La torre de visión, el proyector, los embeddings y la cabeza de salida permanecen congelados. El adaptador tiene rango 16, alpha 32 y dropout 0.
 
-El entrenamiento uso QLoRA con pesos base en 4-bit NormalFloat y doble cuantizacion, computo en BF16, carga con Unsloth y el Trainer de Transformers. El dataset es `ysh1257/multimodal-ir-zh-tw-qa`: 8.752 filas de entrenamiento y 989 filas de desarrollo extraidas de 178 documentos reservados (split a nivel de documento, semilla 42). Se hicieron 2 epocas, 2.188 actualizaciones del optimizador, 8 ejemplos por actualizacion mediante acumulacion de gradiente, learning rate pico de 1e-4 con warm-up lineal de 219 pasos y decaimiento coseno, y norma de gradiente maxima de 1,0. La perdida se calculo solo sobre los tokens de respuesta y el fin de turno. Las imagenes se redimensionaron a un maximo de 280 tokens visuales. El checkpoint liberado es el de menor perdida de desarrollo (0,6728), en el paso 1095. Todo el entrenamiento cupo en una NVIDIA RTX 4090.
+El entrenamiento se realizó con QLoRA: pesos base en 4-bit NormalFloat con doble cuantización, cómputo en BF16, carga con Unsloth y Transformers Trainer. Se usaron 8.752 filas de entrenamiento del split oficial y 989 filas de 178 documentos reservados como conjunto de desarrollo (división a nivel de documento, semilla 42). El cronograma fue de 2 épocas, 2.188 actualizaciones del optimizador, 8 ejemplos por actualización mediante acumulación de gradientes, tasa de aprendizaje máxima de 1e-4, calentamiento lineal de 219 pasos y decaimiento coseno hasta 0, con norma máxima de gradiente 1,0. La pérdida se calculó solo sobre los tokens de respuesta y el fin de turno. El entrenamiento se ejecutó en una única NVIDIA RTX 4090. El modo de razonamiento (etiquetas think) se desactivó en la plantilla de chat.
 
 ## Capacidades
 
-- Respuesta a preguntas en chino tradicional con grounding estricto sobre un documento de texto suministrado en el prompt.
-- QA sobre imagenes: el adaptador acepta una imagen junto al texto y responde preguntas sobre su contenido.
-- QA multimodal combinada: puede responder usando simultaneamente el texto del documento y su imagen.
-- Rechazo explicito: cuando la respuesta no esta en el documento, genera una negativa del tipo "提供的资料没有提到……" con una breve explicacion de la informacion faltante.
-- Formato de prompt especifico con mensaje de sistema que instruye a no usar conocimiento externo.
-- No soporta tool calling ni function calling de forma declarada en la model card.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- El modo thinking del chat template se desactiva durante el entrenamiento y el uso previsto.
+- Generación de respuestas en chino tradicional fundamentadas en un documento de texto proporcionado.
+- Respuesta a preguntas sobre imágenes (image-text-to-text) mediante la torre de visión del modelo base.
+- Respuesta a preguntas que combinan texto e imagen del mismo documento.
+- Gestión de preguntas no respondibles: el adaptador aprende a rechazar y a explicar qué información falta (Refusal F1 de 0,991 en test oficial).
+- Capacidad de respuesta breve y concisa (evaluada con el campo `answer_short` del conjunto de datos).
+- No se documenta soporte de tool calling ni de agentes multi-paso.
+- Capacidades multilingües limitadas al chino tradicional según la etiqueta de idioma.
 
 ## Casos de uso
 
-- Atencion al cliente sobre base documental cerrada: el adaptador responde en chino tradicional unicamente con la informacion del documento aportado y rechaza lo que no aparece, lo que reduce respuestas inventadas en entornos de soporte con corpus controlado.
-- QA sobre articulos de Wikipedia o enciclopedias internas: el formato de prompt (titulo, cuerpo, pregunta) encaja directamente con pipelines de extraccion de articulos y generacion de respuestas citables.
-- Busqueda documental multimodal: para documentos con figuras, el modelo puede responder preguntas sobre la imagen ademas del texto, util en catalogos, manuales o fichas tecnicas.
-- Verificacion de contenido y deteccion de vacios: el alto F1 de rechazo (0,983) lo hace adecuado para tareas donde interesa saber si una pregunta es respondible con el material disponible.
-- Generacion de FAQ a partir de documentacion corporativa: dado un documento y una bateria de preguntas, produce respuestas cortas y fieles que luego se revisan manualmente.
-- Prototipado rapido en hardware de consumo: al entrenarse en una RTX 4090 y ocupar 0,1 GB, sirve para experimentar con adaptadores de QA documental sin infraestructura dedicada.
-- Evaluacion de pipelines de recuperacion: aunque la model card advierte que no se evaluo con documentos recuperados, el adaptador puede usarse como componente de QA una vez recuperado el documento, con la cautela de que su rendimiento fuera de distribucion no esta medido.
+- Atención al cliente sobre documentación interna: el modelo puede responder preguntas de empleados o clientes basándose en un documento de referencia proporcionado, rechazando explícitamente cuando la respuesta no está en el documento, lo que reduce el riesgo de alucinación en entornos corporativos.
+- QA sobre artículos de Wikipedia en chino tradicional: permite construir un asistente que responde preguntas sobre el texto y las imágenes de un artículo concreto, útil para plataformas educativas o enciclopédicas.
+- Extracción de información de documentos con imágenes: al soportar entrada multimodal, puede responder preguntas sobre diagramas, mapas o fotografías incluidas en un documento junto con su texto.
+- Sistemas de búsqueda aumentada (RAG) con verificación de rechazo: el alto Refusal F1 (0,991) lo hace adecuado para pipelines donde es crítico que el modelo admita cuándo no tiene información, aunque el autor advierte que no se evaluó con documentos recuperados sino con el documento oro.
+- Evaluación de calidad de respuestas en chino tradicional: puede usarse como componente en pipelines de anotación o verificación de respuestas generadas por otros modelos.
+- Asistente educativo para estudiantes de chino tradicional: responde preguntas sobre material de estudio proporcionado (texto e imágenes) con respuestas breves y fundamentadas.
+- Prototipado rápido en una sola GPU de consumo: al ser un adaptador LoRA de 0,1 GB sobre un modelo de 4B, puede desplegarse en una RTX 4090 para experimentación e iteración sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de desarrollo (989 preguntas, corte document-disjoint del train oficial), decoding greedy, maximo 512 tokens nuevos, con el documento gold suministrado:
+Los resultados comparan el modelo base con el adaptador desactivado y activado, con el documento fuente oro proporcionado, decodificación greedy y un máximo de 512 tokens nuevos.
 
-| Split | Version | Token F1 | Character F1 | Short-answer token F1 | Juez LLM: correcto | Juez LLM: incorrecto | Refusal F1 |
+| Split | Versión | Token F1 | Character F1 | Short-answer token F1 | LLM judge: correct | LLM judge: wrong | Refusal F1 |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Development | base, adaptador off | 0,480 | 0,485 | 0,187 | 0,671 | 0,182 | 0,725 |
-| Development | este adaptador | 0,656 | 0,658 | 0,344 | 0,709 | 0,041 | 0,983 |
+| Development (989 preguntas) | base, adaptador off | 0,480 | 0,485 | 0,192 | 0,671 | 0,182 | 0,725 |
+| Development (989 preguntas) | este adaptador | 0,656 | 0,658 | 0,360 | 0,709 | 0,041 | 0,983 |
+| Official test (734 preguntas) | base, adaptador off | 0,517 | 0,529 | 0,212 | 0,757 | 0,101 | 0,843 |
+| Official test (734 preguntas) | este adaptador | 0,708 | 0,714 | 0,349 | 0,792 | 0,030 | 0,991 |
+| Official held_out (1.000 preguntas) | base, adaptador off | 0,457 | 0,467 | 0,178 | 0,621 | 0,201 | 0,623 |
+| Official held_out (1.000 preguntas) | este adaptador | 0,657 | 0,665 | 0,341 | 0,662 | 0,037 | 0,977 |
 
-El juez LLM es Claude Haiku 5.5 (effort low) con rubrica de tres niveles. La metrica Token F1 usa segmentacion mixta tipo CMRC 2018. No se han publicado resultados en los splits oficiales de test ni held_out en la informacion disponible.
+Notas sobre las métricas: Token F1 usa segmentación mixta como en CMRC 2018 (cada carácter Han es un token, cada secuencia latina o de dígitos es un token). Character F1 es el solapamiento de caracteres del scorer upstream del proyecto. Short-answer token F1 se calcula contra el campo `answer_short` (las preguntas no respondibles se excluyen). El juez LLM es Claude Haiku 5.5 con rúbrica de tres niveles (correcto, parcialmente correcto, incorrecto). Refusal F1 mide la decisión de rechazo en preguntas no respondibles.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,1 GB; el grueso del coste esta en el modelo base Qwen3.5-4B.
-- Entrenamiento validado en una unica NVIDIA RTX 4090 con QLoRA 4-bit.
-- Para inferencia en BF16, un modelo de 4B requiere aproximadamente 8-10 GB de VRAM solo para pesos, mas overhead de activaciones y KV cache; cifra exacta no disponible.
-- En 4-bit (NF4 o GGUF Q4), el base cabe en GPUs de consumo con 8 GB o mas, como RTX 3060 Ti, 4060 Ti, 4070 o superiores; no confirmado por el autor.
-- En cuantizaciones de 4 bits es plausible su ejecucion en GPUs de 6-8 GB, aunque no hay mediciones publicadas.
-- Opciones de despliegue: transformers + PEFT (documentado en la model card), vLLM o TGI si se fusiona el adaptador en el base; llama.cpp u Ollama requeririan conversion a GGUF del modelo fusionado, no documentada.
-- Latencia y throughput: no disponibles.
+- El entrenamiento se realizó en una única NVIDIA RTX 4090 con QLoRA (pesos base en 4-bit NF4).
+- El adaptador ocupa 0,1 GB; el modelo base Qwen3.5-4B en BF16 requiere aproximadamente 8 GB de VRAM, y en 4-bit alrededor de 2-3 GB, por lo que cabe en GPUs de consumo como RTX 4090, RTX 3090 o incluso RTX 4070.
+- El autor indica que la carga en BF16 no fue evaluada separadamente; el entrenamiento cargó el base en 4-bit NF4.
+- Opciones de despliegue: PEFT + Transformers (según el ejemplo de uso de la model card). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (Qwen3.5-4B + LoRA) | Base 4B + LoRA r16 | 4.096 tokens de entrada en entrenamiento | QA documental multimodal zh-TW con rechazo | CC-BY-SA-4.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Modelo vision-lenguaje generalista | Apache-2.0 | Hugging Face |
-| Adaptadores LoRA de QA documental comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks de terceros para una comparativa cuantitativa fiable; la unica comparacion publicada es la del propio autor contra el base sin adaptador.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. La comparativa interna de la model card es contra el propio modelo base Qwen3.5-4B con el adaptador desactivado, cuyos resultados se incluyen en la sección de benchmarks. No se han publicado comparaciones con otros adaptadores LoRA para QA en chino tradicional ni con modelos multimodales de tamaño similar en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Todas las metricas se obtuvieron con el documento gold suministrado; no se evaluo el rendimiento sobre documentos recuperados por un sistema de retrieval.
-- Un solo seed de entrenamiento y sin intervalos de confianza.
-- Las preguntas y respuestas de referencia fueron generadas y filtradas por modelos de lenguaje sobre documentos de Wikipedia, de modo que las metricas miden acuerdo con esas referencias, no verdad absoluta.
-- El juez LLM es un unico modelo sin calibracion humana.
-- El adaptador esta entrenado y evaluado solo en chino tradicional; su comportamiento en otros idiomas no esta medido.
-- El modo thinking se desactiva; usarlo activado puede degradar el formato esperado.
-- La licencia CC-BY-SA-4.0 obliga a compartir bajo la misma licencia las obras derivadas y exige atribucion; el texto e imagenes de Wikipedia del dataset tienen sus propios terminos de atribucion.
-- Riesgo de alucinacion residual: aunque el rechazo mejora mucho, el juez LLM aun marca un 4,1 % de respuestas incorrectas.
-- El adaptador se distribuye como safetensors PEFT; requiere cargar el base con la revision concreta indicada (`851bf6e8...`) para reproducir resultados.
-- Sin descargas ni likes en el momento de la consulta; no hay validacion externa de la comunidad.
+- Todas las puntuaciones se obtuvieron con el documento oro proporcionado; no se evaluó el rendimiento con documentos recuperados por un sistema de búsqueda.
+- Se usó una sola semilla de entrenamiento y no se reportan intervalos de confianza.
+- Las preguntas y respuestas de referencia fueron generadas y filtradas por modelos de lenguaje sobre documentos de Wikipedia; las métricas miden la concordancia con esas referencias, no necesariamente la corrección factual absoluta.
+- El juez LLM es un único modelo ejecutado sin calibración humana.
+- El adaptador está especializado en chino tradicional y en la tarea concreta de QA documental; no se documenta su comportamiento en otras tareas o idiomas.
+- La licencia CC-BY-SA-4.0 del adaptador (derivada de la licencia de los datos de entrenamiento) impone obligaciones de atribución y compartir igual para uso comercial; el texto e imágenes de Wikipedia del conjunto de datos tienen sus propios términos de atribución.
+- El modo de razonamiento (etiquetas think) se desactivó en la plantilla de chat durante el entrenamiento; el adaptador espera ese formato de prompt.
+- El adaptador requiere el prompt de entrenamiento específico (mensaje de sistema y mensaje de usuario con imagen opcional y bloque de texto); no se garantiza el rendimiento con otros formatos de prompt.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/solitude6060/mmqa-qwen3.5-4b-zh-tw-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
-- Dataset de entrenamiento: https://huggingface.co/datasets/ysh1257/multimodal-ir-zh-tw-qa/tree/37dc3a69f2daab2f2b2fecebf5a9f97080f7ba5a
-- Libreria PEFT: https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth
+- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+- Conjunto de datos ysh1257/multimodal-ir-zh-tw-qa: https://huggingface.co/datasets/ysh1257/multimodal-ir-zh-tw-qa/tree/37dc3a69f2daab2f2b2fecebf5a9f97080f7ba5a

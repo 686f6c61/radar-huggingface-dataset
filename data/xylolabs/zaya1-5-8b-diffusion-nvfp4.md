@@ -2,97 +2,96 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion-NVFP4 es una cuantizacion del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por Xylolabs. Se trata de una build en formato NVFP4 (FP4 E2M1 con escalas de grupo FP8 E4M3 de tamano 16) empaquetada con `compressed-tensors` y pensada para su despliegue en vLLM. El modelo base es un transformer con mezcla de expertos (MoE) de aproximadamente 9.500 millones de parametros totales, del que se han cuantizado exclusivamente los 640 expertos enrutados (8.050 millones de parametros) repartidos en 40 capas.
+ZAYA1.5-8B-Diffusion-NVFP4 es una version cuantizada en NVFP4 del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por Xylolabs. Se trata de un modelo de generacion de texto de arquitectura MoE (Mixture of Experts) con capacidades de decodificacion difusiva y autoespeculativa, disenado para decodificar con un prefijo de chat-asistente especifico. La cuantizacion convierte los 640 expertos MoE enrutados (8.05B parametros de experto) a FP4 E2M1 con escalas de bloque FP8 E4M3 de grupo 16, mientras que las capas de atencion CCA, routers, embeddings y las cabezas de borrador (`draft-heads.safetensors`) permanecen en BF16 sin perdida.
 
-La relevancia de esta build radica en que reduce el peso total de los pesos a 8,79 GB manteniendo en BF16 sin perdidas los componentes criticos para la decodificacion especulativa por diffusion: las cabezas de borrador (`draft-heads.safetensors`), las proyecciones de atencion convolucional (CCA), los routers del MoE, las escalas residuales, las normas y los embeddings atados. Esto permite ejecutar el modelo con un consumo de memoria sustancialmente menor que el checkpoint BF16 completo, a cambio de una degradacion medida en KL y en acuerdo top-1 frente al original.
-
-La build esta licenciada bajo Apache 2.0, se distribuye en safetensors y esta etiquetada como compatible con endpoints de Hugging Face. No se dispone de informacion sobre los idiomas soportados ni de resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K), por lo que la evaluacion disponible se limita a las metricas de fidelidad de cuantizacion publicadas por el autor.
+El modelo resuelve el problema de despliegue eficiente de un modelo MoE de ~8B parametros en GPUs con soporte NVFP4 (Blackwell), reduciendo el peso total a 8.79 GB manteniendo una fidelidad alta respecto al checkpoint BF16 original (KL media de 0.0545 en W4A16). Es relevante porque combina cuantizacion de baja precision con decodificacion especulativa difusiva, una tecnica poco comun en modelos open source, y se distribuye bajo licencia Apache 2.0 con soporte directo para vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y atencion convolucional (CCA); decodificacion especulativa por diffusion |
-| Parametros totales | 9.511.905.784 |
+| Arquitectura | MoE con atencion CCA (Compressed Convolutional Attention) y decodificacion difusiva autoespeculativa |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado; 8.05B parametros de experto MoE segun la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1, escalas FP8 E4M3 grupo-16); variantes W4A16 y W4A4 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1, escalas FP8 E4M3 de grupo 16), `compressed-tensors` `nvfp4-pack-quantized`; resto en BF16 |
+| Idiomas soportados | no disponible (corpus de calibracion bilingue segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors, `nvfp4-pack-quantized`) |
+| Formato de pesos | safetensors (3 archivos: 2 de modelo + `draft-heads.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ZAYA1.5-8B-Diffusion emplea una arquitectura de mezcla de expertos con atencion convolucional (Compressed Convolutional Attention, CCA) y un mecanismo de decodificacion especulativa basado en diffusion, materializado en las cabezas `diffusion_markov_head.w1`, `diffusion_markov_head.w2` y `diffusion_output_layer.weight`. La build cuantizada conserva estas cabezas en BF16 bit a bit (cosine = 1.000000) para preservar el borrador autospeculativo, junto con todas las proyecciones y convoluciones CCA, los routers del MoE, las escalas residuales, las normas y los embeddings atados.
+El modelo base ZAYA1.5-8B-Diffusion emplea una arquitectura MoE con 40 capas y 640 expertos enrutados, junto con capas de atencion CCA (Compressed Convolutional Attention) que combinan proyecciones y convoluciones. Incorpora un mecanismo de decodificacion difusiva autoespeculativa mediante `diffusion_markov_head` y `diffusion_output_layer`, almacenados en `draft-heads.safetensors` (1.34 GB) y copiados bit a bit en BF16 para preservar el borrador especulativo. Los routers MoE, escalas residuales, normas y embeddings tambien permanecen en BF16.
 
-La cuantizacion afecta a los 640 expertos enrutados (`gate_up_proj` y `down_proj` en las capas 0 a 39, 8.050 millones de parametros) y se ha calibrado con Full-Hessian Block-OBS, GPTQ intra-bloque de 16 columnas, shrinkage empirico-bayesiano ponderado por aciertos, refit Gauss-Seidel de escalas FP8 E4M3 y descenso por coordenadas E2M1. El corpus de calibracion es bilingue y sin solapamiento con los textos de evaluacion. Las escalas globales por experto de `gate` y `up` se unifican (`w1_weight_global_scale == w3_weight_global_scale`) para coincidir con la implementacion `FusedMoE` de `ZayaForCausalLM` en vLLM. La evaluacion se realiza dentro de la plantilla de chat del modelo (`<bos><|im_start|>system...<|im_start|>assistant\n`) con `add_special_tokens=False` y `enable_thinking=False`.
+La cuantizacion se realizo con OBS/GPTQ sobre un corpus bilingue, evaluando tanto calibracion como evaluacion dentro de la plantilla de chat del modelo (`add_special_tokens=False`, `enable_thinking=False`), ya que ZAYA1.5-8B-Diffusion requiere el prefijo de chat-asistente (`<bos><|im_start|>system...<|im_start|>assistant\n`) para decodificar en distribucion. Los datos de entrenamiento originales (numero de tokens, composicion, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo base esta orientado a generacion de texto y conversacion, y la build cuantizada mantiene la plantilla de chat requerida para decodificacion en distribucion.
-- Razonamiento autospeculativo por diffusion: conserva las cabezas de borrador en BF16, lo que permite el modo de decodificacion especulativa `single_forward` en vLLM.
-- Tool calling: la configuracion de despliegue incluye `--enable-auto-tool-choice` con parser `zaya`, lo que habilita el uso de herramientas.
-- Razonamiento con parser dedicado: la configuracion incluye `--reasoning-parser zaya`, lo que sugiere soporte de modo de razonamiento (etiquetas think gestionadas por el parser).
-- Capacidades multilingues: el corpus de calibracion es bilingue, pero no se detallan los idiomas concretos ni la cobertura oficial; no disponible.
-- Capacidades de vision o audio: no disponible.
+- Generacion de texto conversacional con plantilla de chat especifica.
+- Razonamiento y decodificacion autoespeculativa difusiva (borrador + verificacion).
+- Soporte de tool calling y function calling via parsers `zaya` en vLLM (`--tool-call-parser zaya`).
+- Soporte de modo razonamiento via parser `zaya` (`--reasoning-parser zaya`), con etiquetas think.
+- Capacidades multilingues: no disponibles de forma explicita; el corpus de calibracion es bilingue.
+- Arquitectura MoE con 640 expertos enrutados para eficiencia computacional.
+- Compatible con endpoints (`endpoints_compatible` en los tags).
 
 ## Casos de uso
 
-- Despliegue en vLLM con memoria reducida: la build ocupa 8,79 GB de pesos, lo que permite servir el modelo en GPUs con menos VRAM que el checkpoint BF16 completo, usando el comando de servicio documentado con decodificacion especulativa `single_forward`.
-- Asistentes conversacionales multi-turno: el modelo conserva la plantilla de chat y el modo de razonamiento, adecuado para dialogos con contexto gestionado por el servidor de inferencia.
-- Agentes con tool calling: la configuracion `--enable-auto-tool-choice --tool-call-parser zaya` permite integrar el modelo en pipelines de agentes que invocan funciones externas.
-- Razonamiento multi-paso: el parser de razonamiento `zaya` sugiere soporte de cadenas de razonamiento estructuradas, util para tareas de analisis y planificacion.
-- Evaluacion de tecnicas de cuantizacion: la build incluye metricas de KL y acuerdo top-1 frente al BF16, lo que la convierte en referencia para estudiar el impacto de NVFP4 en modelos MoE con diffusion.
-- Investigacion en decodificacion especulativa: al preservar las cabezas de borrador en BF16, sirve para experimentar con borradores autospeculativos sin perder fidelidad en esa parte del modelo.
-- Prototipado en hardware con soporte FP4: orientada a entornos con aceleracion FP4 (por ejemplo, GPUs de ultima generacion con soporte NVFP4), donde el ahorro de memoria y el rendimiento de la cuantizacion son aprovechables.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con plantilla de chat y tool calling, adecuado para integrarse en backends vLLM con parser `zaya`.
+- Generacion de codigo asistida en pipelines: el soporte de function calling y modo razonamiento permite integrarlo en flujos de CI/CD para sugerencias y correcciones.
+- Agentes multi-paso: la decodificacion autoespeculativa y el modo razonamiento facilitan tareas de planificacion y ejecucion de herramientas en varios pasos.
+- Despliegue en GPU Blackwell con NVFP4: el peso de 8.79 GB permite servir el modelo en una sola GPU con soporte FP4, reduciendo coste de memoria frente al BF16.
+- Evaluacion comparativa de cuantizacion: util como referencia para medir el impacto de NVFP4 frente a BF16 en tareas de chat y WikiText-2.
+- Prototipado de decodificacion difusiva: el borrador especulativo en BF16 permite experimentar con tecnicas de drafting sin perdida de fidelidad.
+- Servicio de texto en entornos con restricciones de VRAM: la reduccion a ~8.8 GB facilita el despliegue en GPUs de gama alta consumer con soporte FP4.
 
 ## Benchmarks y rendimiento
 
-Metricas de fidelidad de cuantizacion publicadas por el autor frente al checkpoint BF16 completo (control self-KL 0.000000), sobre tres textos compartidos (WikiText-2, Chat, Held-out), posiciones 256..510:
+Datos de fidelidad frente al checkpoint BF16 (posiciones 256..510):
 
-| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | KL medio | Respuestas |
+| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 8,79 GB | 0,063732 | 88,02% | 0,044575 | 91,56% | 0,055323 | 88,80% | 0,054543 | 6/7 |
-| Xylolabs NVFP4 (W4A4) | 8,79 GB | 0,141838 | 82,39% | 0,119266 | 86,25% | 0,160739 | 81,65% | 0,140614 | 6/7 |
-| RTN NVFP4 mismo tamano (W4A16) | 8,79 GB | 0,110525 | 84,40% | 0,107922 | 86,85% | 0,155951 | 81,87% | 0,124800 | - |
-| RTN NVFP4 mismo tamano (W4A4) | 8,79 GB | 0,189201 | 79,65% | 0,181218 | 82,91% | 0,258029 | 77,71% | 0,209483 | - |
+| Xylolabs NVFP4 (W4A16) | 8.79 GB | 0.063732 | 88.02% | 0.044575 | 91.56% | 0.055323 | 88.80% | 0.054543 | 6/7 |
+| Xylolabs NVFP4 (W4A4) | 8.79 GB | 0.141838 | 82.39% | 0.119266 | 86.25% | 0.160739 | 81.65% | 0.140614 | 6/7 |
+| RTN NVFP4 (W4A16) mismo tamano | 8.79 GB | 0.110525 | 84.40% | 0.107922 | 86.85% | 0.155951 | 81.87% | 0.124800 | - |
+| RTN NVFP4 (W4A4) mismo tamano | 8.79 GB | 0.189201 | 79.65% | 0.181218 | 82.91% | 0.258029 | 77.71% | 0.209483 | - |
 
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos suman 8,79 GB; con overhead de activaciones y cache KV, se recomienda al menos 16 GB de VRAM para despliegue comodo, aunque el minimo depende de la longitud de contexto y del lote.
-- GPU recomendadas: el autor orienta la build a vLLM con soporte NVFP4, lo que implica GPUs con aceleracion FP4 (familia Blackwell y posteriores). En GPUs sin soporte nativo FP4 el rendimiento puede degradarse o requerir rutas de emulacion.
-- Cabe en GPU de consumo: si, en principio cabe en GPUs de consumo con 16 GB o mas de VRAM, siempre que exista soporte para el formato NVFP4 en el runtime; no disponible la lista concreta de modelos verificados.
-- Opciones de despliegue: vLLM es la via documentada, con `--speculative-config '{"method": "single_forward"}'`. No se documentan llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: ~8.79 GB de pesos en NVFP4; con overhead de KV cache y activaciones, se recomienda al menos 12-16 GB de VRAM.
+- GPU recomendadas: GPUs con soporte NVFP4 (Blackwell, p. ej. B200/B100/RTX 50 series); el modelo esta pensado para vLLM con cuantizacion NVFP4.
+- Cabe en consumer GPU: si, en GPUs consumer con soporte FP4 y >=16 GB de VRAM; en GPUs sin soporte NVFP4 no es directamente ejecutable.
+- Opciones de despliegue: vLLM (`vllm serve Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4 --enable-auto-tool-choice --tool-call-parser zaya --reasoning-parser zaya --speculative-config '{"method": "single_forward"}'`). No se indica soporte para llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4 | 9,51 B | no disponible | NVFP4 (W4A16, W4A4) | Apache 2.0 | Hugging Face |
-| Zyphra/ZAYA1.5-8B-Diffusion (base) | 9,51 B | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| RTN NVFP4 mismo tamano (referencia del autor) | 9,51 B | no disponible | NVFP4 (W4A16, W4A4) | no disponible | no disponible |
+| Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4 | 8.05B expertos MoE (total no verificado) | no disponible | NVFP4 (W4A16/W4A4) | Apache 2.0 | Hugging Face, vLLM |
+| Zyphra/ZAYA1.5-8B-Diffusion (BF16) | mismo base | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| RTN NVFP4 mismo tamano | mismo base | no disponible | NVFP4 RTN | Apache 2.0 | referencia en benchmarks |
 
-La comparativa se limita al modelo base y a la referencia RTN incluida por el autor en sus metricas. No se dispone de informacion sobre otros modelos de la misma categoria para una comparacion mas amplia.
+No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradacion por cuantizacion: la variante W4A16 presenta un KL medio de 0,0545 y un acuerdo top-1 de aproximadamente el 89%; la W4A4 empeora a KL 0,1406 y top-1 en torno al 83%. Para tareas sensibles a la fidelidad de distribucion conviene usar W4A16 o el BF16 original.
-- Respuestas correctas: el autor reporta 6/7 respuestas correctas en su evaluacion, sin detallar el criterio; no debe interpretarse como una medida de calidad general.
-- Dependencia de la plantilla de chat: el modelo requiere el prefijo de asistente (`<bos><|im_start|>system...<|im_start|>assistant\n`) para decodificar en distribucion; usarlo fuera de esa plantilla puede degradar la calidad.
-- Soporte de runtime restringido: el formato NVFP4 con `compressed-tensors` esta pensado para vLLM y GPUs con aceleracion FP4; otros runtimes pueden no cargarlo.
-- Idiomas: no se especifican los idiomas soportados; el corpus de calibracion es bilingue pero no se detalla su composicion.
-- Sesgos y alucinacion: no se documentan evaluaciones de sesgo ni de tasas de alucinacion en la informacion disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero deben respetarse los avisos del modelo base (revision 78515d40) y los ficheros LICENSE y NOTICE del repositorio.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Requiere el prefijo de chat-asistente (`<bos><|im_start|>system...<|im_start|>assistant\n`) para decodificar en distribucion; fuera de esa plantilla el rendimiento puede degradarse.
+- La cuantizacion NVFP4 introduce perdida de fidelidad medible (KL media 0.0545 en W4A16; 0.1406 en W4A4), mayor en W4A4.
+- Requiere hardware con soporte NVFP4 (Blackwell); no es ejecutable en GPUs sin FP4.
+- El recuento de parametros no esta verificado; no se debe inferir VRAM a partir del tamano del repo.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; aplicar las precauciones habituales en produccion.
+- Idiomas soportados no documentados; el corpus de calibracion es bilingue.
+- Licencia Apache 2.0 permite uso comercial, pero se debe consultar `LICENSE` y `NOTICE` del repositorio.
+- El modelo esta modificado por Xylolabs respecto al upstream (revision 78515d40); verificar compatibilidad con versiones de vLLM que soporten `ZayaForCausalLM` y `FusedMoE`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/ZAYA1.5-8B-Diffusion-NVFP4
 - Modelo base: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion
-- Revision del modelo base: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion/tree/78515d407392a24f39c3791254ec3e149de85153
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Detalles de benchmarks: BENCHMARKS.md (en el repositorio del modelo)
-- CSV de precision por tamano: accuracy-by-size.csv (en el repositorio del modelo)
+- Revision upstream: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion/tree/78515d407392a24f39c3791254ec3e149de85153
+- Repositorio Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Detalles de benchmark: BENCHMARKS.md (en el repositorio de Hugging Face)
+- CSV de precision: accuracy-by-size.csv (en el repositorio de Hugging Face)

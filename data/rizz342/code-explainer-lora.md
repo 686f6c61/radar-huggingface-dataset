@@ -2,88 +2,94 @@
 
 ## Resumen
 
-`Rizz342/code-explainer-lora` es un adaptador LoRA (no un modelo completo) publicado por Mohd Rizwan (RIZWAN1428) sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Su proposito es convertir fragmentos cortos de codigo Python en una unica frase en ingles llano que describa que hace el codigo. Nace como proyecto de aprendizaje para recorrer de principio a fin el flujo de fine-tuning con LoRA y PEFT, no como un modelo orientado a produccion.
+`Rizz342/code-explainer-lora` es un adaptador LoRA de PEFT entrenado sobre el modelo base `Qwen/Qwen2.5-0.5B-Instruct` por el desarrollador Mohd Rizwan (RIZWAN1428). Su proposito es recibir un fragmento corto de codigo, principalmente funciones Python sencillas, y devolver una explicacion de una sola frase en ingles llano y preciso sobre lo que hace el codigo. No es un modelo completo, sino un adaptador de unos 2 MB que se carga sobre los pesos del modelo base.
 
-El adaptador se entrena sobre las proyecciones de atencion query y value (`q_proj`, `v_proj`) del transformer decoder-only de Qwen 2.5 0.5B, con rango 8, alpha 16 y dropout 0.05, lo que supone unos 540K parametros entrenables (aproximadamente el 0.1 % del modelo base). El resultado es un fichero de unos 2 MB que se carga junto al modelo base mediante `peft`.
+El proyecto nace como ejercicio de aprendizaje de fine-tuning con LoRA/PEFT de principio a fin, y su utilidad practica es acotada: sirve como asistente ligero de explicacion de codigo en herramientas educativas o de documentacion. El adaptador se entreno con 50 ejemplos escritos a mano (version v1) y posteriormente con 85 ejemplos (v2, anadiendo datos generados con Groq), lo que elevo la similitud semantica media en un conjunto de test de 10 fragmentos de 0,724 a 0,840.
 
-Su relevancia es limitada y muy acotada: sirve como ejemplo didactico de como un adaptador pequeno puede modificar el estilo de salida de un modelo (de respuestas largas y con detalles inventados a una sola frase concisa) y como pieza ligera para herramientas de documentacion o aprendizaje. No esta pensado para generacion de codigo, depuracion, revision de seguridad ni explicacion de bases de codigo grandes.
+La relevancia de esta ficha es mas metodologica que de rendimiento: documenta un caso reproducible de fine-tuning LoRA sobre un modelo de 0,5B de parametros, con hiperparametros, datos y evaluacion explicitos, y con limitaciones declaradas por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only causal (Qwen2.5-0.5B-Instruct) |
-| Parametros totales | ~540K entrenables en el adaptador (~0.1 % del base); el base Qwen2.5-0.5B tiene 0.5B |
+| Arquitectura | Decoder-only causal LM (Qwen 2.5 0.5B) + adaptador LoRA en proyecciones q_proj y v_proj |
+| Parametros totales | No disponible para el adaptador; modelo base Qwen2.5-0.5B-Instruct (0,5B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (entrenamiento con max length 512) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion, pero no se documenta aqui) |
+| Parametros entrenables | ~540K (~0,1% del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el entrenamiento uso max length 512) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft |
+| Tamano del adaptador | ~2 MB |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Descargas | 31 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un modelo causal decoder-only. La configuracion LoRA es r=8, alpha=16, dropout=0.05, con modulos objetivo `q_proj` y `v_proj`. El objetivo de entrenamiento es prediccion del siguiente token sobre el texto de la explicacion. Los ejemplos se formatean con la plantilla de chat de Qwen (el usuario pide explicar el codigo y el asistente responde con la explicacion) y se tokenizan a una longitud maxima de 512.
+El adaptador se aplica sobre un modelo causal decoder-only de la familia Qwen 2.5, en su variante Instruct de 0,5B de parametros. La tecnica de adaptacion es LoRA con rango r=8, alpha=16, dropout=0,05 y modulos objetivo q_proj y v_proj de las capas de atencion. El objetivo de entrenamiento es prediccion del siguiente token sobre el texto de la explicacion, formateado con la plantilla de chat de Qwen (turno de usuario pidiendo explicar el codigo, turno de asistente con la explicacion de una frase) y tokenizado a una longitud maxima de 512.
 
-El conjunto de entrenamiento son solo 50 pares escritos a mano de fragmentos de Python y explicaciones de una frase, mantenidas cortas, llanas y estrictamente ajustadas al codigo. El regimen es fp16 en precision mixta, 3 epocas, batch size 4 y learning rate 2e-4. El entrenamiento completo tarda unos 18 segundos en una unica GPU NVIDIA T4 (nivel gratuito de Google Colab). No se documenta uso de RLHF, DPO ni decodificacion especulativa; la innovacion es exclusivamente el ajuste de estilo mediante LoRA.
+El entrenamiento se realizo en fp16 mixed precision, con 3 epocas, batch size 4 y learning rate 2e-4, sobre una unica GPU NVIDIA T4 (Google Colab gratuito), con un tiempo de entrenamiento de aproximadamente 18 segundos. Los datos de entrenamiento son 50 pares escritos a mano de fragmentos Python y explicaciones de una frase en la version v1, ampliados a 85 pares en la v2 (anadiendo ejemplos generados con Groq). No se reporta uso de RLHF ni DPO; el ajuste es puramente supervisado sobre pares codigo-explicacion.
 
 ## Capacidades
 
-- Generacion de explicaciones de una frase en ingles para fragmentos cortos de codigo Python.
-- Estilo de salida conciso: tras el fine-tuning tiende a devolver una sola frase precisa en lugar de respuestas largas.
-- Generalizacion limitada a fragmentos no vistos de estructura similar a los de entrenamiento (por ejemplo, `def double(x): return x * 2`).
-- Integracion con el ecosistema Hugging Face mediante `peft` y `transformers` (carga del adaptador sobre el base).
-- No soporta tool calling ni function calling de forma documentada.
-- No soporta agentes ni razonamiento multi-paso de forma documentada.
-- Capacidad multilingue no disponible: entrenado y evaluado solo en ingles.
-- No incluye vision, audio ni modo de razonamiento (thinking).
+- Generacion de explicaciones de una frase en ingles para fragmentos cortos de codigo, especialmente funciones Python sencillas.
+- Salida concisa y ajustada al codigo: el fine-tuning reduce la verbosidad y la invencion de detalles respecto al modelo base.
+- Generalizacion limitada a fragmentos no vistos durante el entrenamiento (evaluada con 10 ejemplos retenidos).
+- Soporte de plantilla de chat de Qwen mediante `apply_chat_template`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso de forma fiable, segun el alcance declarado por el autor.
+- No tiene capacidades de vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue no disponible: solo ingles.
 
 ## Casos de uso
 
-- Herramienta de aprendizaje de programacion: dado un fragmento corto de Python, el adaptador devuelve una frase que lo describe, util para estudiantes que repasan ejemplos basicos y quieren una explicacion rapida en ingles.
-- Helper de documentacion ligera: en pipelines que generan docstrings o comentarios de una linea para funciones simples, el adaptador puede producir la descripcion inicial que luego revisa un humano.
-- Asistente de revision de codigo acotado: como complemento en un flujo de code review, puede ofrecer una descripcion de una funcion corta para contexto rapido, siempre con verificacion posterior.
-- Demo didactica de fine-tuning con LoRA: sirve como ejemplo reproducible (18 s en T4, ~2 MB de adaptador) para ensenar el flujo completo de PEFT, desde la preparacion de datos hasta la inferencia.
-- Prototipo de bajo coste en entornos con recursos limitados: al ser un adaptador de 2 MB sobre un modelo de 0.5B, puede ejecutarse en hardware modesto para experimentar con explicaciones de codigo.
-- Filtro o preprocesado en herramientas de analisis de codigo: puede generar una etiqueta descriptiva de un snippet antes de pasarlo a un sistema mayor de indexacion o busqueda, aunque con supervision humana.
-- Base para experimentos de investigacion sobre estilo de salida: permite estudiar como un adaptador diminuto reduce la verbosidad y los detalles inventados en tareas de explicacion.
+- Herramienta educativa de explicacion de codigo: integrar el adaptador en un cuaderno o interfaz de aprendizaje para que el estudiante pegue una funcion Python corta y reciba una frase que describa su comportamiento; el modelo esta entrenado especificamente para ese formato de salida.
+- Asistente de documentacion ligero: generar descripciones de una linea para funciones pequenas en un pipeline de documentacion, aprovechando que el adaptador produce frases cortas y consistentes.
+- Apoyo en revision de codigo: como primer paso de un asistente de code review que resume que hace un fragmento antes de que un revisor humano o un modelo mayor analice problemas de seguridad o rendimiento.
+- Prototipado de fine-tuning LoRA: usar el repositorio y el cuaderno del autor como plantilla reproducible para entrenar adaptadores sobre modelos de 0,5B en una GPU T4 gratuita en menos de un minuto.
+- Filtrado o etiquetado de fragmentos de codigo: clasificar rapidamente funciones sencillas por su proposito en pipelines de datos, con verificacion humana posterior.
+- Demostracion de evaluacion semantica: emplear el esquema de similitud coseno con `all-MiniLM-L6-v2` como ejemplo de metrica para tareas de generacion de texto corto en talleres o cursos.
+- No es adecuado para generacion de codigo, depuracion, revision de seguridad ni explicacion de bases de codigo extensas, segun el propio autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La evaluacion descrita en la model card es cualitativa: comprobaciones manuales sobre fragmentos reservados, verificando que las salidas sean cortas, precisas y sin detalles inventados. Se menciona como trabajo futuro el uso de metricas de texto como ROUGE o evaluacion con LLM como juez.
+El autor reporta una evaluacion propia sobre 10 fragmentos Python retenidos, con similitud coseno entre embeddings de la explicacion generada y la de referencia (modelo `all-MiniLM-L6-v2`):
+
+| Version | Ejemplos de entrenamiento | Similitud media |
+|---|---|---|
+| v1 | 50 (escritos a mano) | 0,724 |
+| v2 | 85 (mano + generados con Groq) | 0,840 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base Qwen2.5-0.5B en fp16 ocupa aproximadamente 1 GB; con el adaptador LoRA (~2 MB) el requisito total es muy bajo. En cuantizacion de 4 bits cabria en menos de 1 GB, aunque la cuantizacion no se documenta en la ficha.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el entrenamiento se realizo en una unica NVIDIA T4 (Colab gratuito). Tambien cabe en CPU para inferencia de baja latencia.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: `transformers` + `peft` (flujo documentado en la model card), y potencialmente llama.cpp, Ollama o vLLM tras convertir el adaptador y el base a los formatos correspondientes, aunque no se documenta soporte explicito.
-- Latencia y throughput estimados: no disponibles. El entrenamiento completo tarda ~18 s en una T4, lo que da una idea del bajo coste computacional, pero no se publican cifras de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base tiene 0,5B de parametros y el adaptador ~2 MB, por lo que la inferencia en fp16 cabe holgadamente en GPUs consumer.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el entrenamiento se realizo en una NVIDIA T4.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU con cuantizacion del modelo base, aunque no se proporcionan datos de latencia.
+- Opciones de despliegue: `transformers` + `peft` (procedimiento documentado por el autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables directos documentados en la informacion proporcionada. Como referencia, se puede situar frente al propio modelo base y frente a alternativas genericas de explicacion de codigo:
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| code-explainer-lora (este) | ~540K entrenables sobre base 0.5B | No disponible | Explicacion de una frase en ingles para Python corto | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| Qwen2.5-0.5B-Instruct (base) | 0.5B | No disponible en esta ficha | Instrucciones generales; explicaciones mas largas y con mas detalles inventados | Apache 2.0 | Hugging Face |
-| Alternativas de explicacion de codigo de mayor tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. La informacion proporcionada no incluye comparaciones con otros adaptadores o modelos de explicacion de codigo.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 50 ejemplos escritos a mano de Python simple, por lo que puede ser poco fiable con fragmentos mas largos, otros lenguajes o patrones poco habituales.
-- Al ser un modelo de 0.5B, puede ocasionalmente producir explicaciones erroneas o incompletas.
-- Riesgo de alucinacion: el autor indica que el base inventaba detalles antes del fine-tuning; aunque el adaptador lo reduce, no lo elimina.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Fuera de alcance: generacion de codigo, depuracion, revision de seguridad y explicacion de bases de codigo grandes o complejas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor recomienda verificar las salidas en cualquier uso importante y no sustituye la lectura del codigo por parte de una persona.
-- No hay benchmarks cuantitativos publicados, por lo que no se puede evaluar su calidad de forma objetiva frente a alternativas.
-- Proyecto de aprendizaje: no hay garantias de mantenimiento ni soporte.
+- Entrenado con solo 50 ejemplos escritos a mano en la v1 y 85 en la v2: puede ser poco fiable con fragmentos mas largos, otros lenguajes distintos de Python o patrones poco habituales.
+- Al ser un modelo de 0,5B, puede ocasionalmente producir explicaciones incorrectas o incompletas.
+- Riesgo de alucinacion: el autor senala que el modelo base inventaba detalles no presentes en el codigo; el adaptador lo reduce, pero no lo elimina.
+- Alcance restringido: no disenado para generar codigo, depurar, revisar seguridad ni explicar bases de codigo grandes.
+- Solo ingles; no hay soporte multilingue declarado.
+- Licencia Apache 2.0: permite uso comercial, pero el adaptador depende del modelo base `Qwen/Qwen2.5-0.5B-Instruct`, cuyos terminos deben respetarse tambien.
+- La evaluacion se basa en similitud semantica, que puede puntuar alto respuestas sutilmente incorrectas; el propio autor propone anadir un LLM-as-judge como siguiente paso.
+- Proyecto de aprendizaje con 31 descargas y 0 likes: no hay evidencia de uso en produccion ni mantenimiento continuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rizz342/code-explainer-lora
 - Repositorio GitHub: https://github.com/RIZWAN1428/model-finetune-lora
-- Notebook de entrenamiento: https://github.com/RIZWAN1428/model-finetune-lora/blob/main/code-explainer-lora.ipynb
+- Cuaderno de entrenamiento: https://github.com/RIZWAN1428/model-finetune-lora/blob/main/code-explainer-lora.ipynb
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

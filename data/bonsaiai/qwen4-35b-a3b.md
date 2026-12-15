@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mixture of experts (MoE) desarrollado por Qwen (Alibaba) que combina 35.000 millones de parametros totales con aproximadamente 3.000 millones de parametros activos por token. Incorpora ademas una tabla de embeddings n-gram, una innovacion que complementa la arquitectura transformer dispersa. El repositorio analizado aqui no contiene los pesos originales, sino la conversion que el proyecto bonsaiai realiza para ejecutar el modelo sobre unidades de procesamiento neuronal (NPU) de AMD (XDNA2, presente en Ryzen AI Strix Point y posteriores) y sobre el Apple Neural Engine mediante Core AI en macOS 27 o superior.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Qwen, con 35.000 millones de parámetros totales y 3.000 millones activos por token, que incorpora una tabla de embeddings n-gram. Esta ficha corresponde a la conversión que el proyecto bonsaiai ha publicado en Hugging Face para ejecutar el modelo sobre NPUs (AMD XDNA2, Apple Neural Engine y Qualcomm Hexagon), no a los pesos originales en formato transformers.
 
-La relevancia de esta ficha reside en que demuestra la viabilidad de ejecutar un modelo MoE de 35.000 millones de parametros en hardware de consumo sin GPU dedicada, recurriendo a cuantizaciones agresivas (2, 3 y 4 bits) y a una gestion hibrida de memoria que mantiene parte de los expertos en la NPU y el resto en disco, leyendolos bajo demanda. El contexto declarado alcanza 131.072 tokens, con el indexador de atencion dispersa y la atencion propiamente dicha ejecutandose en CPU en el caso de AMD.
+El repositorio contiene exportaciones cuantizadas específicas para cada acelerador, con los expertos comprimidos a 2, 3 o 4 bits según la memoria disponible de la máquina (16, 24 o 48 GB), y una ventana de contexto de 131.072 tokens. La relevancia de esta publicación radica en que permite ejecutar un MoE de 35B en equipos de consumo con NPU integrada, sin necesidad de GPU dedicada ni de convertir los pesos manualmente.
 
-El modelo razona antes de responder y admite un parametro de esfuerzo de razonamiento (`reasoning_effort`) con valores low, high y xhigh. La licencia es Apache 2.0, heredada del modelo base, lo que facilita su uso comercial. El repositorio ocupa 232,7 GB en total, aunque cada maquina descarga unicamente los artefactos que su NPU puede ejecutar (entre 27 y 29 GB segun plataforma).
+El modelo base es Qwen/Qwen4-35B-A3B, con licencia Apache 2.0, y esta conversión se distribuye bajo la misma licencia. La librería de ejecución es bonsaiai, no compatible con transformers, llama.cpp ni ONNX.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) transformer con atencion dispersa y tabla de embeddings n-gram |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
+| Arquitectura | Mezcla de expertos (MoE) con atención dispersa e indexador, más tabla de embeddings n-gram |
+| Parámetros totales | 35.000 millones (35B) |
+| Parámetros activos | 3.000 millones (3B) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Expertos en 2, 3 y 4 bits; claves y valores en 4 u 8 bits; tabla n-gram en 4 bits; MXFP4 a partir de 48 GB |
+| Tipos de cuantización | Expertos en 2, 3 y 4 bits; cachés KV en 4 y 8 bits; tabla n-gram en 4 bits; MXFP4 en 4 bits para Core AI desde 48 GB |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Exportaciones propietarias de bonsaiai: IRON para AMD XDNA2 (`.amd-npu2-q4-*`), Core AI para Apple Neural Engine (`.coreai`), safetensors para tablas y tokenizer |
+| Formato de pesos | Exportaciones propietarias de bonsaiai (IRON para AMD, Core AI para Apple, QNN para Qualcomm) y safetensors para tablas y tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 256 expertos por capa, de los cuales se activa un subconjunto por token (3B activos sobre 35B totales). A esto se suma una tabla de embeddings n-gram que el runtime explota para mejorar la prediccion local de tokens. La atencion es dispersa e incluye un indexador propio que, en la implementacion para AMD, se ejecuta en CPU junto con la atencion, mientras que las claves y valores cuantizados residen en la NPU.
+El modelo base es un transformer de tipo mezcla de expertos con 256 expertos por capa, de los cuales se activan 48 en cada paso en la configuración de 16 GB de memoria. Incorpora atención dispersa con un indexador que se ejecuta en CPU, y una tabla de embeddings n-gram que se mapea desde disco en 4 bits. El razonamiento se controla mediante el parámetro `reasoning_effort` con valores `low`, `high` y `xhigh`.
 
-El proceso de conversion de bonsaiai no reentrena el modelo: parte del checkpoint original (commit `849378c8db0d4537b7c6731738147378729d8920`) y genera artefactos especificos por plataforma. En AMD XDNA2 los expertos se cuantizan a 2 bits en maquinas de 16 GB (manteniendo 48 de los 256 expertos de cada capa en memoria y leyendo el resto de disco), a 3 bits en 24 GB y a 4 bits desde 48 GB. En Apple Core AI los expertos se ejecutan en CPU, con cuantizacion a 2 bits en 16 GB, 3 bits en 24 y 32 GB, y 4 bits MXFP4 desde 48 GB; la tabla n-gram se mapea desde disco en 4 bits. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card de esta conversión remite a la ficha del modelo original para detalles sobre entrenamiento y rendimiento.
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento previo, ajustable mediante `reasoning_effort` (low, high, xhigh).
-- Razonamiento multi-paso gracias a la fase de pensamiento configurable.
-- Ejecucion local en NPU sin GPU dedicada, con contexto largo de hasta 131.072 tokens.
-- Gestion hibrida de expertos: parte en memoria de la NPU y parte leida de disco bajo demanda, lo que permite ejecutar un MoE de 35B en 16 GB de memoria.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto con razonamiento explícito configurable mediante `reasoning_effort` (low, high, xhigh).
+- Razonamiento multi-paso y modo de pensamiento previo a la respuesta.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades de visión, audio o multimodal: no disponibles en la información proporcionada.
+- Ejecución sobre NPU con expertos descargados bajo demanda desde disco cuando no caben en memoria.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en portatiles con Ryzen AI: el modelo se ejecuta integramente en la NPU XDNA2 con 16 GB de memoria, permitiendo un chatbot privado sin conexion a la nube y con contexto de hasta 131.072 tokens para conversaciones largas.
-- Procesamiento de documentos extensos en Mac: con Core AI y 24 o 32 GB de memoria, el modelo puede resumir o extraer informacion de contratos, informes o codebases completos aprovechando la ventana de contexto completa.
-- Razonamiento asistido con esfuerzo configurable: en tareas de analisis que requieren cadenas de pensamiento largas se puede fijar `reasoning_effort: xhigh`, y en tareas de baja latencia `low`, ajustando el coste computacional al caso.
-- Prototipado de agentes en hardware de consumo: al ejecutarse en NPU de portatiles y Macs, permite iterar sobre flujos de agentes sin depender de infraestructura cloud, con la salvedad de que el soporte de tool calling debe verificarse en la model card del modelo base.
-- Despliegue en entornos con restricciones de privacidad: sectores como sanidad o legal pueden ejecutar el modelo en equipos locales con licencia Apache 2.0, evitando enviar datos sensibles a terceros.
-- Evaluacion de tecnicas de cuantizacion extrema: investigadores pueden comparar el comportamiento del mismo modelo en 2, 3 y 4 bits sobre la misma plataforma, ya que el repositorio incluye variantes para cada nivel de memoria.
+- Asistente conversacional local en portátiles con NPU AMD Ryzen AI o Apple Silicon: el modelo cabe en 16 GB de memoria con expertos en 2 bits y contexto de 131.072 tokens, lo que permite mantener conversaciones largas sin conexión a la nube.
+- Razonamiento de documentos extensos en equipos de sobremesa con Snapdragon X: la ventana de 131.072 tokens permite procesar contratos, informes o código fuente completos en una sola pasada sobre la NPU Hexagon.
+- Prototipado de agentes en macOS: la exportación Core AI se compila en el Neural Engine del chip del usuario, con cachés en 4 bits en máquinas de 16 GB, adecuado para pruebas de flujos multi-paso sin GPU dedicada.
+- Generación de código asistida en entornos de desarrollo con NPU: el modelo puede integrarse en editores o pipelines locales aprovechando la ventana larga para incluir el contexto del repositorio.
+- Investigación sobre cuantización de MoE en NPU: el repositorio ofrece variantes en 2, 3 y 4 bits de los expertos, útil para comparar calidad y latencia entre niveles de compresión.
+- Despliegue en Windows on Arm: los paquetes QNN v73 y v81 incluyen tablas, configuración y tokenizer, de modo que la máquina no descarga el checkpoint original ni compila nada.
+- Evaluación de atención dispersa y embeddings n-gram: la combinación de indexador en CPU y tabla n-gram en disco permite estudiar el equilibrio entre memoria y calidad en contexto largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 9,1 GB en AMD XDNA2 con 16 GB de maquina; 8,6 GB en Apple Core AI con 16 GB. La descarga completa por plataforma es de 29,01 GB (AMD) y 27,14 GB (Apple).
-- Plataformas soportadas: AMD Ryzen AI NPU XDNA2 (Strix Point y posteriores) en Linux (Windows mediante XRT, no verificado) y Apple Neural Engine en macOS 27 o superior con chips M1 a M5 y sus variantes c/s/d.
-- GPU dedicadas: no aplica; el modelo esta disenado para NPU, no para CUDA ni ROCm.
-- Opciones de despliegue: exclusivamente el runtime bonsaiai (`bonsaiai-chat -m Qwen4-35B-A3B`); no es compatible con transformers, llama.cpp, vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- Memoria mínima de máquina: 16 GB para las configuraciones de 2 bits; 24 GB para 3 bits; 48 GB para 4 bits.
+- AMD Ryzen AI NPU (XDNA2, Strix Point y posteriores): 9,1 GB en ejecución, 29,01 GB de descarga; carpetas `amd-xdna2` con exportaciones IRON de 17,85 a 28,36 GB.
+- Apple Neural Engine con Core AI (macOS 27 o posterior): 8,6 GB en ejecución, 27,14 GB de descarga; carpetas `coreai` y `coreai-<chip>` para M1 a M5 y variantes c/s/d.
+- Qualcomm Hexagon NPU (qnn-v73 para Snapdragon X, qnn-v81 para Snapdragon X2): 9,1 GB en ejecución, 29,01 GB de descarga; paquetes de 3,50 a 6,01 GB.
+- No cabe en GPU de consumo convencional mediante esta distribución: los formatos son específicos de NPU y requieren la librería bonsaiai.
+- Opciones de despliegue: `bonsaiai-chat -m Qwen4-35B-A3B`, con descarga selectiva mediante `hf download bonsaiai/Qwen4-35B-A3B --include "amd-xdna2/*"`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Plataforma |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (bonsaiai) | 35B | 3B | 131.072 | Apache 2.0 | NPU AMD XDNA2, Apple Neural Engine |
-| Qwen/Qwen4-35B-A3B (original) | 35B | 3B | 131.072 | Apache 2.0 | GPU (transformers, vLLM, etc.) |
-| Alternativas MoE de ~30-40B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con otros modelos MoE de tamano similar no esta disponible en la informacion proporcionada; la unica comparacion fiable es con el checkpoint original del que deriva, que comparte arquitectura y licencia pero requiere GPU y no incluye las optimizaciones para NPU.
+| Qwen4-35B-A3B (bonsaiai, NPU) | 35B | 3B | 131.072 | Apache 2.0 | Exportaciones NPU (AMD, Apple, Qualcomm) |
+| Qwen/Qwen4-35B-A3B (original) | 35B | 3B | 131.072 | Apache 2.0 | Pesos originales en Hugging Face |
+| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona con el runtime bonsaiai; no es un modelo transformers, llama.cpp ni ONNX, y el `config.json` incluido no es un config de transformers.
-- La cuantizacion a 2 bits de los expertos en maquinas de 16 GB implica perdida de calidad respecto al checkpoint original; el propio autor recomienda 3 o 4 bits cuando la memoria lo permite.
-- En configuraciones de 16 GB, parte de los expertos se leen de disco bajo demanda, lo que puede introducir latencia variable segun el almacenamiento.
-- El soporte en Windows mediante XRT no ha sido verificado por el autor.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni cobertura idiomatica en la documentacion disponible; deben evaluarse con el modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base Qwen y conviene revisar los terminos originales.
-- El repositorio completo ocupa 232,7 GB, aunque la descarga efectiva por maquina es de aproximadamente 27-29 GB.
+- Los archivos solo funcionan con la librería bonsaiai; no son compatibles con transformers, llama.cpp ni ONNX, y `config.json` no es una configuración de transformers.
+- El rendimiento y la calidad con expertos en 2 bits pueden degradarse respecto a los pesos originales; no se han publicado benchmarks que lo cuantifiquen.
+- Los expertos que no caben en memoria se leen desde disco, lo que introduce latencia dependiente del almacenamiento.
+- La atención y el indexador se ejecutan en CPU en la configuración AMD, lo que puede limitar el throughput en contextos largos.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe más allá de lo que indique la ficha del modelo original.
+- Soporte de tool calling y agentes no confirmado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero la conversión deriva de los pesos originales y hereda sus términos.
+- La carpeta `coreai` se compila en el Mac la primera vez si no existe una variante `coreai-<chip>` para el chip del usuario.
+- Los paquetes QNN requieren un driver HTP que acepte los contextos precompilados; en caso contrario, el modelo se compila en la máquina.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bonsaiai/Qwen4-35B-A3B
+- Repositorio de la conversión: https://huggingface.co/bonsaiai/Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Runtime bonsaiai: https://github.com/shibukawa/bonsaiai
+- Librería de ejecución: https://github.com/shibukawa/bonsaiai

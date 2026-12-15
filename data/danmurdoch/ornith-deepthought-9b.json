@@ -5,16 +5,17 @@
   "author": "DanMurdoch",
   "url": "https://huggingface.co/DanMurdoch/Ornith-DeepThought-9B",
   "created_at": "2026-12-14T18:03:45.000Z",
-  "updated_at": "2026-12-14T18:08:06.000Z",
+  "updated_at": "2026-12-14T19:56:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": "gguf",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
   "languages": [],
   "tags": [
-    "gguf",
+    "transformers",
     "safetensors",
     "qwen3_5",
+    "image-text-to-text",
     "merge",
     "mergekit",
     "slerp",
@@ -33,6 +34,7 @@
     "base_model:xtools-at/Qwen3.5-9B-DeepThought-STEM",
     "base_model:merge:xtools-at/Qwen3.5-9B-DeepThought-STEM",
     "license:apache-2.0",
+    "endpoints_compatible",
     "region:us"
   ],
   "likes": 1,
@@ -45,7 +47,6 @@
   "context_length": null,
   "base_model": "DanMurdoch/Ornith-1.5-9B-Heretic, xtools-at/Qwen3.5-9B-DeepThought-STEM",
   "formats": [
-    "gguf",
     "safetensors"
   ],
   "is_conversational": true,

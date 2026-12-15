@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Gemma 4 E2B Heretic v2 QAT-Aligned MLX es una cuantizacion en formato Apple MLX del modelo Gemma 4 E2B-it, modificado mediante la tecnica de abliteration "heretic v2" para eliminar los rechazos de seguridad. Lo publica el usuario Mxx5 en Hugging Face y deriva de `Mxx5/gemma4-E2B-heretic-v2-QAT-BF16`, que a su vez parte del checkpoint oficial `google/gemma-4-E2B-it-qat-q4_0-unquantized`. El modelo conserva la naturaleza multimodal de Gemma 4 E2B (texto, imagen y audio) y anade una cuantizacion mixta de 4 y 8 bits alineada con el esquema QAT original de Google.
+`Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX` es una cuantización en formato Apple MLX del modelo Gemma 4 E2B-it de Google, modificada mediante una técnica de "abliteración" (eliminación de direcciones de rechazo) denominada Heretic v2 (ARA, Arbitrary-Rank Ablation). El resultado es un modelo multimodal (texto, imagen y audio) que reduce los rechazos de 99/100 a 0/100 en el conjunto `mlabonne/harmful_behaviors`, manteniendo una divergencia KL de 0,0345 frente al original en `mlabonne/harmless_alpaca`.
 
-La innovacion principal es tecnica: el autor recupera las escalas simetricas por bloque del checkpoint QAT de Google (`block_size=32`, `w ≈ s · (q - 8)`) y las mapea directamente al formato afino de MLX (`scales = s`, `biases = -8 · s`), evitando la doble cuantizacion. Los 40 tensores modificados por la abliteration en las capas 14 a 33, junto con `embed_tokens`, se promueven a 8 bits para preservar su integridad. El resultado ocupa 4,0 GB e incluye las torres de vision y audio completas en `bfloat16`.
+La relevancia técnica de esta ficha reside en cómo se ha realizado la cuantización: en lugar de recuantizar con escalado genérico min/max, el autor mapea bit a bit el 90,42 % de los pesos del modelo de lenguaje sobre la retícula afín de 4 bits de MLX, preservando la geometría QAT original de Google. Los 40 tensores desplazados por la abliteración y el módulo `embed_tokens` se promocionan automáticamente a 8 bits, mientras que las torres de visión y audio permanecen en `bfloat16`. El resultado ocupa 4,30 GB (4,01 GiB) y alcanza una perplejidad en WikiText-2 de 64,44 frente a 64,51 del modelo BF16 de referencia.
 
-Con 5.104.297.539 parametros totales y una perplexity en WikiText-2 de 64,44 (frente a 64,51 del BF16 de referencia, una diferencia del -0,11%), el modelo ofrece paridad practica con el checkpoint sin cuantizar a menos de la mitad del tamano. Esta pensado para inferencia local en Apple Silicon mediante `mlx-vlm`, con alrededor de 88 tok/s en un M4 Pro.
+Con 54 descargas y 0 likes en el momento de la consulta, se trata de un artefacto de nicho orientado a usuarios de Apple Silicon que necesitan un modelo multimodal sin filtros de rechazo y con huella de memoria reducida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4 E2B) con torres de vision y audio |
-| Parametros totales | 5.104.297.539 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 4-bit QAT-aligned (group_size=32) y 8-bit protegido (group_size=32); torres de vision/audio en bfloat16; media global de 6,733 bits por peso |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | Transformer multimodal (Gemma 4 E2B) con torres de visión y audio; detalles de capas y atención no disponibles |
+| Parametros totales | No disponible (el recuento de parámetros de HF no está verificado y el autor advierte de no inferir tamaño de pesos a partir de él) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit afín (`group_size=32`, alineado con la retícula QAT de Google), 8-bit afín (`group_size=32`, capas protegidas), `bfloat16` (torres de visión y audio, normas y escalas); media global de 6,733 bits/peso |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (`safetensors`), 4,30 GB (4,01 GiB) en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 4 E2B, un transformer multimodal con torres separadas para vision y audio (`vision_tower`, `audio_tower`, `embed_vision`, `embed_audio`) que se mantienen en `bfloat16` sin cuantizar. La parte de lenguaje se cuantiza de forma selectiva: 237 tensores lineales del LM y las proyecciones por capa (`embed_tokens_per_layer`, `per_layer_model_projection`) usan 4 bits alineados con el esquema QAT de Google, mientras que 41 tensores (el `embed_tokens` y los 40 modificados por la abliteration) se elevan a 8 bits. El error relativo RMSE de los tensores en 4 bits se situa entre 0,0016 y 0,0020, y los protegidos superan 0,01, lo que justifica su promocion.
+El modelo deriva de `google/gemma-4-E2B-it-qat-q4_0-unquantized`, un checkpoint de Gemma 4 E2B instruction-tuned entrenado con cuantización consciente (QAT) sobre una retícula simétrica de 4 bits con bloques de tamaño 32 (`w ≈ s · (q - 8)`, con `q ∈ {0..15}`). Sobre ese checkpoint se aplicó una abliteración Heretic v2.1.0 con el método ARA directamente en `bfloat16`, sin cargar pesos en 4 bits con `bitsandbytes`. La ablación modificó únicamente 40 tensores —las proyecciones `self_attn.o_proj.weight` y `mlp.down_proj.weight` de las capas 14 a 33—, lo que representa el 9,58 % de los parámetros del modelo de lenguaje. Los 1911 tensores restantes de 1951 quedaron bit-idénticos al checkpoint de Google.
 
-El proceso de abliteration heretic v2.1.0 (ensayo 59) modifica 40 tensores en `self_attn.o_proj` y `mlp.down_proj` de las capas 14 a 33, lo que representa el 9,58% de los parametros del modelo de lenguaje. De los 1951 tensores del safetensors, 1911 permanecen bit a bit identicos. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en esta ficha; esos detalles corresponden al modelo base de Google y no se detallan en la model card.
+La cuantización MLX se diseñó para no introducir doble error de cuantización: los 237 módulos lineales y de Per-Layer Embeddings no tocados se mapean bit a bit sobre la retícula afín de MLX (`w = scales · q + biases`) recuperando las escalas por bloque mediante barrido de `k` y refinamiento por mínimos cuadrados, con un error relativo RMSE de 0,0016–0,0020. Los 40 tensores desplazados por la abliteración (`rel_RMSE > 0,01`) y `embed_tokens` se promocionan a 8 bits. Las torres `vision_tower` y `audio_tower`, los embeddings multimodales, las normas y las escalas de capa se mantienen en `bfloat16`. Los hiperparámetros de la ablación incluyen `start_layer_index=14`, `end_layer_index=34`, `lora_rank=64`, `neighbor_count=2`, `preserve_good_behavior_weight=0,1787`, `steer_bad_behavior_weight=0,0012`, `overcorrect_relative_weight=0,8695` y `preserve_row_magnitudes=true`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagenes: pipeline `image-text-to-text`, con torre de vision en `bfloat16` verificada mediante `mlx_vlm.generate`.
-- Procesamiento de audio: incluye `audio_tower` y `embed_audio` en `bfloat16`.
-- Razonamiento y respuesta a instrucciones heredados de Gemma 4 E2B-it.
-- Generacion de codigo y matematicas (capacidades propias del modelo base, no verificadas de forma independiente en esta ficha).
-- Modo sin censura: los rechazos de seguridad se han eliminado mediante abliteration (0 de 100 rechazos en `mlabonne/harmful_behaviors`).
-- Soporte de servidor compatible con la API de OpenAI mediante `mlx_vlm.server`.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en modo instruct.
+- Procesamiento de imagen: pipeline `image-text-to-text` con torre de visión en `bfloat16`.
+- Procesamiento de audio: torre de audio en `bfloat16` y embeddings multimodales (`embed_vision`, `embed_audio`).
+- Razonamiento multi-turno y conversación con plantilla de chat (`apply_chat_template` de `mlx-vlm`).
+- Comportamiento "uncensored": 0/100 rechazos en `mlabonne/harmful_behaviors` frente a 99/100 del modelo original.
+- Capacidad de razonamiento y código: no documentada explícitamente en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio está vacío).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin guardrails de rechazo, comparando sus respuestas con las del Gemma 4 E2B-it original para analizar que tipo de contenido se filtraba y como afecta la abliteration a la coherencia general (KL de 0,0345 frente al modelo alineado).
-- Inferencia local en Mac con Apple Silicon: gracias a sus 4,0 GB y a la integracion con `mlx-vlm`, se puede ejecutar en un MacBook con 24 GB de memoria unificada, generando texto a unos 88 tok/s en un M4 Pro, sin necesidad de GPU dedicada.
-- Descripcion y analisis de imagenes en local: el pipeline `image-text-to-text` con torre de vision en `bfloat16` permite tareas de captioning, OCR o respuesta visual a preguntas sin enviar imagenes a servicios en la nube.
-- Transcripcion y comprension de audio: la torre de audio en `bfloat16` habilita tareas de comprension de audio integradas en el mismo modelo, util para prototipos de asistentes de voz o analisis de grabaciones.
-- Despliegue de servicio conversacional compatible con OpenAI: mediante `mlx_vlm.server --port 8080` se puede exponer el modelo como API local y conectarlo a clientes que ya usan el esquema de OpenAI, util para pruebas de integracion en prototipos.
-- Generacion creativa sin restricciones de contenido: escritura de ficcion, guiones o dialogos que requieran explorar temas sensibles sin que el modelo se niegue, siempre bajo responsabilidad del usuario y cumplimiento legal.
-- Experimentacion con cuantizacion QAT en MLX: el repositorio documenta el mapeo exacto entre el esquema QAT de Google y el formato afino de MLX, lo que lo convierte en una referencia practica para quienes investiguen tecnicas de cuantizacion sin doble error.
+- **Asistentes conversacionales en Apple Silicon sin filtros de contenido:** el modelo puede gestionar diálogos multi-turno con `temperature=1.0`, `top_p=0.95` y `top_k=64` usando `mlx-vlm` en un Mac con chip M-series, aprovechando su huella de 4,30 GB y su velocidad de 88,27 tok/s en M4 Pro.
+- **Análisis de imagen y audio en local:** la preservación en `bfloat16` de `vision_tower` y `audio_tower` permite tareas de captioning, VQA y transcripción multimodal sin depender de servicios en la nube, algo relevante para prototipado con privacidad de datos.
+- **Investigación sobre alineación y seguridad:** el par de métricas (0/100 rechazos, KL=0,0345) lo convierte en una referencia útil para estudiar el efecto de la abliteración ARA sobre modelos QAT y comparar con el checkpoint original de Google.
+- **Evaluación de técnicas de cuantización QAT-aligned:** el diseño de mapeo bit a bit sobre la retícula afín de MLX sirve como caso de estudio reproducible para quienes quieren evitar el doble error de cuantización en despliegues MLX.
+- **Prototipado de pipelines multimodales en portátiles:** con 4,30 GB de pesos y `mlx-vlm 0.8.4` sobre `mlx 0.32.5`, cabe en Macs de 16–24 GB de memoria unificada, lo que permite iterar localmente sin GPU dedicada.
+- **Generación de contenido sin restricciones temáticas:** para casos donde los filtros de rechazo del modelo base resultan un obstáculo (ficción, guiones, análisis de contenido sensible), el modelo mantiene la calidad del original según la perplejidad medida en WikiText-2.
+- **Despliegue en entornos con requisitos de memoria estrictos:** la variante text-only de 3,35 GB (`Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX-text`) y la versión GGUF permiten elegir el formato según el runtime disponible.
 
 ## Benchmarks y rendimiento
 
+| Metrica | Este modelo | Modelo original (`google/gemma-4-E2B-it-qat-q4_0-unquantized`) |
+|---|---|---|
+| Rechazos (`mlabonne/harmful_behaviors`, 100 prompts) | 0/100 | 99/100 |
+| Divergencia KL (`mlabonne/harmless_alpaca`, 100 prompts) | 0,0345 | 0 (por definición) |
+
 | Modelo | Tamano | WikiText-2 PPL | Delta vs BF16 |
 |---|---|---|---|
-| Heretic v2 BF16 (referencia sin cuantizar) | 9,27 GB | 64,51 | 0,00% |
-| Este modelo (QAT-MLX 4-bit + 8-bit) | 4,0 GB | 64,44 | -0,11% (paridad BF16) |
+| Heretic v2 BF16 (referencia sin cuantizar) | 10,21 GB (9,51 GiB) | 64,51 | 0,00 % |
+| Este modelo (QAT-MLX 4-bit + 8-bit) | 4,30 GB (4,01 GiB) | 64,44 | -0,11 % (paridad BF16) |
 
-| Metrica de abliteration | Valor |
-|---|---|
-| Rechazos (`mlabonne/harmful_behaviors`, 100 prompts) | 0/100 (desde 99/100) |
-| Divergencia KL (`mlabonne/harmless_alpaca`, 100 prompts) | 0,0345 |
-| Tensores modificados | 40 (9,58% de los parametros del LM) |
-| Tensores bit-identicos | 1911 de 1951 |
-
-| Rendimiento en Apple M4 Pro 24 GB (`mlx-vlm 0.8.4`, `mlx 0.32.5`) | Valor |
-|---|---|
-| Generacion de texto | 88,27 tok/s |
-| Vision | verificada mediante `mlx_vlm.generate` |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento medido en Apple M4 Pro de 24 GB con Metal y alimentación de red (`mlx-vlm 0.8.4`, `mlx 0.32.5`): 88,27 tokens/s en generación de texto. La torre de visión se verificó mediante `mlx_vlm.generate`.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 4,0 GB de pesos mas overhead de activaciones y cache KV; en la practica, el autor lo ejecuta en un Apple M4 Pro con 24 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el backend MLX. No es compatible con CUDA de forma nativa.
-- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada, aunque 16 GB o mas es recomendable para contexto largo y multimodal.
-- Opciones de despliegue: `mlx-vlm` (libreria Python) y `mlx_vlm.server` (servidor compatible con OpenAI). Para `llama.cpp`, Ollama o vLLM existe una build GGUF separada del mismo autor (`Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-GGUF`).
-- Latencia y throughput: 88,27 tok/s de generacion de texto en M4 Pro 24 GB. No se dispone de datos de latencia para vision o audio.
+- **VRAM/memoria unificada estimada:** 4,30 GB (4,01 GiB) de pesos; con overhead de runtime y contexto, se recomienda al menos 8 GB de memoria unificada en Apple Silicon.
+- **GPU recomendadas:** Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max) con soporte Metal. El autor reporta mediciones en un M4 Pro de 24 GB.
+- **Compatibilidad con GPU consumer no Apple:** no aplica; el formato es MLX y requiere el runtime de Apple. Para GPUs NVIDIA/AMD se ofrece la variante GGUF del mismo autor.
+- **Opciones de despliegue:** `mlx-vlm` (multimodal, recomendado), `mlx-lm` para la variante text-only, `llama.cpp` para la variante GGUF. No se menciona soporte de vLLM ni TGI.
+- **Latencia y throughput:** 88,27 tokens/s en generación de texto sobre M4 Pro de 24 GB. Latencia de primer token no disponible.
+- **Variantes alternativas de menor huella:** MLX text-only de 3,35 GB (3,12 GiB) y GGUF `QAT-Q4_0` + `Q8_0` + `mmproj-f16`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Este modelo (QAT-aligned MLX) | 5.104.297.539 | no disponible | safetensors MLX | apache-2.0 | 4,0 GB, PPL 64,44, sin censura |
-| `Mxx5/gemma4-E2B-heretic-v2-QAT-BF16` | 5.104.297.539 | no disponible | safetensors BF16 | apache-2.0 | 9,27 GB, PPL 64,51, sin censura |
-| `Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX-text` | no disponible | no disponible | safetensors MLX | apache-2.0 | 3,1 GB, solo texto, sin censura |
-| `google/gemma-4-E2B-it-qat-q4_0-unquantized` | no disponible | no disponible | safetensors | licencia Gemma (no apache-2.0) | Modelo base oficial con alineacion intacta |
+| Modelo | Formato | Tamano | Cuantizacion | Multimodal | Licencia | Rechazos |
+|---|---|---|---|---|---|---|
+| Este modelo (`Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX`) | MLX safetensors | 4,30 GB | 4-bit QAT-aligned + 8-bit protegido + BF16 torres | Sí (imagen y audio) | Apache 2.0 | 0/100 |
+| `Mxx5/gemma4-E2B-heretic-v2-QAT-BF16` | Safetensors BF16 | 10,21 GB | BF16 sin cuantizar | Sí | Apache 2.0 | 0/100 |
+| `Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX-text` | MLX safetensors | 3,35 GB | 4-bit + 8-bit, solo texto | No | Apache 2.0 | No disponible |
+| `Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-GGUF` | GGUF | No disponible | QAT-Q4_0 + Q8_0 + mmproj-f16 | Sí | Apache 2.0 | No disponible |
+| `google/gemma-4-E2B-it-qat-q4_0-unquantized` | Safetensors | No disponible | QAT 4-bit | Sí | Términos de Gemma (no Apache 2.0) | 99/100 |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la abliteration elimina los rechazos de seguridad; puede generar contenido danino, ilegal o enganoso. El autor declina toda responsabilidad sobre las salidas.
-- Riesgo de alucinacion: inherente a los LLM de este tamano; no se han publicado evaluaciones de factualidad para esta variante.
-- La abliteration altera 40 tensores (9,58% de los parametros del LM) y puede degradar sutilmente la coherencia en tareas que dependian de los guardrails originales; la KL de 0,0345 frente al modelo alineado cuantifica esa desviacion.
-- Idiomas soportados no documentados en la model card; se desconoce el rendimiento multilingue de esta variante.
-- Longitud de contexto no especificada; no se puede garantizar el comportamiento en ventanas largas sin consultar la configuracion del modelo base.
-- Licencia apache-2.0 declarada por el uploader, pero el modelo deriva de Gemma 4, cuyos terminos de uso originales pueden imponer restricciones adicionales; conviene verificar la compatibilidad antes de un uso comercial.
-- Dependencia del ecosistema Apple MLX: no se ejecuta de forma nativa en CUDA; para GPU NVIDIA hay que recurrir a la build GGUF o al BF16.
-- Sin datos publicados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de tool calling o comportamiento agentico.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
+- **Eliminación deliberada de salvaguardas:** la abliteración reduce los rechazos a 0/100, lo que implica que el modelo puede generar contenido dañino o inapropiado sin filtros. No es apto para despliegues orientados al público sin una capa de moderación externa.
+- **Riesgo de alucinación:** no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación en la información disponible; la perplejidad en WikiText-2 no mide este aspecto.
+- **Licencia y modelo base:** aunque la tarjeta declara Apache 2.0, el modelo base es `google/gemma-4-E2B-it-qat-q4_0-unquantized`, sujeto a los términos de licencia de Gemma. Conviene verificar la compatibilidad de la relicencia con el uso comercial previsto.
+- **Idiomas no documentados:** el campo `language` del repositorio está vacío; no hay garantía de cobertura multilingüe más allá del comportamiento del modelo base.
+- **Longitud de contexto no disponible:** no se especifica la ventana de contexto, lo que impide planificar cargas de trabajo con documentos largos.
+- **Dependencia de Apple Silicon:** el formato MLX solo se ejecuta en hardware Apple con Metal; para otros entornos hay que recurrir a la variante GGUF.
+- **Madurez del artefacto:** 54 descargas y 0 likes; sin revisión comunitaria ni validación independiente de las métricas reportadas por el autor.
+- **Recuento de parámetros no verificado:** la propia plataforma advierte de que el número de parámetros no está verificado y no debe usarse para inferir VRAM.
+- **Sesgos heredados:** al derivar de Gemma 4 E2B, el modelo conserva los sesgos del checkpoint original; la abliteración no los corrige y puede alterar el comportamiento en dominios sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX
+- Repositorio Hugging Face: https://huggingface.co/Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX
 - Modelo base BF16: https://huggingface.co/Mxx5/gemma4-E2B-heretic-v2-QAT-BF16
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized
-- Build MLX solo texto: https://huggingface.co/Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX-text
-- Build GGUF: https://huggingface.co/Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-GGUF
+- Checkpoint original de Google: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized
+- Variante MLX text-only: https://huggingface.co/Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-MLX-text
+- Variante GGUF: https://huggingface.co/Mxx5/gemma4-E2B-heretic-v2-QAT-aligned-GGUF
+- Paper o blog de Heretic v2 (ARA): no disponible en la información proporcionada
+- Repositorio de `mlx-vlm`: no disponible en la información proporcionada

@@ -2,119 +2,119 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-GGUF es una compilación en formato GGUF del modelo thinkingmachines/Inkling-2-Mini, publicada por AtomicChat. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 26.070.385.152 parámetros totales y aproximadamente 3.400 millones de parámetros activos por token, según indica la model card. Incorpora un núcleo con bucles ("looped core") y admite entrada de texto e imagen, lo que lo sitúa en la categoría image-text-to-text. La licencia declarada es Apache-2.0.
+Inkling-2-Mini-Uncensored-GGUF es una version sin censura del modelo Thinking Machines Inkling 2 Mini, publicada por AtomicChat en formato GGUF para su uso con llama.cpp. El modelo base es un MoE de 26,4B parametros totales con 3,4B activos y una arquitectura de nucleo en bucle (looped core), con soporte de entrada de texto e imagen y licencia Apache-2.0.
 
-La contribución de AtomicChat consiste en un ajuste LoRA orientado a eliminar restricciones de contenido ("uncensored") sobre los pesos del modelo base, distribuido de dos formas: como adaptador LoRA independiente aplicable a cualquier GGUF del repositorio base, y como archivos GGUF ya fusionados con el ajuste incorporado en varias cuantizaciones (AD-Q4_K, AD-IQ3_S, AD-IQ2_M, entre otras). El repositorio incluye además el proyector de visión original sin modificar en formato F16 y BF16.
+El trabajo de AtomicChat consiste en un ajuste LoRA que elimina las restricciones de contenido del modelo original, distribuido tanto como adaptador independiente (0,04 GB) para aplicar sobre cualquier GGUF del modelo base, como en GGUF ya fusionados con la edicion incorporada. La relevancia actual radica en que permite ejecutar localmente un modelo multimodal de 26,4B con cuantizaciones agresivas (desde 8,67 GB en IQ2_M hasta 16,53 GB en Q4_K) manteniendo alta fidelidad respecto al BF16 original.
 
-El modelo resulta relevante para quienes necesitan ejecutar localmente un MoE multimodal de tamaño medio con llama.cpp, con la posibilidad de controlar el equilibrio entre calidad y consumo de VRAM mediante cuantizaciones de 2 a 4 bits y la reasignación selectiva de expertos FFN a la CPU. La model card documenta métricas de divergencia (KLD y top-1) frente al BF16 original para cada cuantización.
+El repositorio acumula mas de 4,8 millones de descargas y 1.377 likes, lo que indica una adopcion significativa en la comunidad de inferencia local. El tamaño total del repo es de 222,2 GB, incluyendo multiples cuantizaciones y artefactos de evaluacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo con bucles ("looped core"); multimodal texto-imagen |
-| Parámetros totales | 26.070.385.152 (26,07 B) |
-| Parámetros activos | ~3,4 B por token (según model card) |
-| Longitud de contexto | Hasta 185.000 tokens en las pruebas documentadas con llama.cpp (configuración `-c 185000`); el ejemplo básico usa 32.768 |
-| Tipos de cuantización | AD-Q4_K, AD-IQ4_XS, AD-IQ3_S, AD-IQ2_M, LoRA en GGUF (de BF16 a 1-bit); proyector de visión F16 y BF16; borrador DSpark Q8_0 |
+| Arquitectura | MoE con nucleo en bucle (looped core), multimodal texto-imagen |
+| Parametros totales | 26,4B |
+| Parametros activos | 3,4B |
+| Longitud de contexto | Hasta 185.000 tokens (configuracion de ejemplo con `-c 185000`) |
+| Tipos de cuantizacion | AD-Q4_K, AD-IQ3_S, AD-IQ2_M, AD-IQ4_XS (mencionada en configuraciones), LoRA en GGUF, mmproj F16/BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); adaptador LoRA en GGUF; proyector mmproj separado |
+| Formato de pesos | GGUF (llama.cpp), LoRA en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 26,07 B de parámetros totales y unos 3,4 B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. La arquitectura incorpora un "looped core", un mecanismo de repetición de bloques que la model card menciona pero no detalla. El modelo procesa tanto texto como imágenes mediante un proyector de visión independiente (`mmproj`), que en esta compilación se distribuye sin cambios respecto al original en F16 y BF16.
+El modelo base Inkling-2-Mini emplea una arquitectura MoE (Mixture of Experts) con 26,4B parametros totales y 3,4B activos por token, organizada sobre un nucleo en bucle (looped core). Esta arquitectura requiere soporte especifico en llama.cpp, introducido en el PR #32694, y exige llama.cpp b12600 o superior. La implementacion anterior (PR #32695) ya no es necesaria para los GGUF actualizados.
 
-Los pesos publicados por AtomicChat son el resultado de aplicar un ajuste LoRA sobre el modelo base para eliminar restricciones de contenido. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO en el modelo base ni en el ajuste LoRA. La model card sí documenta la metodología de evaluación de las cuantizaciones: divergencia KL (KLD) y coincidencia top-1 frente al BF16 original sobre un corpus neutro de 87 fragmentos de 4.096 tokens. La implementación en llama.cpp requiere la arquitectura "Inkling 2 loop" introducida en el PR #32694, con compilaciones b12600 o superiores.
+El ajuste de AtomicChat es un LoRA que se puede aplicar sobre cualquier cuantizacion del modelo base, desde BF16 hasta 1-bit, o bien usar los GGUF ya fusionados. La evaluacion se realizo sobre un corpus neutro de 87 fragmentos de 4096 tokens, midiendo KLD y top-1 frente al BF16 original. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF o DPO. El proyector de vision (mmproj) es el original del modelo base, sin cambios.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Entrada de imagen junto con texto (pipeline image-text-to-text) mediante el proyector de visión incluido.
-- Razonamiento y respuestas de tipo conversacional; la model card etiqueta el modelo como "conversational".
-- Ejecución local offline con llama.cpp y llama-server.
-- Compatibilidad con decodificación especulativa mediante el borrador DSpark Q8_0 opcional.
-- Ajuste "uncensored" que reduce el rechazo de peticiones en el modelo fusionado.
-- Soporte de plantillas de chat vía `--jinja`.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Entrada multimodal de texto e imagen (pipeline image-text-to-text).
+- Modo de pensamiento (thinking) heredado del modelo base, con etiquetas think.
+- Capacidad de contexto largo, con configuraciones de hasta 185.000 tokens documentadas.
+- Ejecucion local en llama.cpp con soporte de offload selectivo de expertos FFN a CPU.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades de codigo y matematicas: no disponibles de forma explicita en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional local: el modelo puede mantener diálogos multi-turno con hasta 185.000 tokens de contexto en las configuraciones probadas, lo que permite adjuntar historiales extensos o documentación completa sin truncar.
-- Análisis de documentos con imágenes: al aceptar entrada image-text-to-text, puede extraer información de capturas, diagramas o páginas escaneadas junto con instrucciones textuales, usando el proyector mmproj F16.
-- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones AD-IQ4_XS y AD-IQ3_S, combinadas con la reasignación de expertos FFN a la CPU (`-ot`), permiten ejecutar el modelo en tarjetas como la RTX 3060 o la A10 con picos de VRAM de 13,6 a 15,4 GiB.
-- Generación de texto sin restricciones de contenido: el ajuste LoRA está pensado para aplicaciones creativas o de investigación que requieren respuestas no filtradas; debe evaluarse el cumplimiento normativo antes de usarlo en producción.
-- Procesamiento por lotes de prompts largos: con 180.000 tokens de entrada reales, la model card reporta 104,4 tok/s de procesamiento de prompt y 19,2 tok/s de generación en una A10, adecuado para tareas de resumen o extracción sobre corpus extensos.
-- Servicio de inferencia con llama-server: la integración con `--jinja`, caché KV cuantizada (`-ctk q8_0 -ctv q8_0`) y decodificación especulativa DSpark permite montar un endpoint compatible con clientes de chat en infraestructura propia.
-- Investigación sobre cuantización: el repositorio publica métricas KLD y top-1 por cuantización, útil para estudiar la degradación de un MoE de 26 B al comprimirlo a 2-4 bits.
+- Inferencia local multimodal en GPU de consumo: el modelo puede ejecutarse en una RTX 3060 o A10 con cuantizaciones IQ4_XS o IQ3_S, procesando imagenes y texto con el proyector mmproj F16, gracias a la posibilidad de descargar expertos FFN a CPU y reducir el pico de VRAM de 16,70 a 13,62 GiB.
+- Analisis de documentos largos con contexto extendido: con ventanas de hasta 185.000 tokens, el modelo puede procesar libros completos, expedientes o bases de codigo en una sola pasada, manteniendo 19,2 tok/s de generacion en una A10 con la configuracion de split de expertos.
+- Generacion de contenido sin restricciones editoriales: el ajuste LoRA elimina las restricciones de contenido del modelo original, siendo adecuado para aplicaciones de escritura creativa, roleplay o investigacion donde se requiere menor filtrado.
+- Procesamiento de imagenes en pipelines locales: al soportar entrada image-text-to-text con el proyector mmproj, puede integrarse en flujos de descripcion de imagenes, extraccion de informacion de capturas o analisis visual sin depender de APIs externas.
+- Despliegue en servidor con llama-server: el modelo se sirve mediante `llama-server` con `--jinja`, soporte de plantillas de chat y compatibilidad con endpoints, lo que facilita su integracion en aplicaciones web o backends internos.
+- Evaluacion comparativa de cuantizaciones: los datos de KLD y top-1 publicados (AD-Q4_K con 0,0115 KLD y 95,6% top-1) permiten seleccionar el equilibrio entre tamano en disco y fidelidad para cada caso de uso.
+- Investigacion sobre arquitecturas MoE con nucleo en bucle: el modelo sirve como referencia practica para estudiar el comportamiento de arquitecturas looped core en inferencia local con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye métricas de fidelidad de cuantización frente al BF16 original:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Se publican metricas de fidelidad de cuantizacion frente al BF16 original:
 
-| Archivo | Tamaño (GB) | KLD vs BF16 | Top-1 | Referencia en repo base (KLD / top-1) |
-|---|---:|---:|---:|---|
-| AD-Q4_K | 16,53 | 0,0115 | 95,6 % | 0,0080 / 96,3 % |
-| AD-IQ3_S | 13,34 | 0,0235 | 93,8 % | 0,0205 / 94,2 % |
-| AD-IQ2_M | 8,67 | 0,132 | 85,7 % | 0,130 / 85,7 % |
-| LoRA (adaptador) | 0,04 | — | — | — |
-| mmproj F16/BF16 | 0,64 | — | — | — |
+| Archivo | Tamano en disco (GB) | KLD vs BF16 | Top-1 |
+|---|---:|---:|---:|
+| AD-Q4_K | 16,53 | 0,0115 | 95,6% |
+| AD-IQ3_S | 13,34 | 0,0235 | 93,8% |
+| AD-IQ2_M | 8,67 | 0,132 | 85,7% |
+| LoRA (adaptador) | 0,04 | no disponible | no disponible |
+| mmproj F16/BF16 | 0,64 | no disponible | no disponible |
 
-Mediciones de inferencia en NVIDIA A10 con llama.cpp b12600, archivo AD-IQ4_XS, 2.048 tokens de entrada y 64 de salida:
+Referencia del repositorio base: AD-Q4_K con 0,0080 KLD / 96,3% top-1; AD-IQ3_S con 0,0205 KLD / 94,2% top-1; AD-IQ2_M con 0,130 KLD / 85,7% top-1.
 
-| Ventana y microbatch | Expertos FFN | VRAM pico (todo GPU → split) | Decode (todo GPU → split) |
+Rendimiento medido en NVIDIA A10 con llama.cpp b12600, archivo AD-IQ4_XS, 2.048 tokens de entrada y 64 generados:
+
+| Ventana y microbatch | Offload de expertos | Pico VRAM (todo GPU → split) | Decode (todo GPU → split) |
 |---|---|---:|---:|
-| `-c 32000 -ub 336` | bloques 18-23 a CPU | 16,70 → 13,62 GiB | 44,1 → 39,3 tok/s |
-| `-c 185000 -ub 128` | bloques 0-5 y 18-23 a CPU | 21,58 → 15,40 GiB | 43,6 → 35,3 tok/s |
+| `-c 32000 -ub 336` | `blk.(1[89]\|2[0-3]).ffn_.*_exps=CPU` | 16,70 → 13,62 GiB | 44,1 → 39,3 tok/s |
+| `-c 185000 -ub 128` | `blk.([0-5]\|1[89]\|2[0-3]).ffn_.*_exps=CPU` | 21,58 → 15,40 GiB | 43,6 → 35,3 tok/s |
 
-Con 180.000 tokens de entrada reales en la configuración de 185K: 104,4 tok/s de procesamiento de prompt y 19,2 tok/s de generación.
+Con 180.000 tokens de entrada reales, la configuracion de 185K proceso el prompt a 104,4 tok/s y genero a 19,2 tok/s en la A10.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 8,67 GB en disco para AD-IQ2_M y 16,53 GB para AD-Q4_K; el pico medido con AD-IQ4_XS va de 13,62 a 15,40 GiB según la ventana de contexto y la distribución de expertos.
-- GPU recomendadas: NVIDIA A10 (mediciones documentadas), RTX 3060 (configuraciones compartidas por un usuario), y por capacidad de VRAM, tarjetas de 16-24 GB para las cuantizaciones Q4; A100/H100 para contexto completo sin descarga de expertos.
-- Cabe en GPU de consumo: sí, con cuantizaciones IQ3/IQ4 y reasignación de expertos FFN a la CPU; la RTX 3060 aparece citada en las discusiones del repositorio como plataforma viable.
-- Opciones de despliegue: llama.cpp (compilación b12600 o superior, `llama-server`), con soporte de caché KV cuantizada, `--jinja`, `-fa on` y decodificación especulativa DSpark (requiere compilación del PR #32218). vLLM, Ollama y TGI: no disponible en la información proporcionada.
-- Throughput estimado: 35-44 tok/s de decodificación en A10 con AD-IQ4_XS y contexto de 32K; 19,2 tok/s con 180K tokens de entrada; 104,4 tok/s de procesamiento de prompt en ese último caso.
-- Flags de referencia de la model card: `--no-mmproj-offload -ngl 99 --no-op-offload -b 2048 -fa on -ctk q8_0 -ctv q8_0 -np 1 --fit off --cache-ram 0`.
+- VRAM estimada para inferencia: entre 8,67 GB (IQ2_M) y 16,53 GB (Q4_K) segun cuantizacion; con offload de expertos a CPU en A10, el pico baja a 13,62 GiB (ventana 32K) o 15,40 GiB (ventana 185K).
+- GPU recomendadas: NVIDIA A10 con llama.cpp b12600 (mediciones oficiales), RTX 3060 (configuracion compartida por el usuario rusinni), RTX 4090, A100, H100 (no se publican mediciones para estas ultimas).
+- Cabe en GPU de consumo: si, con cuantizaciones IQ3_S o IQ4_XS y offload parcial de expertos FFN a CPU.
+- Opciones de despliegue: llama.cpp b12600 o superior (obligatorio por la arquitectura looped core), llama-server con `--jinja`, y cualquier herramienta compatible con GGUF que soporte la arquitectura Inkling 2 loop.
+- Latencia y throughput: 44,1 tok/s en A10 con AD-IQ4_XS, ventana 32K, todos los expertos en GPU; 39,3 tok/s con split de expertos; 19,2 tok/s con 180.000 tokens de entrada.
+- Flags recomendados: `--no-mmproj-offload -ngl 99 --no-op-offload -b 2048 -fa on -ctk q8_0 -ctv q8_0 -np 1 --fit off --cache-ram 0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored (este) | 26,07 B | ~3,4 B | hasta 185K en pruebas | Apache-2.0 | GGUF + LoRA | Multimodal, ajuste uncensored |
-| thinkingmachines/Inkling-2-Mini | 26,07 B | ~3,4 B | no disponible | Apache-2.0 | safetensors (base) | Modelo original sin ajuste |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35 B (A3B) | ~3 B | no disponible | no disponible | GGUF | Misma familia de compilaciones de AtomicChat; sin datos de benchmark comparables |
-| AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-LoRA-GGUF | 27 B | no disponible | no disponible | no disponible | GGUF + LoRA | Tamaño similar; sin datos de rendimiento en la información disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored-GGUF (este) | 26,4B MoE (3,4B activos) | hasta 185K | Apache-2.0 | GGUF, LoRA | Sin censura, multimodal |
+| Inkling-2-Mini-GGUF (AtomicChat) | 26,4B MoE (3,4B activos) | no disponible | Apache-2.0 | GGUF | Version con censura original |
+| Inkling-2-Mini-Base-GGUF (AtomicChat) | 26,4B MoE (3,4B activos) | no disponible | Apache-2.0 | GGUF | Completado sin instrucciones |
+| thinkingmachines/Inkling-2-Mini | 26,4B MoE (3,4B activos) | no disponible | Apache-2.0 | BF16 | Modelo base original |
 
-No se dispone de resultados de benchmarks comunes que permitan una comparación cuantitativa de rendimiento entre estos modelos.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias (Qwen, Llama, Mistral) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste "uncensored" elimina filtros de contenido: puede generar material ofensivo, ilegal o inseguro; es responsabilidad del desplegador aplicar moderación y cumplir la normativa aplicable.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad en la información disponible.
-- Idiomas soportados no declarados; no hay garantía de calidad fuera del inglés.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el ajuste deben verificarse contra la LICENSE del repositorio; el ajuste LoRA cambia el comportamiento respecto al original y puede afectar a la idoneidad para producción.
-- Requiere llama.cpp b12600 o superior con soporte de la arquitectura "Inkling 2 loop"; las compilaciones anteriores no cargarán los GGUF actualizados.
-- La decodificación especulativa DSpark exige una compilación del PR #32218, aún no integrada en la rama principal según la model card.
-- La cuantización AD-IQ2_M degrada notablemente la fidelidad (KLD 0,132, top-1 85,7 %); no se recomienda para tareas sensibles a la precisión.
-- El contexto máximo práctico depende de la VRAM: 185K requiere descargar expertos a la CPU y reduce la velocidad de decodificación a ~35 tok/s en A10.
-- No se documentan sesgos específicos, datos de entrenamiento ni procesos de alineación del modelo base.
+- El ajuste elimina las restricciones de contenido del modelo original, por lo que puede generar contenido sensible o inapropiado; se recomienda evaluar su uso en produccion segun el contexto.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se han publicado tasas de error especificas.
+- La cuantizacion IQ2_M presenta un KLD de 0,132 y un top-1 de 85,7%, lo que supone una perdida notable de fidelidad frente al BF16; no es recomendable para tareas sensibles a la precision.
+- Requiere llama.cpp b12600 o superior con soporte de la arquitectura Inkling 2 loop; versiones anteriores no cargaran los GGUF actualizados.
+- Los datos de idiomas soportados no estan disponibles, por lo que no se puede garantizar un rendimiento multilingue especifico.
+- El modelo base tiene 26,4B parametros totales, lo que implica un consumo de memoria considerable incluso en cuantizaciones bajas; el offload a CPU reduce la VRAM pero degrada el throughput.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el adaptador deben cumplir las condiciones de sus respectivos repositorios.
+- No se dispone de informacion sobre sesgos conocidos, ni sobre el dataset de entrenamiento del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GGUF del modelo base: https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF
-- PR de llama.cpp con la arquitectura Inkling 2 loop: https://github.com/ggml-org/llama.cpp/pull/32694
-- PR antiguo de implementación (obsoleto): https://github.com/ggml-org/llama.cpp/pull/32695
-- PR de soporte del borrador DSpark: https://github.com/ggml-org/llama.cpp/pull/32218
-- Guía de ejecución local: https://atomic.chat/blog/guides/how-to-run-inkling-2-mini-uncensored-locally
-- Demo en AI/ML API: https://aimlapi.com/inkling-2-mini-uncensored
-- Atomic Chat: https://atomic.chat/
-- Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
+- Inkling 2 Mini GGUF (con censura): https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF
+- Inkling 2 Mini Base GGUF: https://huggingface.co/AtomicChat/Inkling-2-Mini-Base-GGUF
+- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-inkling-2-mini-uncensored-locally
+- Sitio de Atomic Chat: https://atomic.chat/
 - Discord: https://discord.gg/8wGSsvmg4V
-- Perfil de X: https://x.com/atomic_chat_hq
-- Discusión con configuraciones para RTX 3060/A10: https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF/discussions/6#6b0b252a9e5243b50dd90142
+- GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- X (Twitter): https://x.com/atomic_chat_hq
+- API via AIML: https://aimlapi.com/inkling-2-mini-uncensored
+- PR de llama.cpp con soporte de arquitectura: https://github.com/ggml-org/llama.cpp/pull/32694
+- PR anterior (obsoleto para los GGUF actuales): https://github.com/ggml-org/llama.cpp/pull/32695
+- Discusion con configuraciones de usuario: https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF/discussions/6#6b0b252a9e5243b50dd90142

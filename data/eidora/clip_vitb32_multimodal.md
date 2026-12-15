@@ -2,54 +2,63 @@
 
 ## Resumen
 
-EIDORA/CLIP_ViTB32_Multimodal es un paquete de inferencia en formato ONNX que empaqueta los dos codificadores del checkpoint CLIP ViT-B/32 de OpenAI (un transformer de imagen basado en parches y un transformer de texto) y anade una operacion de fusion propia de EIDORA denominada `normalized_mean`. El resultado es un unico vector de 512 dimensiones que representa de forma conjunta un par imagen-texto. El modelo base, `openai/clip-vit-base-patch32`, fue entrenado por OpenAI con supervision contrastiva sobre 400 millones de pares imagen-texto de internet.
+EIDORA/CLIP_ViTB32_Multimodal es un paquete ONNX que reúne los dos codificadores de CLIP ViT-B/32 (codificador de imagen y codificador de texto) y los combina mediante la operación `normalized_mean` de EIDORA para producir un único vector de 512 dimensiones por cada par imagen-texto. El modelo base es `openai/clip-vit-base-patch32`, fijado a la revisión `b97b0100e55e367c057773c2a614676470b0d575`, y el paquete está orientado a la extracción de características multimodales dentro del ecosistema EIDORA (versión mínima 0.2.0; la model card menciona también la 0.3.3 en una nota).
 
-La propuesta de valor no es un modelo nuevo, sino un artefacto de despliegue: los pesos se sirven en ONNX (opset 17) con ejecucion declarada sobre CUDA, CoreML y CPU, lo que facilita integrar embeddings multimodales en pipelines de produccion sin depender del stack de PyTorch. La fusion de vectores permite indexar un item por su imagen y su descripcion simultaneamente, algo util en catalogos, busqueda visual y deduplicacion.
+El problema que resuelve es la representación conjunta de un ítem a partir de su imagen y su descripción textual, útil para catálogos, búsqueda multimodal y agrupación de elementos emparejados. La fusión se realiza normalizando cada vector componente, promediándolos y normalizando de nuevo el resultado, de modo que la similitud entre elementos se calcula con similitud coseno sobre vectores L2-normalizados.
 
-Es relevante para desarrolladores que necesitan embeddings multimodales ligeros y portables, pero conviene subrayar que la media normalizada de vectores no garantiza coherencia factual entre imagen y texto: es una representacion agregada, no un verificador. El paquete ocupa 0,6 GB y esta pensado para ser consumido desde la aplicacion EIDORA, no como modelo generativo autonomo.
+El paquete se distribuye en formato ONNX (opset 17) con un tamaño de repositorio de 0,6 GB, licencia no especificada en la información disponible y 94 descargas en el momento de la consulta. No se declaran idiomas soportados ni resultados de benchmarks propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/32: transformer de imagen basado en parches (patch 32) y transformer de texto |
-| Parametros totales | no disponible (el checkpoint CLIP ViT-B/32 ronda los 151 M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | CLIP ViT-B/32: transformer de imagen (ViT-B/32) y transformer de texto |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 77 tokens de texto; imagen fija a 224 x 224 pixeles |
-| Tipos de cuantizacion | no disponible (el paquete se distribuye en ONNX float32) |
-| Idiomas soportados | no disponible; el entrenamiento del checkpoint original esta centrado en ingles |
+| Longitud de contexto | 77 tokens de texto; imagen preparada a 224 x 224 píxeles |
+| Tipos de cuantizacion | no disponible (el paquete se distribuye en ONNX; no se detallan variantes cuantizadas) |
+| Idiomas soportados | no disponibles (el entrenamiento del checkpoint original está centrado en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX, opset 17 |
+| Formato de pesos | ONNX (opset 17) |
+| Dimension de embedding | 512 (un vector por par imagen-texto) |
+| Fusion | EIDORA `normalized_mean`: normalizar, promediar y normalizar |
+| Pooling | Proyección CLS de imagen y proyección end-of-text de texto |
+| Comparacion | Normalización L2 y similitud coseno |
+| Version del paquete | 0.2.0 |
+| Version minima de EIDORA | 0.2.0 (la model card menciona 0.3.3 en una nota) |
+| Execution providers declarados | CUDA, CoreML, CPU |
+| Tamano del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El paquete contiene dos codificadores independientes. El de imagen es un Vision Transformer que divide la entrada en parches de 32 x 32 pixeles, los proyecta y procesa con atencion; la salida se obtiene de la proyeccion del token CLS. El de texto es un transformer que procesa hasta 77 tokens con padding y truncado a la derecha, usando la proyeccion del token de fin de texto. Ambos codificadores proyectan a un espacio compartido de 512 dimensiones, tal como en el CLIP original.
+El paquete contiene dos codificadores independientes: el transformer de imagen de CLIP ViT-B/32 y el transformer de texto de CLIP. La imagen se prepara redimensionando el lado corto a 224 píxeles, aplicando un recorte central de 224 x 224 con interpolación bicúbica, formato NCHW y redondeo de truncado en el resize; los píxeles se reescalan por 0,00392156862745098 y se normalizan con media `[0.48145466, 0.4578275, 0.40821073]` y desviación estándar `[0.26862954, 0.26130258, 0.27577711]`. El texto se tokeniza con el tokenizer CLIP empaquetado en `tokenizer/`, con padding y truncado a la derecha a 77 tokens, tokens especiales añadidos y sin prefijo ni sufijo automáticos.
 
-Sobre esa base, EIDORA aplica su operacion `normalized_mean`: normaliza cada vector componente, los promedia y vuelve a normalizar el resultado, con similitud coseno como metrica de comparacion. No se declara ningun afinado adicional sobre datos pareados para este paso de fusion; los pesos provienen del checkpoint `openai/clip-vit-base-patch32` en la revision `b97b0100e55e367c057773c2a614676470b0d575`. El entrenamiento original de CLIP uso supervision contrastiva sobre 400 millones de pares imagen-texto, con un corpus no publicado en su totalidad y centrado en ingles, incluyendo YFCC100M y otros conjuntos de imagenes.
+Los tensores de entrada son `pixel_values` (float32, `[batch, 3, 224, 224]`) para imagen e `input_ids` y `attention_mask` (int64, `[batch, 77]`) para texto; ambos codificadores producen un tensor `embedding` float32 de `[batch, 512]`. La fusión `normalized_mean` normaliza cada vector componente, los promedia y normaliza el resultado, de modo que el vector final queda en la esfera unidad y se compara con similitud coseno.
 
-El preprocesado de imagen esta fijado en la model card: redimensionado del lado corto a 224, recorte central de 224 x 224, interpolacion bicubica, conversion a RGB, composicion de transparencia sobre negro y normalizacion con media `[0.48145466, 0.4578275, 0.40821073]` y desviacion `[0.26862954, 0.26130258, 0.27577711]`. Las entradas ONNX son `pixel_values` float32 `[batch, 3, 224, 224]`, `input_ids` int64 `[batch, 77]` y `attention_mask` int64 `[batch, 77]`; las salidas son `embedding` float32 `[batch, 512]` para cada modalidad.
+Ambos componentes comparten el checkpoint CLIP original, entrenado conjuntamente con supervisión contrastiva sobre 400 millones de pares imagen-texto de internet, con sesgo hacia el inglés. La model card indica que el corpus completo no se publicó y que su composición a nivel de ítem no puede verificarse; no se declara fine-tuning adicional sobre datos emparejados para el paso de fusión de EIDORA.
 
 ## Capacidades
 
-- Extraccion de embeddings de imagen: un vector de 512 dimensiones por imagen, obtenido del codificador visual.
-- Extraccion de embeddings de texto: un vector de 512 dimensiones por descripcion de hasta 77 tokens.
-- Embedding multimodal fusionado: un unico vector de 512 dimensiones que combina imagen y texto mediante media normalizada.
-- Similitud coseno entre vectores para busqueda, agrupamiento y deduplicacion.
-- Procesamiento por lotes: los tensores de entrada admiten dimension de batch.
-- Ejecucion en ONNX Runtime con proveedores CUDA, CoreML y CPU declarados.
-- No incluye generacion de texto, razonamiento, codigo, matematicas ni tool calling: es un modelo de feature extraction.
-- No incluye vision generativa, audio ni modo de razonamiento extendido.
-- Capacidad multilingue: no disponible; el checkpoint original esta centrado en ingles.
+- Extracción de embeddings multimodales: genera un vector de 512 dimensiones por par imagen-texto combinando ambos codificadores.
+- Extracción unimodal: si solo se selecciona una modalidad, EIDORA utiliza únicamente el codificador correspondiente (imagen o texto).
+- Representación de ítems con imagen y descripción: pensado para elementos emparejados, como fotografías con notas de catálogo.
+- Comparación por similitud coseno sobre vectores L2-normalizados.
+- Procesamiento por lotes: los tensores de entrada admiten dimensión `batch`.
+- Soporte de múltiples formatos de imagen: JPEG, PNG, BMP, GIF, TIFF y WebP; se lee el primer fotograma o página, se aplica la orientación almacenada, se convierte a RGB y se compone la transparencia sobre negro por defecto.
+- Soporte de documentos de texto UTF-8 (y UTF-16/UTF-32 con BOM); Markdown, HTML, XML, CSV, JSON y JSONL se leen literalmente como documentos completos, sin eliminar marcado ni seleccionar columnas.
+- Controles ajustables de preparación: modo de resize, interpolación, posición de recorte, tamaño del lado corto y fondo de transparencia en imagen; lado de truncado en texto.
+- No es un modelo generativo: no produce texto, etiquetas, subtítulos ni OCR; solo representaciones vectoriales.
+- No dispone de tool calling, modo agente, razonamiento multi-paso ni capacidades de visión generativa.
 
 ## Casos de uso
 
-- Busqueda visual en catalogos: indexar cada producto por la fusion de su fotografia y su ficha descriptiva, y recuperar por similitud coseno ante una consulta de imagen o de texto. La ventana de 77 tokens obliga a resumir las descripciones.
-- Deduplicacion de imagenes con contexto: comparar pares imagen-texto de un mismo conjunto de datos para detectar duplicados que una comparacion puramente visual no captaria, usando el vector fusionado como huella.
-- Moderacion y clasificacion de contenido: generar embeddings de pares imagen-descripcion y entrenar un clasificador lineal encima para etiquetar contenido, aprovechando que el paquete ya expone un vector unico por item.
-- Enriquecimiento de bases de datos multimodales: calcular embeddings en lote sobre archivos JPEG, PNG, BMP, GIF, TIFF o WebP con su `.txt` asociado y almacenarlos en un indice vectorial para busquedas posteriores.
-- Recomendacion por similitud: representar items por imagen y descripcion combinadas y recomendar productos cercanos en el espacio de 512 dimensiones, con la salvedad de que la media no valida la coherencia entre modalidades.
-- Despliegue en entornos sin PyTorch: servir el modelo via ONNX Runtime en CPU o CoreML en estaciones de trabajo o dispositivos Apple, o en CUDA en servidores, sin instalar el stack completo de entrenamiento.
-- Prototipado rapido de pipelines multimodales: usar la app EIDORA para inspeccionar el recorte y la descripcion antes de fijar un pipeline de produccion, dado que ambos contribuyen al embedding final.
+- Catálogos de producto con imagen y ficha: cada producto se representa con un único vector de 512 dimensiones calculado a partir de su fotografía y su descripción; la búsqueda y el agrupamiento se hacen por similitud coseno sobre ese vector combinado.
+- Búsqueda multimodal en inventarios: para consultar un catálogo con una imagen y un texto de referencia, se genera el embedding combinado de la consulta y se compara con los vectores de los ítems almacenados.
+- Deduplicación de fichas: ítems con imagen y descripción muy similares producen vectores cercanos, lo que permite detectar duplicados o casi duplicados en un catálogo antes de publicarlo.
+- Agrupamiento y exploración de colecciones: proyectar los vectores combinados para organizar lotes de fotografías con notas asociadas y revisar visualmente los grupos; la model card advierte de que los grupos no implican que el texto describa correctamente la imagen.
+- Enriquecimiento de pipelines de datos: generar representaciones de pares imagen-texto para alimentar un índice vectorial o un sistema de recomendación basado en similitud coseno.
+- Control de calidad de descripciones: comparar el embedding combinado de un ítem con el de su imagen sola o su texto solo para detectar descripciones que se desvían del contenido visual, teniendo en cuenta que el promedio de vectores no establece consistencia factual.
+- Procesamiento por lotes en servidor: el paquete ONNX con execution providers CUDA, CoreML y CPU permite ejecutar la extracción en GPU o CPU según el entorno de despliegue.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +66,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el paquete ONNX ocupa 0,6 GB en disco, por lo que la inferencia en float32 requiere del orden de 1 GB o menos de memoria, aunque esta cifra no esta confirmada en la model card.
-- GPU recomendadas: no especificadas; los proveedores declarados son CUDA, CoreML y CPU, sin lista de modelos de GPU validados.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del checkpoint, aunque no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: ONNX Runtime (proveedores CUDA, CoreML, CPU); la model card indica que el paquete esta pensado para la aplicacion EIDORA, version minima 0.2.0.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,6 GB en disco y el paquete contiene dos codificadores ViT-B/32 en ONNX.
+- GPU recomendadas: no se especifican modelos concretos; los execution providers declarados son CUDA, CoreML y CPU, y su disponibilidad depende del runtime, el sistema operativo y el hardware instalados.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; al tratarse de un ViT-B/32 en ONNX, el requisito de memoria es moderado, pero no se aportan cifras.
+- Opciones de despliegue: runtime ONNX con EIDORA (versión mínima 0.2.0) y los execution providers CUDA, CoreML y CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Formato | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EIDORA/CLIP_ViTB32_Multimodal | no disponible | 77 tokens de texto; 224 x 224 de imagen | Imagen + texto fusionados en un vector de 512 | ONNX (opset 17) | no disponible |
-| openai/clip-vit-base-patch32 | no disponible | 77 tokens de texto; 224 x 224 de imagen | Imagen y texto por separado | PyTorch (safetensors/bin) | no disponible en la informacion proporcionada |
-| SigLIP / otros CLIP | no disponible | no disponible | Imagen + texto | no disponible | no disponible |
+| EIDORA/CLIP_ViTB32_Multimodal | no disponible | 77 tokens de texto; imagen 224 x 224 | ONNX (opset 17) | no disponible | Hugging Face, 94 descargas |
+| openai/clip-vit-base-patch32 | no disponible | 77 tokens de texto; imagen 224 x 224 | no disponible en la información | no disponible en la información | Hugging Face (checkpoint base) |
+| Otras alternativas multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al checkpoint upstream porque no se dispone de datos verificados de alternativas en la informacion proporcionada. La diferencia clave frente al original es el empaquetado ONNX y la fusion `normalized_mean`; el modelo base es el mismo.
+La única comparación documentada es con el checkpoint base `openai/clip-vit-base-patch32`, del que este paquete deriva y al que añade la fusión `normalized_mean` de EIDORA y el empaquetado ONNX. No se dispone de datos de rendimiento ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La media normalizada de vectores de imagen y texto no establece coherencia factual entre ambos: un embedding fusionado puede parecer similar a otro sin que la descripcion corresponda realmente a la imagen.
-- Descripciones ambiguas y sesgos del corpus de entrenamiento (400 millones de pares web, centrado en ingles) afectan a los resultados.
-- El texto se trunca a 77 tokens; las descripciones largas pierden informacion sin aviso mas alla del truncado.
-- La imagen se recorta en el centro a 224 x 224, lo que puede descartar contenido relevante en los bordes.
-- El modelo no genera texto ni responde preguntas: es exclusivamente un extractor de caracteristicas.
-- Licencia no disponible: no puede confirmarse el uso comercial sin consultar al autor.
-- Idiomas soportados no disponibles; el checkpoint original esta centrado en ingles, por lo que el rendimiento en castellano no esta garantizado.
-- El paquete depende de la aplicacion EIDORA (version minima 0.2.0) para el flujo de preparacion de datos y fusion; no es un modelo autonomo fuera de ese ecosistema.
-- Los proveedores de ejecucion declarados no implican que todos hayan sido probados en todas las plataformas.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si de falsa equivalencia entre modalidades al interpretar similitudes.
+- El promedio de los vectores de imagen y texto no establece consistencia factual entre ambos: un texto ambiguo o una descripción que no corresponda a la imagen puede producir un embedding engañoso.
+- Los sesgos de los datos de entrenamiento de CLIP (400 millones de pares de internet, centrados en inglés) afectan a los resultados; la composición completa del corpus no se ha publicado.
+- El texto se trunca a 77 tokens por la derecha; las descripciones más largas se cortan sin aviso más allá del truncado.
+- Las imágenes se recortan a 224 x 224 desde el centro tras redimensionar el lado corto; el recorte puede eliminar contenido relevante.
+- Los documentos de texto se leen literalmente como documentos completos: no se elimina marcado ni se seleccionan columnas, por lo que hay que exportar una descripción por fichero.
+- Se rechazan el texto vacío y los documentos de más de 2.000.000 de caracteres; se rechazan también múltiples entradas para el mismo ítem y modalidad.
+- El emparejamiento de imagen y texto debe establecerse explícitamente en EIDORA; que los nombres de fichero coincidan no crea el par automáticamente.
+- La licencia no está disponible en la información proporcionada, por lo que no puede confirmarse el uso comercial.
+- La lista de execution providers declarados no garantiza que todos hayan sido probados en cada runtime, sistema operativo y hardware.
+- El modelo no genera texto, etiquetas ni subtítulos; no debe esperarse OCR ni descripción automática de imágenes.
+- No se declara fine-tuning adicional sobre datos emparejados para la fusión, por lo que el comportamiento de la combinación depende del checkpoint CLIP original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/EIDORA/CLIP_ViTB32_Multimodal
-- Checkpoint upstream: https://huggingface.co/openai/clip-vit-base-patch32
-- Revision fijada del upstream: https://huggingface.co/openai/clip-vit-base-patch32/blob/b97b0100e55e367c057773c2a614676470b0d575/README.md
+- Checkpoint base: https://huggingface.co/openai/clip-vit-base-patch32
+- Revisión fijada del checkpoint base: https://huggingface.co/openai/clip-vit-base-patch32/blob/b97b0100e55e367c057773c2a614676470b0d575/README.md
 - Paper de CLIP: https://proceedings.mlr.press/v139/radford21a.html
-- arXiv de CLIP: https://arxiv.org/abs/2103.00020

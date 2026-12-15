@@ -2,95 +2,100 @@
 
 ## Resumen
 
-Trelis/streaming-transcription-1 es un modelo de reconocimiento automatico del habla (ASR) disenado especificamente para transcripcion en streaming de baja latencia. Lo desarrolla Trelis Research y se distribuye en Hugging Face bajo la licencia PolyForm Small Business 1.0.0. Resuelve el problema de la transcripcion incremental nativa: procesa audio en trozos causales de 480 ms sin re-codificar el audio previo ni esperar al final de la locucion, lo que lo hace apto para agentes de voz en tiempo real, subtitulado en directo y telefonia conversacional.
+Trelis Streaming Transcription 1 es un modelo de reconocimiento automático del habla (ASR) en streaming nativo, desarrollado por Trelis, que emite transcripciones incrementales sobre fragmentos causales de audio de 480 ms en 20 idiomas con detección automática de idioma. No es un LLM de texto, sino un modelo ASR multimodal con arquitectura de encoder acústico + decoder autorregresivo con decodificación intercalada Wait-k (wait_k = 1), lo que permite transcribir en tiempo real sin re-codificar audio previo ni esperar al final del enunciado.
 
-El modelo cubre 20 idiomas con deteccion automatica de lengua e incluye controles nativos por prompt de sistema para alternar entre transcripcion literal (conservando muletillas como "um", "uh") y transcripcion limpia (0,0 % de muletillas), ademas de control de escritura para hindi e hinglish romanizado. Su arquitectura se apoya en el tag `qwen3_asr` y en un encoder causal con atencion de ventana deslizante por bloques.
+Con 2.349.217.408 parámetros (aproximadamente 2,35 mil millones), el modelo se distribuye en formato safetensors con licencia Apache 2.0 y ocupa 9,4 GB en el repositorio de Hugging Face. Su propuesta diferencial frente a otros sistemas de transcripción en vivo es el control nativo entre modo verbatim (conserva muletillas como "um", "uh", "er", "hmm") y modo clean (0,0 % de muletillas), además de control de escritura para hindi/inglés code-switched: Devanagari por defecto o Hinglish romanizado.
 
-Con 2.349.217.408 parametros (unos 2,35 mil millones) y un repo de 9,4 GB, es un modelo compacto que prioriza latencia y despliegue en produccion frente a maximos de precision en benchmarks de ASR offline. Su relevancia actual radica en que cubre un nicho poco atendido: streaming causal real con control de estilo de transcripcion y multilingueismo amplio en un unico checkpoint.
+Es relevante ahora porque cubre un hueco concreto en agentes de voz y telefonía conversacional: transcripción en tiempo real con baja latencia (chunks de 480 ms, 12,5 tokens acústicos por segundo), 20 idiomas y detección automática de idioma, con pesos abiertos y despliegue local, algo que hasta hace poco solo ofrecían APIs propietarias como ElevenLabs o Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder causal basado en qwen3_asr, con encoder de atencion block-causal de ventana deslizante y decodificacion intercalada Wait-k |
-| Parametros totales | 2.349.217.408 (aprox. 2,35 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 96 tokens acusticos de contexto pasado (7,68 s de contexto izquierdo); sin lookahead futuro |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 20: arabe, chino, neerlandes, ingles, frances, aleman, griego, hindi (mas hinglish), indonesio, italiano, japones, coreano, polaco, portugues, ruso, espanol, sueco, tailandes, turco y vietnamita |
-| Licencia | PolyForm Small Business 1.0.0 (acceso con gate; uso comercial sujeto a requisitos de facturacion y tamano de empresa) |
-| Formato de pesos | safetensors (con streaming_config.json, ficheros de tokenizer y SHA256SUMS.txt) |
+| Arquitectura | Encoder acústico causal con atención de ventana deslizante block-causal + decoder autorregresivo con decodificación intercalada Wait-k (wait_k = 1) |
+| Parametros totales | 2.349.217.408 (aproximadamente 2,35 mil millones) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 96 tokens acústicos de contexto izquierdo (7,68 s); sin lookahead de chunks futuros |
+| Tipos de cuantizacion | No disponible en la model card; existe repositorio oficial de cuantizaciones GGUF (Trelis/streaming-transcription-1-GGUF) |
+| Idiomas soportados | 20: ar, de, el, en, es, fr, hi (con Hinglish), id, it, ja, ko, nl, pl, pt, ru, sv, th, tr, vi, zh; detección automática de idioma |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con streaming_config.json, ficheros de tokenizer y SHA256SUMS.txt); GGUF disponible en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decoder orientado a streaming. El frontend acustico genera un espectrograma log-mel Slaney de 128 bins a 100 Hz (n_fft=400, hop_length=160) que se agrupa en trozos no solapados de 48 frames (480 ms), produciendo 6 tokens acusticos por trozo a 12,5 Hz. El encoder aplica atencion causal de ventana deslizante por bloques con 96 tokens acusticos de contexto pasado (7,68 s) y cero lookahead futuro, de modo que el modelo nunca re-codifica audio ya procesado.
+El modelo emplea un encoder acústico causal con atención de ventana deslizante block-causal que mantiene 96 tokens acústicos de contexto izquierdo (7,68 s) y no usa lookahead de chunks futuros. El frontend acústico es un espectrograma log-mel Slaney de 128 bins a 100 Hz (n_fft = 400, hop_length = 160), agrupado en chunks no solapados de 48 frames (480 ms) que producen 6 tokens acústicos (12,5 Hz) por chunk.
 
-La decodificacion usa un esquema intercalado Wait-k con wait_k = 1: cada trozo de audio se envuelve como `<|audio_start|>` + 6 tokens acusticos + `<|audio_end|>` (8 tokens por trozo) y se anade incrementalmente a la cache KV del decoder. Tras un retardo inicial de un trozo, los tokens de texto se emiten inmediatamente despues de cada trozo de audio hasta que aparece `<|audio_start|>` (cesion para el siguiente trozo) o `<|im_end|>` (fin de locucion). El control de modo (verbatim o clean) y de escritura (hinglish) se inyecta mediante el prompt de sistema, sin cambiar de checkpoint. No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La decodificación es intercalada con Wait-k = 1: cada chunk de audio se envuelve como `<|audio_start|>` + 6 tokens de audio + `<|audio_end|>` (8 tokens por chunk) y se añade de forma incremental a la caché KV del decoder. Tras un retardo inicial de un chunk, los tokens de texto salen inmediatamente tras cada chunk de audio hasta `<|audio_start|>` (ceder paso al siguiente chunk) o `<|im_end|>` (fin del enunciado). El prompt de sistema controla el modo (`mode=verbatim` o `mode=clean`, opcionalmente con `;script=hinglish`), y el sufijo `language {LanguageName}<asr_text>` activa un idioma concreto, mientras que omitirlo habilita la detección automática.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones adicionales más allá del propio esquema de streaming causal y Wait-k.
 
 ## Capacidades
 
-- Transcripcion ASR incremental en streaming real con trozos causales de 480 ms y Wait-k = 1, sin re-encoding del audio previo.
-- Deteccion automatica de idioma (`language=auto`) sobre 20 lenguas, mas seleccion explicita de idioma en el prompt.
-- Control nativo de estilo de transcripcion: modo `verbatim` (conserva muletillas como "um", "uh", "er", "hmm") y modo `clean` (0,0 % de muletillas), conmutables por prompt de sistema sobre el mismo checkpoint.
-- Control de escritura para hindi: Devanagari por defecto (`script=default`) o hinglish romanizado (`script=hinglish`) para habla con code-switching hindi-ingles.
-- Salida de transcripcion con separador `<asr_text>` opcional para delimitar el texto util.
-- Entrada de audio mono a 16 kHz en PCM signed 16-bit little-endian o waveform float32 normalizada en [-1,0, 1,0].
-- Capacidad de operar en telefonia y audio de campo lejano con interferencia de hablantes de fondo (segun la evaluacion del autor).
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; es un modelo especializado en ASR.
+- Reconocimiento automático del habla en streaming incremental real: chunks de 480 ms, 6 tokens acústicos de 80 ms por chunk, sin re-codificar audio previo.
+- 20 idiomas nativos con detección automática de idioma (`language=auto`).
+- Control nativo de muletillas: modo verbatim (conserva "um", "uh", "er", "hmm") y modo clean (0,0 % de muletillas) mediante prompt de sistema sobre el mismo checkpoint.
+- Control de escritura para hindi: Devanagari por defecto o Hinglish romanizado para habla code-switched hindi-inglés.
+- Soporte de audio de entrada a 16 kHz mono, PCM 16-bit little-endian (`pcm_s16le`) o waveform float32 normalizado en [-1,0, 1,0].
+- Protocolo de streaming con tokens especiales `<|audio_start|>`, `<|audio_end|>`, `<|im_start|>`, `<|im_end|>` y separador `<asr_text>`.
+- No se mencionan tool calling, function calling, capacidades de agente, visión ni audio de salida.
 
 ## Casos de uso
 
-- Agentes de voz en tiempo real: el modelo emite transcripcion parcial cada 480 ms tras un retardo de un trozo, lo que permite alimentar un LLM conversacional y un sintetizador de voz con latencia compatible con turnos naturales de telefonia.
-- Subtitulado en directo de reuniones y webinars: gracias a su contexto causal de 7,68 s y a la ausencia de lookahead, puede generar subtitulos incrementales sin esperar al cierre de frase, adecuado para plataformas de videoconferencia.
-- Transcripcion de llamadas de atencion al cliente: el modo `clean` elimina muletillas y produce texto listo para analitica, mientras que el modo `verbatim` conserva la fidelidad para auditoria o compliance.
-- Sistemas de notas clinicas o legales en directo: el control verbatim permite preservar hesitaciones y reformulaciones relevantes en contextos donde la literalidad importa.
-- Subtitulado multilingue en 20 idiomas: la deteccion automatica de lengua simplifica el despliegue en plataformas con audiencia internacional sin seleccion manual de idioma por sesion.
-- Procesamiento de habla hinglish en centros de contacto de India: la salida romanizada (`script=hinglish`) evita la conversion a Devanagari y facilita el post-procesado con modelos de lenguaje entrenados en texto latino.
-- Analitica de audio de campo lejano (mesas de reunion, salas): la evaluacion del autor incluye audio AMI y de mesa con interferencia, lo que respalda su uso en diarizacion y resumen de reuniones.
+- Agentes de voz en tiempo real: el modelo emite transcripciones parciales tras cada chunk de 480 ms con Wait-k = 1, por lo que un agente conversacional puede empezar a razonar sobre el texto antes de que el usuario termine de hablar, reduciendo la latencia percibida en bucle cerrado.
+- Subtitulado en vivo: la salida incremental a 12,5 tokens acústicos por segundo y el contexto causal de 7,68 s permiten generar subtítulos con retardo mínimo en retransmisiones, videollamadas o eventos presenciales.
+- Telefonía conversacional y centros de contacto: el soporte de 20 idiomas con detección automática de idioma y el modo clean (0,0 % de muletillas) producen transcripciones limpias listas para análisis posterior o para alimentar sistemas de atención al cliente.
+- Actas de reuniones espontáneas: el modelo está evaluado en el corpus AMI de reuniones espontáneas (WER limpio del 8,15 %), por lo que es adecuado para diarización posterior y generación de resúmenes a partir de audio de sala.
+- Transcripción de llamadas de resultados financieros: evaluado en Earnings22 con WER limpio del 11,04 %, encaja en pipelines de análisis de earnings calls donde se requiere fidelidad textual y control de muletillas.
+- Audio de micrófono de mesa en campo lejano: con WER del 24,45 % en AMI Far-Field Tabletop Mic, es utilizable en salas de reuniones con micrófonos de mesa, aunque con precisión inferior a la de audio cercano.
+- Habla code-switched hindi-inglés: el control `script=hinglish` permite transcribir conversaciones hindi-inglés en escritura romanizada, útil para soporte técnico y atención al cliente en India.
+- Procesamiento de audio con interferencia de hablantes de fondo: con WER del 9,77 % en el benchmark interno de Trelis, es apto para entornos con voces superpuestas donde otros sistemas suben al 37,93 %.
 
 ## Benchmarks y rendimiento
 
-La informacion disponible incluye una comparativa de streaming real (trozos de 480 ms, Wait-k = 1, sin re-encoding) sobre clips emparejados. La tabla publicada en la model card aparece truncada en el material proporcionado; solo se ha podido recuperar la primera fila completa.
+Evaluación con streaming incremental real (chunks de 480 ms, Wait-k = 1, sin re-codificación) sobre clips de audio idénticos, con normalización de texto uniforme y WER independiente de ortografía (OIWER) para hindi/Hinglish. Menor WER/CER/OIWER es mejor; mayor recall de "um"/"uh" en modo verbatim y 0,0 % en modo clean es mejor.
 
-| Slice de evaluacion | Metrica | Trelis/streaming-transcription-1 | ElevenLabs scribe_v3_live | Google gemini-transcribe-live-1 | Voxtral-Mini-4B-Realtime |
-|---|---|---:|---:|---:|---:|
-| AMI Spontaneous Meetings (n=100) | Clean WER | 8,15 % | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
+| Slice de evaluacion | Metrica | Trelis streaming-transcription-1 | ElevenLabs scribe_v3_live | Google gemini-transcribe-live-1 | Voxtral-Mini-4B-Realtime |
+| --- | --- | ---: | ---: | ---: | ---: |
+| AMI Spontaneous Meetings (n=100) | Clean WER | 8,15 % | **6,51 %** | 11,05 % | 10,37 % |
+| AMI Filler Toggle (verbatim / clean) | Recall um/uh | **89,2 % / 0,0 %** | 89,2 % (fijo) | 16,8 % (fijo) | 0,0 % (fijo) |
+| Earnings22 Spontaneous Calls (n=100) | Clean WER | 11,04 % | 9,65 % | **9,42 %** | 10,78 % |
+| Earnings22 Filler Toggle (verbatim / clean) | Recall um/uh | **93,0 % / 0,0 %** | 93,0 % (fijo) | 14,0 % (fijo) | 0,0 % (fijo) |
+| AMI Far-Field Tabletop Mic (n=100) | Clean WER | 24,45 % | **20,18 %** | 46,06 % | 44,64 % |
+| Background-Speaker Interference (Trelis Internal Benchmarks) | Clean WER | 9,77 % | 37,93 % | **9,34 %** | 12,21 % |
 
-El resto de filas y slices (llamadas espontaneas, audio de mesa, interferencia de hablantes, acentos tecnicos, code-switching arabe e hindi/hinglish) no estan disponibles en la informacion proporcionada. La metrica OIWER se emplea para code-switching hindi/hinglish y la recall de "um"/"uh" para el modo verbatim.
+La model card menciona además un slice de Egyptian Arabic Code-Switch, pero los datos de esa fila no están completos en la información disponible. No se han publicado resultados de MMLU, HumanEval ni GSM8K, al no ser un modelo de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 2,35 mil millones de parametros, una estimacion orientativa en fp16 seria de unos 4,7 GB solo para pesos, mas cache KV y buffers de audio; en cuantizaciones de 8 o 4 bits cabria en GPUs consumer de 8-12 GB, aunque el autor no publica cifras.
-- GPU recomendadas: no disponible. Por tamano, una RTX 4090 o A100 encajan con holgura; una RTX 3060 de 12 GB podria ser suficiente en cuantizacion, sin confirmacion oficial.
-- Cabe en GPU consumer: probablemente si en modelos con 8-12 GB de VRAM segun cuantizacion, aunque no hay datos publicados que lo confirmen.
-- Opciones de despliegue: el modelo se distribuye como safetensors con `streaming_config.json`; el autor ofrece API alojada en Trelis.com y un Space de demo. No se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: el diseno impone un retardo inicial de un trozo (480 ms) y emision posterior por trozo; no se publican cifras de throughput ni de RTF.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 2,35 mil millones de parámetros, en fp16 serían aproximadamente 4,7 GB de pesos; en cuantizaciones GGUF de 8 bits o 4 bits el consumo sería menor, pero no se publican cifras oficiales.
+- GPU recomendadas: no se especifican en la model card. Por tamaño, cabría en GPUs consumer de gama alta con suficiente VRAM para pesos fp16 más caché KV (por ejemplo, RTX 4090 de 24 GB), aunque no hay confirmación oficial.
+- Cabe en consumer GPU: previsiblemente sí en GPUs con 8 GB o más de VRAM en cuantizaciones GGUF, pero no disponible como dato confirmado.
+- Opciones de despliegue: pesos safetensors con `streaming_config.json` y tokenizer; existe repositorio oficial de cuantizaciones GGUF (`Trelis/streaming-transcription-1-GGUF`). No se mencionan vLLM, Ollama ni TGI en la documentación disponible.
+- Latencia y throughput estimados: no disponibles como cifras; el diseño fija un retardo inicial de un chunk de 480 ms (Wait-k = 1) y produce 6 tokens acústicos de 80 ms por chunk.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Trelis/streaming-transcription-1 | 2,35 mil millones | Streaming causal 480 ms, contexto 7,68 s | 20 | PolyForm Small Business 1.0.0 | Hugging Face (con gate) y API alojada |
-| ElevenLabs scribe_v3_live | no disponible | Streaming en vivo (usado como referencia en la comparativa del autor) | no disponible | propietaria | API comercial |
-| Google gemini-transcribe-live-1 | no disponible | Streaming en vivo (referencia del autor) | no disponible | propietaria | API comercial |
-| Voxtral-Mini-4B-Realtime | aprox. 4 mil millones (por nombre) | Realtime (referencia del autor) | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Streaming | Idiomas | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| Trelis streaming-transcription-1 | 2,35 mil millones | Si, nativo (480 ms, Wait-k = 1) | 20 + deteccion automatica | Apache 2.0 | Pesos abiertos en HF, GGUF, API alojada y demo |
+| ElevenLabs scribe_v3_live | No disponible | Si | No disponible | Propietaria | Solo API |
+| Google gemini-transcribe-live-1 | No disponible | Si | No disponible | Propietaria | Solo API |
+| Voxtral-Mini-4B-Realtime | 4 mil millones (segun nombre) | Si | No disponible | No disponible | No disponible |
 
-Los datos de parametros, contexto y licencia de los modelos de comparacion no se detallan en la informacion proporcionada; solo aparecen como sistemas evaluados en la comparativa del autor.
+En rendimiento, ElevenLabs scribe_v3_live obtiene mejor WER limpio en AMI (6,51 % frente a 8,15 %) y en AMI Far-Field (20,18 % frente a 24,45 %), mientras que Google gemini-transcribe-live-1 lidera en Earnings22 (9,42 % frente a 11,04 %) y en interferencia de hablante de fondo (9,34 % frente a 9,77 %). Trelis destaca en el control de muletillas (89,2 % y 93,0 % de recall en verbatim con 0,0 % en clean, algo que los otros sistemas no ofrecen de forma conmutable) y en el WER bajo interferencia de hablante de fondo frente a ElevenLabs (9,77 % frente a 37,93 %) y Voxtral (12,21 %).
 
 ## Limitaciones y advertencias
 
-- Licencia PolyForm Small Business 1.0.0: el uso comercial esta sujeto a requisitos de grupo empresarial, numero de empleados e ingresos ajustados por inflacion; el acceso requiere aceptar el gate y compartir usuario y correo con Trelis Research.
-- El modelo esta especializado en ASR; no es un modelo de lenguaje general y no debe usarse para generacion de texto libre, razonamiento o codigo.
-- Riesgo de alucinacion en pasajes de audio ruidoso o con habla solapada; no se documentan tasas de insercion o sustitucion mas alla de la comparativa parcial.
-- La ventana de contexto acustico es de 7,68 s; locuciones con dependencias de largo alcance pueden perder coherencia entre trozos.
-- La cobertura de 20 idiomas no implica calidad uniforme; no se publican WER por idioma en la informacion disponible.
-- El control hinglish esta limitado a hindi-ingles; no se documenta code-switching para otras parejas de lenguas.
-- La evaluacion de benchmarks esta truncada en el material disponible, lo que impide verificar el rendimiento completo frente a los sistemas propietarios citados.
-- El modelo se creo y actualizo en diciembre de 2026 segun los metadatos; verificar la vigencia de la version antes de desplegarlo en produccion.
+- Sesgos conocidos: no se documentan sesgos específicos en la model card.
+- Riesgo de alucinación: no se cuantifica; como todo ASR, puede producir transcripciones incorrectas en audio ruidoso o con acentos no representados.
+- Limitaciones de contexto: el contexto izquierdo es de 96 tokens acústicos (7,68 s); no hay lookahead de chunks futuros, lo que limita el uso de contexto futuro para desambiguar.
+- Limitaciones de idioma: el soporte se limita a los 20 idiomas listados; el control de escritura Hinglish solo aplica a hindi/inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia.
+- Caveats para producción: el modelo está evaluado en slices de n=100, por lo que las cifras tienen margen estadístico; el WER en campo lejano (24,45 %) es notablemente peor que en audio cercano; el despliegue requiere implementar el protocolo de streaming con tokens especiales y gestión de caché KV; no se publican requisitos de hardware ni cifras de latencia/throughput oficiales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Trelis/streaming-transcription-1
-- Demo en Space: https://huggingface.co/spaces/Trelis/streaming-transcription-1
+- Hugging Face: https://huggingface.co/Trelis/streaming-transcription-1
+- Repositorio GGUF: https://huggingface.co/Trelis/streaming-transcription-1-GGUF
+- Demo en vivo (Space): https://huggingface.co/spaces/Trelis/streaming-transcription-1
 - API alojada: https://trelis.com/api/streaming-asr/
-- Licencia PolyForm Small Business 1.0.0: https://polyformproject.org/licenses/small-business/1.0.0/

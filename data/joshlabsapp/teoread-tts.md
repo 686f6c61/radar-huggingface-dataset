@@ -2,82 +2,89 @@
 
 ## Resumen
 
-TeoRead-TTS es un modelo de síntesis de voz (text-to-speech) especializado en teochew (chaozhou, 潮州话), una variedad del min nan hablada principalmente en la región de Chaoshan (Guangdong, China) y en comunidades de la diáspora. Lo desarrolla el usuario Joshlabsapp y se publica bajo licencia Apache-2.0. El modelo parte del base FunAudioLLM/Fun-CosyVoice3-0.5B-2512 de Alibaba Tongyi, un modelo CosyVoice de 0,5 mil millones de parámetros, y lo adapta para leer texto chino con pronunciación literaria (文读, wen du) en teochew.
+TeoRead-TTS es un modelo de síntesis de voz (text-to-speech) especializado en teochew (潮州话), una variedad del min nan hablada en la región de Chaoshan (provincia de Guangdong, China) y con importante diáspora en el sudeste asiático. Lo desarrolla Joshlabsapp como fine-tuning de FunAudioLLM/Fun-CosyVoice3-0.5B-2512, el modelo base de código abierto de Alibaba Tongyi, y se distribuye bajo licencia Apache-2.0.
 
-La propuesta diferencial es cubrir el registro formal o de lectura del teochew, el que se emplea para leer en voz alta textos escritos (escrituras, discursos, avisos, noticias), y que hasta ahora tenía poca cobertura en síntesis de voz. El modelo toma caracteres chinos como entrada y genera audio con una correspondencia un carácter-un sonido basada en reglas de lectura literaria, evitando mezclar acentos o lecturas coloquiales. Admite clonación de voz zero-shot a partir de una referencia de 3 a 10 segundos.
+El modelo resuelve un problema concreto: convierte texto en chino escrito en habla teochew, priorizando en esta primera versión la lectura literaria o formal (文读), el registro empleado al leer en voz alta textos escritos como escrituras, discursos o noticias. Incorpora clonación de voz zero-shot a partir de una muestra de 3 a 10 segundos, y es relevante porque el teochew cuenta con muy pocos recursos de síntesis de voz de calidad y este modelo cubre un registro (el literario) especialmente ausente en las herramientas existentes.
 
-El repositorio ocupa 5,4 GB e incluye pesos en safetensors y ONNX. La versión publicada es la v0.1 (diciembre de 2026), centrada en entrada por caracteres chinos; hay versiones planificadas con entrada por pinyin teochew, un modelo Lite para ejecución offline en móvil y una variante de lectura coloquial (白读, bai du). Es relevante para investigadores de lenguas minoritarias y para desarrolladores que necesiten TTS en una variedad de bajo recursos.
+La versión actual es v0.1.1 (diciembre de 2026), con 342 descargas y un repositorio de 7,4 GB que incluye pesos en safetensors y ONNX. El modelo base tiene 0,5B de parámetros y la librería de inferencia es CosyVoice.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CosyVoice (modelo base Fun-CosyVoice3-0.5B-2512); detalles internos no disponibles |
-| Parámetros totales | 0,5 mil millones (heredados del modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible; el repo incluye pesos ONNX además de safetensors |
-| Idiomas soportados | nan (min nan, teochew/chaozhou) y zh (chino) |
+| Arquitectura | No disponible (fine-tuning de Fun-CosyVoice3-0.5B-2512, familia CosyVoice) |
+| Parametros totales | 0,5B (heredados del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio incluye safetensors y ONNX; el tag del modelo base indica versión cuantizada) |
+| Idiomas soportados | Teochew (código `nan`) y chino (`zh`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX |
+| Libreria de inferencia | CosyVoice |
+| Tamano del repositorio | 7,4 GB |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Fun-CosyVoice3-0.5B-2512, un TTS de la familia CosyVoice de Alibaba Tongyi. La información disponible no detalla la arquitectura interna del base (componentes de modelado acústico, tokenizador de audio o decodificador), por lo que no se puede confirmar si emplea un esquema de dos etapas tipo LLM más flow matching ni el número de tokens de entrenamiento. La model card tampoco especifica la composición del dataset de adaptación ni si se aplicaron técnicas de RLHF o DPO; en TTS estos métodos no son habituales y no se mencionan.
+El modelo se construye mediante fine-tuning de Fun-CosyVoice3-0.5B-2512, un modelo text-to-speech de 0,5B parámetros de la familia CosyVoice desarrollada por FunAudioLLM (Alibaba Tongyi). La model card no detalla la arquitectura interna del backbone ni los datos de entrenamiento empleados en el ajuste: no se indica el número de tokens, horas de audio, composición del dataset ni si se usaron técnicas de RLHF o DPO.
 
-La innovación declarada es la adaptación al registro literario del teochew con una política de lectura un carácter-un sonido, lo que da una salida predecible y consistente para texto escrito. El modelo soporta clonación de voz zero-shot mediante un prompt de audio de 3 a 10 segundos, capacidad heredada de CosyVoice. La inferencia se realiza con el código de CosyVoice y admite CUDA, Apple Silicon (MPS) y CPU.
+La innovación técnica documentada en la versión v0.1.1 es la corrección del truncamiento de final de frase: el modelo anterior cortaba las pausas naturales al final de cada segmento de entrenamiento, lo que producía un corte abrupto con artefactos de energía. La nueva versión se reentrenó con datos en los que se restauraron las pausas reales, logrando una atenuación natural del final (la proporción de cola de audio pasó del 0 % al 57 %). El modelo admite clonación de voz zero-shot con una referencia de 3 a 10 segundos y soporta inferencia en CUDA, Apple Silicon (MPS) y CPU.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en caracteres chinos, con pronunciación literaria (文读) en teochew.
-- Clonación de voz zero-shot: con una referencia de 3 a 10 segundos se reproduce esa voz.
-- Lectura consistente de texto escrito: correspondencia un carácter-un sonido orientada a textos formales.
-- Soporte de ejecución en CUDA, Apple Silicon (MPS) y CPU.
-- Idiomas de entrada/salida: chino (zh) y teochew (nan); no se documentan otras lenguas.
-- No se documentan tool calling, capacidades de agente, visión ni audio de entrada más allá del prompt de voz.
+- Síntesis de voz a partir de texto en chino escrito, con pronunciación en teochew en registro literario (文读).
+- Clonación de voz zero-shot: dado un audio de referencia de 3 a 10 segundos, reproduce el timbre de esa voz.
+- Lectura de texto formal: escrituras, discursos, notificaciones y noticias.
+- Soporte de inferencia en CUDA, Apple Silicon (MPS) y CPU.
+- Corrección de errores de pronunciación de palabras polifónicas mediante contexto (con errores residuales en casos individuales).
+- No soporta tool calling, agentes, visión ni audio de entrada; es un modelo exclusivamente text-to-speech.
 
 ## Casos de uso
 
-- Lectura de escrituras y textos religiosos: el modelo está pensado para leer pasajes bíblicos y textos formales en teochew, como muestran los ejemplos de la model card; su política de lectura literaria encaja con la recitación de textos escritos.
-- Locución de avisos y comunicados: permite generar anuncios comunitarios (por ejemplo, convocatorias o avisos de reunión) en teochew formal, con voz clonada de un hablante de referencia para mantener familiaridad.
-- Accesibilidad para hablantes de teochew: convertir texto escrito a audio para personas con dificultades de lectura o para la diáspora que quiere escuchar textos en su variedad.
-- Preservación y difusión lingüística: generar material sonoro de lectura literaria para documentación, enseñanza o archivo de la lengua.
-- Producción de audiolibros o boletines: narración de noticias y boletines con pronunciación uniforme y sin mezcla de acentos.
-- Integración en aplicaciones de lectura: uso del modelo con el código de CosyVoice en servicios que conviertan texto a voz en tiempo de ejecución, incluyendo despliegue en CPU o Apple Silicon para entornos sin GPU.
+- Lectura de textos religiosos: el modelo está entrenado para el registro literario (文读), adecuado para leer en voz alta escrituras y pasajes bíblicos, como demuestran los ejemplos de la model card (Juan 3:16, 1 Corintios 13:4, Salmo 23:1).
+- Locución de anuncios y notificaciones: permite generar avisos comunitarios o eclesiásticos en teochew literario, por ejemplo "明天早上八点，大家在教会门口集合", con pronunciación formal y clara.
+- Accesibilidad para hablantes de teochew: convierte texto escrito en chino en audio inteligible para personas mayores o con dificultades de lectura que hablan teochew, gracias a la pronunciación estandarizada y sin mezcla de acentos.
+- Producción de contenido en medios: generación de locuciones para vídeo, pódcast o radio comunitaria en teochew, con la posibilidad de clonar la voz de un locutor a partir de una muestra corta.
+- Preservación lingüística: creación de audiolibros y materiales didácticos en teochew literario, un registro con escasos recursos digitales, para escuelas y asociaciones de la diáspora.
+- Integración en aplicaciones de lectura: dado que el modelo corre en CPU y Apple Silicon además de CUDA, puede integrarse en lectores de texto o aplicaciones de escritorio que conviertan documentos en audio sin depender de GPU dedicada.
+- Prototipado de asistentes de voz regionales: como base para experimentar con interfaces de voz en teochew, siempre que las respuestas se limiten a texto formal, dado que el registro coloquial (白读) aún no está soportado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta una métrica interna de reconocimiento de voz en teochew: la tasa de error de transcripción (WER) pasó de 0,400 en v0.1 a 0,334 en v0.1.1, y la proporción de cola de audio al final de frase pasó del 0 % al 57 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 0,5 mil millones de parámetros, la inferencia en precisión completa requiere del orden de 2-3 GB, y menos con cuantización, pero el autor no aporta cifras.
-- GPU recomendadas: no especificadas; el modelo base CosyVoice se ejecuta habitualmente en GPU NVIDIA con CUDA.
-- Compatibilidad con GPU de consumo: probable por el tamaño reducido, pero no confirmada por el autor.
-- Opciones de despliegue: código de inferencia de CosyVoice (script `infer.py`), con soporte de CUDA, MPS y CPU; el repo incluye pesos ONNX, lo que facilita despliegues no dependientes de PyTorch, aunque no se documenta el procedimiento.
+- VRAM estimada: no disponible de forma explícita. Con 0,5B parámetros, la inferencia en precisión completa ocuparía aproximadamente 1-2 GB de VRAM, pero el repositorio de 7,4 GB incluye pesos en safetensors y ONNX, por lo que el consumo real depende del formato cargado.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica soporte para CUDA, Apple Silicon (MPS) y CPU.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM dada la escala de 0,5B parámetros, aunque no se confirma en la documentación.
+- Opciones de despliegue: inferencia mediante el código de CosyVoice (repositorio oficial de FunAudioLLM); el repositorio incluye pesos ONNX, lo que sugiere despliegue con ONNX Runtime, aunque no se documenta el procedimiento.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Notas |
-|---|---|---|---|---|
-| TeoRead-TTS | 0,5 B | nan (teochew), zh | Apache-2.0 | Especializado en lectura literaria de teochew; clonación zero-shot |
-| Fun-CosyVoice3-0.5B-2512 | 0,5 B | zh y otros | Apache-2.0 | Modelo base generalista; no cubre teochew de forma específica |
-| Otros TTS multilingües de tamaño similar | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Idiomas | Licencia | Clonacion de voz | Disponibilidad |
+|---|---|---|---|---|---|
+| TeoRead-TTS (este modelo) | 0,5B | Teochew (`nan`), chino (`zh`) | Apache-2.0 | Sí (3-10 s de referencia) | Hugging Face |
+| Fun-CosyVoice3-0.5B-2512 (base) | 0,5B | Chino y otros (no detallado) | Apache-2.0 | Sí | Hugging Face |
+| Otros TTS para teochew | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparativa se limita al modelo base, ya que no se dispone de información sobre otros modelos TTS específicos para teochew en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La versión v0.1 solo produce lectura literaria (文读): el habla coloquial y los modismos se leen también en registro formal, lo que suena antinatural en conversación.
-- Los caracteres polifónicos se resuelven por contexto y algunos pueden leerse mal; el autor prevé corregirlo en la v0.2 con entrada por pinyin.
-- No se documentan sesgos específicos, pero al derivar de un modelo base chino puede heredar sesgos de pronunciación y de datos del base.
-- Riesgo de alucinación acústica o de pronunciaciones incorrectas en texto fuera de dominio; no hay métricas publicadas que lo cuantifiquen.
-- Cobertura limitada a chino y teochew; no se documentan otros idiomas.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Fun-CosyVoice3-0.5B-2512, también Apache-2.0.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
-- No se documentan requisitos de hardware ni cifras de latencia, lo que dificulta planificar producción.
+- Registro limitado: esta versión solo produce lectura literaria (文读); el habla coloquial, los refranes y las expresiones cotidianas se leen también en registro literario, lo que suena artificial en conversación.
+- Errores de polifonía: los caracteres con múltiples lecturas se resuelven por contexto, pero la model card reconoce que algunos casos individuales se pronuncian incorrectamente.
+- Riesgo de alucinación en pronunciación: no hay datos sobre la fiabilidad en texto fuera del dominio de entrenamiento (textos formales); el rendimiento en texto coloquial o mixto no está documentado.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las obligaciones de atribución y las condiciones del modelo base Fun-CosyVoice3-0.5B-2512.
+- Sin datos de entrenamiento: no se documenta el volumen ni la composición del dataset, lo que dificulta evaluar sesgos de voz, acento o cobertura léxica.
+- Sin benchmarks estándar: la única métrica publicada es la tasa de error de transcripción interna (0,334), no comparable con métricas de otros sistemas.
+- Versión en desarrollo: la model card anuncia versiones Lite (para móvil, offline) y de habla coloquial (白读) aún no disponibles; la API y los pesos pueden cambiar.
+- Repositorio grande: 7,4 GB para un modelo de 0,5B parámetros, lo que puede complicar el despliegue en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Joshlabsapp/TeoRead-TTS
-- Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- Repositorio de CosyVoice: https://github.com/FunAudioLLM/CosyVoice
+- Modelo base Fun-CosyVoice3-0.5B-2512: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+- Repositorio de inferencia CosyVoice: https://github.com/FunAudioLLM/CosyVoice
+- Contacto del autor: hello@joshlabs.app

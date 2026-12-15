@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Younicorn/yolo-world-s-ONNX es un repositorio de grafos ONNX derivados de YOLO-World v2 en su variante small (yolov8s-worldv2), un modelo de deteccion de objetos de vocabulario abierto desarrollado originalmente por Ultralytics. El autor del repositorio, Younicorn, publica el modelo convertido a formato ONNX en varias precisiones (fp16, int16, q4f16 y q8f16) con el objetivo de facilitar su despliegue en entornos que no soportan PyTorch de forma nativa, como aplicaciones en C++, C#, WebGPU o transformers.js.
+Younicorn/yolo-world-s-ONNX es un repositorio de grafos ONNX derivados del modelo YOLO-World v2 en su variante small (yolov8s-worldv2), un detector de objetos de vocabulario abierto desarrollado por Ultralytics. El repositorio publica el modelo convertido a ONNX en tres precisiones (fp32, fp16 e int16) junto con sus pesos externos, de modo que cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlo directamente sin depender del ecosistema PyTorch.
 
-El modelo base YOLO-World combina un detector YOLOv8 con capacidad de texto abierto: en lugar de limitarse a un conjunto fijo de clases, acepta prompts textuales para detectar categorias arbitrarias. Esta conversion a ONNX no anade capacidades nuevas, sino que empaqueta el mismo modelo en un formato portable y cuantizado, con pesos externos almacenados junto a los grafos (`*.onnx_data`).
+El modelo resuelve deteccion de objetos con vocabulario abierto: en lugar de limitarse a las clases fijas de COCO, acepta descripciones textuales como clases a detectar. La variante small de YOLOv8-World v2 prioriza velocidad y huella reducida, con un grafo fp32 de 52 MB y fp16 de 26 MB, lo que facilita su despliegue en GPU de consumo, CPU, WebGPU y WASM.
 
-El repositorio es de tamano reducido (0,1 GB) y no cuenta con descargas ni likes en el momento de la consulta. La licencia AGPL-3.0 hereda las restricciones del modelo original de Ultralytics, lo que condiciona su uso en productos propietarios.
+Es relevante ahora porque el repositorio ofrece todas las precisiones en un unico lugar, con datos medidos de fidelidad (similitud coseno frente al grafo fp32), velocidad y memoria, lo que simplifica la eleccion de variante para produccion. El repositorio ocupa 0,1 GB y tiene 61 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8s con deteccion de vocabulario abierto (YOLO-World v2), exportada a ONNX |
+| Arquitectura | YOLO-World v2 (yolov8s-worldv2), detector de objetos de vocabulario abierto, exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp16, int16 (A16W8), q4f16, q8f16 |
-| Idiomas soportados | no disponible (los prompts textuales dependen del encoder de texto subyacente) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | fp32, fp16, int16 (activaciones int16, pesos int8, A16W8) |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportacion ONNX del checkpoint `yolov8s-worldv2.pt` publicado por Ultralytics. YOLO-World v2 es un detector de objetos de vocabulario abierto que combina el backbone y la cabeza de deteccion de YOLOv8 con un modulo de alineamiento vision-lenguaje, de modo que el detector puede recibir categorias definidas como texto en lugar de estar limitado a las clases de COCO. La variante "s" corresponde a la version small de la familia YOLOv8, la mas ligera de las que mantienen un equilibrio entre precision y velocidad.
+El modelo subyacente es yolov8s-worldv2 de Ultralytics, un detector de objetos de una etapa basado en la arquitectura YOLOv8 adaptada a vocabulario abierto mediante representaciones de texto que permiten definir clases en tiempo de inferencia. El repositorio no incluye informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo tecnicas de ajuste como RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un detector). La innovacion tecnica del repositorio es la conversion a ONNX en cuatro precisiones, con pesos externos, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente. La model card indica que las variantes que perdian calidad fueron eliminadas y que los grafos float32 de referencia no se publican.
+La innovacion del repositorio es la conversion a ONNX con pesos externos y la publicacion de tres precisiones validadas. Segun la model card, las variantes que perdian calidad o no aportaban nada fueron eliminadas. El grafo fp32 se publica como referencia y las demas precisiones se construyen a partir de el. Se midio la fidelidad como similitud coseno de las salidas frente al grafo fp32 sobre entradas reales.
 
 ## Capacidades
 
-- Deteccion de objetos de vocabulario abierto: acepta prompts textuales para definir las categorias a detectar.
-- Deteccion sobre imagenes en tiempo real, con velocidades de 39,9 a 45,8 items/s segun la precision en una RTX 4070 Ti.
-- Ejecucion en GPU, WebGPU, NPU y wasm segun la precision elegida.
-- Integracion con cualquier programa que use ONNX Runtime (Python, C++, C#, transformers.js).
-- No dispone de generacion de texto, razonamiento, codigo ni capacidades multimodales mas alla de la vision.
-- No soporta tool calling ni razonamiento multi-paso.
+- Deteccion de objetos de vocabulario abierto: acepta clases descritas en texto, no solo clases fijas de COCO.
+- Inferencia en multiples entornos: GPU con CUDA, CPU, WebGPU, WASM y NPU (esta ultima para int16).
+- Carga directa desde ONNX Runtime en Python, C++, C# y transformers.js.
+- Tres precisiones con calidad medida: fp16 con f1 63,07 % en coco-val y acuerdo del 99,53 % con fp32; fp32 con f1 64,75 %; int16 con f1 64,57 % y acuerdo del 96,18 %.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes; es un modelo de vision por computador.
 
 ## Casos de uso
 
-- Deteccion de objetos en aplicaciones de escritorio en C# o C++: los grafos ONNX se cargan con ONNX Runtime sin necesidad de un entorno Python, lo que simplifica el despliegue en aplicaciones nativas de Windows.
-- Deteccion en el navegador con transformers.js: las variantes fp16, q4f16 y q8f16 pueden ejecutarse en WebGPU, permitiendo inferencia en cliente sin servidor.
-- Sistemas de vision en dispositivos con NPU: la variante int16 (A16W8) esta pensada para aceleradores de bajo consumo, con 5,5 items/s y 407 MB de VRAM.
-- Prototipado rapido de pipelines de deteccion con categorias personalizadas: al ser de vocabulario abierto, permite probar clases nuevas sin reentrenar.
-- Automatizacion de inspeccion visual en produccion: la precision q8f16 mantiene un 99,48 % de acuerdo con el grafo float32 y 44,7 items/s, adecuada para lineas de control de calidad.
-- Despliegue en entornos embebidos o edge con wasm: la variante q8f16 esta marcada como compatible con wasm, lo que permite ejecucion en navegadores o runtimes ligeros.
-- Investigacion en deteccion de vocabulario abierto: sirve como referencia cuantizada para comparar el impacto de la cuantizacion en la precision de deteccion.
+- Deteccion en navegador: usar la variante fp16 (26 MB) con WebGPU o WASM para detectar objetos en imagenes del cliente sin enviar datos a un servidor, aprovechando que la model card indica compatibilidad con WebGPU y WASM.
+- Despliegue en dispositivos de borde con NPU: emplear la variante int16 (13 MB, A16W8) en hardware con NPU o WebNN, donde la model card la marca como compatible y mantiene un f1 de 64,57 %.
+- Servicio de deteccion en CPU: usar fp32 o int16 en servidores sin GPU, dado que la model card documenta ejecucion en CPU y el grafo fp32 ocupa 52 MB.
+- Integracion en pipelines C++ o C#: cargar los grafos ONNX directamente en aplicaciones nativas mediante ONNX Runtime, sin dependencia de PyTorch.
+- Deteccion con clases personalizadas: definir en tiempo de inferencia clases descritas en texto (por ejemplo, tipos concretos de producto o vehiculo) gracias al vocabulario abierto de YOLO-World.
+- Prototipado rapido en Python: usar transformers.js u ONNX Runtime en Python para validar deteccion sobre lotes de imagenes con la variante fp16 en GPU, con 36,8 imagenes/s medidas en una RTX 4070 Ti.
+- Control de calidad en linea de produccion: desplegar fp32 en GPU (45,5 imagenes/s en RTX 4070 Ti) para inspeccion visual con la maxima fidelidad disponible.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card se midieron en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, salvo las precisiones solo para CPU.
+Datos publicados en la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Calidad | Velocidad | VRAM |
-|---|---|---|---|---|---|
-| fp16 | 26 MB | GPU, WebGPU | detection coco-val: f1 63,07 % · agreement 99,53 % | 39,9 items/s | 297 MB |
-| int16 | 13 MB | NPU | detection coco-val: f1 64,57 % · agreement 96,18 % | 5,5 items/s | 407 MB |
-| q4f16 | 26 MB | GPU, WebGPU | detection coco-val: f1 62,83 % · agreement 99,02 % | 45,8 items/s | 297 MB |
-| q8f16 | 26 MB | GPU, wasm | detection coco-val: f1 62,99 % · agreement 99,48 % | 44,7 items/s | 297 MB |
+| Precision | Tamano | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|
+| fp16 | 26 MB | coco-val f1 63,07 %; acuerdo con fp32 99,53 % | 36,8 imagenes/s (GPU) | 307 MB |
+| fp32 | 52 MB | coco-val f1 64,75 % | 45,5 imagenes/s (GPU) | 403 MB |
+| int16 | 13 MB | coco-val f1 64,57 %; acuerdo con fp32 96,18 % | no medido | no medido |
 
-El "agreement" mide la similitud coseno de las salidas respecto al grafo float32 en entradas reales (1 = identico). No se han publicado resultados comparativos con otros detectores en la informacion disponible.
+La model card aclara que la memoria corresponde a lo que ocupa el proceso con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas. Los campos de velocidad y memoria vacios no se midieron en las condiciones propias de esa precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 297 MB en las variantes fp16, q4f16 y q8f16; 407 MB en int16.
-- GPU recomendadas: cualquier GPU con soporte CUDA o WebGPU; las mediciones se hicieron en una RTX 4070 Ti.
-- Cabe en cualquier GPU de consumo actual, incluidas las de gama baja, dado el reducido consumo de VRAM.
-- La variante int16 esta orientada a NPU y solo alcanza 5,5 items/s.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C# y transformers.js; la variante q8f16 es compatible con wasm.
-- Throughput estimado: entre 39,9 y 45,8 items/s en GPU; 5,5 items/s en NPU.
+- VRAM estimada: 307 MB de memoria de proceso con fp16 y 403 MB con fp32 en carga ligera, segun la model card; int16 no tiene medicion de memoria.
+- GPU recomendadas: la model card midio en una RTX 4070 Ti (12 GB); cualquier GPU con CUDA es compatible con ONNX Runtime.
+- Cabe en GPU de consumo: si, con fp16 (26 MB de pesos) y fp32 (52 MB de pesos) en tarjetas de gama media y baja.
+- Opciones de despliegue: ONNX Runtime en Python, C++, C#; transformers.js; WebGPU; WASM; WebNN y NPU para int16.
+- Latencia y throughput: 36,8 imagenes/s con fp16 y 45,5 imagenes/s con fp32 en RTX 4070 Ti; int16 sin medicion de velocidad.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/yolo-world-s-ONNX | no disponible | no aplica | f1 62,83-64,57 % en coco-val | AGPL-3.0 | ONNX en HF |
-| yolov8s-worldv2 (Ultralytics) | no disponible | no aplica | no disponible | AGPL-3.0 | PyTorch en GitHub |
-| Otros detectores de vocabulario abierto | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Younicorn/yolo-world-s-ONNX (fp32) | no disponible | no disponible | coco-val f1 64,75 % | AGPL-3.0 | ONNX en Hugging Face |
+| Younicorn/yolo-world-s-ONNX (fp16) | no disponible | no disponible | coco-val f1 63,07 % | AGPL-3.0 | ONNX en Hugging Face |
+| Younicorn/yolo-world-s-ONNX (int16) | no disponible | no disponible | coco-val f1 64,57 % | AGPL-3.0 | ONNX en Hugging Face |
+| yolov8s-worldv2.pt (Ultralytics) | no disponible | no disponible | no disponible en esta informacion | AGPL-3.0 | PyTorch (.pt) |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la licencia y el formato de distribucion.
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada; la comparativa se limita a las variantes del propio repositorio y al modelo original en PyTorch del que derivan.
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 es copyleft fuerte: el uso en productos propietarios o servicios en red puede obligar a liberar el codigo fuente, lo que limita su adopcion comercial.
-- No hay informacion sobre sesgos del modelo base ni sobre el rendimiento en dominios distintos de COCO.
-- Riesgo de detecciones erroneas en categorias poco representadas en el vocabulario del encoder de texto.
-- La variante int16 pierde calidad (96,18 % de acuerdo con float32 frente a 99,53 % en fp16) y es mucho mas lenta (5,5 items/s).
-- El repositorio no tiene descargas ni validacion de la comunidad; conviene verificar la integridad de los grafos antes de usarlos en produccion.
-- No se publican los grafos float32 de referencia, lo que dificulta reproducir las mediciones de calidad.
-- No hay informacion sobre los idiomas soportados en los prompts textuales.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red; conviene revisar su compatibilidad con el uso comercial previsto.
+- La model card no documenta sesgos ni riesgos de alucinacion; al ser un detector, el riesgo principal es de falsos positivos y negativos en clases no representadas.
+- La variante int16 tiene un acuerdo del 96,18 % con fp32, inferior al 99,53 % de fp16; puede degradar detecciones en escenarios exigentes.
+- La medicion de velocidad y memoria se hizo en una unica configuracion (RTX 4070 Ti e i7-8700K) con ONNX Runtime 1.29; el rendimiento en otro hardware puede diferir.
+- Los campos de velocidad y memoria de int16 no estan medidos; no hay datos para planificar capacidad con esa precision.
+- El repositorio no documenta parametros totales, idiomas ni datos de entrenamiento; no se puede evaluar el coste de reentrenamiento a partir de esta informacion.
+- El modelo es de vision por computador: no soporta texto, razonamiento ni tool calling.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Younicorn/yolo-world-s-ONNX
-- Checkpoint original: https://github.com/ultralytics/assets/releases/latest/download/yolov8s-worldv2.pt
+- Modelo original (Ultralytics): https://github.com/ultralytics/assets/releases/latest/download/yolov8s-worldv2.pt
 - Repositorio de Ultralytics: https://github.com/ultralytics/ultralytics

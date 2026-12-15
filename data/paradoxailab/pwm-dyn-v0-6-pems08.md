@@ -2,87 +2,86 @@
 
 ## Resumen
 
-PWM-Dyn v0.6 (checkpoint `pems08`) es un modelo de prediccion de series temporales espacio-temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su familia Paradox World Model. Resuelve una tarea muy concreta: el pronostico de los proximos 12 pasos de trafico sobre la red de 170 sensores de PEMS08 (Caltrans PeMS District 8, San Bernardino, julio-agosto de 2016). Es el modelo numero 7 de una serie de 56 publicados (numeracion de serie 01-59).
+PWM-Dyn v0.6 (checkpoint `pems08`) es un modelo de predicción de series temporales espacio-temporales desarrollado por ParadoxAI Lab dentro de su serie Paradox World Model (modelo 7 de 56 publicados). Su tarea concreta es el pronóstico de los 12 pasos siguientes de tráfico viario sobre el conjunto de datos PEMS08 (distrito 8 de Caltrans en San Bernardino, 170 sensores, julio-agosto de 2016).
 
-Se trata de un modelo de muy pequeno tamano, con 316.900 parametros, lo que lo situa en la categoria de modelos ligeros de forecasting especializados, no en la de modelos de lenguaje. Su relevancia es metodologica: la version v0.6 elimina la entrada de climatologia que lastraba la v0.4 y, segun los resultados registrados por el autor, supera a v0.3 en PEMS08 y PEMS04 y es el mejor en PEMS04, PEMS07, METR-LA y PEMS-BAY frente a re-ejecuciones de STID, Graph WaveNet y STAEformer.
+Con 316.900 parámetros, es un modelo muy compacto orientado a forecasting de tráfico, no a generación de texto ni a tareas de lenguaje natural. Su relevancia radica en que, según la model card, supera a recortes re-ejecutados de STID, Graph WaveNet y STAEformer en PEMS08, PEMS04, PEMS07, METR-LA y PEMS-BAY, y elimina la entrada de climatología que lastraba la versión v0.4.
 
-La arquitectura exacta no se detalla en la model card: el codigo reside en el repositorio GitHub del proyecto y la configuracion de entrenamiento se almacena dentro del propio checkpoint (`ck['cfg']`). El checkpoint publicado corresponde a la semilla 100 de un ensemble de 3 semillas (100-102) que reporta un MAE de 14,12 en ParadoxBench-1.1 Track A test.
+El checkpoint se distribuye como un único fichero PyTorch (`.pt`) de aproximadamente 1,3 MB con pesos, configuración de entrenamiento y registros de resultados embebidos, bajo licencia Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (codigo en repositorio GitHub; configuracion en `ck['cfg']`) |
-| Parametros totales | 316.900 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (horizonte de prediccion: 12 pasos) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch en punto flotante, sin variantes GGUF/ONNX publicadas) |
-| Idiomas soportados | no disponible (modelo numerico, no linguistico) |
+| Arquitectura | no disponible (no se detalla en la model card; el código está en el repositorio de GitHub) |
+| Parámetros totales | 316.900 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (tarea de forecasting: horizonte de 12 pasos) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo numérico de series temporales, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `.pt` (state dict dentro de un diccionario con claves `meta`, `weights`, `results`, `cfg`) |
+| Formato de pesos | PyTorch state dict (`.pt`, 1.298.817 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna. Lo que si se conoce es que se trata de un modelo espacio-temporal para grafos de sensores (tags `spatiotemporal`, `traffic-forecasting`), entrenado sobre PEMS08 con 170 sensores y datos de julio a agosto de 2016, con horizonte de 12 pasos. El checkpoint incluye la configuracion completa de entrenamiento en `ck['cfg']` y los registros de ejecucion en `ck['results']`, por lo que los detalles arquitectonicos se pueden recuperar cargando el fichero o consultando el repositorio.
+La model card no describe la arquitectura interna del modelo; solo indica que el código de la arquitectura de esta versión está en el repositorio de GitHub del proyecto y que la configuración de entrenamiento se guarda dentro del propio fichero (`ck['cfg']`). Se trata de un modelo de forecasting espacio-temporal con 316.900 parámetros, entrenado para predecir 12 pasos futuros de tráfico.
 
-El entrenamiento se realizo el 2026-11-03 en un notebook de Kaggle (version 365009705) y el modelo se publico el 2026-11-17. El cambio principal de v0.6 respecto a versiones anteriores es la eliminacion de la entrada de climatologia, que era la causa de la perdida de rendimiento en v0.4. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste fino por refuerzo.
+El entrenamiento se realizó el 2-3 de noviembre de 2026 en un cuaderno de Kaggle (identificador `d0ba070ac4`, versión 365009705). Los datos de entrenamiento no se incluyen en el repositorio; sus fuentes y términos están documentados en `DATA_SOURCES.md`. Como cambio respecto a la versión anterior, se eliminó la entrada de climatología (que era la causa de la pérdida en v0.4). No se especifican en la información disponible detalles sobre función de pérdida, optimizador, número de épocas ni técnicas de regularización.
 
 ## Capacidades
 
-- Pronostico de trafico a 12 pasos sobre redes de sensores (prediccion espacio-temporal multivariante).
-- Modelado de dependencias entre 170 sensores de una misma red viaria.
-- Evaluacion estandarizada contra lineas base de la literatura (STID, Graph WaveNet, STAEformer) mediante ParadoxBench-1.1 Track A.
-- Capacidad de ensemble: el checkpoint publicado es una de tres semillas (100-102) que se combinan para el resultado reportado.
-- No dispone de generacion de texto, razonamiento, codigo, vision, audio, tool calling ni capacidades multilingues: es un modelo puramente numerico de series temporales.
+- Pronóstico multi-paso de tráfico: predice los 12 pasos siguientes a partir del histórico de sensores.
+- Modelado espacio-temporal sobre grafos de sensores (170 sensores en PEMS08).
+- Evaluación mediante MAE en el benchmark ParadoxBench-1.1 Track A.
+- Inferencia en CPU o GPU con PyTorch (`torch.load` con `map_location="cpu"`).
+- No dispone de capacidades de generación de texto, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Prediccion de trafico a corto plazo en gestion de carreteras: el modelo genera los proximos 12 pasos de ocupacion/flujo en 170 sensores de una red metropolitana, util para paneles de control de trafico y alertas tempranas de congestion.
-- Planificacion de rutas y sistemas de navegacion: integrado en un motor de rutas, permite estimar la evolucion del trafico en los proximos intervalos y recalcular itinerarios con antelacion.
-- Investigacion academica en forecasting espacio-temporal: sirve como linea base reproducible (checkpoint, configuracion y resultados incluidos) para comparar nuevos metodos en PEMS08.
-- Benchmarking interno de pipelines: con 316.900 parametros y 1,3 MB de checkpoint, es adecuado para validar infraestructura de entrenamiento e inferencia en series temporales con bajo coste.
-- Prototipado rapido en entornos con recursos limitados: cabe en CPU y en cualquier GPU consumer, lo que permite desplegarlo en dispositivos edge o en servidores modestos para pruebas de concepto.
-- Ensemble de pronostico operativo: combinando las tres semillas del ensemble se obtiene el MAE reportado de 14,12, aplicable a sistemas de prediccion de trafico en produccion con requisitos de precision moderados.
+- Predicción de congestión en carreteras: el modelo estima los 12 pasos siguientes de tráfico a partir de los 170 sensores de PEMS08, útil para sistemas de gestión de tráfico que necesitan anticipar atascos con horizonte corto.
+- Planificación de semáforos adaptativos: alimentar un controlador de intersecciones con las predicciones de flujo para ajustar tiempos de verde en función del tráfico previsto.
+- Enrutamiento dinámico: integrar el pronóstico en un motor de rutas para desviar vehículos antes de que se forme la congestión.
+- Investigación en forecasting espacio-temporal: servir como línea base reproducible y ligera (316.900 parámetros) para comparar nuevos modelos en PEMS08, PEMS04, PEMS07, METR-LA y PEMS-BAY.
+- Evaluación de benchmarks: usar el checkpoint como referencia en ParadoxBench-1.1 Track A (MAE 14,12 en test con ensamblado de 3 semillas, semillas 100-102; este fichero es la semilla 100).
+- Despliegue en dispositivos con recursos limitados: por su tamaño (1,3 MB de pesos), puede ejecutarse en entornos de borde o en CPU sin GPU dedicada.
+- Detección de anomalías de tráfico: comparar las predicciones con las observaciones reales para identificar incidentes o comportamientos atípicos.
 
 ## Benchmarks y rendimiento
 
-Resultado registrado por el autor en la model card:
-
-| Benchmark | Metrica | Resultado | Notas |
+| Benchmark | Métrica | Resultado | Notas |
 |---|---|---|---|
-| ParadoxBench-1.1 Track A (test) | MAE | 14,12 | Ensemble de 3 semillas (100-102); este fichero es la semilla 100 |
+| ParadoxBench-1.1 Track A (PEMS08) | MAE test | 14,12 | Ensamblado de 3 semillas (100-102); este fichero es la semilla 100 |
 
-Segun la model card, v0.6 supera a v0.3 en PEMS08 y PEMS04, y es el mejor en PEMS04, PEMS07, METR-LA y PEMS-BAY frente a re-ejecuciones de STID, Graph WaveNet y STAEformer. No se publican en la informacion disponible las cifras desglosadas por dataset ni los resultados individuales de cada linea base.
+La model card afirma que el modelo supera a recortes re-ejecutados de STID, Graph WaveNet y STAEformer en PEMS08, PEMS04, PEMS07, METR-LA y PEMS-BAY, pero no se proporcionan las cifras concretas de esas comparaciones en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint pesa 1.298.817 bytes (aproximadamente 1,3 MB) y el modelo tiene 316.900 parametros.
-- GPU recomendadas: cualquier GPU moderna es sobredimensionada; funciona en CPU sin problema. Una RTX 4090, A100 o H100 no aportan ventaja practica para este tamano.
-- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU, y en dispositivos edge.
-- Opciones de despliegue: PyTorch nativo (carga via `torch.load` y `hf_hub_download`); no se han publicado variantes para vLLM, llama.cpp, Ollama ni TGI, que ademas no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia muy baja, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 100 MB; con 316.900 parámetros en precisión completa (float32) los pesos ocupan aproximadamente 1,3 MB, más el estado de activaciones del grafo de 170 sensores.
+- GPU recomendadas: no se requiere GPU; cualquier GPU consumer (RTX 3060, RTX 4090) es sobrada. También funciona en CPU.
+- Cabe en cualquier GPU consumer, incluida una integrada, y en dispositivos de borde.
+- Opciones de despliegue: PyTorch nativo (carga mediante `torch.load`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / horizonte | Rendimiento en PEMS08 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PWM-Dyn v0.6 (pems08) | 316.900 | 12 pasos | MAE 14,12 (ParadoxBench-1.1 Track A, ensemble 3 semillas) | Apache-2.0 | Hugging Face + GitHub |
-| STID | no disponible | no disponible | Re-ejecutado como linea base; superado por v0.6 segun el autor | no disponible | no disponible |
-| Graph WaveNet | no disponible | no disponible | Re-ejecutado como linea base; superado por v0.6 segun el autor | no disponible | no disponible |
-| STAEformer | no disponible | no disponible | Re-ejecutado como linea base; superado por v0.6 segun el autor | no disponible | no disponible |
+| PWM-Dyn v0.6 (pems08) | 316.900 | 12 pasos | MAE 14,12 (ParadoxBench-1.1 Track A, ensamblado 3 semillas) | Apache-2.0 | Hugging Face + GitHub |
+| STID | no disponible | no disponible | inferior según la model card (sin cifras) | no disponible | no disponible |
+| Graph WaveNet | no disponible | no disponible | inferior según la model card (sin cifras) | no disponible | no disponible |
+| STAEformer | no disponible | no disponible | inferior según la model card (sin cifras) | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de los parametros, contextos ni cifras concretas de las lineas base; solo se indica que v0.6 las supera en las re-ejecuciones realizadas por el autor.
+Los datos de los modelos comparables no están detallados en la información proporcionada; las afirmaciones de superioridad proceden únicamente de la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo muy especializado: solo predice trafico a 12 pasos sobre la topologia de PEMS08; no es transferible sin reentrenamiento a otras redes o tareas.
-- Entrenado con datos de julio-agosto de 2016 en el distrito 8 de Caltrans; puede no generalizar a regimenes de trafico posteriores o a otras ciudades.
-- El resultado de MAE 14,12 corresponde a un ensemble de 3 semillas; el checkpoint publicado es solo la semilla 100, por lo que el rendimiento individual puede diferir del reportado.
-- No se han publicado resultados de benchmarks independientes; las comparaciones con STID, Graph WaveNet y STAEformer son re-ejecuciones del propio autor.
-- Riesgo de sobreajuste a la distribucion estacional de verano del dataset original.
-- No hay informacion sobre sesgos, robustez ante datos faltantes o calidad de sensores.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; no obstante, los datos de entrenamiento no se incluyen y sus terminos se detallan en `DATA_SOURCES.md`.
-- Repositorio de 0,0 GB y creado en 2026: ecosistema muy reciente, con cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion externa.
+- El modelo está especializado en PEMS08 (tráfico del distrito 8 de Caltrans, 170 sensores, julio-agosto de 2016); su generalización a otras redes viarias o periodos no está garantizada.
+- No se incluyen los datos de entrenamiento en el repositorio; la reproducibilidad depende de las fuentes externas documentadas en `DATA_SOURCES.md`.
+- La arquitectura no se describe en la model card; para entenderla o modificarla hay que acudir al repositorio de GitHub.
+- El resultado de MAE 14,12 corresponde a un ensamblado de 3 semillas; el fichero publicado es solo la semilla 100, por lo que el rendimiento individual puede diferir del reportado.
+- No es un modelo de lenguaje: no soporta texto, visión, tool calling ni agentes.
+- Riesgo de deriva temporal: al entrenarse sobre datos de 2016, el rendimiento en datos actuales de tráfico puede degradarse.
+- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; no se han identificado restricciones adicionales en la información disponible.
+- El repositorio de Hugging Face muestra 0 descargas y 0 likes, lo que indica que el modelo no ha sido validado por la comunidad.
 
 ## Enlaces
 
@@ -90,10 +89,10 @@ No se dispone en la informacion proporcionada de los parametros, contextos ni ci
 - Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
 - Resultados: https://github.com/paradoxailab/paradox-world-model/blob/main/RESULTS.md
 - Conferencia v0.6: https://github.com/paradoxailab/paradox-world-model/blob/main/v0.6-conference/README.md
-- Indice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
-- Citacion: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Version anterior: https://huggingface.co/paradoxailab/pwm-dyn-v0.4.1-pems04
-- Version siguiente: https://huggingface.co/paradoxailab/pwm-dyn-v0.6-pems04
-- Todos los modelos: https://huggingface.co/paradoxailab/paradox-world-model-series
-- Sitio web: https://paradoxailab.com
+- Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Serie completa en Hugging Face: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Modelo anterior: https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.4.1-pems04
+- Modelo siguiente: https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.6-pems04
+- Sitio del laboratorio: https://paradoxailab.com

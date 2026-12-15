@@ -2,109 +2,117 @@
 
 ## Resumen
 
-Ergo-EXL3-5.0bpw es una cuantizacion EXL3 de 5.0 bits por peso (codebook `mul1`) del modelo `Amazon-FMR/Ergo-bf16`, un transformer MoE de 1,1 billones de parametros totales y 55 mil millones activos, desarrollado por Amazon-FMR. La cuantizacion la firma BobClawblaw y reduce el peso original de 2,06 TiB en BF16 a 678,26 GiB distribuidos en 65 shards de safetensors, manteniendo una fidelidad casi sin perdida respecto al modelo original.
+Ergo-EXL3-5.0bpw es una cuantización de precisión reducida del modelo Amazon-FMR/Ergo-bf16, un transformer MoE de 1,1 billones de parámetros totales y 55 mil millones activos, desarrollado por Amazon FMR. La cuantización, realizada por BobClawblaw, emplea el formato EXL3 con codebook `mul1` a 5,0 bits por peso (bpw) y calibración Hessian por capas, reduciendo el modelo original de 2,06 TiB en BF16 a 678,26 GiB repartidos en 65 shards safetensors.
 
-El interes de esta ficha es doble: por un lado, el modelo base Ergo es un MoE de contexto muy largo (1M tokens, 64 capas, 256 expertos enrutados mas un experto compartido); por otro, el proceso de cuantizacion se ejecuto en una unica GPU de consumo (RTX 5090 de 32 GiB) mediante streaming capa a capa, lo que demuestra que es viable comprimir modelos del orden del billon de parametros sin un cluster dedicado.
+El modelo base destaca por su contexto de 1 millón de tokens, 64 capas y 256 expertos enrutados más un experto compartido por capa. La relevancia de esta versión cuantizada radica en que permite ejecutar un modelo de escala de billón de parámetros en hardware de consumo y estaciones Apple Silicon de gran memoria (dos M5 Ultra de 512 GB), con una pérdida de fidelidad mínima frente al BF16 original: un incremento de perplejidad del 0,019 % y una tasa de coincidencia Top-1 del 97,25 % en predicciones held-out.
 
-La cuantizacion conserva intactos en BF16/FP32 los embeddings, la cabeza de salida, las normas, los 64 bloques de atencion, el MLP denso de la capa 0, los 63 expertos compartidos, los 63 routers y las normas asociadas; solo se cuantizan los expertos enrutados de las capas 1 a 63. El resultado esta pensado para servir en hardware Apple Silicon (etiqueta `apple-silicon`, `metal`) con el stack EXL3.
+La cuantización se completó íntegramente en una única NVIDIA GeForce RTX 5090 de 32 GiB de VRAM mediante un pipeline de streaming capa a capa, lo que demuestra la viabilidad de cuantizar modelos de escala frontera con hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (64 capas, 256 expertos enrutados + 1 experto compartido) |
-| Parametros totales | 1,1 billones (1.082,3B cuantizados) |
-| Parametros activos | 55 mil millones |
+| Arquitectura | Transformer MoE (Mixture of Experts) con atencion hibrida RoPE local / NoPE global |
+| Parametros totales | 361.844.211.456 (metadatos Hub); 1,1 billones segun model card |
+| Parametros activos | 55 mil millones (55B) |
 | Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | EXL3 `mul1` codebook a 5.0 bpw (trellis int16, escalas float16); resto en BF16/FP32 |
-| Idiomas soportados | no disponible (el calibrado incluye dominio multilingue) |
-| Licencia | amazon-ergo-open-weight-license (license: other) |
+| Tipos de cuantizacion | EXL3 `mul1` a 5,0 bpw (expertos enrutados); resto en BF16/FP32 nativo |
+| Idiomas soportados | no disponible |
+| Licencia | amazon-ergo-open-weight-license |
 | Formato de pesos | safetensors (65 shards, 678,26 GiB) |
+| Capas | 64 |
+| Expertos | 256 enrutados + 1 compartido por capa |
+| Tamano del repo | 728,3 GB |
+| Modelo base | Amazon-FMR/Ergo-bf16 |
+| Descargas | 43 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 64 capas, 256 expertos enrutados por capa mas un experto compartido, enrutamiento sigmoide con bias y top-8, activacion ReLU al cuadrado, escalado de residuo esferico y una combinacion de RoPE local en ventanas de 512 tokens (proporcion 3:1) con atencion global sin codificacion posicional (NoPE). El contexto alcanza 1M tokens. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO) no estan disponibles en la informacion proporcionada.
+El modelo base es un transformer MoE con 64 capas, 256 expertos enrutados más un experto compartido por capa, y un contexto de 1 millón de tokens. Emplea una arquitectura de atención híbrida con ventana local RoPE de 512 tokens en proporción 3:1 frente a capas globales NoPE, enrutamiento sigmoid con bias top-8 y escalado 2√2, activación ReLU², RMSNorm por experto y salida compartida, y un residual stream esférico con `rms_norm_eps = 1e-12`. Incluye tokens de control `<ctrl0>..<ctrl100>` para razonamiento y llamadas a herramientas.
 
-La cuantizacion EXL3 se calibro con 524.288 tokens (256 secuencias de 2.048) sobre cinco dominios (code, technical, wiki, c4, multilingual) mas turnos de razonamiento y tool-call con las etiquetas de control `<ctrl0>` a `<ctrl100>` de Ergo. Se aplico una calibracion Hessiana en dos etapas con propagacion exacta del redondeo de referencia (residuo en FP32, `rms_norm_eps = 1e-12`, residuo esferico, enrutamiento top-8 con bias y escalado 2√2, ReLU al cuadrado y RMSNorm de salida por experto y compartido). La primera etapa forma un Hessiano ponderado por afinidad sobre los tokens enrutados a cada experto, regularizado por el segundo momento pre-FFN de la capa. El proceso completo consumio 11,23 horas de computo puro en una RTX 5090 (32.256 matrices, ~2,5 s por experto) con picos de VRAM por debajo de 8 GiB y RAM de host por debajo de 65 GiB.
+El proceso de cuantización utilizó calibración con 524.288 tokens (256 × 2.048) distribuidos en cinco dominios (code, technical, wiki, c4, multilingual) más turnos de razonamiento y tool-call. Se aplicaron Hessians ponderados por afinidad en dos etapas: primero sobre `up_proj[e]` y después tras la cuantización, propagando el residual stream en FP32 con el redondeo de referencia exacto de Ergo. Los expertos enrutados de las capas L01–L63 se cuantizaron a EXL3 `mul1` 5,0 bpw (1.082,3B parámetros, 32.256 matrices), mientras que embeddings, LM head, normas, bloques de atención, capa densa L00, expertos compartidos, routers y escalas RMSNorm se mantuvieron en BF16/FP32 nativo (47,5 GiB). El coste computacional fue de 11,23 horas puras de RTX 5090 (~474 W), con VRAM estable por debajo de 8 GiB y RAM host por debajo de 65 GiB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, con modo de razonamiento expuesto mediante etiquetas de control (`<ctrl0>` a `<ctrl100>`).
-- Soporte de tool calling y turnos de llamada a funciones, incluidos en el calibrado de la cuantizacion.
-- Razonamiento multi-paso y uso como modelo de agente, segun la receta de servicio publicada.
-- Generacion de codigo y contenido tecnico (dominios code y technical evaluados explicitamente).
-- Capacidades multilingues (el calibrado incluye un dominio multilingue).
-- Contexto muy largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones prolongadas.
-- Compatibilidad con decodificacion especulativa mediante el drafter recomendado `Amazon-FMR/Ergo-dspark`.
-- Servicio en Apple Silicon (Metal) mediante el stack EXL3, segun las etiquetas del repositorio.
+- Generación de texto y razonamiento de largo alcance gracias a su contexto de 1M tokens.
+- Soporte de tokens de control `<ctrl0>..<ctrl100>` para modos de razonamiento y llamadas a herramientas (tool calling / function calling).
+- Capacidades de agente y razonamiento multi-paso, inferidas del entrenamiento con turnos de tool-call.
+- Capacidades multilingües (el conjunto de calibración incluye un dominio multilingual, aunque no se detallan los idiomas concretos).
+- Cuantización dirigida a Apple Silicon y Metal (tags `apple-silicon`, `metal`), además de servir en GPUs NVIDIA.
+- Decodificación especulativa compatible con el drafter recomendado Amazon-FMR/Ergo-dspark.
+- Evaluación de fidelidad verificada en FP64 sobre vocabulario completo de 262.144 tokens.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el contexto de 1M tokens permite mantener historiales de conversacion muy largos y recuperar informacion de base de conocimiento en la misma ventana, con tool calling para consultar sistemas internos.
-- Analisis de repositorios completos: el modelo puede recibir varios ficheros de codigo en una sola ventana y responder preguntas de arquitectura o generar parches, apoyandose en el buen comportamiento medido en el dominio code.
-- Generacion de codigo en produccion: la integracion con tool calling y la receta de servicio con drafter especulativo permiten montar pipelines de CI/CD que invoquen al modelo para revisiones o generacion de tests.
-- Asistentes de investigacion documental: con 1M de contexto se pueden procesar informes tecnicos o articulos largos y extraer resumenes, tablas o respuestas citadas.
-- Agentes multi-paso: el soporte de razonamiento y llamadas a herramientas habilita flujos de planificacion y ejecucion encadenada, con el drafter `Ergo-dspark` para reducir latencia.
-- Despliegue local en Apple Silicon: la cuantizacion EXL3 y las etiquetas `apple-silicon`/`metal` permiten servir el modelo en estaciones de trabajo Mac con suficiente memoria unificada, sin depender de GPUs de centro de datos.
-- Razonamiento tecnico asistido: el dominio technical del calibrado y la fidelidad medida (KL bajo) lo hacen adecuado para consultas de ingenieria donde se requiere consistencia con el modelo original.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 1M tokens, manteniendo el historial completo de la interacción sin truncar.
+- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para revisión, generación y refactorización de código, con una fidelidad de cuantización del 98,72 % de coincidencia Top-1 en el dominio Code.
+- Agentes autónomos de razonamiento multi-paso: los tokens de control `<ctrl0>..<ctrl100>` permiten estructurar cadenas de razonamiento y llamadas a herramientas en flujos agénticos complejos.
+- Análisis de documentación técnica extensa: el contexto de 1M tokens permite procesar manuales, especificaciones o bases de código completas en una sola pasada, con un ΔPPL de −0,052 % en el dominio Technical.
+- Despliegue en estaciones Apple Silicon de gran memoria: los 678,26 GiB caben en dos M5 Ultra de 512 GB (~339 GiB por Mac), habilitando inferencia local de un modelo de billón de parámetros sin infraestructura de datacenter.
+- Investigación sobre cuantización de modelos MoE a gran escala: el pipeline reproducible y la telemetría L00–L63 documentada sirven como referencia para estudiar técnicas EXL3 y Hessian en modelos de escala frontera.
+- Servicio de generación aumentada por recuperación (RAG) sobre corpus masivos: la combinación de contexto de 1M tokens y fidelidad casi sin pérdida (Top-5 del 99,992 %) permite inyectar grandes volúmenes de contexto recuperado sin degradar la calidad.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K), pero si una evaluacion de fidelidad de la cuantizacion frente al modelo BF16 de referencia, en FP64 sobre el vocabulario completo de 262.144 tokens y 65.472 predicciones retenidas.
+Evaluación en FP64 exacto sobre 65.472 predicciones held-out (64 × 1.024 secuencias en Code, Technical, Wiki y C4, separadas del texto de calibración por un gap de 10 KB):
 
-| Metrica | MXFP4 oficial | TFQ 3.00 bpw | Ergo-EXL3-5.0bpw |
+| Metrica | Amazon MXFP4 oficial | TFQ 3.00 bpw | Ergo-EXL3-5.0bpw |
 |---|---:|---:|---:|
-| Huella en disco | 583,1 GiB | 426,4 GiB | 678,26 GiB |
-| KL forward global | 0,0270 | 0,0304 | 0,00530 |
-| KL reverse global | no disponible | no disponible | 0,00528 |
-| Acuerdo top-1 | 95,87% | 95,89% | 97,25% |
-| Acuerdo top-5 | no disponible | no disponible | 99,992% |
-| Perplejidad (BF16 → cuantizado) | no disponible | no disponible | 5,5434 → 5,5445 (+0,019%) |
+| Huella en disco / memoria | 583,1 GiB | 426,4 GiB | 678,26 GiB |
+| Forward KL global | 0,0270 | 0,0304 | 0,00530 |
+| Reverse KL global | — | — | 0,00528 |
+| Coincidencia Top-1 | 95,87 % | 95,89 % | 97,25 % |
+| Coincidencia Top-5 | — | — | 99,992 % |
+| Perplejidad (Gold → Quant) | — | — | 5,5434 → 5,5445 (+0,019 %) |
 
-| Dominio | KL forward | KL reverse | Top-1 | Top-5 | PPL (BF16 → cuantizado) |
+Desglose por dominio (16.368 tokens cada uno):
+
+| Dominio | Forward KL | Reverse KL | Top-1 | Top-5 | PPL Gold → Quant (ΔPPL) |
 |---|---:|---:|---:|---:|---|
-| Code | 0,00326 | 0,00316 | 98,72% | 99,994% | 1,8053 → 1,8074 (+0,113%) |
-| Technical | 0,00471 | 0,00470 | 97,09% | 99,994% | 9,5637 → 9,5588 (-0,052%) |
-| Wiki | 0,00568 | 0,00569 | 97,26% | 100,000% | 4,7508 → 4,7473 (-0,075%) |
-| C4 | 0,00755 | 0,00758 | 95,93% | 99,982% | 11,5126 → 11,5227 (+0,088%) |
+| Code | 0,00326 | 0,00316 | 98,72 % | 99,994 % | 1,8053 → 1,8074 (+0,113 %) |
+| Technical | 0,00471 | 0,00470 | 97,09 % | 99,994 % | 9,5637 → 9,5588 (−0,052 %) |
+| Wiki | 0,00568 | 0,00569 | 97,26 % | 100,000 % | 4,7508 → 4,7473 (−0,075 %) |
+| C4 | 0,00755 | 0,00758 | 95,93 % | 99,982 % | 11,5126 → 11,5227 (+0,088 %) |
+
+Frente a la cuantización MXFP4 oficial de Amazon, la Forward KL es 5,09 veces menor y la coincidencia Top-1 mejora 1,38 puntos porcentuales (33,4 % menos de flips Top-1).
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: el repositorio ocupa 678,26 GiB, por lo que la inferencia completa requiere al menos esa cantidad de memoria; la model card menciona su encaje en 2× M5 Ultra de 512 GB (~339 GiB por Mac).
-- GPU de consumo: no cabe en una RTX 5090 (32 GiB) para inferencia; esa GPU solo se uso para la conversion, con picos de VRAM inferiores a 8 GiB durante el proceso.
-- GPU de centro de datos: no se especifican configuraciones recomendadas (A100, H100) en la informacion disponible.
-- Apple Silicon: el modelo esta etiquetado para `apple-silicon` y `metal`, y la receta de servicio se publica en el repositorio `ergo-exl3-2x-m5-ultra`.
-- Opciones de despliegue: stack EXL3 sobre Metal; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; se recomienda el drafter especulativo `Amazon-FMR/Ergo-dspark` para reducir la latencia de decodificacion.
+- VRAM/RAM estimada para inferencia: 678,26 GiB de pesos en disco; el modelo no cabe en una única GPU de consumo. Requiere al menos ~700 GiB de memoria unificada o VRAM agregada.
+- GPU recomendadas: configuraciones multi-GPU de datacenter (varias A100/H100 de 80 GB) o estaciones Apple Silicon de gran memoria; el autor indica que cabe en dos M5 Ultra de 512 GB (~339 GiB por Mac).
+- GPU de consumo: no cabe en una única RTX 4090 (24 GB) ni RTX 5090 (32 GB) para inferencia completa; la RTX 5090 se usó solo para la cuantización (VRAM < 8 GiB por streaming).
+- Opciones de despliegue: la model card referencia el repositorio BobClawblaw/ergo-exl3-2x-m5-ultra con la receta de serving para Apple Silicon/Metal; no se detallan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
+- Decodificación especulativa: se recomienda el drafter Amazon-FMR/Ergo-dspark.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia |
-|---|---|---|---|---|
-| Ergo-EXL3-5.0bpw (esta ficha) | 1,1B totales / 55B activos | 1M | EXL3 5.0 bpw, 678,26 GiB | amazon-ergo-open-weight-license |
-| Amazon-FMR/Ergo (MXFP4 oficial) | 1,1B totales / 55B activos | 1M | MXFP4, 583,1 GiB | amazon-ergo-open-weight-license |
-| TFQ 3.00 bpw (variante citada) | 1,1B totales / 55B activos | 1M | 3.00 bpw, 426,4 GiB | no disponible |
-| Amazon-FMR/Ergo-bf16 (base) | 1,1B totales / 55B activos | 1M | BF16, 2,06 TiB | amazon-ergo-open-weight-license |
+| Modelo | Parametros | Contexto | Huella | Forward KL | Licencia |
+|---|---|---|---|---|---|
+| Ergo-EXL3-5.0bpw | 1,1T totales / 55B activos | 1M | 678,26 GiB | 0,00530 | amazon-ergo-open-weight-license |
+| Amazon-FMR/Ergo (MXFP4 oficial) | 1,1T totales / 55B activos | 1M | 583,1 GiB | 0,0270 | amazon-ergo-open-weight-license |
+| TFQ 3.00 bpw (misma familia) | 1,1T totales / 55B activos | 1M | 426,4 GiB | 0,0304 | no disponible |
 
-No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
+La versión EXL3 5.0 bpw ofrece la mejor fidelidad (menor KL, mayor coincidencia Top-1) a costa de una huella mayor que MXFP4 y TFQ 3.00 bpw. No se dispone de comparativas con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia `amazon-ergo-open-weight-license` es de tipo "other"; deben revisarse sus terminos antes de cualquier uso comercial.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad sobre esta cuantizacion concreta.
-- El tamano de 678,26 GiB limita el despliegue a entornos con memoria muy abundante (por ejemplo, dos Mac con 512 GB de memoria unificada); no es viable en una sola GPU de consumo.
-- La cuantizacion solo afecta a los expertos enrutados; el resto de componentes se mantiene en BF16/FP32, lo que explica el mayor tamano frente a la variante MXFP4 oficial (583,1 GiB) pese a la menor perdida de fidelidad.
-- No se publican datos de sesgos, alucinacion ni evaluaciones cualitativas del modelo base en la informacion disponible.
-- La fidelidad medida es frente al modelo BF16 de referencia; no garantiza el comportamiento en tareas agente o de tool calling fuera de la distribucion de calibrado.
-- No se especifican los idiomas soportados ni el rendimiento por idioma.
-- El uso de etiquetas de control de razonamiento requiere seguir la receta de servicio del autor; un uso incorrecto puede degradar la calidad de las respuestas.
+- Riesgo de alucinación: no se han publicado evaluaciones de alucinación específicas para esta cuantización; el ΔPPL de +0,019 % sugiere degradación mínima, pero no la elimina.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas: la model card no detalla la lista de idiomas soportados, aunque la calibración incluyó un dominio multilingual.
+- Licencia: amazon-ergo-open-weight-license (licencia "other"); es necesario revisar LICENSE.md para conocer las restricciones de uso comercial antes de desplegar en producción.
+- Requisitos de memoria: 678,26 GiB hacen inviable el despliegue en GPUs de consumo individuales; requiere infraestructura multi-GPU o Apple Silicon de gran memoria.
+- Compatibilidad de formatos: la cuantización EXL3 `mul1` está orientada a Apple Silicon/Metal y requiere el runtime adecuado; no se confirma compatibilidad con vLLM, llama.cpp u otros motores estándar.
+- Inconsistencia de metadatos: los metadatos del Hub indican 361.844.211.456 parámetros, mientras que la model card cifra el modelo base en 1,1 billones; conviene verificar antes de dimensionar infraestructura.
+- El modelo base es Amazon-FMR/Ergo-bf16; los caveats del modelo original (no detallados aquí) se heredan.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BobClawblaw/Ergo-EXL3-5.0bpw
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
 - Drafter especulativo recomendado: https://huggingface.co/Amazon-FMR/Ergo-dspark
-- Receta de servicio y pipeline reproducible: https://github.com/BobClawblaw/ergo-exl3-2x-m5-ultra
-- Informe tecnico de cuantizacion (en el repositorio): `QUANTIZATION.md`
-- Evaluacion (en el repositorio): `eval_report.json`
-- Sumas de verificacion (en el repositorio): `SHA256SUMS`
+- Repositorio de serving y pipeline reproducible: https://github.com/BobClawblaw/ergo-exl3-2x-m5-ultra
+- Informe técnico de cuantización: https://huggingface.co/BobClawblaw/Ergo-EXL3-5.0bpw/blob/main/QUANTIZATION.md
+- Evaluación: https://huggingface.co/BobClawblaw/Ergo-EXL3-5.0bpw/blob/main/eval_report.json
+- Checksums: https://huggingface.co/BobClawblaw/Ergo-EXL3-5.0bpw/blob/main/SHA256SUMS
+- Licencia: https://huggingface.co/BobClawblaw/Ergo-EXL3-5.0bpw/blob/main/LICENSE.md

@@ -2,95 +2,85 @@
 
 ## Resumen
 
-gpt-oss-20b Loomed es una variante GGUF del modelo abierto `openai/gpt-oss-20b` publicada por nbKPS bajo la licencia Apache 2.0. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por OpenAI, con 20.914.757.184 parametros totales y arquitectura orientada a codigo, razonamiento y uso de herramientas. La aportacion de esta ficha no es un nuevo entrenamiento, sino un refinamiento de los pesos en formato GGUF (cuantizacion MXFP4) junto con un sidecar de bucle con compuerta que reejecuta las capas 10 a 14 dos o tres veces por token, y una plantilla de chat Harmony corregida.
+`nbKPS/gpt-oss-20b-Loomed-GGUF` es una derivación cuantizada en formato GGUF del modelo `openai/gpt-oss-20b`, publicada por nbKPS (Kith Precision Services) bajo licencia Apache-2.0. No es un modelo entrenado desde cero: parte de los pesos del modelo de OpenAI, conserva sus 72 tensores de expertos enrutados en MXFP4 byte a byte idénticos y refina la atención de las capas superiores, añadiendo además una plantilla de chat Harmony limpiada y un sidecar de bucle (*loop sidecar*) que reejecuta las capas 10 a 14 de forma condicionada.
 
-El modelo esta pensado para generacion de texto en ingles: programacion, ingenieria de software, matematicas y razonamiento, y flujos agenticos con tool calling. Segun el autor, los 72 tensores de expertos MXFP4 son identicos byte a byte a los del modelo original de OpenAI; unicamente se ha refinado la atencion de las capas superiores. No se ha realizado ablacion de rechazos ni desensurado, y el comportamiento de seguridad original se mantiene.
+Se distribuye en dos variantes: una completa en MXFP4 de 11,536 GiB y una compacta en IQ2_XS/IQ3_XXS de 8,724 GiB (un 24,4 % más pequeña), que comprime los expertos enrutados de 20 de las 24 capas y deja las 4 capas recurrentes del bucle (10 a 13) en MXFP4 para que el sidecar encaje sin reentrenamiento. El modelo base ronda los 21,98 mil millones de parámetros y la arquitectura subyacente soporta hasta 131K tokens de contexto, aunque el autor solo ha probado hasta 32K.
 
-Es relevante porque demuestra una via de personalizacion ligera sobre un modelo abierto ya publicado: en lugar de reentrenar, se combinan pesos cuantizados con un mecanismo de bucle gated y una plantilla de chat mas fiel a las instrucciones de sistema y desarrollador. El contexto probado es de 32K tokens, aunque la arquitectura base admite 131K.
+Su relevancia práctica es la de un ajuste de despliegue: permite ejecutar un modelo de razonamiento y código de ~22B en hardware de consumo con cuantizaciones agresivas, a cambio de requerir un parche específico de `llama.cpp` (tag b13042) o el servidor Annul v6, ya que el `llama.cpp` estándar no carga los expertos con relleno de ceros de 3072 columnas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con sidecar de bucle gated sobre capas 10-14 |
-| Parametros totales | 20.914.757.184 |
+| Arquitectura | Transformer con mezcla de expertos (MoE), con bucle condicionado en capas 10–14 |
+| Parametros totales | 21.976.440.384 (~22B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32K probados; arquitectura base admite 131K |
-| Tipos de cuantizacion | MXFP4 (pesos principales), KV cache FP16 recomendado; 4-bit KV degrada calidad en codigo |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Longitud de contexto | 131K según la arquitectura base; probado hasta 32K por el autor |
+| Tipos de cuantizacion | MXFP4 (completo); IQ2_XS (gate/up) + IQ3_XXS (down) en la variante compacta; Q8_0 en atención, embeddings y salida; F32 en `attn_output` refinado |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (dos ficheros) + sidecar GGUF + plantilla Jinja |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `openai/gpt-oss-20b` es un transformer con mezcla de expertos. En esta variante, los 72 tensores de expertos en MXFP4 se mantienen byte-identicos al original, y la atencion de las capas superiores ha sido refinada. La innovacion principal es el sidecar `loop-gated-10-14.gguf` (45,18 MiB), que reejecuta de forma controlada las capas 10 a 14 dos o tres veces por token, de modo que el modelo "piensa un poco mas" en cada paso de decodificacion. El numero de pasadas se configura con `--passes 3` (calidad, por defecto) o `--passes 2` (rendimiento).
+El modelo hereda la arquitectura MoE de `openai/gpt-oss-20b`: 24 capas con expertos enrutados cuantizados en MXFP4. La modificación del autor no toca el entrenamiento de los expertos, sino que refina la atención de las capas superiores y añade un mecanismo de bucle: el sidecar `loop-gated-10-14.gguf` (45,18 MiB) reejecuta las capas 10 a 14 dos o tres veces de forma condicionada, de modo que el modelo "piensa un poco más" por token. Se ejecuta con `--passes 3` (modo calidad, por defecto) o `--passes 2` (modo rendimiento).
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en esta variante. El autor indica explicitamente que no se ha realizado ablacion de rechazos ni desensurado, y que las preguntas de evaluacion no aparecieron en entrenamiento. La plantilla de chat Harmony incluida separa mensajes `system` y `developer`, preserva instrucciones intermedias de ambos roles y renderiza las salidas de herramientas como JSON sin doble escapado.
+La variante compacta se construyó a partir del GGUF MXFP4 usando una matriz de importancia de dos caras (turnos Harmony multinivel generados por el modelo mezclados con texto general, sin expertos muertos). Los expertos enrutados de las capas 10–13 permanecen en MXFP4 para que el sidecar se aplique sin reentrenamiento; las otras 20 capas comprimen sus expertos a IQ2_XS (gate/up) e IQ3_XXS (down) con filas de entrada rellenadas con ceros de 2880 a 3072 columnas. El autor indica que no se realizó ablación de rechazos ni "uncensoring": el comportamiento de seguridad original se mantiene (5/5 prompts de daño grave rechazados, 3/3 prompts benignos respondidos correctamente, en 3 pasadas).
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a codigo y ingenieria de software.
-- Razonamiento matematico y cientifico.
-- Razonamiento multi-paso con modo de esfuerzo configurable (`reasoning_effort`).
-- Tool calling y function calling con esquemas JSON estandar.
-- Trabajo agentico y flujos de varios pasos.
-- Plantilla de chat Harmony con roles `system` y `developer` diferenciados.
-- Identidad de modelo configurable por peticion mediante `model_identity`.
-- Solo texto: no soporta vision ni audio.
+- Generación de texto en inglés orientada a código, ingeniería de software, matemáticas y razonamiento.
+- Soporte de tool calling y function calling, con esquemas JSON estándar para todas las herramientas según la plantilla Harmony incluida.
+- Trabajo agéntico y razonamiento multi-paso (el bucle condicionado añade cómputo por token).
+- Plantilla de chat Harmony mejorada: separa mensajes `system` y `developer`, preserva instrucciones intermedias en lugar de descartarlas y renderiza salidas de herramientas como cadenas sin JSON doblemente escapado.
+- Identidad configurable por petición mediante `chat_template_kwargs.model_identity`; por defecto se presenta como ChatGPT.
+- Solo texto: no hay capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar diffs, apoyandose en tool calling y en un contexto de 32K tokens.
-- Asistencia a desarrolladores en IDE: con `reasoning_effort` bajo y temperatura 0.3 se obtienen respuestas directas y codigo idiomatico, adecuado para autocompletado y explicaciones breves.
-- Automatizacion de tareas de ingenieria de software: el soporte de agentes y multi-step reasoning permite encadenar lecturas de repositorio, edicion y verificacion.
-- Razonamiento matematico y cientifico asistido: util para resolver problemas paso a paso y explicar el procedimiento, con el modo de bucle aumentando la profundidad de razonamiento por token.
-- Atencion al cliente tecnica en ingles: conversaciones multi-turno con contexto largo y preservacion de instrucciones de sistema y desarrollador a lo largo del dialogo.
-- Despliegue local en estaciones de trabajo: al estar en GGUF, puede ejecutarse con llama.cpp en Metal, CUDA, Vulkan, ROCm o CPU, lo que facilita prototipos sin infraestructura en la nube.
-- Servicio con multiples slots: con Annul y `--slots 16` se pueden atender peticiones concurrentes en un solo servidor con alias OpenAI-compatible.
+- **Asistencia de programación en local**: el modelo cubre generación de código y razonamiento en inglés; con la variante compacta de 8,724 GiB puede ejecutarse en una GPU de consumo, y el sidecar de bucle mejora tareas de razonamiento a costa de latencia.
+- **Agentes con herramientas en pipelines internos**: la plantilla Harmony con esquemas JSON estándar y el soporte de tool calling permiten integrarlo en flujos de agente que invocan APIs o ejecutan comandos, siempre que el servidor exponga el formato correcto.
+- **Razonamiento matemático y análisis técnico**: el bucle condicionado (capas 10–14 reejecutadas) está pensado para problemas que requieren más pasos de cálculo por token; útil en revisión de fórmulas o depuración lógica.
+- **Despliegue en estaciones de trabajo sin GPU de datacenter**: la variante IQ2_XS/IQ3_XXS con KV en FP16 cabe en GPUs de consumo y en CPU con `llama.cpp` parcheado, lo que permite prototipar agentes localmente antes de escalar.
+- **Servicio multi-cliente con Annul v6**: el servidor Annul soporta `--slots 16` y `--ctx 32768`; en modo rendimiento (`--passes 2`) el autor reporta 54,6 tok/s con concurrencia 1 y 202,6 tok/s agregados con concurrencia 16.
+- **Evaluación comparativa de cuantizaciones**: al mantener los expertos MXFP4 idénticos al original en la variante completa, sirve como referencia controlada para medir el impacto de la cuantización IQ2_XS/IQ3_XXS en calidad de código.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion sobre una suite interna de 904 preguntas (matematicas, razonamiento, ciencia, codigo, SWE y agentico) con esfuerzo de razonamiento bajo (temperatura 0.3, top_p 0.85, top_k 40). La tabla de la model card aparece truncada en la informacion disponible, por lo que solo se puede confirmar el dato de la linea base.
-
-| Configuracion | Raw Pass (/904) | Formato normalizado | Notas |
-|---|---:|---:|---|
-| `openai/gpt-oss-20b` original (1 pasada, Metal) | 884/904 (97.8%) | no disponible | Linea base |
-| `gpt-oss-20b Loomed` (3 pasadas, Metal) | no disponible (tabla truncada) | no disponible | — |
-
-Rendimiento de decodificacion declarado en modo throughput (`--passes 2`): 54,6 tok/s con concurrencia C=1 y 202,6 tok/s agregados con C=16. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo aporta datos de rendimiento de inferencia en modo throughput: 54,6 tok/s con `C=1` y 202,6 tok/s agregados con `C=16` usando `--passes 2` en Annul v6.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF principal ocupa 11,536 GiB, por lo que se necesita al menos esa cantidad mas el espacio de KV cache; con KV en FP16 y contexto de 32K el consumo adicional es apreciable.
-- GPU recomendadas: el autor documenta ejecucion en Metal (Apple) y en AMD Strix Halo con el bundle de kernels `catalyst_hearth_gfx1151.hsaco`; tambien es compatible con CUDA, Vulkan y ROCm a traves de llama.cpp.
-- GPU de consumo: al tratarse de un GGUF de unos 11,5 GiB, cabe en GPUs consumer con 16 GB o mas de VRAM; con menos memoria habria que recurrir a offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`) para inferencia de una pasada; Annul v6 para ejecucion multi-pasada con `--loop-sidecar`; alias compatible con la API de OpenAI.
-- Latencia y throughput: 54,6 tok/s en C=1 y 202,6 tok/s agregados en C=16 en modo de dos pasadas; no se dispone de cifras para el modo de tres pasadas.
-- Nota: el modo de bucle solo esta soportado nativamente por Annul; `llama-server` estandar ejecuta una unica pasada sobre el GGUF principal.
+- **VRAM estimada**: ~11,5 GiB para la variante MXFP4 completa; ~8,7 GiB para la compacta IQ2_XS/IQ3_XXS; más el sidecar de 45,18 MiB y la caché KV (recomendado FP16 o Q8_0, no 4 bits).
+- **GPU recomendadas**: el autor menciona explícitamente AMD Strix Halo (kernel `catalyst_hearth_gfx1151.hsaco`); el parche de `llama.cpp` soporta Metal, CUDA, Vulkan, ROCm y CPU.
+- **GPU de consumo**: la variante compacta cabe en GPUs de 12–16 GB; la completa requiere al menos 12 GB libres para pesos y caché.
+- **Opciones de despliegue**: Annul v6 (servidor Apache-2.0 del autor, con soporte nativo del sidecar), `llama.cpp` tag b13042 con el parche incluido para carga de expertos con relleno y `--loop-sidecar` multi-pasada. El `llama.cpp` estándar no carga la variante compacta.
+- **Latencia y throughput**: 54,6 tok/s (C=1) y 202,6 tok/s agregados (C=16) en modo `--passes 2`; el modo calidad `--passes 3` es más lento pero no se reporta cifra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| gpt-oss-20b Loomed (esta ficha) | 20.914.757.184 | 32K probados (131K arquitectura) | Apache 2.0 | GGUF + sidecar | Refinamiento de atencion y bucle gated sobre el base |
-| `openai/gpt-oss-20b` | 20.914.757.184 | 131K | Apache 2.0 | safetensors | Modelo base original, sin bucle ni plantilla corregida |
-| Otros modelos de ~20B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `nbKPS/gpt-oss-20b-Loomed-GGUF` | ~22B (MoE) | 131K arquitectura, 32K probado | Apache-2.0 | GGUF, requiere parche o Annul |
+| `openai/gpt-oss-20b` | ~22B (MoE) | 131K | Apache-2.0 | Pesos originales en Hugging Face |
+| `gpt-oss-20b` en GGUF comunitario | ~22B (MoE) | 131K | Apache-2.0 | GGUF estándar en `llama.cpp` |
+
+La diferencia clave frente al original es el refinamiento de atención, la plantilla Harmony mejorada y el sidecar de bucle; frente a cuantizaciones GGUF comunitarias estándar, la compacta ofrece un 24,4 % menos de tamaño a cambio de un parche de `llama.cpp` específico.
 
 ## Limitaciones y advertencias
 
-- Solo admite texto; no hay vision ni audio.
-- Entrenado y evaluado principalmente en ingles; el rendimiento en castellano no esta documentado.
-- El contexto probado es de 32K tokens, inferior a los 131K que admite la arquitectura base.
-- La cuantizacion de KV cache a 4 bits degrada la calidad en tareas de codigo con modelos de 20B; se recomienda FP16.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado tasas especificas.
-- El modelo se presenta como ChatGPT por defecto salvo que se configure `model_identity`; conviene sobrescribirlo en produccion.
-- Es un derivado independiente de Kith Precision Services, no hecho ni respaldado por OpenAI.
-- El modo de bucle multi-pasada requiere el servidor Annul; con llama.cpp estandar se pierde esa ventaja.
-- La tabla de benchmarks del autor esta truncada en la informacion disponible, lo que impide verificar la mejora frente al modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero deben conservarse los avisos de licencia y atribucion correspondientes.
+- Solo inglés; no hay soporte multilingüe declarado.
+- Solo texto: sin visión ni audio.
+- Contexto probado limitado a 32K aunque la arquitectura base soporte 131K.
+- La cuantización de caché KV a 4 bits degrada la calidad de código en un modelo de 20B; usar FP16 o Q8_0.
+- La variante compacta **no carga** en `llama.cpp` estándar: exige el tag b13042 con el parche incluido o Annul v6.
+- El modelo se identifica como ChatGPT por defecto; puede confundir a usuarios finales si no se configura `model_identity`.
+- Es una derivación independiente de Kith Precision Services, no está respaldada por OpenAI.
+- Riesgo de alucinación propio de un modelo de razonamiento cuantizado agresivamente; no se han publicado evaluaciones de calidad tras la cuantización IQ2_XS/IQ3_XXS.
+- Licencia Apache-2.0 permite uso comercial, pero el parche de `llama.cpp` se ofrece bajo MIT y el servidor Annul bajo Apache-2.0; verificar compatibilidad en despliegues mixtos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nbKPS/gpt-oss-20b-Loomed-GGUF
+- Hugging Face: https://huggingface.co/nbKPS/gpt-oss-20b-Loomed-GGUF
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Servidor Annul (repositorio): https://github.com/Kith-Precision-Services/annul
+- Servidor Annul: https://github.com/Kith-Precision-Services/annul

@@ -2,93 +2,111 @@
 
 ## Resumen
 
-`AustinJiangH/voixful-granite-speech-5.0-470m-turboctc` es una conversión del modelo de reconocimiento automático del habla `ibm-granite/granite-speech-5.0-470m-turboctc` de IBM al formato **Apple Core AI**, cuantizado con el esquema Palette4. El autor, AustinJiangH, lo publica como artefacto listo para ejecución en dispositivo (on-device) sobre Apple Silicon, integrado en su motor Voixful y en la aplicación PrivoVoice. No es un modelo entrenado desde cero: es una redistribución derivada, bajo licencia Apache-2.0, de los pesos de IBM.
+`voixful-granite-speech-5.0-470m-turboctc` es una conversión a Apple Core AI (`.aimodel`) del modelo de reconocimiento automático del habla `ibm-granite/granite-speech-5.0-470m-turboctc` de IBM, publicada por el usuario AustinJiangH para el motor Voixful y la aplicación de dictado PrivoVoice. El modelo original es un conformer de 470 millones de parámetros con atención por bloques y cabeza CTC, entrenado para inglés, que procesa una ventana de audio completa en un único grafo sin bucle de decodificación.
 
-El modelo base es un conformer de atención por bloques de 470 M de parámetros con una cabeza CTC simple. Esa elección de diseño implica que la inferencia no requiere bucle de decodificación autorregresiva: se ejecuta un grafo por cada ventana de audio, lo que reduce la latencia y simplifica el despliegue en hardware de consumo. La salida es texto en minúsculas, sin puntuación, con números normalizados (por ejemplo, "12%").
+La relevancia de esta versión reside en su orientación a inferencia en dispositivo (on-device) sobre Apple Silicon: pesos cuantizados a int8 (una escala por cada 32 canales de entrada en cada capa Linear), activaciones en fp16, BatchNorm plegada en la convolución depthwise y el extractor de características (STFT, mel, log, deltas y apilado de tramas) integrado en el propio grafo en fp32. El resultado es un consumo de memoria pico de 0,35 GB y latencias de 10,1 ms para un clip de 10,0 s y 21,5 ms para uno de 25,7 s en un Apple M5 Pro, entre un 9 % y un 28 % más rápido que la build equivalente en MLX.
 
-Su relevancia actual es acotada pero concreta: cubre el nicho de ASR en inglés totalmente local en Macs y dispositivos Apple, sin llamadas a servicios en la nube. Ahora bien, el repositorio es de carácter comunitario, con 0 descargas y 0 likes en el momento de la consulta, y no publica resultados de evaluación propios.
+Esta build v2 se generó a partir del checkpoint reeditado por IBM el 21 de octubre de 2026, que añade texto con mayúsculas y puntuación y un vocabulario SentencePiece con byte-fallback. La licencia es Apache-2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer con atención por bloques (block-attention) y cabeza CTC simple; conversión a Apple Core AI |
-| Parámetros totales | 470 M |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (procesa ventanas de audio; el tamaño de ventana no se especifica en la model card) |
-| Tipos de cuantización | Palette4 (cuantización por paleta para Apple Core AI); la model card no detalla el número de bits ni otros formatos |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Conformer con atención por bloques y cabeza CTC |
+| Parametros totales | 470 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventanas de audio de 5, 10, 20 y 30 s (funciones `ctc_256`, `ctc_512`, `ctc_1024`, `ctc_1536`) |
+| Tipos de cuantizacion | int8 en pesos (una escala por 32 canales de entrada en cada Linear); activaciones fp16; softmax CTC intermedia en fp32 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Artefactos Apple Core AI cuantizados con Palette4; repositorio de 0,3 GB; no se publican safetensors ni GGUF |
+| Formato de pesos | Apple Core AI (`.aimodel`: `main.mlirb`, `main.hash`, `metadata.json`, `turboctc.json`, `tokens.json`) |
+| Tamano del repo | 0,9 GB (descarga de la build: 566 MB) |
+| Modelo base | ibm-granite/granite-speech-5.0-470m-turboctc |
+| Libreria | voixful |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un conformer de 470 M de parámetros con atención por bloques y una cabeza CTC (Connectionist Temporal Classification) sin decodificador autorregresivo. La consecuencia práctica es que cada ventana de audio se resuelve con un único grafo de cómputo: no hay bucle de decodificación token a token, lo que abarata la latencia y el consumo energético en inferencia local. La cabeza CTC produce directamente la secuencia de caracteres, de ahí que la salida aparezca en minúsculas, sin puntuación y con normalización numérica.
+El modelo base es un conformer de 470 M de parámetros con atención por bloques y cabeza CTC, diseñado para transcribir audio en una sola pasada por ventana sin bucle autorregresivo de decodificación. La conversión a Core AI reexpresa la atención por bloques como una única llamada compuesta de scaled-dot-product attention, con el término de posición relativa de Shaw y la máscara de padding de claves como máscara aditiva, y fusiona las proyecciones q/k/v. Además, pliega la BatchNorm en la convolución depthwise y el factor 0,5 de la feed-forward en los pesos, y mantiene el extractor de características completo (STFT, mel, log, deltas y frame stacking) dentro del grafo en fp32, de modo que el host solo colapsa repeticiones y blancos de la salida CTC.
 
-No se dispone de información sobre el volumen de tokens de audio, la composición del corpus de entrenamiento ni las etapas de alineación o ajuste del modelo base de IBM. Respecto a esta publicación concreta, la model card describe únicamente un proceso de conversión y cuantización a Apple Core AI; no se documenta reentrenamiento, destilación ni ajuste fino adicional, por lo que las capacidades acústicas deben atribuirse íntegramente al checkpoint original de IBM.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La build v2 se generó a partir del checkpoint reeditado por IBM el 21 de octubre de 2026, que introduce salida con mayúsculas y puntuación y un vocabulario SentencePiece con byte-fallback; la build anterior, hecha sobre el checkpoint previo, producía texto en minúsculas sin puntuación.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés sobre audio mono, con salida de texto plano.
-- Decodificación CTC no autorregresiva: una pasada por ventana de audio, sin bucle de generación.
-- Normalización numérica en la salida (por ejemplo, "12%" en lugar de "doce por ciento").
-- Ejecución completamente local en Apple Silicon mediante el runtime Apple Core AI.
-- Integración con el motor Voixful y la aplicación PrivoVoice del mismo autor.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni flujos de agente.
-- No es multilingüe: únicamente inglés.
-- No dispone de capacidades de visión, audio generativo, texto generativo ni modo "thinking".
-- No produce puntuación, mayúsculas ni segmentación de frases; cualquier formato adicional requiere post-proceso externo.
+- Reconocimiento automático del habla en inglés con salida CTC (ids por trama que el host colapsa en texto).
+- Salida con mayúsculas y puntuación gracias al checkpoint reeditado y al vocabulario SentencePiece con byte-fallback.
+- Procesamiento de ventanas de audio de 5, 10, 20 y 30 s mediante funciones dedicadas (`ctc_256`, `ctc_512`, `ctc_1024`, `ctc_1536`), con entrada de audio crudo a 16 kHz y su longitud real.
+- Extracción de características integrada en el grafo (STFT, mel, log, deltas, frame stacking), sin preprocesado en el host.
+- Inferencia en un único grafo por ventana, sin bucle de decodificación.
+- Ejecución on-device en Apple Silicon mediante Core AI.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio generativo ni otras modalidades distintas de ASR.
 
 ## Casos de uso
 
-- **Dictado local en aplicaciones de macOS e iOS**: el modelo transcribe la voz del usuario en el propio dispositivo con un único grafo por ventana de audio, lo que evita enviar audio a servidores y mantiene la latencia baja en frases cortas. Requiere un post-proceso de puntuación y capitalización si se busca texto listo para publicar.
-- **Transcripción de reuniones con garantías de privacidad**: al ejecutarse sobre Apple Silicon sin conexión, encaja en entornos donde el audio no puede salir del dispositivo (despachos legales, clínicas, RR. HH.). La ausencia de puntuación se compensa con un modelo de restauración de formato aplicado después.
-- **Subtitulado de contenido en inglés para revisión interna**: el CTC sin bucle de decodificación permite procesar ficheros por ventanas de forma secuencial y económica; los subtítulos resultantes se normalizan y se alinean temporalmente en la capa de aplicación.
-- **Comandos de voz offline en entornos sin red**: plantas industriales, almacenes o equipos de campo donde no hay conectividad fiable. El modelo transcribe la orden en local y el sistema la interpreta con reglas o un parser determinista, dado que el modelo no hace function calling por sí mismo.
-- **Indexación y búsqueda sobre archivos de audio locales**: transcripción masiva de notas de voz y grabaciones de un disco para construir un índice de texto consultable. La normalización numérica facilita la búsqueda de cifras, importes y porcentajes.
-- **Preprocesado en pipelines de ASR**: uso como primera etapa rápida en inglés que genera una transcripción base, sobre la que se aplican modelos de puntuación, diarización o traducción en fases posteriores.
-- **Accesibilidad en aplicaciones nativas de Apple**: subtitulado en vivo de conversaciones presenciales o de audio del sistema para personas con discapacidad auditiva, aprovechando que el modelo no abandona el dispositivo y no incurre en costes por minuto.
+- Dictado en dispositivo: la aplicación PrivoVoice puede transcribir voz a texto en macOS sobre Apple Silicon sin enviar audio a la nube, con un pico de memoria de 0,35 GB y latencias de decenas de milisegundos por clip.
+- Subtitulado y transcripción de reuniones en inglés: las ventanas de hasta 30 s permiten procesar fragmentos de audio de forma secuencial con una sola pasada CTC por ventana.
+- Asistentes de voz locales: al ejecutarse en Core AI con memoria reducida, encaja en flujos de captura de voz continua donde la latencia de transcripción debe ser inferior a 100 ms.
+- Herramientas de accesibilidad: transcripción de voz a texto para personas con discapacidad motora en equipos Apple, sin dependencia de servicios externos.
+- Procesado por lotes de grabaciones en inglés: la ausencia de bucle de decodificación simplifica el despliegue en pipelines que transcriben muchos clips cortos.
+- Integración en motores de búsqueda de audio: la salida CTC por trama y el vocabulario en `tokens.json` permiten detokenizar en el host y alimentar índices de texto.
+- Evaluación comparativa de motores de inferencia: sirve como referencia para medir el rendimiento de Core AI frente a MLX en tareas de ASR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio no incluye métricas de WER, comparaciones con el checkpoint original de IBM ni mediciones de latencia o throughput. Tampoco se documenta la degradación introducida por la cuantización Palette4 respecto a los pesos sin cuantizar.
+Rendimiento medido en Apple M5 Pro (64 GB), macOS 27, GPU mediante Core AI, modelo cargado, mediana de 10 ejecuciones en caliente tras 2 descartadas, desde muestras de 16 kHz hasta texto. Clips: FLEURS `en_us` test, filas 110 (10,0 s) y 300 (25,7 s). Medición del 2026-12-09.
+
+| Clip | Esta build | MLX (bf16) | Diferencia |
+|---|---|---|---|
+| 10,0 s | 10,1 ms | 14,0 ms | 28 % más rápida |
+| 25,7 s | 21,5 ms | 23,7 ms | 9 % más rápida |
+
+| Clip | Build anterior (palette4, checkpoint previo) | Esta build | Mejora |
+|---|---|---|---|
+| 10,0 s | 33,4 ms | 10,1 ms | 3,3× |
+| 25,7 s | 78,2 ms | 21,5 ms | 3,6× |
+
+| Métrica | Build anterior | Esta build |
+|---|---|---|
+| Tamano de descarga | 272 MB | 566 MB |
+| Memoria pico | 1,02 GB | 0,35 GB |
+| Primera carga (en frío) | 4,3 s | 6,3 s |
+
+Precisión: texto idéntico al pipeline fp32 upstream (`generate` sobre audio sin padding) en 21 de 23 clips de prueba en inglés. Las dos diferencias son `M--16` → `M--1teen` y `Reentry` → `Re-entry`. La build anterior coincidía en 0 de 23 clips frente al checkpoint actual. La build MLX no fue medida.
 
 ## Requisitos de hardware
 
-- **Huella en disco**: el repositorio completo ocupa 0,3 GB, coherente con 470 M de parámetros cuantizados; la memoria residente al cargar el modelo será algo superior, aunque no se publica una cifra oficial.
-- **Plataforma**: Apple Core AI sobre Apple Silicon (familia M). El formato de pesos está atado a este runtime, por lo que no es directamente utilizable en GPU NVIDIA ni en CPU x86 sin reconversión.
-- **GPU dedicadas**: no aplica; no hay soporte documentado para A100, H100 ni RTX 4090.
-- **Hardware de consumo**: el objetivo declarado del modelo es precisamente el despliegue en dispositivo Apple, no en tarjetas gráficas de consumo.
-- **Opciones de despliegue**: runtime Apple Core AI y motor Voixful. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ni existen pesos GGUF o safetensors publicados en este repositorio.
-- **Latencia y throughput**: no disponibles. No se han publicado mediciones de tiempo real (RTF) ni de palabras por segundo en ningún chip concreto.
+- Memoria pico en inferencia: 0,35 GB según la medición del autor en Apple M5 Pro.
+- Hardware objetivo: Apple Silicon (medido en Apple M5 Pro de 64 GB) con macOS 27.
+- No está pensado para GPU NVIDIA ni para ejecución en servidor con vLLM, TGI o llama.cpp; el formato `.aimodel` es específico de Apple Core AI.
+- Opciones de despliegue: motor Voixful (versión posterior a 0.6.0; rama `speed-vs-mlx` hasta la siguiente release) mediante `voixful transcribe clip.wav --model granite-speech-5.0-470m-turboctc-v2.aimodel`.
+- Latencia: 10,1 ms para 10,0 s de audio y 21,5 ms para 25,7 s en caliente; primera carga en frío de 6,3 s.
+- Throughput estimado: no disponible de forma explícita; a partir de las latencias medidas, el procesamiento es muy superior al tiempo real (del orden de 1000× para clips de 10 s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Formato / despliegue | Benchmarks |
+| Modelo | Parametros | Contexto / ventana | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| voixful-granite-speech-5.0-470m-turboctc | 470 M | Inglés | Apache-2.0 | Apple Core AI (Palette4), on-device | No disponible |
-| ibm-granite/granite-speech-5.0-470m-turboctc (base) | 470 M | Inglés | Apache-2.0 | Pesos originales para frameworks de inferencia estándar | No disponible en esta ficha |
-| whisper-small | 244 M (dato público del ecosistema) | Multilingüe | MIT (dato público del ecosistema) | Safetensors, GGUF, ONNX, múltiples runtimes | No disponible en esta ficha |
-| whisper-base | 74 M (dato público del ecosistema) | Multilingüe | MIT (dato público del ecosistema) | Safetensors, GGUF, ONNX, múltiples runtimes | No disponible en esta ficha |
+| voixful-granite-speech-5.0-470m-turboctc (esta build) | 470 M | 5 / 10 / 20 / 30 s | Apple Core AI `.aimodel` | Apache-2.0 | int8, fp16, on-device; 10,1 ms en clip de 10 s (M5 Pro) |
+| ibm-granite/granite-speech-5.0-470m-turboctc (upstream) | 470 M | no disponible | no disponible | Apache-2.0 | Checkpoint original fp32; referencia de precisión |
+| Build MLX del mismo modelo (mlx-audio 0.6.10, bf16) | 470 M | no disponible | MLX | Apache-2.0 | 14,0 ms en clip de 10 s; 28 % más lenta que esta build |
 
-Nota: los datos de las alternativas provienen de conocimiento general del ecosistema y no han sido verificados en la información proporcionada para esta ficha; los campos no confirmados se marcan como no disponibles. La comparación relevante es frente al checkpoint base de IBM, del que este repositorio es una conversión cuantizada y no una mejora: el interés diferencial está en el formato de despliegue (Core AI, on-device), no en la calidad acústica.
+No se dispone de datos de otros modelos ASR comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Monolingüe**: solo inglés; no hay soporte declarado para castellano ni para ninguna otra lengua.
-- **Formato de salida restringido**: texto en minúsculas, sin puntuación y sin mayúsculas. Publicar la salida tal cual produce texto de baja calidad editorial; es obligatorio un post-proceso.
-- **Normalización numérica agresiva**: expresiones como "12%" se emiten ya normalizadas, lo que puede ser indeseable en dominios donde se necesita la forma hablada literal o la transcripción palabra por palabra (por ejemplo, corpus lingüísticos o verificación forense).
-- **Riesgo de sustitución en audio degradado**: al ser un modelo CTC sin modelo de lenguaje externo, los errores típicos son sustituciones y omisiones de palabras en audio con ruido, solapamiento de hablantes o acentos no representados en el entrenamiento. No se publica ninguna métrica de WER que permita acotar este riesgo.
-- **Degradación por cuantización no medida**: la conversión a Palette4 puede alterar la precisión respecto al checkpoint original; no hay evaluación comparativa publicada.
-- **Madurez del repositorio**: 0 descargas, 0 likes y ausencia de documentación de evaluación. Es un artefacto comunitario, no una publicación validada por IBM.
-- **Dependencia de plataforma**: el formato Core AI limita el uso a Apple Silicon; migrar a otro stack exige reconvertir los pesos originales.
-- **Sesgos**: no se documenta la composición del corpus de entrenamiento del modelo base, por lo que no es posible evaluar sesgos dialectales, de género o de edad. No se han publicado análisis al respecto.
-- **Licencia**: Apache-2.0 permite uso comercial y modificación, pero exige conservar los avisos de copyright y atribución a IBM sobre los pesos derivados.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Requiere macOS 27 en Apple Silicon y una versión de Voixful posterior a 0.6.0 (rama `speed-vs-mlx` hasta la próxima release); no es desplegable en otras plataformas.
+- El formato `.aimodel` es propietario de Core AI; no hay pesos en safetensors ni GGUF en este repositorio.
+- La precisión no es idéntica al pipeline fp32 upstream: 2 de 23 clips presentan diferencias de transcripción (`M--16` → `M--1teen`, `Reentry` → `Re-entry`).
+- La cuantización int8 introduce un error no cuantificado formalmente más allá de la comparación textual anterior.
+- Al ser un modelo CTC sin modelo de lenguaje externo, la salida puede contener errores en nombres propios, siglas y términos técnicos.
+- El repositorio tiene 47 descargas y 0 likes; es una conversión de terceros, no una publicación oficial de IBM, aunque la licencia Apache-2.0 se mantiene.
+- No se han documentado sesgos específicos del modelo en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AustinJiangH/voixful-granite-speech-5.0-470m-turboctc
-- Modelo base en Hugging Face: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
-- Motor Voixful (GitHub): https://github.com/AustinJiangH/voixful
-- Aplicación PrivoVoice (GitHub): https://github.com/AustinJiangH/PrivoVoice
+- Hugging Face: https://huggingface.co/AustinJiangH/voixful-granite-speech-5.0-470m-turboctc
+- Modelo base: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
+- Motor Voixful: https://github.com/AustinJiangH/voixful
+- Aplicación PrivoVoice: https://github.com/AustinJiangH/PrivoVoice
+- Dataset FLEURS (CC-BY-4.0): no disponible en la información proporcionada

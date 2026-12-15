@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-GGUF es la conversión no oficial al formato GGUF de llama.cpp del modelo ukisai/Swift-Qwen4-35B-A3B, un ajuste fino orientado a eficiencia de razonamiento sobre Qwen/Qwen4-35B-A3B de Alibaba Cloud. La publica el usuario Beached89 bajo licencia Apache 2.0 y está pensada para su ejecución local en llama.cpp con soporte para la arquitectura qwen4_moe. El modelo conserva la pipeline image-text-to-text del original, por lo que mantiene capacidad de entrada de imagen y texto.
+Swift-Qwen4-35B-A3B-GGUF es una conversion no oficial a formato GGUF del modelo ukisai/Swift-Qwen4-35B-A3B, un ajuste fino orientado a razonamiento eficiente de Qwen/Qwen4-35B-A3B. La publica el usuario Beached89 en Hugging Face y esta pensada para su uso con llama.cpp, incluyendo soporte para vision (pipeline image-text-to-text) y decodificacion especulativa mediante la cabeza MTP (multi-token prediction) del modelo original.
 
-Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35B parámetros totales y aproximadamente 3B parámetros activos por token (de ahí el sufijo A3B), lo que permite un throughput alto en hardware de consumo a cambio de una huella de memoria considerable. La ventana de contexto declarada en la configuración de ejemplo alcanza los 262.144 tokens, y el modelo incluye una cabeza MTP (multi-token prediction) para decodificación especulativa.
+El modelo subyacente es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (segun la nomenclatura A3B), lo que permite inferencia mucho mas rapida que un modelo denso de tamano equivalente. El repo ofrece cuantizaciones Q8_0 (55,9 GiB) y Q4_K_M (31,2 GiB), junto con proyectores de vision opcionales en BF16, Q8_0 y Q4_K_M. La licencia es Apache 2.0, lo que facilita su adopcion comercial.
 
-Su relevancia es doble: por un lado, ofrece una vía práctica de ejecutar un modelo MoE de 35B con capacidades de razonamiento y visión en una sola máquina con suficiente memoria unificada; por otro, el ajuste de UkisAI apunta a reducir el coste de razonamiento manteniendo calidad. Al no haberse publicado benchmarks sobre estos ficheros, la evaluación de calidad queda pendiente de validación por parte del usuario.
+Su relevancia radica en que permite ejecutar un modelo MoE de 35B con capacidad de razonamiento, vision y contexto largo (hasta 262.144 tokens segun la configuracion recomendada) en hardware de consumo de gama alta, como un AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada, donde se han reportado aproximadamente 80 tok/s con Q8_0 y decodificacion especulativa MTP.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con cabeza MTP para decodificación especulativa |
-| Parámetros totales | 35B |
-| Parámetros activos | ~3B (MoE) |
-| Longitud de contexto | 262.144 tokens (configuración de ejemplo del autor) |
-| Tipos de cuantización | Q8_0 y Q4_K_M (tabla de embeddings por capa en IQ4_NL para Q4_K_M) |
+| Arquitectura | Transformer MoE (qwen4_moe) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B |
+| Parametros activos | aproximadamente 3B (segun sufijo A3B) |
+| Longitud de contexto | hasta 262.144 tokens (configuracion recomendada) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M; proyectores de vision en BF16, Q8_0 y Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector de visión mmproj en BF16 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con 35B parámetros totales y unos 3B activos por token, lo que reduce el coste computacional por paso frente a un modelo denso del mismo tamaño. La conversión GGUF conserva la cabeza MTP (multi-token prediction) integrada en ambos ficheros, lo que habilita decodificación especulativa con borradores MTP en llama.cpp. Incluye además un proyector de visión opcional (mmproj) en BF16 de 0,84 GiB que restaura la capacidad image-text-to-text.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con 35B parametros totales y unos 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso de tamano similar. Incluye una cabeza MTP (multi-token prediction) que el autor de la conversion ha preservado en ambos ficheros GGUF y que permite decodificacion especulativa en llama.cpp con `--spec-type draft-mtp`. El ajuste fino de UkisAI se orienta a razonamiento eficiente, con un parametro de esfuerzo de razonamiento (`--reasoning-effort`) que admite valores como `xhigh`.
 
-El proceso de conversión partió de la revisión f9d1e358b5d02a77128257b3d73753c21ebcae01 de ukisai/Swift-Qwen4-35B-A3B, con verificación sha256 de todos los ficheros. Se usó convert_hf_to_gguf.py en outtype bf16 desde llama.cpp b13171 y después llama-quantize para generar Q8_0 y Q4_K_M (con --tensor-type per_layer_token_embd=iq4_nl). No se empleó imatrix. No se dispone de información sobre el dataset de ajuste fino, el volumen de tokens de entrenamiento ni si hubo RLHF o DPO en el modelo de UkisAI; la model card original no se incluye en la información proporcionada.
+La conversion a GGUF se realizo con `convert_hf_to_gguf.py --outtype bf16` desde llama.cpp `b13171`, seguida de `llama-quantize` para Q8_0 y Q4_K_M (con `--tensor-type per_layer_token_embd=iq4_nl` en el caso de Q4_K_M). No se uso imatrix. Los proyectores de vision se publican por separado y son compatibles con cualquiera de los dos ficheros de modelo; el autor advierte que los proyectores cuantizados solo se comprobaron de forma superficial en dos imagenes sinteticas y recomienda BF16 si la calidad de imagen es importante. No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento configurable mediante el parámetro reasoning-effort (el autor cita xhigh).
-- Entrada de imagen y texto (pipeline image-text-to-text) gracias al proyector mmproj en BF16.
-- Generación de código, con pruebas de velocidad sobre un prompt de código en hardware AMD.
-- Decodificación especulativa mediante cabeza MTP (spec-type draft-mtp, profundidad máxima 3 en el ejemplo).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita más allá del modo de razonamiento.
-- Modo thinking: la model card menciona etiquetas think como parte del comportamiento de razonamiento del modelo original.
+- Generacion de texto y razonamiento con esfuerzo configurable (`--reasoning-effort`, por ejemplo `xhigh`).
+- Procesamiento de imagen y texto (image-text-to-text) mediante proyectores de vision opcionales.
+- Decodificacion especulativa con la cabeza MTP incluida en los ficheros GGUF.
+- Contexto largo de hasta 262.144 tokens en la configuracion recomendada.
+- Uso conversacional (tag `conversational`).
+- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Soporte en llama.cpp a partir de la build `b13171` o superior con soporte Qwen4 (`qwen4_moe`).
+- No hay informacion disponible sobre soporte de tool calling, function calling, agentes o capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo puede integrarse en un servidor llama-server y atender peticiones de autocompletado o generación de funciones con una ventana de contexto de hasta 262.144 tokens, útil para repositorios grandes o ficheros extensos. El autor reporta unos 80 tok/s en un prompt de código en hardware AMD.
-- Análisis de documentos largos con imagen: al conservar la capacidad image-text-to-text vía mmproj, permite procesar capturas, diagramas o páginas escaneadas junto con texto en la misma conversación.
-- Razonamiento asistido con coste controlado: el ajuste de UkisAI está orientado a eficiencia de razonamiento, por lo que encaja en tareas de análisis, planificación o resolución de problemas donde interesa reducir tokens de pensamiento sin perder calidad.
-- Despliegue en estación de trabajo única: con 128 GB de memoria unificada (por ejemplo, Ryzen AI Max+ 395) se puede ejecutar Q8_0 con -ngl all y offload de la tabla de embeddings a CPU, lo que permite prototipado sin clúster.
-- Generación aumentada por recuperación (RAG) con contexto amplio: la ventana de 262.144 tokens permite incluir muchos fragmentos recuperados en una sola pasada, reduciendo la necesidad de reordenar o truncar.
-- Investigación y evaluación de modelos MoE: al ser una conversión GGUF verificada por sha256, sirve como base reproducible para comparar cuantizaciones Q8_0 frente a Q4_K_M en tareas de razonamiento y visión.
-- Inferencia con decodificación especulativa: la cabeza MTP incluida permite experimentar con draft-mtp en llama.cpp para medir ganancias de throughput en distintos hardware.
+- Razonamiento en local con hardware de consumo: el modelo puede ejecutarse en un equipo con 128 GB de memoria unificada (por ejemplo, AMD Ryzen AI Max+ 395) usando Q8_0 o Q4_K_M, lo que permite razonamiento de nivel 35B MoE sin GPU de datacenter.
+- Analisis de imagenes y documentos: con el proyector de vision BF16 se pueden procesar capturas, diagramas o documentos escaneados junto con instrucciones de texto en un unico pipeline image-text-to-text.
+- Asistentes conversacionales de contexto largo: la ventana de hasta 262.144 tokens permite mantener conversaciones extensas o procesar repositorios completos de documentacion en una sola sesion.
+- Generacion de codigo asistida en local: la combinacion de razonamiento configurable y decodificacion especulativa MTP reduce la latencia en prompts de codigo; el autor reporta aproximadamente 80 tok/s con Q8_0 en su equipo de prueba.
+- Prototipado e investigacion de MoE: al ser una conversion GGUF abierta con licencia Apache 2.0, sirve para experimentar con tecnicas de cuantizacion, decodificacion especulativa y ajustes de muestreo sin depender de infraestructura en la nube.
+- Despliegue en servidor con llama-server: el comando documentado (`llama-server` con `-ngl all -fa on --load-mode mmap --lazy-mode on`) permite exponer el modelo como servicio HTTP compatible con clientes OpenAI-style, util para integrarlo en aplicaciones internas.
+- Evaluacion comparativa de cuantizaciones: el repo ofrece Q8_0 y Q4_K_M con proyectores en tres precisiones, lo que facilita medir el compromiso entre calidad y memoria en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad en la información disponible. El autor indica explícitamente que no se ejecutaron benchmarks de calidad sobre estos ficheros.
-
-| Métrica | Valor | Contexto |
-|---|---|---|
-| Throughput (Q8_0) | ~80 tok/s | AMD Ryzen AI Max+ 395 (Radeon 8060S, 128 GB), llama.cpp ROCm, prompt de código, MTP depth 3 |
-| Calidad (MMLU, HumanEval, GSM8K, etc.) | no disponible | No se ejecutaron benchmarks de calidad |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una prueba de rendimiento en un AMD Ryzen AI Max+ 395 (Radeon 8060S, 128 GB) con llama.cpp ROCm: Q8_0 alcanzo aproximadamente 80 tok/s en un prompt de codigo con profundidad MTP 3. No se ejecutaron benchmarks de calidad sobre estos ficheros.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el fichero Q8_0 ocupa 55,9 GiB; el Q4_K_M tiene un tamaño menor (consultar la lista de ficheros del repositorio). El proyector de visión añade 0,84 GiB en BF16.
-- GPU recomendadas: el autor probó en AMD Ryzen AI Max+ 395 con Radeon 8060S y 128 GB de memoria unificada. Para GPUs discretas se requiere un total de memoria igual o superior al tamaño del fichero más overhead; una A100 de 80 GB o H100 de 80 GB pueden alojar Q8_0, mientras que Q4_K_M abre la puerta a GPUs de 48 GB o configuraciones con offload parcial.
-- ¿Cabe en GPU de consumo? Q8_0 no cabe en una RTX 4090 de 24 GB; Q4_K_M tampoco de forma íntegra en 24 GB, por lo que requiere offload a CPU o memoria unificada. En equipos con memoria unificada grande (por ejemplo, 128 GB) sí es viable.
-- Opciones de despliegue: llama.cpp (build b13171 o superior con soporte qwen4_moe), llama-server con parámetros -ngl all, -fa on, --load-mode mmap, --lazy-mode on y -ot per_layer_token_embd=CPU. No se mencionan otras opciones como vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: ~80 tok/s en Q8_0 sobre el hardware AMD citado, con MTP depth 3. No hay datos de latencia ni de Q4_K_M.
+- VRAM/memoria estimada: Q8_0 ocupa 55,9 GiB y Q4_K_M 31,2 GiB; el proyector de vision anade entre 0,48 GiB (Q4_K_M) y 0,84 GiB (BF16). El repo completo ocupa 95,5 GB.
+- GPU recomendadas: no hay recomendaciones oficiales; el autor probo en un AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada y ROCm. Por tamano, Q4_K_M es viable en GPUs de 32-48 GB (A6000, RTX 5090, A100 40GB) y Q8_0 requiere 64 GB o mas (A100 80GB, H100, o memoria unificada grande).
+- GPU de consumo: Q4_K_M (31,2 GiB) no cabe en GPUs de 24 GB sin descarga parcial a CPU; con `-ot per_layer_token_embd=CPU` y memoria del sistema suficiente puede ejecutarse parcialmente. Q8_0 no cabe en GPUs de consumo actuales.
+- Opciones de despliegue: llama.cpp (build `b13171` o superior con soporte `qwen4_moe`), `llama-server` con flags documentados (`-ngl all -fa on --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU -c 262144 --reasoning-effort xhigh --spec-type draft-mtp --spec-draft-n-max 3`). No hay informacion sobre vLLM, Ollama o TGI para estos ficheros.
+- Latencia y throughput: aproximadamente 80 tok/s con Q8_0 y MTP profundidad 3 en el equipo de prueba del autor; sin datos para Q4_K_M ni para otras configuraciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo, el modelo se sitúa en la categoría de MoE de ~35B totales y ~3B activos, con capacidades multimodales y contexto de 262.144 tokens, bajo licencia Apache 2.0. Cualquier comparación con alternativas de la misma categoría requeriría datos de rendimiento que no se han publicado para estos ficheros.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-GGUF (este) | 35B MoE (3B activos); 56,4B en metadatos | hasta 262.144 | Apache 2.0 | GGUF | Conversion no oficial, vision y MTP |
+| ukisai/Swift-Qwen4-35B-A3B | 35B MoE (3B activos) | no disponible | Apache 2.0 | safetensors (original) | Modelo fuente del ajuste fino |
+| Qwen/Qwen4-35B-A3B | 35B MoE (3B activos) | no disponible | Apache 2.0 | safetensors | Modelo base original de Alibaba Cloud |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B (GGUF) | 35B totales / ~3B activos | 262.144 | Apache 2.0 | GGUF en HF |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el repositorio no está afiliado a UkisAI ni a Qwen, y el autor declina responsabilidad sobre la calidad del ajuste original.
-- Sin benchmarks de calidad: no se han ejecutado evaluaciones sobre estos ficheros GGUF, por lo que el rendimiento real en tareas concretas es desconocido.
-- Idiomas soportados no documentados: no se especifica la cobertura multilingüe del modelo base ni del ajuste.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay datos específicos de mitigación en la información disponible.
-- Sesgos: no documentados en la información proporcionada.
-- Requisitos de memoria elevados: Q8_0 ocupa 55,9 GiB y requiere hardware con memoria suficiente; en GPUs de consumo es necesario offload.
-- Dependencia de versión de llama.cpp: requiere un build con soporte qwen4_moe (b13171 o superior); versiones anteriores no cargarán el modelo.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo es derivado de Qwen4-35B-A3B (Copyright 2026 Alibaba Cloud), por lo que conviene conservar los avisos de atribución correspondientes.
-- Parámetros de muestreo específicos: el autor recomienda temp 1.0, top-p 0.95, top-k 20, min-p 0.0, presence-penalty 0.0 y repeat-penalty 1.0; desviarse puede degradar la calidad.
+- Conversion no oficial: el repo no esta afiliado a UkisAI ni a Qwen; los creditos del modelo corresponden a sus autores originales.
+- No se han ejecutado benchmarks de calidad sobre los ficheros GGUF; el unico dato de rendimiento es una prueba corta en un equipo concreto.
+- Los proyectores de vision cuantizados solo se comprobaron superficialmente en dos imagenes sinteticas; para calidad de imagen se recomienda el proyector BF16.
+- La cuantizacion Q4_K_M no uso imatrix, lo que puede afectar a la calidad frente a cuantizaciones calibradas.
+- El contexto de 262.144 tokens requiere memoria considerable; el autor recomienda reducir `-c` si hay menos memoria disponible.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos; aplican las limitaciones generales de un modelo de lenguaje de este tipo.
+- Requiere una build de llama.cpp con soporte Qwen4 (`qwen4_moe`), como `b13171` o superior; versiones anteriores no cargaran el modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo es derivado de Qwen4-35B-A3B (Copyright 2026 Alibaba Cloud) y de Swift-Qwen4-35B-A3B de UkisAI; conviene revisar las condiciones de los modelos fuente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Beached89/Swift-Qwen4-35B-A3B-GGUF
-- Modelo base del ajuste: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Hugging Face (este repo): https://huggingface.co/Beached89/Swift-Qwen4-35B-A3B-GGUF
+- Modelo base del ajuste fino: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- llama.cpp (build b13171 o superior): no disponible en la información proporcionada como enlace directo; se cita la versión b13171.

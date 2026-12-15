@@ -2,57 +2,52 @@
 
 ## Resumen
 
-Cortex-001nano es el primer checkpoint base del programa A À Z, desarrollado por Frankenstein-Labs (Cortex-SuperLab), una iniciativa independiente de investigación en IA con origen en Guinea. Se trata de un modelo de lenguaje denso de tipo causal, construido sobre una arquitectura Llama-3.2 modificada, con 437,76 millones de parámetros y una ventana de contexto de 4096 tokens. Su enfoque es la eficiencia computacional y la inferencia en dispositivo (edge AI), apuntando a smartphones y equipos de recursos limitados.
+Cortex-001nano es el primer checkpoint base del programa A À Z, desarrollado por Frankenstein-Labs (Cortex-SuperLab), una iniciativa independiente de investigación en IA originaria de Guinea. Se trata de un modelo de lenguaje denso de tipo causal, con arquitectura basada en una versión modificada de Llama-3.2, diseñado con una orientación explícita hacia la eficiencia computacional y la ejecución en dispositivos locales (móviles, ordenadores personales y entornos con recursos limitados).
 
-El modelo se distribuye como checkpoint base preentrenado, no como modelo instruido: realiza completado de texto (modelado causal) y carece de comportamiento conversacional o de seguimiento de instrucciones. Está entrenado para francés e inglés, con tokenizador Llama-3.2 (vocabulario de 128.256 tokens) y embeddings atados, lo que reduce el recuento efectivo de parámetros entrenables de la capa de salida.
+El modelo cuenta con 437.760.960 parámetros medidos (~437,8 M), una longitud de contexto de 4096 tokens y un tokenizador Llama-3.2 con vocabulario de 128.256 entradas. Es un modelo bilingüe francés-inglés, distribuido en formato safetensors y BF16 (tamaño del repositorio: 0,9 GB). Se publica como modelo base preentrenado, sin ajuste por instrucciones ni comportamiento conversacional.
 
-Es relevante ahora como pieza inicial de un ecosistema que el autor plantea como familia de modelos compactos, aunque en esta versión no se publican datos de entrenamiento, benchmarks ni licencia, y el repositorio no registra descargas ni interacciones. La información disponible procede exclusivamente de la model card del autor.
+Su relevancia radica en su propuesta de "small language model" para edge AI: un modelo compacto, con embeddings atados (tied embeddings) y una relación KV de 15 cabezas de atención con 5 de clave-valor, pensado para inferencia offline y reducción de dependencia de infraestructura cloud. No obstante, al tratarse de un checkpoint inicial (v0.1) sin post-entrenamiento, su utilidad práctica en producción es limitada sin trabajo adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal, Llama-3.2 modificado |
+| Arquitectura | Llama-3.2 modificada (dense, transformer causal) |
 | Parametros totales | 437.760.960 (~437,8 M) |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Frances, ingles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (BF16, ~875 MB) |
-| Hidden size | 960 |
-| Intermediate size | 2560 |
-| Capas | 32 |
-| Cabezas de atencion | 15 (KV: 5) |
-| Tokenizador | Llama-3.2 (vocabulario 128.256) |
-| Embeddings atados | Si |
-| Tipo de modelo | Base preentrenado (no instruido) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Francés, inglés |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (BF16) |
+
+Datos adicionales de arquitectura: hidden size 960, intermediate size 2560, 32 capas, 15 cabezas de atención (5 KV), tokenizador Llama-3.2 (vocab 128.256), embeddings atados, precisión BF16, tamaño de pesos ~875 MB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de tipo decoder-only basado en Llama-3.2, con 32 capas, dimensión oculta de 960, dimensión intermedia de 2560 y 15 cabezas de atención con 5 cabezas de clave-valor (GQA, ratio 3:1). Emplea embeddings atados entre la entrada y la proyección de salida, lo que reduce el número de parámetros efectivos. El tokenizador es el de Llama-3.2, con un vocabulario de 128.256 entradas.
+El modelo emplea una arquitectura transformer causal densa derivada de Llama-3.2, con 32 capas, dimensión oculta de 960 y dimensión intermedia de 2560. Destaca el uso de embeddings atados (tied embeddings), que reduce el número de parámetros al compartir la matriz de entrada y la de proyección de salida, y una configuración de atención con 15 cabezas de consulta y 5 de clave-valor (atención grouped-query), lo que disminuye el coste de memoria de la caché KV durante la inferencia. El tokenizador es el de Llama-3.2, con un vocabulario de 128.256 tokens.
 
-No se publican datos sobre el corpus de entrenamiento: no se indica el número de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones técnicas adicionales (atención lineal, decodificación especulativa, mezcla de expertos). La model card describe únicamente un proceso metodológico genérico de investigación, ingeniería de datasets y evaluación experimental, sin cifras asociadas.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF, DPO u otro post-entrenamiento. La model card menciona de forma genérica que el conocimiento y los sesgos provienen de datos de entrenamiento originales (web, PDF, código), pero no aporta cifras ni proporciones. El modelo se publica explícitamente como checkpoint base preentrenado, sin ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto por completado causal (modelado de lenguaje), en francés e inglés.
-- Comprensión y generación bilingüe fr/en, según los idiomas declarados.
-- Capacidad potencial de razonamiento y código, mencionada como objetivo del programa, pero no validada con benchmarks en la información disponible.
-- No soporta tool calling ni function calling de forma nativa (modelo base, sin post-entrenamiento).
-- No soporta comportamiento de agente ni razonamiento multi-paso guiado por instrucciones.
-- No dispone de modo de pensamiento (thinking), visión ni audio.
-- No incluye plantilla de chat ni guardarraíles conversacionales.
+- Generación de texto mediante modelado de lenguaje causal (completado de texto), no como asistente conversacional.
+- Comprensión y generación en francés e inglés (modelo bilingüe).
+- Capacidad potencial de razonamiento, código y matemáticas heredada del preentrenamiento, aunque no se documentan evaluaciones específicas.
+- No soporta tool calling ni function calling de forma nativa (es un modelo base sin post-entrenamiento).
+- No dispone de modo de razonamiento explícito ni etiquetas think.
+- No se documentan capacidades de visión, audio ni modalidades adicionales.
+- No incluye salvaguardas conversacionales ni comportamiento de chat.
 
 ## Casos de uso
 
-- Completado de texto en aplicaciones de escritura asistida: el modelo puede continuar frases o párrafos en francés e inglés, adecuado por su tamaño reducido para autocompletado local en editores.
-- Prototipado de investigación en modelos compactos: sirve como checkpoint base para experimentos de fine-tuning, evaluación de arquitecturas Llama modificadas o estudios de eficiencia en edge AI.
-- Inferencia en dispositivo (smartphones y equipos de bajos recursos): con ~875 MB en BF16 y 437 M de parámetros, es viable en hardware móvil tras cuantización, aunque no se documentan variantes cuantizadas.
-- Generación de texto offline: al poder ejecutarse localmente, encaja en escenarios sin conectividad donde se requiera completado de texto bilingüe sin dependencia de la nube.
-- Base para ajuste supervisado (SFT) orientado a tareas concretas: al ser un modelo base, requiere post-entrenamiento para clasificación, extracción de información o diálogo; su tamaño facilita iteraciones rápidas de fine-tuning.
-- Educación y experimentación docente: permite ilustrar el funcionamiento de un transformer causal y el flujo de preentrenamiento en entornos con GPU de consumo.
-- Evaluación comparativa de tokenizadores y arquitecturas compactas: útil para medir el impacto de embeddings atados y GQA en modelos de menos de 500 M de parámetros.
+- Investigación y experimentación en modelos compactos: el checkpoint sirve como punto de partida para estudiar arquitecturas pequeñas de tipo Llama y para reproducir experimentos de eficiencia en edge AI, dado su tamaño reducido y su licencia y configuración documentadas en la model card.
+- Fine-tuning para tareas específicas de dominio: al ser un modelo base bilingüe francés-inglés de ~438 M de parámetros, es adecuado para ajuste supervisado en tareas acotadas (clasificación, extracción, generación de texto especializado) con presupuestos de cómputo modestos.
+- Prototipado en dispositivos móviles y entornos offline: su tamaño (~875 MB en BF16, reducible con cuantización) y su contexto de 4096 tokens permiten ejecutar inferencia local en smartphones y ordenadores personales, alineado con el objetivo "mobile-first" del proyecto.
+- Completado de texto en aplicaciones de escritura asistida: puede emplearse para autocompletar frases o párrafos en francés o inglés en herramientas de edición, siempre que se acepte la ausencia de seguimiento de instrucciones.
+- Generación de datos sintéticos para entrenamiento: un modelo base puede utilizarse para producir corpus de texto que alimenten pipelines de entrenamiento o aumento de datos en francés e inglés.
+- Evaluación comparativa de arquitecturas: investigadores pueden medir el impacto de configuraciones como embeddings atados o atención grouped-query frente a otros modelos de tamaño similar.
+- Docencia y formación: por su tamaño manejable y su documentación técnica, resulta útil como ejemplo didáctico de arquitectura transformer y de despliegue con la librería transformers.
 
 ## Benchmarks y rendimiento
 
@@ -60,38 +55,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1 GB para los pesos, más memoria para el estado de atención y el caché KV (con contexto de 4096 tokens y 5 cabezas KV, el caché es reducido).
-- VRAM estimada en cuantización de 8 bits: en torno a 0,5 GB; en 4 bits, en torno a 0,3 GB (estimaciones teóricas, no verificadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para BF16; tarjetas de consumo como RTX 3060, RTX 4060 o superiores son suficientes. También cabe en GPUs integradas y en Apple Silicon.
-- Cabe en GPU de consumo: sí, con amplio margen; incluso en hardware móvil tras cuantización.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (etiqueta del repositorio) y endpoints compatibles. No se documentan recetas para llama.cpp, Ollama o vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~0,9 GB en BF16 (pesos de ~875 MB más caché KV y overhead). Con cuantización a 8 bits o 4 bits podría reducirse por debajo de 0,5 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; funciona en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, así como en Apple Silicon (M1/M2/M3) y en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo, e incluso en dispositivos móviles compatibles.
+- Opciones de despliegue: transformers (documentado en la model card con `AutoModelForCausalLM` y `device_map="auto"`), text-generation-inference (etiqueta `text-generation-inference` presente en el repositorio), endpoints compatibles. No se documenta soporte explícito para llama.cpp, Ollama o vLLM, aunque la arquitectura tipo Llama podría permitir conversión a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Cortex-001nano | 437,8 M | 4096 | fr, en | no disponible | Base, sin benchmarks publicados |
-| SmolLM2-360M (Hugging Face) | 360 M | 8192 | en (principalmente) | Apache 2.0 | Base e instruido, con benchmarks publicados |
-| Qwen2.5-0.5B | 494 M | 32768 | multilingue | Apache 2.0 | Base e instruido, con benchmarks publicados |
-| Llama-3.2-1B | 1,24 B | 131072 | multilingue | Llama 3.2 Community License | Base e instruido, con benchmarks publicados |
+| Cortex-001nano | ~437,8 M | 4096 | fr, en | No disponible | Base, sin instruction tuning |
+| Llama-3.2-1B | ~1,24 B | 128.000 | multilingüe | Llama 3.2 Community License | Base e instruct; ampliamente evaluado |
+| Qwen2.5-0.5B | ~494 M | 32.768 | multilingüe | Apache 2.0 (variantes) | Base e instruct; benchmarks publicados |
+| SmolLM2-360M | ~362 M | 8192 | inglés principalmente | Apache 2.0 | Base e instruct; orientado a edge |
 
-La comparación se ofrece como referencia de categoría; no se dispone de datos de rendimiento de Cortex-001nano para contrastar empíricamente con estas alternativas.
+La comparativa se basa en datos públicos de los modelos alternativos; para Cortex-001nano no hay benchmarks publicados que permitan comparar rendimiento de forma rigurosa. En términos de tamaño, Cortex-001nano se sitúa entre SmolLM2-360M y Qwen2.5-0.5B, pero con un contexto notablemente menor (4096 frente a 8192-32768) y sin versión instruct disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo base: no sigue instrucciones, no mantiene conversaciones y no incorpora guardarraíles de seguridad.
-- Conocimiento limitado y sesgos heredados de los datos de preentrenamiento (web, PDF, código, según la model card), sin documentación sobre su composición.
-- Riesgo elevado de alucinación y de generar información inexacta o fabricada.
-- Contexto limitado a 4096 tokens, insuficiente para tareas de contexto largo.
-- Cobertura lingüística restringida a francés e inglés; no se declaran otros idiomas.
-- Licencia no disponible: no puede asumirse uso comercial sin aclaración del autor.
-- No está listo para producción sin evaluación adicional y post-entrenamiento, tal como advierte el propio autor.
-- Repositorio sin descargas ni interacciones registradas y con fecha de creación futura (2026-12-11), lo que impide verificar su madurez o mantenimiento.
-- No se publican datos de entrenamiento, benchmarks ni variantes cuantizadas, lo que dificulta la reproducibilidad.
+- Modelo base: no sigue instrucciones, no tiene comportamiento de chat ni salvaguardas conversacionales; no debe usarse directamente como asistente.
+- Conocimiento limitado y sesgos heredados de los datos de entrenamiento originales (web, PDF, código), sin documentación de composición ni mitigaciones.
+- Riesgo de alucinación: puede generar información inexacta o fabricada, especialmente al no estar alineado.
+- Cobertura lingüística restringida a francés e inglés; no se garantiza rendimiento en otros idiomas.
+- Contexto limitado a 4096 tokens, inferior al de modelos comparables recientes.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial; es un caveat crítico antes de cualquier despliegue en producción.
+- No está listo para producción sin evaluación adicional y post-entrenamiento, según indica la propia model card.
+- No se documentan cuantizaciones oficiales ni soporte verificado en motores de inferencia distintos de transformers/TGI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Cortex-SuperLab/Cortex-001nano
-- Repositorio del autor (Cortex-SuperLab): https://huggingface.co/Cortex-SuperLab
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados al modelo en la búsqueda web.
+- Hugging Face: https://huggingface.co/Cortex-SuperLab/Cortex-001nano
+- No se han encontrado en la búsqueda web enlaces adicionales relevantes al modelo (los resultados obtenidos corresponden a entidades no relacionadas: Wikipedia sobre el córtex cerebral, Razer Cortex, Cortex.io, Cortex SA).

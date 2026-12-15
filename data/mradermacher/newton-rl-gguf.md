@@ -2,76 +2,83 @@
 
 ## Resumen
 
-newton-rl-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo base newton-rl, publicado originalmente por OzLabs. El repositorio lo mantiene mradermacher, un autor conocido en el ecosistema por generar versiones GGUF de modelos open source para su uso con llama.cpp y herramientas compatibles. El modelo base no incluye model card sustantiva en la informacion disponible, por lo que muchos detalles tecnicos no pueden confirmarse.
+newton-rl-GGUF es la versión cuantizada en formato GGUF del modelo OzLabs/newton-rl, un modelo de lenguaje de aproximadamente 20.900 millones de parámetros (20.914.757.184 según los metadatos del Hub) especializado en descubrimiento científico y razonamiento, entrenado mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization). La cuantización la publica mradermacher, un autor habitual en el ecosistema de modelos GGUF, y mantiene la licencia Apache 2.0 del modelo original.
 
-La relevancia de este repositorio es practica: permite ejecutar el modelo newton-rl en hardware de consumo mediante cuantizaciones de 2 a 8 bits, sin necesidad de GPUs de datacenter. Al tratarse de una conversion de pesos, la arquitectura, el entrenamiento y las capacidades heredan las del modelo original de OzLabs, sobre el que no se aportan especificaciones en la informacion proporcionada.
+El modelo está etiquetado con los descriptores "halo", "grpo", "scientific-discovery" y "gpt-oss", lo que sugiere que deriva de la familia gpt-oss y ha sido refinado con técnicas de RL para tareas de razonamiento científico. La relevancia de esta ficha radica en que ofrece una vía de despliegue local del modelo original en hardware de consumo, con cuantizaciones que van desde 12,2 GB (Q2_K, Q3_K_S) hasta 22,4 GB (Q8_0).
 
-No se dispone de datos sobre tamano de parametros, longitud de contexto, idiomas o licencia. Cualquier evaluacion rigurosa del modelo requiere consultar el repositorio de origen en OzLabs.
+La información disponible es limitada: la model card de la cuantización no detalla la arquitectura interna, la longitud de contexto ni los resultados de benchmarks del modelo base. Esta ficha recoge únicamente los datos verificables y marca explícitamente como "no disponible" todo aquello que no consta en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base OzLabs/newton-rl) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (etiquetado como gpt-oss y transformers) |
+| Parámetros totales | 20.914.757.184 (~20,9 B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, x-f16 |
+| Idiomas soportados | inglés (etiqueta `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (modelo base en safetensors/transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base newton-rl en la documentacion proporcionada. El repositorio GGUF unicamente documenta metadatos de conversion: version de cuantizacion 2, tensor de salida cuantizado activado, tipo de conversion hf (Hugging Face) y generacion de cuantizaciones estaticas a partir de los pesos originales de OzLabs/newton-rl.
+La información disponible no detalla la arquitectura interna del modelo base OzLabs/newton-rl más allá de las etiquetas `transformers`, `gpt-oss` y `halo`. El pipeline declarado es `reinforcement-learning` y las etiquetas incluyen `grpo` y `scientific-discovery`, lo que indica que el entrenamiento incorpora ajuste mediante GRPO orientado a tareas de descubrimiento científico. El dataset asociado es `OzLabs/newton-rl-bundle`.
 
-El sufijo "rl" en el nombre sugiere un ajuste mediante aprendizaje por refuerzo, pero no hay confirmacion en los datos disponibles. Tampoco se especifican tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion.
+No consta el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La cuantización realizada por mradermacher es de tipo estático (`quantize_version: 2`, `output_tensor_quantised: 1`) y existe además una variante con cuantizaciones ponderadas/imatrix en el repositorio `mradermacher/newton-rl-i1-GGUF`.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, pero esperable en un modelo de lenguaje convertido a GGUF.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto conversacional (etiqueta `conversational`).
+- Razonamiento orientado a descubrimiento científico, según las etiquetas `scientific-discovery` y `grpo`.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el entrenamiento con RL sugiere capacidades de razonamiento; no se confirma en la documentación.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPUs de gama media o incluso en CPU mediante llama.cpp, sin depender de infraestructura de datacenter.
-- Experimentacion local con llama.cpp: el formato GGUF es compatible de forma nativa con llama.cpp, lo que facilita pruebas de inferencia en entornos de desarrollo sin GPU dedicada.
-- Integracion con Ollama o LM Studio: al ser GGUF, puede importarse en estos entornos para prototipado rapido de aplicaciones conversacionales.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece un rango amplio (de Q2_K a Q8_0), util para medir la degradacion de calidad segun el nivel de compresion en tareas concretas.
-- Investigacion sobre modelos ajustados con RL: si el modelo base efectivamente incorpora aprendizaje por refuerzo, sirve como objeto de estudio para analizar el comportamiento de este tipo de ajustes en entornos locales.
-- Despliegue en entornos con restricciones de memoria: las variantes Q2_K y Q3_K permiten ejecutar el modelo en dispositivos con poca VRAM o RAM, a costa de una perdida de calidad que debe validarse por caso de uso.
+- Asistente de investigación científica: el modelo puede emplearse para generar hipótesis, resumir literatura y proponer experimentos en dominios científicos, aprovechando su entrenamiento con GRPO orientado a descubrimiento científico.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones GGUF de 12,2 a 22,4 GB, puede ejecutarse en GPUs de consumo con llama.cpp u Ollama para experimentación sin conexión.
+- Generación de texto conversacional en inglés: uso como chatbot técnico en inglés en entornos donde la ventana de contexto y el rendimiento no sean críticos.
+- Prototipado de pipelines de RL: al estar etiquetado con `reinforcement-learning` y `grpo`, sirve como base para experimentos de ajuste por refuerzo en tareas de razonamiento.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 11 variantes GGUF, lo que permite medir el impacto de la cuantización en calidad y velocidad en un mismo modelo.
+- Integración vía endpoints compatibles: la etiqueta `endpoints_compatible` facilita su exposición mediante servidores compatibles con la API de OpenAI para pruebas de integración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable en funcion del tamano real del modelo; las cuantizaciones Q4 y Q5 son las habituales para GPUs de 8-24 GB, pero no puede confirmarse sin conocer los parametros.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF (vLLM requiere conversion adicional a otros formatos).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre ~12,2 GB (Q2_K / Q3_K_S) y ~22,4 GB (Q8_0), más overhead de contexto y KV cache.
+- GPU recomendadas: no disponibles en la documentación; por tamaño, encajan GPUs de 24 GB (RTX 3090, RTX 4090) para cuantizaciones Q4_K_M (15,9 GB) o Q5_K_M (17,0 GB), y GPUs de 16 GB para Q3_K_M (13,0 GB) o Q3_K_L (13,4 GB).
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con Q4_K_M o Q5_K_M; en GPUs de 16 GB con cuantizaciones Q3 o IQ4_XS (12,3 GB).
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el modelo base en transformers puede servirse con vLLM o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base (parametros, contexto, rendimiento) para establecer una comparacion rigurosa con alternativas de la misma categoria.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card sustantiva: no hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Licencia no especificada: no puede confirmarse si el uso comercial esta permitido; es imprescindible verificar la licencia en el repositorio original de OzLabs/newton-rl antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no puede acotarse su magnitud.
-- Perdida de calidad por cuantizacion: las variantes Q2_K y Q3_K pueden degradar notablemente el rendimiento en tareas de razonamiento y codigo; se recomienda Q4_K_M o superior para uso serio.
-- Idiomas no confirmados: no puede garantizarse un rendimiento adecuado en castellano sin evaluacion previa.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-12-11): posible inconsistencia en el registro, a verificar.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no evaluado en la documentación; debe asumirse el riesgo habitual de los modelos de ~20 B sin benchmarks publicados.
+- Limitaciones de idioma: el modelo está etiquetado únicamente en inglés, por lo que su uso en castellano no está garantizado.
+- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide planificar aplicaciones de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft, pero conviene verificar la licencia del modelo base OzLabs/newton-rl.
+- Caveat para producción: al ser una cuantización estática de un modelo con documentación escasa, se recomienda validar calidad frente al modelo base antes de desplegar; las cuantizaciones Q2_K y Q3_K_S (12,2 GB) pueden degradar notablemente el rendimiento.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/newton-rl-GGUF
 - Modelo base: https://huggingface.co/OzLabs/newton-rl
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/newton-rl-i1-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#newton-rl-GGUF
+- Dataset: OzLabs/newton-rl-bundle (referenciado en la model card)
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

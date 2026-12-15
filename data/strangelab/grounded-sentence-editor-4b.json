@@ -50,6 +50,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "Drafts matching the reference edit exactly (count out of 64)",
+      "value": 61
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "Denominator for drafts matching the reference edit exactly",
+      "value": 64
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "Authentic errors repaired (count out of 24)",
+      "value": 22
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "Denominator for authentic errors repaired",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "Clean drafts preserved (count out of 18)",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "Denominator for clean drafts preserved",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "MiniCheck exact edits on the same 64 drafts (count)",
+      "value": 48
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Whole-sentence deletion with complete notes. Held-out public service drafts.",
+      "metric": "MiniCheck fixes on the same 24 authentic errors (count)",
+      "value": 11
+    }
+  ],
   "sources": []
 }

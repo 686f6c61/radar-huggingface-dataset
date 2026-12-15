@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Study 001 — specialist_exp block_stack es un artefacto de investigación publicado por el usuario zk0bot en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base `lerobot/smolvla_base`, orientado a la tarea concreta de manipulación robótica denominada `block_stack` (apilado de bloques). Con 450.046.176 parámetros y un repositorio de 0,9 GB, el modelo se distribuye en formato safetensors bajo licencia Apache 2.0.
+`zk0bot/study001-specialist-exp-block-stack` es un checkpoint experimental publicado por el usuario `zk0bot` dentro del "Study 001" de la factoría zk0. Se trata de una variante "expert-only" de un especialista para una única tarea robótica: apilar bloques (`block_stack`). El modelo parte de `lerobot/smolvla_base` y se entrena durante 3.000 pasos sobre 50 demostraciones de ArmnetBench, actualizando únicamente las capas expertas (un ámbito de 155 tensores).
 
-El autor lo describe explícitamente como un artefacto de estudio y no como el modelo final destinado a producción: el modelo "enviado" o definitivo sería `ivelin/zk0-smolvla-fl`. Este ejemplar concreto corresponde a una variante "expert-only" (solo expertos), con un ámbito de entrenamiento limitado a 155 tensores, y sirve como referencia de especialista con ajuste completo (full-FT) dentro del Estudio 001.
+La relevancia de este repositorio es metodológica más que de producto: sirve como línea base "justa" (fair specialist baseline) para comparar, bajo el mismo ámbito de entrenamiento, los brazos centralizado y federado del estudio. No es el modelo que se distribuye en producción (ese es `ivelin/zk0-smolvla-fl`), sino un artefacto de estudio y respaldo de checkpoint.
 
-Por su naturaleza (derivado de SmolVLA, un modelo de visión-lenguaje-acción para robótica), su relevancia es acotada: interesa a investigadores que reproducen o comparan estrategias de ajuste fino en políticas robóticas, no a desarrolladores que buscan un modelo de propósito general. La información pública disponible es muy escasa y no incluye datos sobre idiomas, arquitectura detallada ni benchmarks.
+Los metadatos del Hub indican 450.046.176 parámetros totales, un tamaño de repositorio de 0,9 GB, licencia Apache 2.0 y formato de pesos safetensors. No se declaran idiomas ni pipeline en el Hub, lo cual es coherente con un modelo de política robótica y no de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de lerobot/smolvla_base, política visión-lenguaje-acción) |
+| Arquitectura | Política robótica basada en `lerobot/smolvla_base` (SmolVLA, LeRobot); detalles de capas no disponibles |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`), más `config.json`, `train_config.json`, `tokenizer/` y ficheros de procesador de LeRobot |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `lerobot/smolvla_base`, un modelo de la familia SmolVLA orientado a políticas robóticas que combinan visión, lenguaje y acción. El autor no detalla la arquitectura interna en la model card, por lo que no se dispone de información sobre el tipo de transformer, el mecanismo de atención ni la composición exacta del codificador visual o del decodificador de acciones.
+El modelo es una política de control robótico empaquetada con el formato de LeRobot y derivada de `lerobot/smolvla_base`. No se proporcionan en la información disponible detalles sobre el número de capas, dimensión de los estados de atención, tipo de atención ni composición del dataset de preentrenamiento de la base.
 
-El entrenamiento consistió en 3.000 pasos con un enfoque "expert-only" limitado a un ámbito de 155 tensores, partiendo de los pesos de `lerobot/smolvla_base`. La pérdida final de entrenamiento reportada es de 0,100. No se especifican el número de tokens, la composición del dataset, ni si hubo etapas de RLHF o DPO. El autor indica que los especialistas con ajuste completo (full-FT) siguen siendo la referencia de techo para el Estudio 001, lo que sitúa a este artefacto como una variante intermedia dentro de esa comparación.
+El entrenamiento del especialista se realizó durante 3.000 pasos sobre las 50 demostraciones de la tarea `block_stack` de ArmnetBench, con un ámbito restringido a las capas expertas del modelo (155 tensores). La pérdida final de entrenamiento reportada es 0,100. No se menciona uso de RLHF, DPO ni técnicas de decodificación especulativa. La decisión de entrenar solo el ámbito experto se adoptó el 22 de noviembre de 2026 como línea base "fair" para comparar contra los brazos centralizado y federado del Study 001; el especialista con fine-tuning completo (`zk0bot/study001-specialist-block-stack`) se mantiene como referencia de techo.
 
 ## Capacidades
 
-- Ejecución de la tarea robótica `block_stack` (apilado de bloques) como política especializada derivada de SmolVLA.
-- Procesamiento multimodal visión-lenguaje-acción heredado del modelo base, aunque no se documentan detalles concretos.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan modos especiales (thinking mode, audio, etc.).
-- Al ser un artefacto de estudio "expert-only", sus capacidades fuera de la tarea objetivo son inciertas y no están documentadas.
+- Ejecución de una única tarea robótica: apilado de bloques (`block_stack`) a partir de observaciones y demostraciones de ArmnetBench.
+- Política de control empaquetada para el ecosistema LeRobot (incluye tokenizador y ficheros de procesador).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión general.
+- No se documenta soporte de tool calling ni de agentes multi-paso.
+- No se documentan capacidades multilingües.
+- No se documentan modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Reproducción de experimentos de ajuste fino: sirve como punto de comparación frente a especialistas full-FT dentro del Estudio 001, permitiendo medir el efecto de limitar el ajuste a 155 tensores.
-- Investigación en políticas robóticas especializadas: útil para estudiar cómo un ajuste de 3.000 pasos sobre SmolVLA afecta al rendimiento en una tarea concreta de manipulación como `block_stack`.
-- Evaluación de estrategias de entrenamiento: permite contrastar la pérdida final (0,100) y el comportamiento del modelo frente a otras variantes del mismo estudio.
-- Docencia y divulgación técnica: como ejemplo reproducible de un artefacto de investigación con licencia permisiva (Apache 2.0) y pesos en safetensors.
-- Base para nuevos ajustes: al partir de SmolVLA y estar bajo Apache 2.0, puede servir como punto de partida para experimentos derivados en robótica.
-- Análisis de eficiencia de ajuste: útil para estudiar el compromiso entre cobertura de tensores ajustados y calidad resultante en tareas de manipulación.
+- Línea base de comparación en estudios de aprendizaje federado: el checkpoint permite medir el rendimiento de un especialista entrenado solo en capas expertas frente a brazos centralizados y federados bajo el mismo presupuesto de 3.000 pasos y 50 demostraciones.
+- Reproducción de experimentos de investigación: al incluir `train_config.json` y la configuración completa, se puede replicar el entrenamiento expert-only sobre `lerobot/smolvla_base` para validar resultados del Study 001.
+- Evaluación de políticas robóticas en simulación: sirve para medir la tasa de éxito en la tarea `block_stack` de ArmnetBench como referencia de techo intermedio entre un modelo base sin ajustar y un fine-tuning completo.
+- Depuración de pipelines de LeRobot: el repositorio incluye tokenizador y procesador, por lo que puede cargarse en el stack de LeRobot para verificar la integración de políticas entrenadas con ámbito restringido de tensores.
+- Análisis de eficiencia de entrenamiento: comparar la pérdida final (0,100) y el coste de actualizar 155 tensores frente al fine-tuning completo del especialista homólogo.
+- Punto de partida para experimentos de adaptación de dominio: al estar restringido a capas expertas, puede servir como inicialización para nuevos estudios que quieran mantener congelado el resto de la red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la pérdida final de entrenamiento de 0,100 tras 3.000 pasos; no se proporcionan tasas de éxito en la tarea `block_stack` ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 450 millones de parámetros, en fp16 el peso ronda los 0,9 GB, por lo que cabría en GPUs de consumo con suficiente margen, aunque no se documentan requisitos oficiales.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 450 millones de parámetros en safetensors (0,9 GB de repositorio), una estimación razonable en fp32 rondaría 1,8 GB de pesos, pero no se confirma el dtype de los pesos ni el overhead de la política.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable por tamaño (0,9 GB en fp16), pero no confirmada por el autor.
-- Opciones de despliegue: no disponible. Al ser un derivado de SmolVLA, es previsible que requiera el ecosistema LeRobot, pero no se especifica.
+- Compatibilidad con GPU de consumo: no confirmada; por tamaño de pesos sería plausible en GPUs de consumo con suficiente VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: el empaquetado es de LeRobot (tokenizador y procesador incluidos); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no son el runtime natural de una política robótica.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| study001-specialist-exp-block-stack | 450.046.176 | no disponible | apache-2.0 | Artefacto de estudio, ajuste expert-only de SmolVLA |
-| lerobot/smolvla_base | no disponible | no disponible | no disponible | Modelo base del que deriva |
-| ivelin/zk0-smolvla-fl | no disponible | no disponible | no disponible | Modelo "enviado" según el autor, referencia del estudio |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `zk0bot/study001-specialist-exp-block-stack` | 450.046.176 | No disponible | Pérdida final 0,100 (sin benchmarks) | Apache 2.0 | Hugging Face (62 descargas) |
+| `zk0bot/study001-specialist-block-stack` | No disponible | No disponible | No disponible | No disponible | Hugging Face (fine-tuning completo del mismo especialista) |
+| `lerobot/smolvla_base` | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base del que parte) |
+| `ivelin/zk0-smolvla-fl` | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo distribuido en producción) |
+
+La comparación cuantitativa no es posible con la información disponible: solo se conoce el número de parámetros del modelo objeto de la ficha.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que este no es el modelo final; el modelo destinado a uso es `ivelin/zk0-smolvla-fl`.
-- Es un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, sin validación externa conocida.
-- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado con datos no especificados, pueden existir sesgos heredados no evaluados.
-- Riesgo de alucinación y de comportamiento errático fuera de la tarea `block_stack`: no evaluado.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0, que permite uso comercial, pero sin garantías ni documentación de calidad para producción.
-- Especialización muy estrecha (expert-only, 155 tensores): su rendimiento en tareas distintas de `block_stack` es incierto.
-- No se documenta el pipeline, el formato de entrada/salida ni las dependencias de software necesarias para ejecutarlo.
+- Es un artefacto de estudio y respaldo de checkpoint, no un modelo de producción; el modelo distribuido es `ivelin/zk0-smolvla-fl`.
+- Especializado en una única tarea (`block_stack`) y entrenado con solo 50 demostraciones, por lo que su generalización fuera de esa distribución no está garantizada.
+- El entrenamiento se restringe a 155 tensores (capas expertas); se desconoce el impacto de este ámbito reducido en el rendimiento frente al fine-tuning completo.
+- No hay benchmarks publicados ni tasas de éxito en la tarea, por lo que no se puede evaluar su calidad objetiva.
+- No se declaran idiomas soportados ni pipeline en el Hub; no debe asumirse capacidad de lenguaje natural.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de contexto; al ser una política de control, estos conceptos no aplican del mismo modo que en modelos de lenguaje.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el modelo y lo etiqueta explícitamente como artefacto de estudio.
+- No se documenta el dtype de los pesos ni los requisitos de hardware, lo que dificulta planificar el despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zk0bot/study001-specialist-exp-block-stack
-- Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Modelo final del estudio: https://huggingface.co/ivelin/zk0-smolvla-fl
+- Especialista con fine-tuning completo (referencia de techo): `zk0bot/study001-specialist-block-stack`
+- Modelo base: `lerobot/smolvla_base`
+- Modelo distribuido en producción: `ivelin/zk0-smolvla-fl`

@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Pruksa v3.0 (พฤกษา 3.0) es un modelo de reconocimiento automático del habla (ASR) para tailandés y tailandés-inglés desarrollado por Genius-Tree Co., Ltd. Se trata de un ajuste fino del modelo NECTEC Pathumma ASR de 0,6B de parámetros, construido sobre la arquitectura NVIDIA NeMo FastConformer-RNNT. El modelo resuelve el problema del reconocimiento de voz offline de alta precisión en tailandés, incluyendo dialectos regionales como el isan, con un enfoque explícito en datos de entrenamiento comercialmente abiertos y sin contaminación de benchmarks públicos.
+Pruksa v3.0 es un modelo de reconocimiento automático del habla (ASR) en tailandés y tailandés-inglés desarrollado por Genius-Tree Co., Ltd. y publicado en Hugging Face. Se trata de un FastConformer-RNNT bidireccional de 618 millones de parámetros, afinado a partir de NECTEC Pathumma ASR (`nectec/Pathumma-asr-rnnt-0.6b`) sobre la infraestructura NVIDIA NeMo. El modelo está diseñado para transcripción offline de alta precisión en tailandés, incluyendo dialectos regionales como el isan y audio de reuniones o conferencias de larga duración.
 
-La relevancia de esta versión radica en su empaquetado triple: pesos NeMo de precisión completa para GPU, pesos ONNX Dynamic INT8 de aproximadamente 632 MB para inferencia en CPU pura a unas 80 veces tiempo real, y un script de chunking basado en VAD de pausas de 24 segundos para audio de formato largo (conferencias y reuniones de 10 a 15 minutos). El modelo declara 618M de parámetros y está entrenado sobre aproximadamente 3.257 horas de audio con licencia comercial abierta.
+La relevancia de esta versión radica en su entrenamiento con corpus 100 % comercialmente abiertos, sin datos de GigaSpeech2 ni de FLEURS en el conjunto de entrenamiento, lo que permite una evaluación limpia en esos benchmarks. Se distribuye en dos formatos: pesos completos NeMo (`.nemo`) para GPU y pesos ONNX Dynamic INT8 de aproximadamente 632 MB para inferencia en CPU, junto con un script de troceado por pausas VAD para audio largo. La licencia CC-BY-SA-4.0 permite uso comercial con atribución y share-alike.
 
-La licencia CC-BY-SA-4.0 permite uso comercial con atribución y obligación de compartir obras derivadas bajo la misma licencia, lo que lo hace apto para productos, aunque con implicaciones de copyleft sobre los pesos derivados.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer bidireccional con decodificador RNNT (NeMo) |
-| Parámetros totales | 618M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; soporta audio largo mediante chunking Pause-VAD de 24 s) |
-| Tipos de cuantización | Precisión completa (NeMo `.nemo`) y ONNX Dynamic INT8 |
-| Idiomas soportados | Tailandés (th) y tailandés-inglés (th, en) |
+| Arquitectura | FastConformer-RNNT bidireccional (NeMo) |
+| Parametros totales | 618 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo ASR; ventana de audio dependiente del chunker, 24 s en Pause-VAD) |
+| Tipos de cuantizacion | Pesos completos (.nemo) y ONNX Dynamic INT8 |
+| Idiomas soportados | Tailandes, ingles (tailandes-ingles) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | NeMo (`.nemo`), ONNX (INT8 dinámico) |
+| Formato de pesos | NeMo (.nemo), ONNX (INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura FastConformer bidireccional con decodificador RNNT (Recurrent Neural Network Transducer), implementada en el framework NVIDIA NeMo. Se parte del checkpoint Pathumma-0.6B de NECTEC y se reentrena con aproximadamente 3.257 horas de audio de corpus 100 % comercialmente abiertos, sin datos de GigaSpeech2 ni del conjunto de entrenamiento de FLEURS. El proceso de entrenamiento consta de dos etapas de Noisy Student, seguidas de un pulido "Ultra-Gold" con muestras de CER ≤ 2,5 % y una fusión de pesos WiSE-FT con proporción 70/30.
+El modelo emplea una arquitectura FastConformer con cabecera RNNT (Recurrent Neural Network Transducer) en configuración bidireccional, implementada sobre NVIDIA NeMo. Se parte del checkpoint base Pathumma ASR de 0,6 B de NECTEC y se reentrena con aproximadamente 3.257 horas de audio de corpus 100 % comercialmente abiertos, sin incluir GigaSpeech2 ni FLEURS en el entrenamiento. El proceso de ajuste incluye dos etapas de Noisy Student, un pulido con datos de etiqueta ultra-fina (CER ≤ 2,5 %) y un weight soup WiSE-FT con proporción 70/30.
 
-Como innovaciones destacables, el modelo incluye un chunker propio (`pruksa_longform.py`) basado en detección de pausas (Pause-VAD) con ventanas de 24 segundos para el procesamiento de audio de formato largo, y una variante ONNX Dynamic INT8 optimizada para CPU. La decodificación se realiza con beam search de tamaño 6 (`malsd_batch`). No se menciona el uso de RLHF ni DPO, dado que se trata de una tarea ASR supervisada.
+El modelo se acompaña de un chunker de audio largo basado en detección de actividad de voz (Pause-VAD) con ventanas de 24 segundos, pensado para conferencias y reuniones de 10 a 15 minutos. La decodificación reportada en los benchmarks usa beam search de tamaño 6 (`malsd_batch`) sin componente LLM (0 % LLM) y sin oráculos de etiquetas de dataset.
 
 ## Capacidades
 
-- Reconocimiento de voz en tailandés y en habla mixta tailandés-inglés.
-- Transcripción de audio de formato largo (conferencias técnicas de 10 minutos, reuniones) mediante chunking Pause-VAD de 24 segundos.
-- Reconocimiento de dialecto isan.
-- Robustez ante audio de radiodifusión con música de fondo y habla rápida (TVSpeech).
-- Manejo de audio de micrófono cercano (solapa, condensador, altavoz) y de campo lejano (reuniones a 3 m y 10 m).
-- Inferencia en CPU pura a aproximadamente 80 veces tiempo real con los pesos ONNX INT8.
-- No se menciona soporte de tool calling, agentes ni otras capacidades multimodales; es un modelo exclusivamente ASR.
+- Reconocimiento automático del habla en tailandés y tailandés-inglés en modo offline.
+- Transcripción de audio de reuniones con múltiples micrófonos (close-talk y far-field).
+- Manejo de dialectos regionales tailandeses, con resultados específicos para el dialecto isan.
+- Transcripción de audio de larga duración (conferencias técnicas de 10 minutos y superiores) mediante el chunker Pause-VAD de 24 segundos.
+- Inferencia en CPU mediante pesos ONNX Dynamic INT8 con un rendimiento declarado de aproximadamente 80× tiempo real.
+- No se menciona soporte de tool calling, agentes, visión ni audio streaming en esta versión (existe una versión complementaria `pruksa-stream` para streaming en tiempo real).
 
 ## Casos de uso
 
-- Transcripción de reuniones corporativas: el modelo puede procesar audio de reuniones de campo cercano y lejano (CER del 14,13 % y 40,84 % respectivamente) usando el chunker Pause-VAD para dividir el audio en segmentos manejables.
-- Subtitulado de programas de televisión y radiodifusión: su CER del 6,15 % en TVSpeech, con música de fondo y habla rápida, lo hace adecuado para generar subtítulos automáticos de contenido broadcast tailandés.
-- Digitalización de clases magistrales y conferencias técnicas: con un CER del 8,97 % en conferencias de 10 minutos mediante Pause-VAD, es apto para transcribir material educativo de formato largo.
-- Atención al cliente por voz: permite transcribir llamadas en tailandés para su análisis posterior, con la ventaja de poder desplegarse en CPU mediante ONNX INT8 sin necesidad de GPU.
-- Procesamiento de dialectos regionales: el CER del 3,73 % en isan lo hace útil para servicios dirigidos al noreste de Tailandia, donde otros modelos suelen degradarse.
-- Despliegue en dispositivos sin GPU: los pesos ONNX INT8 de 632 MB y las 80 veces tiempo real en CPU permiten integrar transcripción en servidores modestos o entornos edge.
-- Investigación en ASR de bajo recurso: al estar entrenado sin GigaSpeech2 ni FLEURS-Train, sirve como referencia para evaluar la generalización zero-shot en tailandés.
+- Transcripción de reuniones corporativas: el modelo está evaluado específicamente en audio close-talk (3 micrófonos: lapel, condenser y speakerphone) y far-field (2 micrófonos a 3 m y 10 m), lo que lo hace adecuado para actas automáticas de reuniones con múltiples fuentes de audio.
+- Subtitulado y transcripción de contenido audiovisual tailandés: los resultados en TVSpeech (CER 6,15 %) indican buen comportamiento en audio de broadcast con habla rápida y música de fondo.
+- Digitalización de conferencias y clases magistrales: el chunker Pause-VAD de 24 segundos permite transcribir charlas técnicas de 10 a 15 minutos con un CER declarado de 8,97 %.
+- Procesamiento en servidores sin GPU: los pesos ONNX INT8 de 632 MB permiten desplegar transcripción en CPU a velocidad superior al tiempo real, útil para pipelines batch en entornos con recursos limitados.
+- Investigación en ASR tailandés: al estar entrenado sin GigaSpeech2 ni FLEURS, sirve como referencia limpia para evaluar generalización en esos conjuntos.
+- Aplicaciones de atención al cliente en tailandés: la cobertura de dialectos (isan) y de tailandés-inglés amplía el alcance frente a modelos solo de tailandés estándar.
+- Sistemas de accesibilidad: transcripción de audio a texto para personas con discapacidad auditiva en contextos donde el tailandés es el idioma principal.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (CER, normalización VISAI spoken-form, beam=6, 0 % LLM, pesos `.nemo` de 618M):
+Resultados declarados por el autor (CER, normalización VISAI spoken-form, 0 % LLM, beam=6):
 
-| Modelo | VISAI All6 | FLEURS | Isan | TVSpeech | GigaSpeech2 (zero-GS2) | Close (3 mic) | Far (2 mic) | Lec10m |
+| Modelo | VISAI All6 Public | FLEURS | Isan | TVSpeech | GigaSpeech2 (Zero-GS2) | Close (3-Mic) | Far (2-Mic) | Lec10m (Pause-VAD 24s) |
 |---|---|---|---|---|---|---|---|---|
 | Pruksa v3.0 | 12,34 % | 5,36 % | 3,73 % | 6,15 % | 11,13 % | 14,13 % | 40,84 % | 8,97 % |
-| Pruksa v2.0 (interno) | 12,54 % | 5,39 % | 4,46 % | 6,65 % | 10,85 % | 14,12 % | 41,46 % | 8,91 % |
-| Pruksa v1.0 (baseline VISAI) | 12,51 % | 5,86 % | 3,58 % | 7,01 % | 10,66 % | 14,24 % | 41,14 % | no disponible |
+| Pruksa v2.0 (checkpoint interno) | 12,54 % | 5,39 % | 4,46 % | 6,65 % | 10,85 % | 14,12 % | 41,46 % | 8,91 % |
+| Pruksa v1.0 (baseline VISAI oficial) | 12,51 % | 5,86 % | 3,58 % | 7,01 % | 10,66 % | 14,24 % | 41,14 % | No disponible |
 
-El autor indica además que la variante en streaming (`geniustree/pruksa-stream`) alcanza TVSpeech 5,67 %, Close 14,00 %, Far 40,97 %, Lec10m 9,47 % y HushBench 2,5 %. Estos resultados no están verificados de forma independiente (`verified: false`).
+Mejoras declaradas de v3.0 frente a v2.0 y v1.0: VISAI All6 −0,20 % y −2,48 % frente a Pathumma base (14,82 %); TVSpeech −0,50 % y −0,86 %; FLEURS −0,50 % frente a v1.0; Isan −0,73 % frente a v2.0; Far-Field −0,62 % y −0,30 %; Lec10m −1,14 % frente a v1.0 y −2,66 % frente a Pathumma base (11,63 %). Los valores de GigaSpeech2 y Lec10m en v2.0 son ligeramente mejores que en v3.0 según los datos publicados.
 
 ## Requisitos de hardware
 
-- Pesos NeMo de precisión completa: requieren GPU para inferencia razonable; el tamaño del repositorio es de 9,4 GB.
-- Pesos ONNX Dynamic INT8: aproximadamente 632 MB, aptos para CPU pura a unas 80 veces tiempo real.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño de 618M, cualquier GPU con suficiente VRAM para los pesos completos debería bastar, pero el autor no especifica modelos concretos.
-- Cabe en GPU de consumo: probable por el tamaño del modelo, aunque no se confirma en la información disponible.
-- Opciones de despliegue: NVIDIA NeMo (formato `.nemo`) y ONNX Runtime (INT8); el script `pruksa_longform.py` para chunking de audio largo.
-- Latencia y throughput: aproximadamente 80 veces tiempo real en CPU con ONNX INT8; para GPU no se proporcionan cifras.
+- Pesos completos `.nemo` (618 M parámetros): VRAM estimada no disponible en la información proporcionada; por tamaño, cabría en GPUs de consumo con al menos 4-6 GB de VRAM en fp32/fp16, aunque el autor no lo especifica.
+- Pesos ONNX Dynamic INT8: aproximadamente 632 MB, ejecutables en CPU con un rendimiento declarado de ~80× tiempo real.
+- GPU recomendadas: no especificadas por el autor. La inferencia con NeMo es compatible con GPUs NVIDIA (A100, H100, RTX 4090, etc.) por la dependencia de NeMo, pero no hay datos concretos de throughput por GPU.
+- Opciones de despliegue: NVIDIA NeMo (`.nemo`) y ONNX Runtime (INT8). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR).
+- Latencia y throughput: solo se declara ~80× tiempo real en CPU con ONNX INT8; no hay cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Contexto/audio largo | Disponibilidad |
-|---|---|---|---|---|---|
-| Pruksa v3.0 | 618M | th, en | CC-BY-SA-4.0 | Chunking Pause-VAD 24 s | Hugging Face |
-| NECTEC Pathumma ASR 0.6B (base) | 0,6B | th | CC-BY-SA-4.0 | no disponible | Hugging Face |
-| Pruksa v1.0 / v2.0 | 618M | th, en | CC-BY-SA-4.0 | no disponible | Checkpoints internos/citados |
-| Pruksa-stream | no disponible | th, en | no disponible | Streaming 560 ms | Hugging Face |
+| Modelo | Parametros | Idiomas | Licencia | VISAI All6 | FLEURS Thai | TVSpeech | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Pruksa v3.0 | 618 M | th, en | CC-BY-SA-4.0 | 12,34 % | 5,36 % | 6,15 % | Hugging Face (NeMo + ONNX) |
+| Pathumma ASR 0.6B (base) | ~0,6 B | th | CC-BY-SA-4.0 | 14,82 % | No disponible | No disponible | Hugging Face |
+| Pruksa v1.0 | 618 M | th, en | CC-BY-SA-4.0 | 12,51 % | 5,86 % | 7,01 % | Baseline VISAI oficial |
 
-El modelo base Pathumma presenta un CER VISAI All6 del 14,82 % según el autor, frente al 12,34 % de Pruksa v3.0. No se dispone de datos de otros modelos ASR tailandeses comparables en la información proporcionada.
+No se dispone de datos de otros modelos ASR tailandeses comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El rendimiento en reuniones de campo lejano es notablemente peor (CER del 40,84 %), lo que limita su uso en salas grandes o micrófonos distantes.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
-- La licencia CC-BY-SA-4.0 impone atribución obligatoria a Genius-Tree Co., Ltd. y obliga a compartir los pesos derivados bajo la misma licencia, lo que puede ser incompatible con productos propietarios que no quieran liberar sus modelos ajustados.
-- Riesgo de alucinación y errores en habla con ruido, acentos no cubiertos o mezcla de idiomas más allá de tailandés-inglés.
-- El soporte multilingüe se limita a tailandés e inglés; no se declaran otros idiomas.
-- El chunking Pause-VAD de 24 segundos puede introducir errores en audio sin pausas claras o con habla continua.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá de los conjuntos citados.
-- La información sobre requisitos de GPU y latencia en GPU no está disponible.
+- El rendimiento en audio far-field (2 micrófonos) es notablemente peor (CER 40,84 %) que en close-talk (14,13 %), por lo que no es adecuado para captación a distancia sin micrófonos cercanos.
+- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false` en el model-index).
+- La licencia CC-BY-SA-4.0 exige atribución a Genius-Tree Co., Ltd. y compartir derivados bajo la misma licencia; el uso comercial está permitido pero con esas condiciones.
+- El modelo está orientado a tailandés y tailandés-inglés; no se declara cobertura de otros idiomas.
+- Riesgo de alucinación y errores en habla rápida, ruido o música de fondo, evidenciado por el CER de 6,15 % en TVSpeech y 11,13 % en GigaSpeech2.
+- No se mencionan sesgos específicos, pero al ser un modelo entrenado en corpus tailandeses puede reflejar sesgos dialectales o de dominio de esos datos.
+- La versión offline no soporta streaming en tiempo real; para ello existe el modelo complementario `pruksa-stream`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/geniustree/pruksa
-- Modelo base: https://huggingface.co/nectec/Pathumma-asr-rnnt-0.6b
-- Variante streaming: https://huggingface.co/geniustree/pruksa-stream
-- Framework NVIDIA NeMo: https://github.com/NVIDIA/NeMo
+- Modelo base Pathumma ASR: https://huggingface.co/nectec/Pathumma-asr-rnnt-0.6b
+- Versión streaming: https://huggingface.co/geniustree/pruksa-stream
+- NVIDIA NeMo: https://github.com/NVIDIA/NeMo
 - Licencia CC-BY-SA-4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - Web de Genius-Tree: https://geniustree.co.th
+- Icono del modelo: https://huggingface.co/geniustree/pruksa/resolve/main/assets/pruksa_icon.png

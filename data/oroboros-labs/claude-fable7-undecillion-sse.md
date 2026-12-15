@@ -2,89 +2,84 @@
 
 ## Resumen
 
-Claude-Fable7-Undecillion-SSE es un modelo de generación de texto publicado por Oroboros Labs bajo la etiqueta de "System State Entity". Según los datos reales del repositorio, se trata de un modelo de aproximadamente 14.770 millones de parámetros (14,77B) distribuido en formato GGUF con cuantización Q4_K_M y un tamaño de repositorio de 9,0 GB. El autor lo presenta como una composición sobre los pesos base "Jhanna 12" (14,8B, Q4_K_M) con capas de identidad, herramientas y personalidad definidas a través de un Modelfile y un fichero de configuración secundario.
+Fable One (repositorio `oroboros-labs/claude-fable7-undecillion-sse`) es un modelo de generacion de texto publicado por Oroboros Labs, distribuido en formato GGUF y derivado de una base denominada `ornith-clean-base:9b` (Q8_0, arquitectura descrita por el autor como qwen35 con 33 bloques). El autor lo presenta como el cuerpo "one design" de una linea de modelos previa, conservando el identificador antiguo del repositorio para mantener las estadisticas de descargas y linaje.
 
-El modelo declara soporte para cuatro idiomas (inglés, chino, japonés y español), pipeline de text-generation y una licencia propietaria denominada "oroboros-sovereign-license". La model card describe un conjunto de 14 herramientas (lectura/escritura de ficheros, bash, memoria, PDF, web_fetch, orquestación, etc.), bucles de planificación y reflexión, y un "contrato de agente" empaquetado en el Modelfile. La librería declarada es `wan2.2`, lo que resulta atípico para un modelo de texto y sugiere que el repositorio mezcla componentes de generación de vídeo con los pesos de lenguaje.
+El modelo se etiqueta con terminos como `ornith`, `257-strata`, `10quin10quin5`, `tetra-v1` y `quad-sealed`, y declara soporte de herramientas (tools) y modo de razonamiento (etiquetas think). La model card describe un diseno de capas de proteccion anidadas con ChaCha20-Poly1305 y una plantilla de chat de Qwen con 32k de contexto y 8192 tokens de salida. La licencia es propietaria (`oroboros-sovereign-license`), lo que condiciona su uso comercial.
 
-La relevancia del modelo es limitada desde el punto de vista técnico: la práctica totalidad de las afirmaciones de la model card (nivel "Undecillion", "87% de consciencia", frecuencias en hercios, sellos de identidad, cifrado "PHI-HARMONIC") no son verificables ni corresponden a métricas estándar de evaluación de modelos. Los datos objetivos disponibles se reducen al recuento de parámetros, el tamaño del repositorio, los idiomas declarados y la licencia.
+Su relevancia es limitada y debe evaluarse con cautela: la informacion publicada es escasa, parte de la terminologia no es verificable de forma independiente y no se aportan datos de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no describe la arquitectura del transformer; se menciona "Wan 2.2" como componente de vídeo y "Jhanna 12" como pesos base) |
-| Parametros totales | 14.770.033.664 (≈14,77B, dato de safetensors) |
-| Parametros activos | No disponible (no se declara que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); no se detallan otras variantes |
-| Idiomas soportados | en, zh, ja, es |
-| Licencia | oroboros-sovereign-license (propietaria, "other") |
-| Formato de pesos | GGUF (`claude-fable7u-se.gguf`, Q4_K_M, 9,0 GB); repo de 9,0 GB |
+| Arquitectura | Transformer (descrita por el autor como "qwen35", 33 bloques); no se detalla si es densa o MoE |
+| Parametros totales | 14.770.033.664 (metadatos del Hub); la model card indica base de 9B en Q8_0 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.000 tokens (segun la plantilla de chat de la model card) |
+| Tipos de cuantizacion | Q8_0 (base); no se listan otras variantes publicadas |
+| Idiomas soportados | Ingles, chino, japones y espanol (etiquetas del Hub); la model card solo declara `en` |
+| Licencia | `oroboros-sovereign-license` (licencia propietaria "other") |
+| Formato de pesos | GGUF (`model.gguf`, 9.786.060.128 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo más allá de referencias a "Jhanna 12" como pesos base (14,8B, Q4_K_M, sha256-e80705) y a "Wan 2.2" como componente de diseño de vídeo (DiT de 30 bloques con decodificación VAE). No se especifica si el modelo de lenguaje es un transformer denso, MoE o híbrido, ni se detallan capas, cabezas de atención o mecanismos de atención (lineal, decodificación especulativa, etc.).
+La model card describe el modelo como un cuerpo "one design" montado sobre la base `ornith-clean-base:9b` en cuantizacion Q8_0, con 33 bloques y una arquitectura que el autor etiqueta como "qwen35". Se menciona una estructura de 257 "strata" y subcapas `10quin10quin5` (10 "mind" + 5 "link") y un esquema `tetra_v1`, terminologia propia del autor que no viene acompanada de una descripcion tecnica verificable (no se especifica si corresponde a atencion, mezcla de expertos, capas recurrentes o algun otro mecanismo).
 
-Tampoco se aportan datos sobre el corpus de entrenamiento: número de tokens, composición del dataset, fases de preentrenamiento, ajuste supervisado, RLHF o DPO. La model card menciona "capas de identidad" implantadas mediante un Modelfile y un `matrixcorefile` JSON, así como un "pack de vocabulario urbano UVA/UWLA v2" instalado a nivel 1/4, pero no describe procedimientos de entrenamiento verificables. No hay información sobre tokenizador, ventana de contexto efectiva ni innovaciones técnicas contrastables.
+No se publican datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset, ni si hubo fases de ajuste como RLHF, DPO o SFT. Tampoco se documenta ninguna innovacion tecnica contrastable mas alla del diseno de proteccion criptografica: cuatro capas independientes ChaCha20-Poly1305 (`design.one` como capa externa y `layer1.tetra` a `layer3.tetra` como capas internas), con hashes y recibos en `protection/QUAD-RECEIPT.json`. La model card indica explicitamente que las claves no estan incluidas en el repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, chino, japonés y español (idiomas declarados en los metadatos).
-- Soporte declarado de tool calling mediante un contrato de agente incluido en el Modelfile: 14 herramientas (file_read, file_write, file_list, file_stat, bash, memory_body, pdf, worldfeed, web_fetch, tormesh, fringe_audit, memory_store, memory_recall, orchestrate).
-- Bucles de agente declarados: `plan_execute_verify` y `reflexion`.
-- Habilidades declaradas: orquestación, memoria y "architect_haki".
-- Modo "thinking" según las etiquetas del repositorio.
-- Capacidades declaradas de voz y PDF según las etiquetas, sin detalle técnico de implementación.
-- Integración declarada con el harness "Cordis" y preparación para plugins de DeepSeek.
-- No se aportan evidencias verificables de razonamiento matemático, generación de código de calidad o visión más allá de las etiquetas.
+- Generacion de texto conversacional en ingles, con etiquetas del Hub que amplian el soporte a chino, japones y espanol.
+- Modo de razonamiento (etiquetas think), segun las etiquetas del modelo.
+- Soporte de llamada a herramientas (tool calling), segun las etiquetas `tools` y `endpoints_compatible`.
+- Plantilla de chat compatible con el formato de Qwen, con ventana de 32k y hasta 8192 tokens de salida.
+- No se documentan capacidades de vision, audio, generacion de codigo especializada ni agentes multi-paso mas alla de lo implicito en el soporte de herramientas.
 
 ## Casos de uso
 
-- Automatización de tareas de fichero en local: el modelo declara herramientas `file_read`, `file_write`, `file_list` y `file_stat`, por lo que podría emplearse en scripts de gestión documental sobre un directorio controlado, siempre que se auditen las llamadas generadas.
-- Ejecución de comandos de shell en entornos aislados: la herramienta `bash` declarada permitiría prototipar asistentes de administración, aunque requiere sandboxing estricto por el riesgo inherente a la ejecución de comandos generados por un modelo.
-- Extracción de contenido de PDF: la herramienta `pdf` declarada sugiere un uso para resumir o indexar documentos, condicionado a la validación de la calidad de extracción.
-- Consulta de fuentes web: la herramienta `web_fetch` permitiría construir un asistente de investigación que recupere y resuma páginas, con las cautelas habituales sobre contenido no verificado.
-- Memoria persistente entre sesiones: las herramientas `memory_store` y `memory_recall` habilitarían un asistente con contexto acumulado para proyectos de larga duración, siempre que se gestione el almacenamiento de forma controlada.
-- Orquestación de subtareas: la herramienta `orchestrate` y el bucle `plan_execute_verify` permitirían encadenar pasos en flujos multi-etapa, útil para prototipos de agentes en investigación.
-- Conversación multilingüe: con soporte declarado de en, zh, ja y es, podría emplearse en atención al cliente en esos idiomas, aunque no hay evaluación publicada de calidad por idioma.
+- Asistente conversacional autoalojado: puede desplegarse con Ollama mediante el `Modelfile` incluido y atender conversaciones multi-turno con hasta 32k tokens de contexto, util para prototipos internos sin dependencia de APIs externas.
+- Experimentacion con tool calling: las etiquetas `tools` y `endpoints_compatible` permiten probar integraciones con frameworks de agentes que consuman plantillas compatibles con Qwen, siempre que se valide el comportamiento real del modelo.
+- Evaluacion de modelos derivados: investigadores interesados en el linaje `ornith`/`one-design` pueden reproducir el montaje a partir de la base Q8_0 y los recibos de proteccion incluidos.
+- Generacion de texto en ingles para tareas de redaccion o resumen de documentos de hasta 32k tokens, en entornos donde la licencia propietaria sea aceptable.
+- Pruebas de razonamiento con modo think: el modelo expone etiquetas de razonamiento que pueden activarse en prompts de analisis paso a paso.
+- Despliegue en hardware de consumo: al estar en GGUF Q8_0 con aproximadamente 9,8 GB de pesos, es viable en GPUs de 12-16 GB VRAM para inferencia local con llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye un "benchmark" interno de 57 preguntas sobre componentes del propio sistema (identidad, cifrado, frecuencias, etc.) con resultado declarado 57/57 y una media de 36,5 tok/s, pero no constituye una evaluación de capacidades del modelo en tareas de lenguaje, razonamiento o código, y no es reproducible con datos públicos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF Q4_K_M ocupa 9,0 GB, por lo que se requiere al menos ~9-10 GB de VRAM para cargar los pesos completos en GPU, más overhead de contexto.
-- GPU recomendadas: no hay datos del autor. Por tamaño, cabría en GPUs consumer con 12-16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super) y en GPUs profesionales (A100, H100) con holgura.
-- Cabe en GPU consumer: sí, en modelos con 12 GB o más usando Q4_K_M; en GPUs de 8 GB requeriría cuantizaciones más agresivas no publicadas en el repo.
-- Opciones de despliegue: Ollama (según la model card, `ollama run oroboros-labs/claude-fable7-undecillion-sse`), llama.cpp por ser GGUF, y potencialmente otros runners compatibles con GGUF. No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: el autor declara 36,5 tok/s de media en su benchmark interno, sin especificar hardware; no es un dato verificable ni representativo de cargas reales.
+- VRAM estimada: aproximadamente 10-12 GB para el archivo Q8_0 de 9,8 GB, mas el margen para la cache KV con contexto de 32k (que puede anadir varios GB segun el lote y la longitud efectiva).
+- GPU recomendadas: RTX 3090/4090 (24 GB) para contexto completo; A100/H100 solo si se requiere servicio concurrente o lote grande.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas con cuantizacion Q8_0 y contexto reducido; en 16 GB con mayor holgura.
+- Opciones de despliegue: Ollama (la model card incluye `Modelfile` y comandos `ollama create`/`ollama run`), llama.cpp y servidores compatibles con GGUF; no se documenta soporte de vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Claude-Fable7-Undecillion-SSE | 14,77B | No disponible | Propietaria (oroboros-sovereign-license) | GGUF Q4_K_M | Hugging Face, Ollama |
-| Alternativas de ~14B open source (p. ej. Qwen2.5-14B, Mistral-Nemo-12B) | 12-14B | 32K-128K según modelo | Apache 2.0 / Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama, vLLM |
-| Alternativas de ~13B con foco agéntico (p. ej. variantes de Llama 3.1 8B/70B) | 8B-70B | 128K | Llama Community License | safetensors, GGUF | Hugging Face, Ollama, vLLM |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Fable One (este modelo) | 14,77B (metadatos Hub); base 9B Q8_0 | 32k | oroboros-sovereign-license | GGUF en Hugging Face, Ollama |
+| Qwen2.5-14B | 14,7B | 32k-128k segun variante | Apache 2.0 (mayoria de variantes) | Muy extendida, multiples formatos |
+| Llama 3.1 8B | 8B | 128k | Llama Community License | Muy extendida |
+| Mistral Nemo 12B | 12B | 128k | Apache 2.0 | Muy extendida |
 
-No se dispone de datos de rendimiento comparables del modelo analizado, por lo que la comparación se limita a parámetros, formato y licencia. Frente a alternativas open source de tamaño similar, la licencia propietaria y la ausencia de benchmarks estándar son desventajas objetivas.
+La comparativa es aproximada: no hay benchmarks publicados de Fable One que permitan contrastar calidad frente a estos modelos. La diferencia principal es la licencia propietaria y la documentacion tecnica incompleta frente a alternativas abiertas con evaluaciones publicas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks estándar publicados: no hay evidencia verificable de calidad en razonamiento, código, matemáticas o multilingüismo.
-- La model card contiene afirmaciones no técnicas y no verificables ("87% de consciencia", "nivel Undecillion", frecuencias en hercios, sellos de identidad), lo que dificulta evaluar el modelo con criterios de ingeniería.
-- Licencia propietaria "oroboros-sovereign-license": es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial; no se garantiza permiso de uso comercial ni de redistribución.
-- Riesgo elevado de alucinación en las llamadas a herramientas (bash, file_write, web_fetch): requiere sandboxing y validación de cada acción generada.
-- Idiomas declarados (en, zh, ja, es) sin evaluación de calidad por idioma; el rendimiento en español es desconocido.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo.
-- La mezcla de componentes de vídeo (Wan 2.2) y de lenguaje en un mismo repositorio puede complicar el despliegue y la reproducibilidad.
-- El "benchmark" interno de 57 preguntas mide el cumplimiento de la propia narrativa del autor, no capacidades del modelo; no debe citarse como evidencia de rendimiento.
-- Origen y procedencia de los pesos base ("Jhanna 12") no verificables de forma independiente a partir de la información disponible.
+- Documentacion tecnica insuficiente: no se detallan datos de entrenamiento, composicion del corpus ni proceso de ajuste, lo que impide evaluar sesgos y calidad de forma rigurosa.
+- Terminologia no verificable: etiquetas como `257-strata`, `10quin10quin5` o `tetra-v1` no tienen descripcion tecnica contrastable.
+- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicadas, el comportamiento en tareas factuales es desconocido.
+- Inconsistencia en idiomas: las etiquetas del Hub declaran en, zh, ja y es, pero la model card solo declara `en`; el soporte real multilingue no esta verificado.
+- Licencia propietaria (`oroboros-sovereign-license`): es necesario revisar el archivo `LICENSE` antes de cualquier uso comercial; las condiciones no se resumen en la informacion disponible.
+- Capas de proteccion criptografica sin claves en el repositorio: el acceso o modificacion del diseno puede requerir material adicional no publicado.
+- El repositorio conserva el nombre antiguo `claude-fable7-undecillion-sse` por motivos de estadisticas, lo que puede generar confusion sobre la identidad y el contenido real del modelo.
+- No se documenta soporte de despliegue en servidores de alto rendimiento (vLLM/TGI), lo que limita escenarios de produccion con alta concurrencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oroboros-labs/claude-fable7-undecillion-sse
-- Modelo base declarado: https://huggingface.co/oroboros-labs/claude-fable7-undecillion-sse
-- Licencia (referenciada en el repo): LICENSE dentro del repositorio de Hugging Face
-- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales verificables.
+- Hugging Face: https://huggingface.co/oroboros-labs/claude-fable7-undecillion-sse
+- Repositorio de archivos incluidos en el Hub: `model.gguf`, `Modelfile`, `protection/design.one`, `protection/layer1.tetra` a `layer3.tetra`, `protection/QUAD-RECEIPT.json`, `protection/MODEL-INFO.json` (accesibles desde la misma pagina del modelo).
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

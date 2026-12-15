@@ -2,97 +2,110 @@
 
 ## Resumen
 
-beto-16-ner-spanish-2026_JP07 es un modelo de reconocimiento de entidades nombradas (NER) en espanol obtenido mediante fine-tuning supervisado de dccuchile/bert-base-spanish-wwm-uncased, el conocido checkpoint BETO entrenado con whole word masking sobre corpus en castellano. Lo publica el usuario Juanpab07 en Hugging Face y la tarea declarada en el pipeline es token-classification, es decir, asignar una etiqueta BIO/BILOU a cada token de la entrada.
+`beto-16-ner-spanish-2026_JP07` es un modelo de reconocimiento de entidades nombradas (NER) en espanol, obtenido mediante fine-tuning de `dccuchile/bert-base-spanish-wwm-uncased` (BETO) sobre el corpus `eriktks/conll2002`. Lo publica el usuario Juanpab07 en Hugging Face como un experimento de entrenamiento generado con la libreria `transformers` (pipeline `token-classification`), con 109.267.209 parametros y un repositorio de 0,4 GB en formato safetensors.
 
-El modelo conserva la arquitectura encoder-only de BERT base, con 109.267.209 parametros reales en safetensors y un repositorio de 0,4 GB, por lo que es ligero y desplegable en hardware modesto. Se ha entrenado durante 6 epocas con AdamW fused, learning rate 2e-05, batch de 16 y precision mixta nativa, alcanzando en el conjunto de evaluacion una F1 de 0,8353, precision de 0,8316, recall de 0,8391 y accuracy de 0,9643.
+El modelo resuelve la tarea de etiquetado de tokens a nivel de entidad sobre texto en espanol: identifica y clasifica menciones de personas, organizaciones y lugares, entre otras categorias presentes en CoNLL-2002. Su relevancia es acotada: se trata de un checkpoint de investigacion o prueba, con 34 descargas y sin documentacion tecnica completada, por lo que debe evaluarse como una linea base reproducible mas que como un modelo listo para produccion.
 
-Su relevancia es practica: ofrece un extractor de entidades en espanol con metricas razonables para tareas de extraccion de informacion, pero la model card esta generada automaticamente y no documenta el dataset de entrenamiento ("None dataset"), los idiomas, la licencia ni las limitaciones. Cualquier uso en produccion debe acompanarse de una evaluacion propia sobre el dominio objetivo.
+La model card declara metricas de evaluacion sobre el conjunto de validacion (F1 de 0,8353, precision de 0,8316, recall de 0,8391 y accuracy de 0,9643), pero no incluye descripcion del modelo, usos previstos, limitaciones ni detalles del conjunto de datos, que aparecen como "More information needed".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (BERT base), fine-tuning para token classification |
+| Arquitectura | BERT (transformer encoder-only), base `dccuchile/bert-base-spanish-wwm-uncased` |
 | Parametros totales | 109.267.209 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (arquitectura BERT base, tipicamente 512 tokens; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion posterior a int8/fp16 con herramientas externas) |
-| Idiomas soportados | no disponible (modelo base entrenado en espanol; la model card no lo declara) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (BETO base usa habitualmente 512 tokens, dato no confirmado en la ficha) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | espanol (`es` segun la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Pipeline | token-classification |
+| Dataset de entrenamiento | eriktks/conll2002 |
+| Tamano del repositorio | 0,4 GB |
+| Libreria | transformers 5.24.1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning completo de dccuchile/bert-base-spanish-wwm-uncased, un BERT base con 12 capas, atencion multi-cabeza y whole word masking entrenado originalmente sobre un corpus en espanol. La cabeza de clasificacion por token se anade sobre la salida del encoder y se entrena de forma supervisada para predecir etiquetas de entidad. No hay innovaciones arquitectonicas propias: es un ajuste estandar de token classification.
+El modelo es un fine-tuning completo de BETO (`bert-base-spanish-wwm-uncased`), un encoder BERT preentrenado con whole word masking sobre corpus en espanol. La cabeza de clasificacion es de tipo token classification, adecuada para etiquetado BIO de entidades nombradas. No hay innovaciones arquitectonicas: se trata de un ajuste supervisado estandar sobre el dataset CoNLL-2002 en espanol.
 
-El entrenamiento uso 6 epocas, learning rate 2e-05 con scheduler lineal, batch de 16 en entrenamiento y evaluacion, semilla 42, optimizador AdamW fused (betas 0,9/0,999, epsilon 1e-08) y AMP nativo, con Transformers 5.24.1, PyTorch 2.14.1+cu130, Datasets 5.0.1 y Tokenizers 0.23.3. La perdida de entrenamiento cae de 0,2197 a 0,0211, mientras la perdida de validacion toca minimo en la epoca 2 (0,1357) y sube hasta 0,1771 en la epoca 6, senal de sobreajuste moderado. No se documenta el dataset, el esquema de etiquetas, el numero de tokens de entrenamiento ni si hubo aumentacion de datos.
+Los hiperparametros declarados son: learning rate 2e-05, batch de entrenamiento y evaluacion de 16, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal, 6 epocas y precision mixta nativa (AMP). El entrenamiento se ejecuto con PyTorch 2.14.1+cu130, Datasets 5.0.1 y Tokenizers 0.23.3. La curva de validacion muestra sobreajuste moderado a partir de la epoca 3: la perdida de validacion baja hasta 0,1357 en la epoca 2 y sube hasta 0,1771 en la epoca 6, mientras que el F1 mejora de forma marginal (0,8234 en la epoca 2 frente a 0,8353 en la epoca 6). No se documenta el uso de tecnicas de regularizacion adicionales, RLHF ni decodificacion especulativa.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en espanol: clasificacion por token para extraer personas, organizaciones, lugares y demas etiquetas del esquema de entrenamiento (esquema no documentado).
-- Extraccion de informacion estructurada a partir de texto libre en castellano.
-- Clasificacion por token con salida compatible con el pipeline token-classification de Transformers.
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
-- No soporta generacion de texto, razonamiento multi-paso, codigo, matematicas, vision ni audio.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no declaradas; el modelo base es monolingue en espanol.
+- Etiquetado de entidades nombradas en espanol sobre texto plano (personas, organizaciones, lugares y categorias definidas por el esquema de CoNLL-2002).
+- Clasificacion a nivel de token con salida BIO, integrable en pipelines de extraccion de informacion.
+- Procesamiento de texto en espanol exclusivamente; no se declaran capacidades multilingues.
+- No dispone de generacion de texto, razonamiento, codigo ni matematicas: es un modelo encoder-only de clasificacion.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo de pensamiento (etiquetas think), vision ni audio.
 
 ## Casos de uso
 
-- Extraccion de entidades en documentos legales o administrativos: procesar contratos y expedientes en castellano para poblar bases de datos con nombres de personas, organismos y localidades, aprovechando la F1 de 0,8353 en evaluacion.
-- Anonimizacion de datos personales (PII): detectar nombres y organizaciones antes de almacenar o compartir textos, como paso previo a un enmascarado previo al cumplimiento de RGPD.
-- Enriquecimiento de noticias y articulos: etiquetar automaticamente menciones de entidades para sistemas de busqueda, recomendacion o analisis de medios.
-- Procesamiento de correos y tickets de soporte: identificar clientes, empresas y ubicaciones mencionadas para enrutar incidencias o rellenar campos de un CRM.
-- Analisis de opinion y monitorizacion de marca: extraer organizaciones y productos mencionados en resenas o redes sociales para agregar menciones por entidad.
-- Preprocesado para pipelines de RAG o busqueda semantica: indexar entidades detectadas como metadatos para filtrar y recuperar documentos con mayor precision.
-- Etiquetado asistido en proyectos de anotacion: usar el modelo como preanotador para reducir el esfuerzo manual de revisores humanos en corpus en espanol.
+- Extraccion de entidades en documentos legales o administrativos en espanol: el modelo puede etiquetar nombres de personas, organismos y localidades en contratos o expedientes para alimentar un indice estructurado, aprovechando su F1 de 0,8353 en validacion.
+- Anonimizacion previa a comparticion de datos: al detectar menciones de personas y organizaciones, puede servir como primer filtro para sustituir entidades por marcadores antes de publicar textos, aunque requiere revision humana por su tasa de error.
+- Enriquecimiento de noticias y articulos: extraccion de entidades para construir grafos de conocimiento o etiquetas tematicas en un CMS, usando el pipeline `token-classification` de `transformers` con inferencia por lotes.
+- Linea base en investigacion de NER en espanol: punto de partida reproducible (semilla 42, hiperparametros documentados) para comparar tecnicas de fine-tuning o esquemas de etiquetado alternativos sobre CoNLL-2002.
+- Preprocesado para sistemas de busqueda: indexar entidades detectadas en un corpus para mejorar la recuperacion por nombre de persona u organizacion, con un coste de inferencia bajo al ser un BERT base.
+- Clasificacion de menciones en formularios o correos: detectar lugares y organizaciones en texto libre de atencion al cliente para enrutar tickets, siempre con validacion posterior por la ausencia de documentacion sobre dominios fuera de CoNLL-2002.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados en el model-index (lista vacia). Los unicos datos disponibles son las metricas de evaluacion del entrenamiento:
+Los datos disponibles provienen de la model card del autor (conjunto de evaluacion, no benchmark estandar comparativo). El `model-index` declara una entrada sin resultados (`results: []`).
 
-| Metrica | Valor (epoca 6, final) | Mejor valor observado |
-|---|---|---|
-| Loss (evaluacion) | 0,1771 | 0,1357 (epoca 2) |
-| Precision | 0,8316 | 0,8326 (epoca 5) |
-| Recall | 0,8391 | 0,8459 (epoca 3) |
-| F1 | 0,8353 | 0,8353 (epoca 6) |
-| Accuracy | 0,9643 | 0,9643 (epocas 5 y 6) |
+| Metrica | Valor (epoca 6) |
+|---|---|
+| Loss | 0,1771 |
+| Precision | 0,8316 |
+| Recall | 0,8391 |
+| F1 | 0,8353 |
+| Accuracy | 0,9643 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con otros modelos NER en espanol.
+Evolucion por epoca declarada por el autor:
+
+| Epoca | Validation loss | Precision | Recall | F1 | Accuracy |
+|---|---|---|---|---|---|
+| 1 | 0,1420 | 0,7985 | 0,7694 | 0,7837 | 0,9578 |
+| 2 | 0,1357 | 0,8217 | 0,8251 | 0,8234 | 0,9635 |
+| 3 | 0,1401 | 0,8207 | 0,8459 | 0,8331 | 0,9641 |
+| 4 | 0,1580 | 0,8101 | 0,8264 | 0,8182 | 0,9625 |
+| 5 | 0,1754 | 0,8326 | 0,8321 | 0,8323 | 0,9643 |
+| 6 | 0,1771 | 0,8316 | 0,8391 | 0,8353 | 0,9643 |
+
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo de pesos; en fp16 unos 0,22 GB. Con activaciones y overhead de runtime, cabe holgadamente en menos de 1-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en NVIDIA T4, RTX 3060, RTX 4090, A100 y H100 sin problema.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: pipeline de Transformers, Text Generation Inference no aplica (no es generativo), vLLM no aplica, llama.cpp/Ollama requeririan conversion a GGUF no oficial, y es compatible con Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles; al ser un BERT base de 109 M de parametros, la inferencia por secuencia de 512 tokens es del orden de milisegundos en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,45 GB de pesos (109 M de parametros), mas overhead de activaciones; en FP16/BF16 alrededor de 0,22 GB.
+- Cabe con holgura en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para lotes pequenos.
+- GPU recomendadas para produccion de alto throughput: A100, H100 o L4, aunque el modelo es lo suficientemente pequeno para servirse en T4.
+- Opciones de despliegue: `transformers` con pipeline `token-classification`, servidores de inferencia compatibles con endpoints (`endpoints_compatible` en los tags), y exportacion a ONNX si se necesita. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a modelos encoder-only de clasificacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| beto-16-ner-spanish-2026_JP07 | 109,3 M | no disponible | NER en espanol | no disponible | Hugging Face |
-| dccuchile/bert-base-spanish-wwm-uncased | ~110 M | 512 tokens (BERT base) | Modelo base en espanol | no disponible en la informacion | Hugging Face |
-| Modelos NER en espanol de la familia BETO (variantes de la comunidad) | ~110 M | 512 tokens | NER en espanol | variable segun autor | Hugging Face |
+| beto-16-ner-spanish-2026_JP07 | 109,3 M | no disponible | NER en espanol (CoNLL-2002) | no disponible | Hugging Face, 34 descargas |
+| dccuchile/bert-base-spanish-wwm-uncased (BETO base) | ~110 M | 512 (habitual) | Modelo base preentrenado en espanol | no disponible en esta ficha | Hugging Face, ampliamente usado |
+| Modelos NER en espanol basados en BETO o RoBERTa | ~110-125 M | 512 (habitual) | NER en espanol | variable segun autor | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La model card esta generada automaticamente y no documenta el dataset de entrenamiento ("None dataset"), el esquema de etiquetas ni el dominio de los datos.
-- Licencia no disponible: no puede asumirse uso comercial sin confirmacion explicita del autor.
-- Idiomas no declarados; el modelo base es monolingue en espanol, por lo que el rendimiento en otras lenguas es incierto.
-- Sobreajuste moderado: la perdida de validacion sube de 0,1357 en la epoca 2 a 0,1771 en la epoca 6, aunque la F1 final es la mejor observada.
-- Riesgo de alucinacion o falsos positivos en entidades: la precision de 0,8316 implica que aproximadamente un 17 % de las entidades predichas pueden ser incorrectas.
-- Sin datos sobre sesgos: no se ha evaluado el comportamiento diferencial por genero, origen o tipo de texto.
-- Longitud de contexto no confirmada; si se usa con textos largos, sera necesario trocear y gestionar entidades que cruzan fragmentos.
-- No apta para generacion de texto, razonamiento, codigo ni tareas multimodales.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion externa ni de uso en produccion.
+- La model card esta incompleta: las secciones de descripcion, usos previstos, limitaciones y datos de entrenamiento indican "More information needed".
+- La licencia no esta declarada, lo que impide confirmar si el uso comercial es admisible; debe consultarse con el autor antes de cualquier despliegue.
+- El modelo se entrena sobre CoNLL-2002, un corpus periodistico de dominio acotado; su rendimiento fuera de ese dominio (texto clinico, legal, redes sociales) no esta evaluado y probablemente sea inferior.
+- El sobreajuste observado a partir de la epoca 3 sugiere que la perdida de validacion empeora mientras el F1 apenas mejora; conviene validar sobre datos propios antes de usar el checkpoint final.
+- Riesgo de alucinacion de entidades: como todo modelo NER, puede etiquetar falsos positivos o fragmentar menciones; se recomienda umbral de confianza y revision humana en flujos sensibles.
+- Sesgos: no se documenta analisis de sesgos por genero, origen o etnia en las entidades detectadas.
+- No soporta otros idiomas distintos del espanol segun la model card.
+- Al ser un modelo encoder-only, no puede generar texto ni mantener conversaciones; no debe emplearse en tareas generativas.
+- El numero de descargas (34) y likes (0) indica que no ha sido validado por la comunidad; tratese como experimento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Juanpab07/beto-16-ner-spanish-2026_JP07
-- Modelo base: https://huggingface.co/dccuchile/bert-base-spanish-wwm-uncased
+- Modelo base BETO: https://huggingface.co/dccuchile/bert-base-spanish-wwm-uncased
+- Dataset CoNLL-2002: https://huggingface.co/datasets/eriktks/conll2002

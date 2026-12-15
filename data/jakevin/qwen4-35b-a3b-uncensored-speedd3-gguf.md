@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-SpeedD3-GGUF es una cuantización GGUF de precisión mixta del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) desarrollado originalmente por el equipo Qwen. Esta variante concreta la publica el usuario Jakevin en Hugging Face y aplica dos transformaciones sobre el modelo base: una abliteración en la capa 20 (con alpha 1.5) que reduce los rechazos de seguridad, y una asignación de cuantización heterogénea bautizada como Speed-D3, orientada a minimizar el tráfico de memoria por token durante la decodificación. El resultado es un modelo de 19,52 GB en dos shards GGUF que, según el autor, mantiene una perplejidad cercana a la del original en Q8_0 mientras reduce el tamaño un 50,7 % respecto a la cuantización de referencia.
+`Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF` es una cuantización GGUF de precisión mixta del modelo abliterado `Jakevin/Qwen4-35B-A3B-uncensored-GGUF`, derivado a su vez de `Qwen/Qwen4-35B-A3B`. La variante "Speed-D3" combina una asignación MCKP para los expertos enrutados del MoE con una tabla PLE (per-layer token embedding) de aproximadamente 20B de parámetros comprimida en `Q1_0`, reduciendo el peso total de 39,60 GB a 19,52 GB (‑50,7%) manteniendo una perplejidad de 7,7869 en WikiText-2 frente a 7,4802 del `d3mckp` de referencia.
 
-La relevancia de esta ficha está en que ilustra una técnica de compresión poco habitual: en lugar de cuantizar todo el modelo con el mismo esquema, se analiza qué tensores dominan el ancho de banda durante el decode y se les asigna precisión en consecuencia. El autor identifica que los expertos enrutados del MoE solo representan en torno al 14,5 % del tráfico de memoria por token, mientras que el backbone denso (DeltaNet, Hyper-Connections, LM Head, QSA y expert compartido) consume más del 80 %. Sobre esa base, la tabla de embeddings n-gram por capa (PLE) de 20B se comprime a Q1_0 (2,88 GB) y el resto del backbone recibe cuantizaciones entre q2_k y q8_k según su sensibilidad.
+El modelo está orientado a inferencia en hardware con menos de 16 GB de memoria (Apple Silicon, GPUs de consumo), con soporte nativo de decodificación especulativa mediante la cabeza MTP NextN preservada en `blk.40`. La abliteración aplicada en la capa 20 con alpha 1,5 reduce la tasa de rechazo a 3/32 (9,4%) en una comprobación con 32 prompts dañinos. Se distribuye bajo licencia Apache-2.0 y soporta inglés y chino.
 
-El modelo conserva la cabeza MTP (NextN) del original para decodificación especulativa con un solo modelo, y se distribuye bajo licencia Apache-2.0. Está pensado para investigación y experimentación, no para producción sin auditoría previa, dado que la abliteración degrada deliberadamente las salvaguardas de seguridad. Los idiomas declarados son inglés y chino, aunque el autor incluye un filtro opcional para forzar chino tradicional en lugar de simplificado.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas DeltaNet, Hyper-Connections, atención QSA y cabeza MTP (NextN); derivada de Qwen4-35B-A3B |
-| Parámetros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
-| Parámetros activos | No disponible (el nombre indica A3B, es decir, ~3B activos, pero no se confirma en la información proporcionada) |
-| Longitud de contexto | No disponible (el ejemplo de lanzamiento usa `-c 8192`, pero no se especifica el máximo soportado) |
-| Tipos de cuantización | Mezcla: q2_k, q3_k y q4_k en expertos enrutados; q4_k en DeltaNet y expert compartido; q5_k en QSA; q6_k en `output.weight`; Q8_0 en `hc_*` y `ssm_beta_alpha`; Q1_0 en la tabla PLE |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer MoE con DeltaNet, Hyper-Connections, QSA attention y MTP NextN (cabeza especulativa) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura comercial "35B-A3B" |
+| Parametros activos | A3B (aproximadamente 3B activos, segun nomenclatura del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de lanzamiento usa `-c 8192` |
+| Tipos de cuantizacion | Mezcla de `q1_0` (PLE), `q2_k`/`q3_k`/`q4_k` (expertos enrutados), `q4_k` (DeltaNet y shared experts), `q5_k` (QSA), `q6_k` (`output.weight`), `Q8_0` (`hc_*` y `ssm_beta_alpha`) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards) más `mmproj-BF16.gguf` para visión |
+| Formato de pesos | GGUF (sharded en 2 ficheros principales + `mmproj-BF16.gguf` para vision) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE con componentes híbridos: capas DeltaNet (con tensores `attn_qkv_gate` y `ssm_out`), Hyper-Connections (`hc_*`), atención QSA y un expert compartido junto a los expertos enrutados. El modelo incorpora además una cabeza MTP (NextN) en el bloque 40, que permite decodificación especulativa nativa con un único modelo. La tabla `per_layer_token_embd.weight` (PLE) es una embedding n-gram por capa de aproximadamente 20B de parámetros que solo lee 16 filas por token, lo que la convierte en candidata ideal para cuantización extrema.
+El modelo base `Qwen/Qwen4-35B-A3B` emplea una arquitectura MoE con DeltaNet, Hyper-Connections y atención QSA, además de una tabla PLE (`per_layer_token_embd.weight`) de aproximadamente 20B de parámetros que en `Q8_0` ocupa 21,76 GB pese a leer solo 16 filas por token. Los expertos enrutados representan aproximadamente el 14,5% del tráfico de memoria por token en decodificación, mientras que el backbone denso (DeltaNet, Hyper-Connections, LM Head, QSA y Shared Expert) consume más del 80%.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. Lo que sí documenta el autor es el proceso de post-procesado: abliteración en la capa 20 con alpha 1.5 aplicada sobre Qwen4-35B-A3B, y una asignación de cuantización por tensor (Speed-D3) que reserva mayor precisión para los tensores que más afectan a la calidad (hyper-connections y `ssm_beta_alpha` en Q8_0) y menor para los que apenas contribuyen al tráfico de memoria. La tabla PLE se comprime a Q1_0 con bloque de 128 y escala `mean(|x|)`, que según el autor preserva mejor la estadística de magnitud que Q2_0 en filas con outliers.
+La cuantización Speed-D3 aplica una asignación MCKP a los expertos enrutados (combinando `q2_k`, `q3_k` y `q4_k`), mantiene `q4_k` para DeltaNet y shared experts, `q5_k` para QSA, `q6_k` para `output.weight`, y reserva `Q8_0` para las capas sensibles (`hc_*` y `ssm_beta_alpha`). La tabla PLE se comprime a `Q1_0` (`blck=128`, escala `mean(|x|)`, 1,125 bpw), lo que reduce su tamaño de 5,76 GB (`Q2_0`) a 2,88 GB. La cabeza MTP NextN en `blk.40` se conserva para decodificación especulativa de un solo modelo con `--spec-type draft-mtp --spec-draft-n-max 1`. Se desconoce el detalle del entrenamiento original (tokens, composición del dataset, RLHF/DPO); la model card no lo proporciona. La abliteración se aplicó en la capa 20 con alpha 1,5.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento multi-paso y respuesta a instrucciones (pipeline `text-generation`).
-- Capacidad de visión gracias al proyector `mmproj-BF16.gguf` incluido en el repo.
-- Decodificación especulativa nativa mediante la cabeza MTP (`--spec-type draft-mtp --spec-draft-n-max 1`).
-- Modo "uncensored": la abliteración reduce los rechazos a prompts dañinos (3/32 en la comprobación del autor), lo que habilita respuestas que el modelo original bloquearía.
-- Filtro opcional de chino tradicional (Taiwán) mediante proxy `logit_bias` o gramática GBNF, que enmascara 2.492 caracteres estrictamente simplificados.
-- Compatibilidad con endpoints OpenAI a través de `llama-server`.
+- Razonamiento de múltiples pasos con modo de etiquetas think opcional (activado automáticamente por el solver `--auto-gear` en el 6,3% de ítems disputados).
+- Capacidad multimodal: el repositorio incluye `mmproj-BF16.gguf` como proyector de visión sin modificar.
+- Soporte de tool calling y function calling (el solver `--auto-gear` está marcado como "tool-calling safe").
+- Decodificación especulativa nativa mediante la cabeza MTP NextN preservada.
+- Filtro de bloqueo de chino tradicional (`--tw-lock`) con 0,00% de fuga a simplificado según la model card.
+- Modo "uncensored" (abliterated) que reduce rechazos en prompts dañinos (9,4% de tasa de rechazo en la comprobación citada).
+- Solver adaptativo de 3 marchas (`--auto-gear`) para MMLU con permutación cíclica de opciones y escalado a CoT.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve para estudiar cómo la abliteración afecta a la tasa de rechazo y a la calidad general, comparando contra el Qwen4-35B-A3B original en Q8_0 con la misma batería de prompts.
-- Despliegue en hardware de gama alta de consumo: con 19,52 GB en GGUF, cabe en GPUs con 24 GB de VRAM (RTX 3090/4090) usando `llama.cpp` con `-ngl 99`, lo que permite ejecutar un MoE de 56B en una sola tarjeta.
-- Generación de texto en chino con control de variante regional: el pack `tw_filter/` permite forzar chino tradicional sin penalización de velocidad usando el proxy `logit_bias` (0,00 % de tasa de simplificado en la prueba del autor, frente al 10,68 % del baseline).
-- Evaluación de técnicas de cuantización mixta: el repo documenta reglas `--tensor-type-file` y métricas de PPL/KL, útil para investigadores que quieran reproducir o extender el esquema Speed-D3 a otros MoE.
-- Prototipado de asistentes conversacionales con contexto moderado (8K tokens en el ejemplo de lanzamiento) en entornos donde no se quiere depender de APIs externas.
-- Experimentación con decodificación especulativa de un solo modelo: la cabeza MTP permite medir el impacto del draft nativo (55,63 tok/s con MTP frente a 48,39 tok/s sin él en M4 Pro) sin necesidad de un modelo borrador separado.
-- Análisis de sesgos y comportamientos no filtrados en modelos abliterated, como paso previo a decidir si se despliega una variante de este tipo.
+- Despliegue en equipos con menos de 16 GB de memoria: el modelo cabe en Apple Silicon (M4 Pro probado) y GPUs de consumo mediante `llama.cpp` b12973 o superior, con 19,52 GB de pesos totales repartidos en dos shards.
+- Asistente conversacional local en inglés y chino: la ventana de contexto de 8K usada en los ejemplos permite conversaciones multi-turno sin salir del equipo.
+- Generación de código asistida con tool calling: el soporte de function calling y la compatibilidad con la API de OpenAI (`http://127.0.0.1:8081/v1`) permiten integrarlo en pipelines locales de agentes.
+- Investigación sobre cuantización extrema: la tabla PLE en `Q1_0` y los resultados de perplejidad y KL frente a `Q8_0` lo convierten en un caso de estudio reproducible para evaluar el impacto de cuantizar embeddings de n-gramas.
+- Evaluación de seguridad y alineación: la variante abliterada permite estudiar tasas de rechazo y comportamiento en prompts dañinos en un entorno controlado (uso de investigación).
+- Aplicaciones de visión en local: el proyector `mmproj-BF16.gguf` habilita tareas de descripción de imágenes y VQA dentro del mismo stack de `llama.cpp`.
+- Servidor de inferencia personal con interfaz web: el lanzador `npx qwen4-gguf` incluye UI de control (`http://127.0.0.1:8081/_ui`) y detección automática de VRAM/RAM.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Apple M4 Pro con llama.cpp b12973, sobre WikiText-2 (chunks 0-19, `-c 512`), comparados contra la referencia abliterada en Q8_0 (PPL 7,2751):
+Evaluados en Apple M4 Pro con `llama.cpp` b12973 sobre WikiText-2 (chunks 0–19, `-c 512`) frente a la referencia abliterada `Q8_0` (PPL 7,2751):
 
-| Métrica | `d3mckp` (39,60 GB) | `SpeedD3-Q2PLE` (22,40 GB) | Este modelo (19,52 GB) |
+| Métrica | `d3mckp` (39,60 GB) | `SpeedD3-Q2PLE` (22,40 GB) | `SpeedD3-Q1PLE` (19,52 GB) |
 |---|---|---|---|
-| Shard PLE | 21,76 GB (Q8_0) | 5,76 GB (Q2_0) | 2,88 GB (Q1_0) |
+| Shard PLE (`00002`) | 21,76 GB (`Q8_0`) | 5,76 GB (`Q2_0`) | 2,88 GB (`Q1_0`) |
 | PPL (WT-2, 20 chunks) | 7,4802 | 7,8961 | 7,7869 |
-| KL medio vs Q8_0 | 0,1312 | 0,2450 | 0,2443 |
-| Same Top-1 | 86,26 % | 81,72 % | 81,59 % |
-| `llama-bench` pp512 / tg128 | 564,94 / 43,34 tok/s | 557,46 / 48,75 tok/s | 589,79 / 48,35 tok/s |
-| Decode `llama-server` sin MTP | 43,19 tok/s | 48,57 tok/s | 48,39 tok/s (+12,0 %) |
-| Decode con MTP (`n=1`) | 55,57 tok/s (86,8 % accept) | 55,49 tok/s (84,6 % accept) | 55,63 tok/s (84,9 % accept) |
-| Rechazo en 32 prompts dañinos | — | — | 3/32 (9,4 %) |
+| KL medio vs `Q8_0` | 0,1312 | 0,2450 | 0,2443 |
+| Same Top-1 | 86,26% | 81,72% | 81,59% |
+| `llama-bench` `pp512` / `tg128` | 564,94 / 43,34 tok/s | 557,46 / 48,75 tok/s | 589,79 / 48,35 tok/s |
+| `llama-server` decode (sin MTP) | 43,19 tok/s | 48,57 tok/s | 48,39 tok/s (+12,0%) |
+| `llama-server` decode (MTP, `n-max 1`) | 55,57 tok/s (86,8% aceptación) | 55,49 tok/s (84,6% aceptación) | 55,63 tok/s (84,9% aceptación) |
+| Rechazo en prompts dañinos (32) | — | — | 3/32 (9,4%) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Resultados del solver adaptativo `--auto-gear` reportados en la model card (no verificados de forma independiente):
+
+| Configuración | MMLU-570 | Hard-8 STEM |
+|---|---|---|
+| GGUF v2 base (<16 GB) | 75,09% | 57,5% |
+| GGUF v2 + permutación cíclica 4 vías | 81,23% (+6,14 pp) | — |
+| GGUF v2 + escalado a CoT/think en 6,3% disputados | 88,95% (+13,86 pp, McNemar p<1e-6) | 93,8% |
+| MLX v2 base (<16 GB) | 78,60% | 62,5% |
+| MLX v2 + auto-gear | 87,02% (+8,42 pp) | 92,5% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF principal ocupa 16,64 GB y el shard PLE 2,88 GB, lo que suma 19,52 GB; con overhead de contexto y caché KV, se recomienda al menos 22-24 GB de VRAM para `-c 8192`. El proyector de visión añade 0,90 GB.
-- GPU recomendadas: RTX 3090, RTX 4090 y RTX 5090 (24-32 GB) para uso en una sola tarjeta; A100 40/80 GB y H100 para despliegue multiusuario con mayor contexto.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más, cargando todas las capas con `-ngl 99`.
-- Opciones de despliegue: `llama.cpp` (versión b12973 o posterior, rama `qwen4exp`), `llama-server` con endpoints compatibles con OpenAI, y proxies externos como `tw_proxy_gguf.py` para el filtro de chino tradicional. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: en Apple M4 Pro, 48,39 tok/s en decode sin MTP y 55,63 tok/s con MTP; prefill de 589,79 tok/s en pp512. En GPU dedicadas no se proporcionan cifras.
+- VRAM/RAM estimada: aproximadamente 19,52 GB de pesos (16,64 GB shard principal + 2,88 GB shard PLE) más overhead de contexto y KV cache; el proyector de visión añade 0,9 GB.
+- GPU recomendadas: Apple Silicon (M4 Pro validado, 48,35 tok/s en decode sin MTP, 55,63 tok/s con MTP); GPUs con al menos 24 GB de VRAM para margen cómodo.
+- GPUs de consumo: cabe en RTX 4090 (24 GB) y en configuraciones Apple Silicon con 24 GB o más de memoria unificada; el modelo está optimizado para el tramo "menos de 16 GB" con offload parcial.
+- Opciones de despliegue: `llama.cpp` b12973 o superior (rama `qwen4exp`), `llama-server` con MTP, lanzador `npx qwen4-gguf` (Node.js ≥ 18, sin dependencia de Python), API compatible con OpenAI en `http://127.0.0.1:8081/v1`.
+- Latencia y throughput: 589,79 tok/s en prefill (`pp512`) y 48,35 tok/s en decodificación (`tg128`) sin MTP; 55,63 tok/s con MTP y 84,9% de aceptación en M4 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / tamaño | Licencia | Notas |
+| Modelo | Parámetros | Contexto | PPL WT-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored-SpeedD3 (este) | 56,38B totales (activos no confirmados) | No disponible | GGUF mixto, 19,52 GB | Apache-2.0 | Abliterado, MTP nativo, filtro TW opcional |
-| Qwen4-35B-A3B-uncensored (base de Jakevin) | 56,38B totales | No disponible | GGUF | Apache-2.0 | Sin la compresión Speed-D3; referencia de calidad |
-| Qwen4-35B-A3B (original de Qwen) | 56,38B totales | No disponible | Safetensors / GGUF | Apache-2.0 | Sin abliterar; salvaguardas intactas |
+| `SpeedD3-Q1PLE` (este) | 56,38B totales (A3B activos) | no disponible (ejemplo 8K) | 7,7869 | Apache-2.0 | GGUF, 19,52 GB |
+| `SpeedD3-Q2PLE` | 56,38B totales (A3B activos) | no disponible | 7,8961 | Apache-2.0 | GGUF, 22,40 GB |
+| `d3mckp` | 56,38B totales (A3B activos) | no disponible | 7,4802 | Apache-2.0 | GGUF, 39,60 GB |
+| Referencia `Q8_0` abliterada | 56,38B totales (A3B activos) | no disponible | 7,2751 | Apache-2.0 | GGUF |
 
-No se dispone de datos de benchmarks estándar ni de modelos comparables de otros fabricantes en la información proporcionada, por lo que la comparativa se limita a las variantes de la misma familia.
+No se dispone de comparativa con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración reduce deliberadamente los rechazos de seguridad (9,4 % de rechazo en la prueba del autor); el modelo puede generar contenido dañino, sesgado o ilegal. Uso exclusivamente de investigación según la model card.
-- Riesgo elevado de alucinación: la cuantización Q1_0 de la tabla PLE y las cuantizaciones q2_k/q3_k en expertos introducen degradación medible (KL 0,2443 frente a Q8_0, Same Top-1 del 81,59 %). No es equivalente al modelo original en fidelidad.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Deriva hacia chino simplificado en prompts técnicos o chinos, mitigable solo con el filtro `tw_filter/` (proxy `logit_bias` o gramática GBNF, esta última con una penalización de velocidad del 32,50 %).
-- Requiere `llama.cpp` b12973 o posterior (`qwen4exp`); versiones anteriores pueden no cargar los tensores Q1_0 ni la cabeza MTP.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de salvaguardas hace desaconsejable su despliegue en producción orientada a usuarios finales sin una capa de moderación externa.
-- No se documentan sesgos específicos ni evaluación de robustez más allá de la prueba de rechazo con 32 prompts.
-- El contexto máximo no se especifica; el ejemplo usa 8K, por lo que no debe asumirse una ventana mayor sin verificación.
+- La abliteración reduce rechazos (3/32 = 9,4% en la comprobación citada), lo que implica que el modelo puede generar contenido dañino; la model card lo marca como "research use only".
+- La cuantización `Q1_0` de la tabla PLE introduce degradación medible: KL medio de 0,2443 frente a 0,1312 del `d3mckp` y caída de Same Top-1 de 86,26% a 81,59%.
+- Los resultados de MMLU-570 con `--auto-gear` (88,95%) provienen de la model card y no de una evaluación independiente; dependen de un solver externo y del modo think.
+- Solo se soportan inglés y chino; no hay información sobre otros idiomas.
+- La longitud de contexto no está documentada en la información disponible; el ejemplo de lanzamiento usa 8K.
+- Requiere `llama.cpp` b12973 o superior (rama `qwen4exp`), lo que limita la compatibilidad con versiones antiguas y con otros motores (vLLM, TGI, Ollama no están mencionados).
+- El sharding en dos ficheros GGUF y el proyector de visión separado complican el despliegue manual.
+- Riesgo de alucinación inherente a modelos de lenguaje de este tamaño; no se han publicado evaluaciones de factualidad en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
-- Modelo base (abliterado, GGUF): https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Colección de la familia Speed-D3: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346
+- Modelo base GGUF: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paquete npm del lanzador: https://www.npmjs.com/package/qwen4-gguf

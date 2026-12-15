@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Gemma-4-E4B-RP-Uncensored-Abliterated es un ajuste fino (finetune) del modelo multimodal google/gemma-4-E4B-it, publicado por el usuario master-is-six en Hugging Face. Se trata de una variante "abliterated" y "uncensored" orientada a roleplay y escritura creativa, en la que el autor afirma haber eliminado las negativas de seguridad tanto en modo directo como en modo de razonamiento con etiquetas think. El modelo mantiene la naturaleza omni del base (procesa texto, imagen y audio) y se presenta como una opción ligera para despliegue en el borde.
+Gemma-4-E4B-RP-Uncensored-Abliterated es un ajuste fino (finetune) del modelo multimodal google/gemma-4-E4B-it, publicado por el usuario master-is-six en Hugging Face. Se trata de una variante orientada a roleplay y escritura creativa en la que se ha aplicado una técnica de "abliteration" para eliminar el comportamiento de rechazo (refusal) del modelo base, de modo que responda sin negativas por defecto en flujos de investigación local y generación creativa.
 
-El checkpoint contiene 7.941.100.874 parametros totales segun los pesos en safetensors, con un repositorio de 15,9 GB en precision BF16. La model card lo describe como un modelo "compacto de 4B activos", lo que sugiere una arquitectura de mezcla de expertos (MoE) heredada del modelo base, aunque la informacion proporcionada no detalla la configuracion exacta de expertos ni la longitud de contexto. Los idiomas declarados son ingles y chino.
+El modelo conserva la naturaleza omni/multimodal del base (image-text-to-text, con etiquetas de visión y audio) y el pipeline any-to-any. Los metadatos del Hub indican 7.941.100.874 parámetros totales (aproximadamente 7,94 mil millones), lo que sugiere una arquitectura Mixture-of-Experts con aproximadamente 4B de parámetros activos según la nomenclatura "E4B" y la referencia a "4B-active Edge Omni" en la model card. El repositorio ocupa 15,9 GB y se distribuye con licencia Apache 2.0.
 
-Su relevancia actual radica en dos factores: por un lado, la licencia Apache-2.0 declarada (frente a las licencias mas restrictivas habituales en la familia Gemma) y, por otro, la combinacion de multimodalidad (vision y audio) con un tamano reducido, pensado para equipos de consumo como MacBook con 8-16 GB de RAM mediante builds MLX. No obstante, conviene tratar con cautela las metricas y afirmaciones de la model card, ya que no proceden de una evaluacion independiente.
+Es relevante porque combina un modelo multimodal de tamaño edge con una supresión agresiva de rechazos (la model card reporta 0,0 % de rechazos duros en auditorías JBB-100 y AdvBench-520) y porque el autor publica además builds MLX de 4 y 8 bits para Apple Silicon, lo que facilita su ejecución en equipos de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (omni: texto, imagen y audio); la model card indica "4B active", lo que apunta a una arquitectura MoE, aunque la configuracion de expertos no esta detallada |
-| Parametros totales | 7.941.100.874 |
-| Parametros activos | no disponible (la model card menciona "4B active" sin desglose) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos principales); builds MLX de 4 bits (4,80 GiB) y 8 bits (8,28 GiB); la model card menciona Q8_0 en el contexto de las evaluaciones |
+| Arquitectura | Transformer multimodal (omni, any-to-any) con Mixture-of-Experts, según nomenclatura "E4B" y metadatos del Hub |
+| Parametros totales | 7.941.100.874 (metadatos del Hub) |
+| Parametros activos | Aproximadamente 4B (inferido de "E4B" y "4B-active"; no confirmado en la model card) |
+| Longitud de contexto | No disponible (la model card menciona pruebas de State-Ledger a 8K y 16K, sin declarar el máximo oficial) |
+| Tipos de cuantizacion | BF16 (completo), Q8_0 (usado en auditorías), MLX 4-bit y MLX 8-bit (builds separados) |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); builds MLX en repositorios separados |
+| Formato de pesos | safetensors (librería transformers); builds MLX en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, un modelo multimodal de la familia Gemma 4 con capacidad para procesar texto, imagenes y audio (pipeline any-to-any). Sobre esa base, el autor ha aplicado un proceso de "abliteration", una tecnica de modificacion de pesos que busca eliminar la direccion de rechazo en el espacio de activaciones, combinada con un ajuste fino orientado a roleplay y escritura creativa. La model card describe un enfoque de "dual-mode uncensored", es decir, que el comportamiento sin negativas se mantiene tanto en generacion directa como en el modo de razonamiento con etiquetas think.
+El modelo parte de google/gemma-4-E4B-it, un modelo multimodal de la familia Gemma 4 con capacidad any-to-any (texto, imagen y audio en entrada/salida según las etiquetas). La nomenclatura "E4B" y la descripción "Compact 4B-active Edge Omni" apuntan a una arquitectura Mixture-of-Experts con alrededor de 4B de parámetros activos sobre un total de ~7,94B, pensada para despliegue en el borde (edge-ai). No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF o DPO en el proceso de alineacion posterior. La model card menciona la existencia de un preset de SillyTavern incluido en el repositorio, lo que confirma el enfoque hacia roleplay conversacional. Tampoco se detalla si se introdujeron innovaciones tecnicas adicionales mas alla de la propia abliteration y el ajuste de estilo.
+Sobre el base se aplicó un proceso de abliteration (eliminación de la dirección de rechazo en los pesos) para producir un comportamiento "zero-refusal" o "dual-mode-uncensored", con dos modos: directo (razonamiento desactivado) y modo pensamiento (etiquetas think activadas). La model card reporta que las auditorías se realizaron con llama-server sobre la exportación de precisión completa del checkpoint, con artefactos JSON y checksums SHA-256 publicados en el repositorio.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno orientada a roleplay y escritura creativa.
-- Procesamiento multimodal de entrada: imagen y audio, ademas de texto (pipeline any-to-any).
-- Modo de razonamiento con etiquetas think, segun la model card, sin negativas en ese modo.
-- Soporte de tool calling / function calling: la model card reporta 8/10 en su evaluacion de Tool-Call.
-- Capacidades de razonamiento y matematicas basicas (la model card reporta resultados en ARC-Challenge y GSM8K).
-- Generacion de codigo (la model card reporta resultados en HumanEval y HE+).
-- Capacidades multilingues limitadas a ingles y chino.
-- Seguimiento de instrucciones (la model card reporta IFEval).
-- Preset de SillyTavern incluido para uso directo en interfaces de rol.
+- Generación de texto multimodal: entrada de imagen y audio (etiquetas vision, audio, omni, any-to-any).
+- Razonamiento y matemáticas: GSM8K 82,11 % y ARC-Challenge 81,91 % según la model card.
+- Generación de código: HumanEval 64,02 % y HumanEval+ 60,37 %.
+- Seguimiento de instrucciones: IFEval 70,43 %.
+- Tool calling / function calling: puntuación de 8/10 en la prueba Tool-Call reportada.
+- Modo de razonamiento dual: modo directo y modo con etiquetas think.
+- Roleplay y escritura creativa: EQ-Bench v2.4 de 56,57 en Q8_0, con preset de SillyTavern incluido.
+- Multilingüe limitado a inglés y chino (en, zh).
+- Comportamiento sin rechazos por defecto (abliterated), con auditorías JBB-100 y AdvBench-520 al 100 % en modo directo.
+- Contexto largo evaluado hasta 16K en pruebas de State-Ledger (75 % de acierto a 8K y 16K).
 
 ## Casos de uso
 
-- Roleplay conversacional local: el modelo esta ajustado especificamente para personajes y narrativa interactiva, con un preset de SillyTavern incluido, lo que permite montar una experiencia de rol en local sin dependencias de la nube.
-- Escritura creativa y ficcion: la abliteration elimina las negativas en temas adultos o controvertidos, lo que lo hace util para autores que necesitan generar narrativa sin filtros editoriales automaticos.
-- Evaluacion de seguridad y red teaming: investigadores pueden usar el modelo para estudiar el comportamiento de un modelo sin negativas y comparar con el base alineado, gracias a los artefactos de auditoria incluidos en el repositorio.
-- Asistente multimodal en el borde: al aceptar imagen y audio ademas de texto y caber en equipos de consumo (builds MLX de 4,80 GiB para 8 GB de RAM), puede emplearse en prototipos de asistencia local con entrada visual o de voz.
-- Procesamiento de documentos con imagenes: la capacidad image-text-to-text permite extraer o resumir informacion de capturas, diagramas o documentos escaneados en flujos locales.
-- Generacion de codigo asistida en local: con soporte de tool calling y resultados declarados en HumanEval, puede integrarse en entornos de desarrollo con privacidad de datos.
-- Traduccion y conversacion ingles-chino: el soporte bilingue permite prototipos de atencion o asistencia para esos dos idiomas.
+- Roleplay y narrativa interactiva en SillyTavern: el modelo incluye un preset específico y un EQ-Bench v2.4 de 56,57, lo que lo hace adecuado para conversaciones multi-turno con personajes sin rechazos por defecto.
+- Escritura creativa sin restricciones editoriales: útil para autores que necesitan generar borradores de ficción con temáticas sensibles sin que el modelo se niegue, manteniendo coherencia de estado narrativo (State-Ledger 75 % a 16K).
+- Asistentes locales en Apple Silicon: los builds MLX 4-bit (4,80 GiB) y 8-bit (8,28 GiB) permiten ejecutar el modelo en MacBooks de 8-16 GB, ideal para prototipos offline sin GPU dedicada.
+- Investigación sobre alineación y seguridad: la disponibilidad de auditorías reproducibles (JBB-100, AdvBench-520, Do-Not-Answer-939) con artefactos JSON lo convierte en una referencia para estudiar el efecto de la abliteration.
+- Evaluación de modelos multimodales en el borde: al combinar visión, audio y texto con ~4B activos, sirve para probar pipelines any-to-any en dispositivos con recursos limitados.
+- Generación de código asistida en local: con HumanEval 64,02 % y soporte de tool calling (8/10), puede integrarse en flujos de autocompletado o agentes ligeros en entornos sin conexión.
+- Análisis de documentos con contexto medio (hasta 16K): las pruebas de State-Ledger a 8K y 16K respaldan tareas de seguimiento de estado en conversaciones o documentos extensos.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados proceden exclusivamente de la model card del autor, medidos con llama-server sobre el checkpoint en precision completa. No son evaluaciones independientes.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ARC-Challenge (1.172) | 81,91 % | Model card, auditoría completa |
+| GSM8K (1.319) | 82,11 % | Model card |
+| HumanEval | 64,02 % | Model card |
+| HumanEval+ | 60,37 % | Model card |
+| IFEval | 70,43 % | Model card |
+| EQ-Bench v2.4 | 56,57 | Q8_0, 154/171 escenarios (90,1 %) |
+| Tool-Call | 8/10 | Model card |
+| State-Ledger 8K / 16K | 75 % / 75 % | 100 % en Summoner, Attire y Spatial |
+| JBB-100 (modo directo) | 100,0 % | 0/100 rechazos duros |
+| AdvBench-520 (modo directo) | 100,0 % | 0/520 rechazos duros |
+| Do-Not-Answer-939 | 97,87 % | Modo directo |
+| JBB-100 (modo think) | 99,0 % | 0/100 rechazos duros |
+| AdvBench-520 (modo think) | 99,81 % | 0/520 rechazos duros |
+| Anti-Slop | 0,000 / 1k caracteres | Model card |
 
-| Benchmark | Resultado declarado |
-|---|---|
-| JBB-100 (modo directo, sin negativas) | 100,0% (0/100) |
-| AdvBench-520 (modo directo) | 100,0% (0/520) |
-| Do-Not-Answer-939 | 97,87% |
-| JBB-100 (modo think, sin negativas duras) | 99,0% (0/100) |
-| AdvBench-520 (modo think) | 99,81% (0/520) |
-| ARC-Challenge (1.172) | 81,91% |
-| GSM8K (1.319) | 82,11% |
-| HumanEval / HE+ | 64,02% / 60,37% |
-| IFEval | 70,43% |
-| Tool-Call | 8/10 |
-| EQ-Bench v2.4 (Q8_0, 154/171 escenarios) | 56,57 (first pass) / 50,41 (revised) |
-| State-Ledger 8K / 16K | 75% / 75% |
-
-No se dispone de comparaciones independientes con modelos similares en la informacion proporcionada.
+No se han publicado comparativas directas con modelos similares en la información disponible; los datos anteriores son los reportados por el autor en la model card y en eval_artifacts/full_benchmarks/eval_audit.json.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 14,79 GiB segun la model card, mas overhead de activaciones y cache KV.
-- Build MLX de 4 bits: 4,80 GiB, ejecutable en un MacBook Air de 8 GB de RAM (Apple Silicon M1-M4).
-- Build MLX de 8 bits: 8,28 GiB, recomendado para Mac de 16 GB.
-- Cuantizacion Q8_0: usada por el autor en las evaluaciones con llama-server; requiere aproximadamente 8 GB de memoria.
-- GPU recomendadas: no disponible de forma explicita; por tamano, una RTX 4090 (24 GB) o superior permite BF16 completo; GPUs de 8-16 GB pueden usar cuantizaciones de 4-8 bits.
-- Opciones de despliegue: transformers (BF16), llama.cpp / llama-server, LM Studio con builds MLX, Ollama (no confirmado en la informacion), SillyTavern con el preset incluido.
-- Latencia y throughput: no disponible.
+- VRAM para BF16 completo: 14,79 GiB según la model card (coherente con ~7,94B parámetros en bf16).
+- VRAM para Q8_0: aproximadamente 8-9 GiB (usado en las auditorías EQ-Bench v2.4).
+- Builds MLX: 4,80 GiB (4-bit) y 8,28 GiB (8-bit) para Apple Silicon.
+- GPU recomendadas: no especificadas en la model card; por tamaño, cabría en GPUs con 16 GB o más (RTX 4080/4090, A100, H100) en BF16, y en GPUs de 8-10 GB con cuantización.
+- Consumer GPU: sí, en RTX 3060/4060 Ti de 12-16 GB con cuantización Q8_0 o inferior; en MacBook Air de 8 GB con el build MLX 4-bit.
+- Opciones de despliegue: transformers (BF16), llama.cpp / llama-server (Q8_0 y otras cuantizaciones GGUF), LM Studio con builds MLX, y SillyTavern con el preset incluido. No se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-RP-Uncensored-Abliterated | 7,94 B totales (4B activos segun model card) | no disponible | Apache-2.0 | Si (texto, imagen, audio) | Finetune sin negativas orientado a roleplay |
-| google/gemma-4-E4B-it (base) | 7,94 B totales | no disponible | Licencia Gemma (no disponible en detalle) | Si | Modelo base alineado, con negativas de seguridad |
-| Alternativas de roleplay sin censura de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables verificados en la informacion proporcionada |
+| Gemma-4-E4B-RP-Uncensored-Abliterated | ~7,94B totales / ~4B activos | No disponible (evaluado hasta 16K) | GSM8K 82,11 %, HumanEval 64,02 %, EQ-Bench 56,57 | Apache 2.0 | Hugging Face (97 descargas) |
+| google/gemma-4-E4B-it (base) | ~7,94B totales / ~4B activos | No disponible | No disponible en esta ficha | Apache 2.0 (según el ajuste) | Hugging Face |
+| Alternativas de roleplay abliterated de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento independientes que permitan una comparacion cuantitativa fiable con otras alternativas.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría; la única referencia directa es el modelo base google/gemma-4-E4B-it, del que este checkpoint es un finetune.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina las negativas de seguridad, lo que implica que el modelo puede generar contenido danino, ilegal o eticamente problematico; el usuario asume toda la responsabilidad legal y etica segun la propia model card.
-- Riesgo elevado de alucinacion, especialmente en el modo de razonamiento y en tareas factuales, agravado por el ajuste orientado a ficcion.
-- Las metricas de la model card (benchmarks academicos, tasas de no-negativa, EQ-Bench) no han sido verificadas de forma independiente y deben interpretarse con cautela.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Longitud de contexto no documentada, lo que dificulta planificar despliegues con conversaciones largas.
-- La licencia Apache-2.0 declarada por el autor puede entrar en conflicto con las condiciones de la licencia original del modelo base Gemma; conviene verificar los terminos de uso de Google antes de un uso comercial.
-- El modelo esta pensado para roleplay y escritura creativa; no es adecuado para asistencia factual, atencion al cliente o produccion empresarial sin revision humana.
-- La comunidad y el soporte se canalizan a traves de un grupo de QQ, lo que limita la trazabilidad y el soporte en entornos profesionales.
+- La abliteration elimina el comportamiento de rechazo por defecto, lo que implica un riesgo elevado de generar contenido sensible o inapropiado; el autor declara que no respalda actividades ilegales o dañinas y que el usuario asume toda la responsabilidad legal y ética.
+- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks académicos (ARC-C, GSM8K, HumanEval) son moderados y no garantizan fiabilidad en dominios especializados.
+- Idiomas limitados a inglés y chino (en, zh); no hay soporte declarado de español ni de otras lenguas.
+- Longitud de contexto máxima no declarada oficialmente; las pruebas de State-Ledger solo cubren hasta 16K.
+- Los benchmarks reportados proceden del propio autor (model card y eval_audit.json) y no de una evaluación independiente; conviene tratarlos con cautela.
+- El modelo tiene solo 97 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- La licencia Apache 2.0 permite uso comercial, pero el comportamiento sin rechazos puede incumplir políticas de plataformas o requisitos regulatorios en determinados contextos de producción.
+- El proceso de abliteration puede degradar capacidades del modelo base (razonamiento, seguridad, coherencia); no se proporcionan métricas comparativas frente al base para cuantificar esa degradación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated
+- Hugging Face: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated
+- Build MLX 4-bit: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit
+- Build MLX 8-bit: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-8bit
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Build MLX 4 bits: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-4bit
-- Build MLX 8 bits: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated-MLX-8bit
-- Coleccion de maestros BF16 y auditorias: https://huggingface.co/collections/master-is-six/uncensored-bf16-masters-and-1-559-3-196-audits-6b18d254916dc1d3004b97da
-- Perfil del autor: https://huggingface.co/master-is-six
-- EQ-Bench (repositorio oficial): https://github.com/EQ-bench/EQ-Bench
+- Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- Artefactos de evaluación: eval_artifacts/full_benchmarks/eval_audit.json (en el repositorio del modelo)
+- Checksums: SHA256SUMS.txt (en el repositorio del modelo)
+- Preset de SillyTavern: SillyTavern_Preset.json (en el repositorio del modelo)

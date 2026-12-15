@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Parakeet CTC 0.6B ONNX es la exportación al formato ONNX del modelo NVIDIA Parakeet CTC 0.6B, realizada por el desarrollador independiente istupakov para su uso con la librería onnx-asr. Se trata de un modelo de reconocimiento automático del habla (ASR) basado en la arquitectura NeMo Conformer CTC, diseñado para transcribir audio en inglés mediante un decodificador CTC. El modelo original es de NVIDIA; esta variante es una conversión que facilita su despliegue en entornos de inferencia ONNX Runtime.
+Parakeet CTC 0.6B ONNX es la exportación a formato ONNX del modelo de reconocimiento automático del habla NVIDIA Parakeet CTC 0.6B, realizada por el desarrollador istupakov para su uso con la librería `onnx-asr`. Se trata de un modelo NeMo Conformer CTC de 600 millones de parámetros especializado en transcripción de inglés, que convierte audio a texto mediante un decodificador CTC sin necesidad de un modelo de lenguaje externo.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo ASR de 0,6 mil millones de parámetros en producción sin depender del stack completo de NeMo, con soporte para cuantización INT8, aceleración por hardware (CUDA, TensorRT, WebGPU, MLX) y segmentación mediante VAD para grabaciones largas. El repositorio ocupa 3,1 GB e incluye pesos en FP32 y una exportación pre-cuantizada a INT8.
+La relevancia de esta versión radica en su empaquetado en ONNX, lo que permite ejecutar la inferencia en CPU, CUDA, TensorRT, WebGPU o MLX sin depender del stack completo de NeMo. Incluye una variante cuantizada a INT8 pregenerada, lo que reduce los requisitos de memoria y facilita el despliegue en entornos de producción y dispositivos con recursos limitados. El repositorio ocupa 3,1 GB y se distribuye bajo licencia CC-BY-4.0.
 
-El modelo está orientado exclusivamente al inglés y se distribuye bajo licencia CC-BY-4.0, lo que permite uso comercial con atribución. Su tamaño contenido y su formato ONNX lo hacen adecuado para despliegues en CPU y GPU de gama media, así como para integraciones en aplicaciones de transcripción en tiempo real o por lotes.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | NeMo Conformer CTC (transformer convolucional) |
-| Parametros totales | 0,6 mil millones (600M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; ventana de audio no especificada en la informacion) |
-| Tipos de cuantizacion | FP32 (por defecto) e INT8 (pre-cuantizado) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | NeMo Conformer CTC (encoder Conformer + decodificador CTC) |
+| Parámetros totales | 0,6 B (600 millones) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 6.399.999 muestras a 16 kHz por segmento (aproximadamente 400 segundos) |
+| Tipos de cuantización | FP32 (por defecto) e INT8 (precuantizado) |
+| Idiomas soportados | inglés (en) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es NVIDIA Parakeet CTC 0.6B, un modelo de reconocimiento del habla construido sobre la arquitectura NeMo Conformer, que combina capas convolucionales y mecanismos de auto-atención para capturar dependencias locales y globales en la señal de audio. El decodificador es de tipo CTC (Connectionist Temporal Classification), lo que permite alinear secuencias de audio con transcripciones sin necesidad de segmentación previa a nivel de fonema. Esta exportación concreta convierte los pesos originales de NeMo a grafos ONNX para su ejecución con ONNX Runtime a través de onnx-asr.
+El modelo subyacente es NVIDIA Parakeet CTC 0.6B, un sistema de reconocimiento automático del habla basado en un encoder Conformer y un decodificador CTC. El encoder procesa las características acústicas del audio y el decodificador CTC genera la secuencia de tokens de texto directamente, sin un modelo de lenguaje externo ni mecanismo de atención autoregresiva. Esta configuración permite transcripciones rápidas y deterministas, adecuadas para pipelines de producción.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos corresponden al modelo original de NVIDIA y no se reproducen en la model card de esta exportación. La innovación técnica destacable de esta variante es la disponibilidad de una exportación INT8 pre-cuantizada y la integración con VAD (detección de actividad de voz) para transcribir grabaciones largas segmentando el audio y devolviendo marcas temporales de inicio y fin en segundos.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La exportación a ONNX la realiza istupakov siguiendo la guía de conversión de NeMo para modelos Conformer/FastConformer/Parakeet, con checkpoint `nvidia/parakeet-ctc-0.6b`. La versión INT8 se ofrece precuantizada para reducir el consumo de memoria.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés mediante decodificación CTC.
-- Reconocimiento de audio en formato WAV a través de la API de onnx-asr.
-- Carga de pesos en FP32 o INT8 según la variante seleccionada.
-- Segmentación de grabaciones largas mediante VAD (por ejemplo, Silero VAD), con salida de tiempos de inicio y fin por segmento.
-- Aceleración por hardware: CPU por defecto, con soporte para CUDA, TensorRT, WebGPU, MLX y otras opciones según la variante de exportación.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción ASR.
+- Transcripción de audio a texto en inglés mediante decodificación CTC.
+- Procesamiento de segmentos de audio de hasta aproximadamente 400 segundos (6.399.999 muestras a 16 kHz), sujeto a la memoria disponible.
+- Integración con detección de actividad de voz (VAD) mediante `silero-vad` para transcribir grabaciones largas por segmentos con marcas de inicio y fin en segundos.
+- Ejecución en múltiples backends según la variante de exportación: CPU, CUDA, TensorRT, WebGPU y MLX.
+- Carga de variante cuantizada INT8 para entornos con restricciones de memoria.
+- No dispone de capacidades de generación de texto libre, razonamiento, código, visión, tool calling ni agentes; su función es exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción por lotes de reuniones y entrevistas: el modelo procesa archivos WAV y, combinado con VAD, segmenta grabaciones largas devolviendo marcas temporales por intervención, lo que facilita la generación de actas con tiempos.
-- Subtitulado automático de vídeo en inglés: la salida CTC con tiempos por segmento permite alinear subtítulos con el audio en pipelines de postproducción.
-- Atención al cliente y análisis de llamadas: transcripción de conversaciones telefónicas en inglés para su posterior análisis de sentimiento o extracción de entidades, ejecutándose en CPU con la variante INT8 para reducir costes.
-- Integración en aplicaciones de escritorio o web: al ser ONNX, puede desplegarse con WebGPU o MLX en entornos sin GPU dedicada, habilitando dictado por voz en aplicaciones locales.
-- Búsqueda y indexación de archivos de audio: transcripción masiva de un archivo de audio corporativo para permitir búsqueda por texto sobre el contenido hablado.
-- Investigación en ASR: sirve como línea base reproducible en ONNX para comparar técnicas de decodificación, cuantización o VAD sin depender del stack NeMo.
-- Despliegue en dispositivos con recursos limitados: la variante INT8 y el tamaño de 0,6B permiten inferencia en CPU de gama media para transcripción en tiempo casi real.
+- Transcripción de reuniones y llamadas: el modelo procesa segmentos de hasta casi 400 segundos y, combinado con VAD, puede dividir grabaciones largas en fragmentos con marcas temporales de inicio y fin, facilitando la generación de actas o subtítulos.
+- Subtitulado de vídeo en inglés: la inferencia en ONNX permite integrar la transcripción en pipelines de postproducción, generando subtítulos sincronizados a partir de las marcas de tiempo que devuelve el VAD.
+- Atención al cliente con grabaciones: permite transcribir llamadas grabadas para su análisis posterior, búsqueda de palabras clave o auditoría de calidad, ejecutándose en CPU sin GPU dedicada.
+- Procesamiento por lotes en servidores sin GPU: la variante INT8 y el soporte de CPU hacen viable transcribir grandes volúmenes de audio en infraestructura estándar, reduciendo costes frente a soluciones que requieren aceleradores.
+- Aplicaciones de escritorio o navegador: las exportaciones compatibles con WebGPU y MLX permiten ejecutar la transcripción localmente en el cliente, útil para dictado o notas de voz sin enviar audio a la nube.
+- Pipelines de datos para entrenamiento de modelos: la transcripción masiva de corpus de audio en inglés puede alimentar datasets de texto o sistemas de búsqueda sobre archivos de audio.
+- Integración en sistemas de accesibilidad: transcripción en tiempo casi real de audio en inglés para generar texto en pantalla en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; para un modelo de 0,6B en FP32 se estima un consumo en torno a 2,5-3 GB, y en INT8 alrededor de 0,7-1 GB (estimación orientativa, no confirmada en la model card).
-- GPU recomendadas: no especificadas en la información; por tamaño, cabría en RTX 3060/4060, RTX 4090, A100 y H100, así como en GPUs integradas vía WebGPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4 GB de VRAM en FP32 y menos en INT8.
-- Opciones de despliegue: onnx-asr (CPU, CUDA, TensorRT, WebGPU, MLX), ONNX Runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo ASR.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 3,1 GB y la variante INT8 reduce el consumo respecto a FP32.
+- GPU recomendadas: no disponible; el modelo soporta aceleración CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
+- Cabe en GPU de consumo: sí, en principio, gracias a la variante INT8 y al tamaño de 0,6 B de parámetros, aunque no se especifican modelos concretos.
+- Opciones de despliegue: `onnx-asr` (librería principal), con backends CPU, CUDA, TensorRT, WebGPU y MLX; VAD opcional mediante `silero-vad`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | Formato | Licencia | Contexto audio |
+| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| istupakov/parakeet-ctc-0.6b-onnx | 0,6B | en | ONNX | CC-BY-4.0 | no disponible |
-| nvidia/parakeet-ctc-0.6b (original) | 0,6B | en | NeMo | CC-BY-4.0 | no disponible |
-| Whisper large-v3 (referencia) | 1,55B | multilingue | varios | MIT | 30 s por ventana |
-| Whisper small (referencia) | 244M | multilingue | varios | MIT | 30 s por ventana |
+| Parakeet CTC 0.6B ONNX (este) | 0,6 B | ~400 s por segmento | inglés | CC-BY-4.0 | ONNX |
+| NVIDIA Parakeet CTC 0.6B (original) | 0,6 B | ~400 s por segmento | inglés | CC-BY-4.0 | NeMo |
+| Whisper (variantes) | no disponible en la información | no disponible | multilingüe | no disponible | no disponible |
 
-La comparación con Whisper se ofrece como referencia de categoría (ASR); no se dispone de datos de rendimiento comparativo en la información proporcionada. La ventaja principal de esta variante frente al modelo original de NVIDIA es el formato ONNX y la cuantización INT8, que simplifican el despliegue fuera del ecosistema NeMo.
+La comparativa con alternativas concretas no está disponible en la información proporcionada; el modelo original de NVIDIA es la referencia directa, del que esta versión es una exportación ONNX con cuantización INT8 opcional.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- Al ser una exportación de otro modelo, su comportamiento y posibles sesgos heredan los del modelo original de NVIDIA, no evaluados en esta ficha.
-- Riesgo de alucinación y errores de transcripción en audio con ruido, acentos marcados o vocabulario técnico no visto en entrenamiento; no se aportan métricas de WER.
-- La licencia CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor y respetar los términos.
-- La información sobre ventana de audio, latencia y throughput no está disponible, lo que dificulta planificar despliegues en tiempo real.
-- El soporte de aceleración por hardware depende de la variante de exportación y de la disponibilidad de proveedores en ONNX Runtime; no todas las opciones (CUDA, TensorRT, WebGPU, MLX) están garantizadas para este modelo concreto.
-- El repositorio tiene pocas descargas y likes (671 y 1 en el momento de la consulta), por lo que la validación comunitaria es limitada.
+- Solo soporta inglés; no transcribe otros idiomas.
+- Al ser un modelo CTC sin modelo de lenguaje externo, puede presentar errores en palabras poco frecuentes o nombres propios.
+- Riesgo de alucinación no aplica en el sentido de generación libre, pero sí puede producir transcripciones incorrectas en audio con ruido o solapamiento de voces.
+- La longitud máxima de segmento (~400 s) está limitada por la memoria disponible; grabaciones más largas requieren VAD o segmentación manual.
+- La licencia CC-BY-4.0 exige atribución; conviene revisar los términos para uso comercial.
+- La cuantización INT8 puede degradar ligeramente la precisión respecto a FP32.
+- El modelo está pensado para ASR; no debe usarse para tareas de generación, razonamiento o agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/istupakov/parakeet-ctc-0.6b-onnx
-- Modelo base original: https://huggingface.co/nvidia/parakeet-ctc-0.6b
-- Librería onnx-asr: https://github.com/istupakov/onnx-asr
-- Documentación de onnx-asr (instalación y aceleración): https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
-- Guía de uso de onnx-asr: https://istupakov.github.io/onnx-asr/usage/
+- Hugging Face: https://huggingface.co/istupakov/parakeet-ctc-0.6b-onnx
+- Modelo base: https://huggingface.co/nvidia/parakeet-ctc-0.6b
+- Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
+- Guía de instalación y aceleración: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
 - Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
-- Guía de conversión de NeMo a ONNX: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-conformerfastconformerparakeet
+- Guía de conversión NeMo a ONNX: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-conformerfastconformerparakeet

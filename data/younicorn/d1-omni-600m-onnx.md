@@ -2,90 +2,116 @@
 
 ## Resumen
 
-d1-omni-600M-ONNX es una distribucion en formato ONNX del modelo LiquidAI/d1-omni-600M, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion del modelo base de Liquid AI a grafos ONNX con multiples precisiones, empaquetados en un unico repositorio. El objetivo es facilitar el despliegue del modelo en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js, WebGPU, NPUs), evitando la dependencia de frameworks especificos.
+d1-omni-600M-ONNX es una exportación a formato ONNX del modelo base LiquidAI/d1-omni-600M, publicada por el usuario Younicorn. El repositorio agrupa en un único espacio varias precisiones del modelo (fp16, fp8, int16 y una cuantización dinámica propia llamada yd-q4sf16), de modo que cualquier programa compatible con ONNX Runtime puede cargarlas directamente desde Python, C++, C#, WebGPU o transformers.js.
 
-El repositorio incluye cuatro precisiones publicadas (fp16, fp8, int16 y yd-q4sf16) con pesos externos en ficheros `*.onnx_data`. Segun la model card, las variantes que perdian calidad fueron descartadas y no se listan. El modelo base es un modelo "omni" de 600 millones de parametros de Liquid AI, aunque la model card de esta conversion no detalla la arquitectura interna, el contexto ni los idiomas soportados.
+El modelo base pertenece a la familia d1-omni de LiquidAI, con 600 millones de parámetros y capacidades multimodales (el repositorio incluye componentes de visión, aunque no en todas las precisiones). La relevancia de esta exportación radica en que elimina la dependencia de frameworks propietarios o de PyTorch para desplegar el modelo, facilitando su integración en entornos de producción heterogéneos (CPU, GPU, NPU, navegador) con distintos compromisos entre tamaño, latencia y fidelidad numérica.
 
-La relevancia de esta publicacion es practica: ofrece una via de despliegue portable y cuantizada del modelo base, con metricas medidas sobre una RTX 4070 Ti (12 GB) para las precisiones que admiten GPU. La licencia es la LFM Open License v1.0, heredada del modelo original, lo que condiciona el uso comercial.
+El repositorio ocupa 4,5 GB e incluye pesos externos en archivos `*.onnx_data`. La licencia es la LFM Open License v1.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/d1-omni-600M; no detallada en la model card) |
-| Parametros totales | 600M (segun el nombre del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base LiquidAI/d1-omni-600M; familia d1-omni, presumiblemente híbrida) |
+| Parámetros totales | 600M (según el nombre del modelo base) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), yd-q4sf16 (Youni Dynamic, ~4,5 bits, computo fp16) |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 |
+| Tipos de cuantización | fp16, fp8 (FP8 E4M3, W8A8), int16 (A16W8), yd-q4sf16 (Youni Dynamic, ~4,5 bits de media, cómputo fp16) |
+| Idiomas soportados | no disponible (los benchmarks incluidos evalúan tareas en inglés, francés y alemán) |
+| Licencia | LFM Open License v1.0 (licencia "other") |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+
+Tamaños por precisión (según la model card):
+
+| Precisión | Tamaño | Plataformas |
+|---|---|---|
+| fp16 | 1.712 MB | GPU, CPU, WebGPU, WASM |
+| fp8 | 779 MB | TensorRT, CUDA |
+| int16 | 1.264 MB | NPU, CPU, WebNN, WASM |
+| yd-q4sf16 | 720 MB | GPU, CPU, WASM |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta conversion no describe la arquitectura interna del modelo base ni los datos de entrenamiento. El unico dato estructural disponible es que se distribuye como grafos ONNX por componente, con el patron de nombres `onnx/{component}_{precision}.onnx`, lo que sugiere una separacion en varios subgrafos (por ejemplo, codificador y cabezas de tarea) en lugar de un unico grafo monolitico. Los grafos en float32 son la referencia a partir de la cual se generan las demas precisiones y no se publican.
+No se proporciona información sobre la arquitectura interna del modelo base en la documentación disponible. El nombre "d1-omni" y la presencia de un componente de visión en las precisiones fp16, int16 y yd-q4sf16 sugieren un modelo multimodal de la familia d1-omni de LiquidAI, pero no se detallan el tipo de bloque (transformer, híbrido, SSM), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-Las precisiones publicadas incluyen: fp16 con pesos y computo en float16; fp8 con pesos y activaciones FP8 E4M3 (W8A8); int16 con activaciones int16 y pesos int8 (A16W8), orientada a NPUs; y yd-q4sf16 ("Youni Dynamic") con 4,5 bits de media y computo en float16. No se indica si el modelo base recibio RLHF, DPO u otras tecnicas de alineacion, ni el volumen de tokens de entrenamiento.
+La contribución técnica de esta exportación es la conversión a grafos ONNX con múltiples precisiones y una cuantización dinámica propia (Youni Dynamic, yd-q4sf16) que promedia 4,5 bits por peso manteniendo el cómputo en fp16. La model card indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y que los grafos float32 de referencia no se publican.
 
 ## Capacidades
 
-- Clasificacion de texto: sentimiento (frances), prioridad y equipo de tickets (aleman e ingles), toxicidad (ingles y frances) y zero-shot (frances).
-- Clasificacion de imagenes zero-shot: resultados reportados sobre CIFAR-10 y STL-10, lo que indica capacidad multimodal imagen-texto.
-- Inferencia portable: los grafos se cargan directamente en cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js).
-- Ejecucion en multiples backends: GPU con CUDA, WebGPU, TensorRT (fp8) y NPU (int16).
-- Generacion de texto, razonamiento, codigo o tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Idiomas: no disponible; las metricas reportadas cubren frances, aleman e ingles.
+- Clasificación de texto: sentimiento, prioridad y equipo de tickets, toxicidad y clasificación zero-shot (evaluado en inglés, francés y alemán).
+- Clasificación de imágenes zero-shot (CIFAR-10 y STL-10), lo que confirma capacidades de visión en las precisiones que incluyen el componente `vision` (fp16, int16, yd-q4sf16; no en fp8).
+- Ejecución multiplataforma vía ONNX Runtime: Python, C++, C#, WebGPU, WASM, TensorRT, CUDA, NPU y WebNN.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Moderacion de contenido en produccion: la cabeza de clasificacion de toxicidad (94,00 % en ingles con fp16) permite filtrar comentarios en tiempo real; la precision yd-q4sf16 mantiene 95,33 % en ingles con menor huella de VRAM (2.585 MB).
-- Enrutado de tickets de soporte: las cabezas de prioridad y equipo (aleman e ingles) permiten clasificar incidencias entrantes y asignarlas automaticamente; el modelo cabe en GPU de consumo y en CPU con yd-q4sf16.
-- Analisis de sentimiento multilingue: la cabeza de sentimiento en frances (65,33 % con fp16) sirve para monitorizar opiniones de clientes en pipelines de analitica.
-- Clasificacion zero-shot de documentos: la cabeza zeroshot-fr permite etiquetar textos sin entrenamiento especifico, util para prototipado rapido de taxonomias.
-- Etiquetado de imagenes sin entrenamiento: los resultados en CIFAR-10 (82,00 % top-1) y STL-10 (95,20 % top-1) habilitan busqueda y organizacion de catalogos visuales con zero-shot.
-- Despliegue en navegador o edge: la precision fp16 funciona en WebGPU y yd-q4sf16 en wasm, lo que permite ejecutar el modelo en clientes web o dispositivos sin GPU dedicada.
-- Integracion en aplicaciones .NET o C++: al ser ONNX puro, se puede incrustar en servicios C# o C++ sin dependencias de Python, adecuado para entornos empresariales.
+- Clasificación de sentimiento en atención al cliente: el modelo obtiene 65,33 % en el benchmark sentiment-fr en fp16 e int16, y 61,67 % en yd-q4sf16, por lo que es adecuado para triaje automático de mensajes en francés con latencia baja.
+- Priorización de tickets de soporte: las tareas tickets-priority-en y tickets-priority-de alcanzan 43,33 % y 42,00 % en fp16 respectivamente, lo que permite integrar el modelo en un pipeline de enrutamiento de incidencias con umbrales de confianza.
+- Enrutamiento de tickets por equipo: tickets-team-en (51,33 %) y tickets-team-de (36,00 %) en fp16 permiten asignar automáticamente incidencias al equipo responsable.
+- Moderación de contenido: toxicity-en alcanza 94,00 % y toxicity-fr 74,67 % en fp16, útil para filtrado previo de comentarios en plataformas con contenido generado por usuarios.
+- Clasificación zero-shot de imágenes: los resultados de 82,00 % top-1 en CIFAR-10 y 95,20 % top-1 en STL-10 en fp16 habilitan etiquetado automático de imágenes sin reentrenamiento.
+- Despliegue en navegador o dispositivos sin GPU: la precisión yd-q4sf16 (720 MB, 411,1 textos/s en GPU, 1.531 MB de memoria) y la variante int16 (para NPU, WebNN y WASM) permiten ejecutar el modelo en entornos de borde o web.
+- Servicio de inferencia de alta concurrencia en GPU: la variante fp16 alcanza 422,1 textos/s en una RTX 4070 Ti con 2.497 MB de memoria, adecuada para servicios de clasificación en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas en la model card, medidas sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA salvo que la precision sea solo CPU. La calidad es la metrica propia de cada tarea (menor es mejor para WER y MASE; mayor es mejor para el resto) o la fidelidad al float32 (similitud coseno, 1 = identico).
+Resultados publicados en la model card (puntuaciones de clasificación y zero-shot; fidelidad = similitud coseno frente al grafo float32):
 
-| Precision | Tamano | Calidad destacada | Velocidad | VRAM |
-|---|---|---|---|---|
-| fp16 | 1.712 MB | toxicidad-en 94,00 %; toxicidad-fr 74,67 %; stl10 top-1 95,20 %; cifar10 top-1 82,00 %; sentimiento-fr 65,33 % | 366,2 items/s | 3.193 MB |
-| fp8 | 779 MB | fidelidad a float32 1.000 | no disponible | no disponible |
-| int16 | 1.264 MB | toxicidad-en 94,33 %; toxicidad-fr 75,00 %; stl10 top-1 95,20 %; cifar10 top-1 82,00 % | no disponible | no disponible |
-| yd-q4sf16 | 720 MB | toxicidad-en 95,33 %; toxicidad-fr 78,00 %; stl10 top-1 95,20 %; cifar10 top-1 82,00 %; sentimiento-fr 61,67 % | 398,2 items/s | 2.585 MB |
+| Tarea | fp16 | int16 | yd-q4sf16 |
+|---|---|---|---|
+| sentiment-fr | 65,33 % | 65,33 % | 61,67 % |
+| tickets-priority-de | 42,00 % | 37,67 % | 39,00 % |
+| tickets-priority-en | 43,33 % | 45,00 % | 43,33 % |
+| tickets-team-de | 36,00 % | 33,33 % | 36,67 % |
+| tickets-team-en | 51,33 % | 51,00 % | 49,33 % |
+| toxicity-en | 94,00 % | 94,33 % | 95,33 % |
+| toxicity-fr | 74,67 % | 75,00 % | 78,00 % |
+| zeroshot-fr | 67,67 % | 67,67 % | 69,00 % |
+| zero-shot cifar10 (top-1) | 82,00 % | 82,00 % | 82,00 % |
+| zero-shot stl10 (top-1) | 95,20 % | 95,20 % | 95,20 % |
 
-No se han publicado resultados de benchmarks de generacion de texto (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Rendimiento y memoria (RTX 4070 Ti 12 GB, Intel i7-8700K, ONNX Runtime 1.29):
+
+| Precisión | Velocidad | Memoria del proceso |
+|---|---|---|
+| fp16 | 422,1 textos/s (GPU) | 2.497 MB |
+| yd-q4sf16 | 411,1 textos/s (GPU) | 1.531 MB |
+| fp8 | no medido | no medido |
+| int16 | no medido | no medido |
+
+La precisión fp8 declara fidelidad 1.000 frente al grafo float32.
 
 ## Requisitos de hardware
 
-- VRAM medida en RTX 4070 Ti: 3.193 MB con fp16 y 2.585 MB con yd-q4sf16.
-- Cabe en GPU de consumo: cualquier GPU con al menos 4 GB de VRAM puede ejecutar fp16; yd-q4sf16 reduce el requisito por debajo de 3 GB.
-- GPU recomendadas: RTX 4070 Ti o superior para fp16 con CUDA; fp8 requiere hardware con soporte FP8 (TensorRT); int16 esta pensada para NPUs.
-- Backends de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), CUDA, WebGPU, TensorRT y NPU.
-- Throughput medido: 366,2 items/s con fp16 y 398,2 items/s con yd-q4sf16 en la configuracion de prueba.
-- Ejecucion en CPU y wasm disponible con yd-q4sf16; no se publican cifras de latencia ni throughput en CPU.
+- VRAM estimada: entre ~0,8 GB (fp8, 779 MB de pesos) y ~1,7 GB (fp16, 1.712 MB de pesos); el proceso completo en fp16 consume 2.497 MB de memoria y en yd-q4sf16 1.531 MB.
+- GPU recomendadas: cualquier GPU con CUDA para fp16 y yd-q4sf16; TensorRT o CUDA para fp8. Los datos publicados se midieron en una NVIDIA RTX 4070 Ti (12 GB).
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-3 GB de VRAM libre para fp16, y en torno a 1,5 GB para yd-q4sf16.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebGPU, WASM, WebNN, NPU), TensorRT para fp8. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 422,1 textos/s en fp16 y 411,1 textos/s en yd-q4sf16 sobre RTX 4070 Ti; no se publican latencias por petición ni mediciones en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria ni del modelo base sin cuantizar mas alla de su identificador.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia interna, las distintas precisiones del propio repositorio compiten entre sí:
+
+| Variante | Tamaño | Calidad | Velocidad GPU | Memoria |
+|---|---|---|---|---|
+| fp16 | 1.712 MB | Referencia (incluye visión) | 422,1 textos/s | 2.497 MB |
+| fp8 | 779 MB | Fidelidad 1.000 (sin visión) | no disponible | no disponible |
+| int16 | 1.264 MB | Similar a fp16 | no disponible | no disponible |
+| yd-q4sf16 | 720 MB | Ligeramente inferior en sentiment-fr | 411,1 textos/s | 1.531 MB |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma del modelo base.
-- Las metricas de calidad son especificas de tareas de clasificacion y zero-shot sobre datasets concretos; no hay evidencia publicada sobre generacion de texto abierto.
-- La precision yd-q4sf16 pierde calidad frente a fp16 en algunas tareas (sentimiento-fr baja de 65,33 % a 61,67 %; prioridad de tickets en aleman baja de 42,00 % a 39,00 %), aunque mejora en toxicidad.
-- Las variantes con perdida de calidad fueron eliminadas del repositorio, por lo que no se puede evaluar su comportamiento.
-- Los grafos float32 de referencia no se publican, lo que limita la reproducibilidad de las conversiones.
-- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; debe revisarse antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
-- La fecha de creacion indicada (2026-12-12) es futura respecto al momento habitual de publicacion; conviene verificar la integridad del repositorio.
+- La variante fp8 no incluye el componente de visión; para tareas de imagen debe usarse fp16.
+- Los grafos float32 de referencia no se publican, por lo que la fidelidad solo puede verificarse frente a los valores declarados en la model card.
+- Algunas tareas de clasificación tienen puntuaciones bajas (tickets-team-de 36,00 %, tickets-priority-de 42,00 % en fp16), lo que limita su uso directo en producción sin validación adicional.
+- No se documentan sesgos conocidos, riesgos de alucinación ni idiomas soportados oficialmente; los benchmarks solo cubren inglés, francés y alemán.
+- La licencia LFM Open License v1.0 es de tipo "other": deben revisarse sus términos antes de uso comercial.
+- El repositorio tiene solo 40 descargas y 0 likes, y fue creado en diciembre de 2026; es una exportación de terceros, no oficial de LiquidAI.
+- No se dispone de información sobre la longitud de contexto ni sobre el comportamiento en tareas generativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/d1-omni-600M-ONNX
 - Modelo base: https://huggingface.co/LiquidAI/d1-omni-600M
-- Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/d1-omni-600M
+- Licencia (enlace declarado en la model card): https://huggingface.co/LiquidAI/d1-omni-600M

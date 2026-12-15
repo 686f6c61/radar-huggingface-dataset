@@ -2,93 +2,89 @@
 
 ## Resumen
 
-`retrucada-zero-paulista` es una red neuronal de política y valor de pequeno tamano desarrollada por el usuario de Hugging Face rfoel para jugar a truco paulista 1 contra 1, el modo estandar del juego Retrucada. No es un modelo de lenguaje: es una policy network entrenada desde cero mediante self-play con PPO, sin partidas humanas ni destilacion de otros modelos, que aprende las reglas unicamente a traves de las acciones legales que expone el motor del juego.
+`retrucada-zero-paulista` es una red neuronal de política y valor de tamaño muy reducido (48.651 parámetros) que juega a truco paulista 1×1, el modo estándar del juego Retrucada. La desarrolla el usuario rfoel y se entrenó desde cero mediante self-play con PPO, sin partidas humanas ni datos externos: el modelo únicamente conoce las reglas a través de las acciones legales que expone el motor del juego. Esta versión continúa el entrenamiento de una versión anterior con 200 iteraciones adicionales en las que el 50% de las partidas se juega contra robots con hábitos aleatorios (farol, cantar siempre, retirarse fácil, no subir, jugar boca abajo).
 
-La arquitectura es un perceptron multicapa (MLP) de 239 entradas, dos capas ocultas de 128 neuronas con activacion ReLU y dos cabezas de salida: una de politica con 10 logits (acciones posibles) y otra de valor con una unica salida acotada por tanh. El modelo completo tiene 48.651 parametros en float32, empaquetados en un unico fichero `model.safetensors` de formato PyTorch.
+El modelo no es un LLM ni un transformer: es un MLP pequeño (239 entradas → 128 → 128 con ReLU → cabeza de política de 10 logits y cabeza de valor con tanh) empaquetado en `model.safetensors`. Su relevancia radica en que demuestra que un agente competitivo para un juego de cartas con información imperfecta puede entrenarse íntegramente en TypeScript sin librerías de ML y en una sola CPU en 28 minutos, superando a los robots heurísticos y minimax del propio juego.
 
-Su relevancia es acotada pero interesante como referencia: demuestra que un agente competitivo para un juego de cartas con informacion imperfecta puede entrenarse con recursos minimos (una sola CPU, 36 minutos, 96.000 partidas) y publicarse con un encoder de referencia autocontenido en JavaScript. Su utilidad practica queda restringida al ecosistema Retrucada y a la investigacion sobre self-play en juegos de cartas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MLP: 239 entradas → 128 → 128 (ReLU) → cabeza de politica (10 logits) + cabeza de valor (1, tanh) |
-| Parametros totales | 48.651 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; la entrada es un vector de observacion de 239 dimensiones) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | portugues (pt) e ingles (en); relevante solo para documentacion, no para inferencia |
+| Arquitectura | MLP (239 → 128 → 128, ReLU) con cabeza de política (10 logits) y cabeza de valor (1, tanh) |
+| Parámetros totales | 48.651 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada fija de 239 características) |
+| Tipos de cuantización | no disponible (pesos en float32) |
+| Idiomas soportados | pt, en (metadatos del Hub; el modelo no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32, layout `nn.Linear` de PyTorch, `weight` en `[out, in]`) |
+| Formato de pesos | safetensors (`model.safetensors`, layout `nn.Linear` de PyTorch, `weight` en `[out, in]`) |
 
 ## Arquitectura y entrenamiento
 
-La red es un MLP completamente conectado con dos capas ocultas de 128 neuronas y activacion ReLU. La capa de politica produce 10 logits correspondientes a las acciones legales del juego (`play0`-`play2`, `hide0`-`hide2`, `raise`, `accept`, `fold`, `playHand`), y la de valor produce un escalar pasado por tanh. La entrada es un vector de 239 dimensiones que codifica exclusivamente lo que un jugador puede ver: sus cartas, la carta volteada, las cartas jugadas boca arriba, la puntuacion y el estado de apuestas. El modelo nunca observa la mano del rival. El layout de caracteristicas esta documentado en `config.json` (campo `feature_blocks`) y el encoder de referencia es `encode.js`, autocontenido y sin dependencias.
+La red es un perceptrón multicapa de dos capas ocultas de 128 unidades con activación ReLU. Recibe un vector de 239 características que codifica únicamente lo que un jugador puede ver: sus cartas, la carta volteada, las cartas jugadas boca arriba, el marcador y el estado de las apuestas. Nunca ve la mano del rival. La cabeza de política produce 10 logits (acciones `play0`, `play1`, `play2`, `hide0`, `hide1`, `hide2`, `raise`, `accept`, `fold`, `playHand`), que deben enmascararse con `actionMask` antes del softmax; la cabeza de valor produce un escalar con tanh. El layout de características está documentado en `config.json` (`feature_blocks`) y el codificador de referencia es `encode.js`, sin dependencias.
 
-El entrenamiento se realizo con PPO en self-play durante 250 iteraciones, totalizando 96.000 partidas. Cada iteracion juega 384 partidas con la siguiente composicion: 40% contra si mismo, 25% contra versiones pasadas y 35% contra los robots del juego (34% easy, 33% medium, 33% hard). La recompensa es binaria: +1 por ganar la partida, -1 por perder. Se aplica una actualizacion PPO por iteracion con 4 epocas, minibatches de 512, optimizador Adam y tasa de aprendizaje 0.001 con decaimiento lineal hasta 0.0001. Una innovacion destacable es el uso de un critico privilegiado: durante el entrenamiento, una segunda red estima el valor viendo tambien la mano del oponente, lo que reduce el ruido de las ventajas; esta red no forma parte del modelo publicado. Toda la implementacion (red, gradientes y PPO) esta escrita en TypeScript sin librerias de machine learning y se entreno en una sola CPU sin GPU en 36 minutos.
+El entrenamiento se realizó con PPO en TypeScript puro, sin librerías de ML, sobre una sola CPU y en 28 minutos. Cada iteración juega 384 partidas: 20% contra sí mismo, 15% contra versiones pasadas, 15% contra los robots del juego (easy, medium, hard a partes iguales) y 50% contra robots con hábitos aleatorios. Cada iteración aplica una actualización PPO (4 épocas, minibatches de 512, Adam, learning rate 0.0003 con decaimiento lineal hasta 0.0001). La recompensa es +1 por ganar la partida y -1 por perder, sin señal intermedia. Durante el entrenamiento se usó un crítico privilegiado que ve la mano del rival y los hábitos del robot para reducir el ruido de las ventajas; ese crítico no forma parte del modelo final. Esta versión continuó 200 iteraciones (76.800 partidas) desde la anterior, con versión de reglas 14 y versión de características 1.
 
 ## Capacidades
 
-- Juego de truco paulista 1 contra 1: seleccion de accion entre las 10 acciones legales del motor del juego.
-- Juego de cartas con informacion imperfecta: decision bajo incertidumbre sobre la mano del rival.
-- Apuestas y faroles: el modelo puede subir (`raise`), aceptar (`accept`) o retirarse (`fold`), y jugar cartas boca abajo (`hide`).
-- Estimacion de valor de estado: la cabeza de valor devuelve una estimacion acotada entre -1 y 1.
-- Enmascaramiento de acciones ilegales: la politica se aplica sobre acciones legales mediante `actionMask`.
-- No dispone de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni capacidades de agente mas alla del propio juego.
+- Juego de truco paulista 1×1 con información imperfecta: selección de carta, juego boca abajo (`hide`), subir la apuesta (`raise`), aceptar (`accept`), retirarse (`fold`) y jugar la mano (`playHand`).
+- Política estocástica con enmascarado de acciones ilegales mediante `actionMask`.
+- Estimación de valor del estado (cabeza de valor con tanh) utilizable para búsqueda o evaluación.
+- Generalización frente a oponentes con hábitos aleatorios gracias al entrenamiento mixto de la última fase.
+- No soporta tool calling, agentes multi-paso, visión, audio ni procesamiento de lenguaje natural: su entrada es un vector numérico fijo de 239 dimensiones.
 
 ## Casos de uso
 
-- Agente jugador para Retrucada: integrable en el juego mediante el encoder de referencia `encode.js` para generar la observacion, ejecutar la red y seleccionar accion con softmax sobre las acciones legales.
-- Baseline de investigacion en self-play: punto de partida reproducible para experimentos con PPO en juegos de cartas de informacion imperfecta, dado su bajo coste de entrenamiento (36 minutos en CPU).
-- Evaluacion de robots heuristicos: banco de pruebas para medir el rendimiento de oponentes basados en heuristicas, simulacion o minimax frente a una policy aprendida.
-- Estudio de explotabilidad: el propio autor documenta que una red entrenada solo contra este modelo congelado gana el 57,4% de las partidas, lo que lo convierte en un caso de estudio util sobre overfitting en self-play.
-- Referencia de implementacion ligera: ejemplo de red de politica y valor en un fichero safetensors de menos de 50.000 parametros, cargable en PyTorch con el codigo incluido en la model card.
-- Docencia y divulgacion: ejemplo minimo y completo de un pipeline de RL (entorno, encoder, politica, critico privilegiado y PPO) sin dependencias de frameworks de ML.
+- Agente de referencia para el juego Retrucada: integrar la red en el motor del juego para sustituir o complementar a los robots easy, medium y hard, ya que supera a los tres en partidas a 12 puntos con semillas no vistas en entrenamiento.
+- Entrenamiento de oponentes más fuertes: usar el modelo congelado como sparring para entrenar agentes nuevos por self-play, dado que un agente entrenado solo contra esta versión gana el 61,3% de las partidas y sirve como curriculum.
+- Investigación en RL con información imperfecta: el código de entrenamiento en TypeScript sin librerías de ML y el crítico privilegiado son un caso de estudio reproducible en una sola CPU.
+- Evaluación de políticas en juegos de cartas: la cabeza de valor permite comparar estados y analizar decisiones sin necesidad de simular partidas completas.
+- Benchmark de motores de juego: medir el rendimiento de implementaciones del motor comparando tasas de victoria contra esta política con semillas fijas.
+- Educación en PPO y self-play: el repositorio incluye el codificador de referencia (`encode.js`) y el layout de características documentado, lo que facilita usarlo como ejemplo didáctico de RL aplicado a juegos.
+- Análisis de explotabilidad: estudiar cómo un oponente que se adapta a la política encuentra debilidades, un escenario relevante en investigación de robustez en RL.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor contra los robots del juego y contra la version anterior, 2000 partidas a 12 puntos cada una, alternando asientos, acciones muestreadas de la politica y semillas no usadas en entrenamiento:
+Partidas a 12 puntos, 2000 por oponente, asientos alternos, acciones muestreadas de la política, semillas no usadas en entrenamiento:
 
 | Oponente | Tasa de victoria | Intervalo de confianza al 95% |
 |---|---|---|
-| easy | 66,6% | 64,5% – 68,6% |
-| medium | 64,1% | 62,0% – 66,2% |
-| hard | 59,5% | 57,3% – 61,6% |
-| version anterior | 56,3% | 54,1% – 58,4% |
+| easy | 71,8% | 69,8% – 73,7% |
+| medium | 68,2% | 66,1% – 70,2% |
+| hard | 65,5% | 63,3% – 67,5% |
+| versión anterior | 56,1% | 53,9% – 58,3% |
 
-Los robots se describen asi: easy juega heuristicas simples y casi nunca farolea; medium estima su probabilidad de ganar la mano por simulacion y sube o acepta por umbrales, faroleando en ocasiones; hard muestrea 200 posibles manos del oponente (ponderando las fuertes si el rival subio) y resuelve cada una por minimax. No se han publicado resultados de benchmarks en la informacion disponible mas alla de esta tabla.
+Los robots del juego: easy usa heurísticas simples y casi nunca farolea; medium estima por simulación la probabilidad de ganar la mano y sube o acepta por umbrales, faroleando a veces; hard muestrea 200 manos posibles del rival (ponderando las fuertes si el rival subió) y resuelve cada una con minimax.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente despreciable; 48.651 parametros en float32 ocupan aproximadamente 195 KB, por lo que cabe en cualquier GPU, CPU o incluso en memoria de un navegador.
-- GPU recomendadas: no requiere GPU. El propio entrenamiento se realizo en una sola CPU.
-- Cabe en consumer GPU: si, en cualquiera, y tambien en CPU sin problema.
-- Opciones de despliegue: carga directa en PyTorch con `safetensors` (codigo incluido en la model card); inferencia en JavaScript/TypeScript mediante el encoder de referencia `encode.js`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles de forma numerica; dado el tamano de la red (dos capas de 128 neuronas), la inferencia por accion es del orden de microsegundos en CPU.
+- VRAM estimada para inferencia: menos de 1 MB para los pesos en float32 (48.651 parámetros); el vector de entrada ocupa 239 floats (956 bytes).
+- GPU recomendadas: no requiere GPU; el entrenamiento completo se hizo en una sola CPU en 28 minutos.
+- Cabe en cualquier GPU consumer y también en CPU sin problemas.
+- Opciones de despliegue: carga directa en PyTorch con `safetensors.torch.load_file` (el README incluye la clase `RetrucadaNet`); el codificador de referencia es `encode.js` en JavaScript sin dependencias, por lo que también puede ejecutarse en Node.js o en el navegador.
+- Latencia y throughput estimados: no disponible en la información proporcionada, aunque por tamaño de red (dos capas de 128) la inferencia por estado es del orden de microsegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, el propio autor compara el modelo con la version anterior del mismo proyecto (56,3% de victorias a su favor) y con los robots easy, medium y hard del juego, pero no se aportan datos de otras redes de truco u otros juegos de cartas con los que establecer una comparativa de parametros, contexto o licencia.
+| Modelo | Parámetros | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| retrucada-zero-paulista | 48.651 | MLP de política/valor para truco paulista | no aplica (entrada fija de 239) | 71,8% vs easy, 68,2% vs medium, 65,5% vs hard | MIT | Hugging Face |
+| Robots easy/medium/hard de Retrucada | no disponible | Heurístico, simulación y minimax | no aplica | Referencia de comparación | no disponible | Integrados en el juego |
+| Versión anterior de retrucada-zero | no disponible | MLP de política/valor | no aplica | 56,1% de victoria frente a esta versión | MIT | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| retrucada-zero-paulista | 48.651 | no aplica | 59,5% vs hard, 56,3% vs version anterior | MIT | Hugging Face |
-| Version anterior (retrucada) | no disponible | no aplica | 43,7% vs version actual | no disponible | no disponible |
-| Robots del juego (easy/medium/hard) | no disponible | no aplica | 33,4% / 35,9% / 40,5% vs modelo actual | no disponible | integrados en Retrucada |
+No se han identificado otros modelos públicos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre el juego estandar (paulista): no contempla los oponentes de campana, amuletos ni barajas modificadas.
-- Un cambio de reglas del juego (version de reglas) puede hacer que el modelo juegue mal; requiere reentrenamiento. El modelo esta fijado a la version de reglas 8 y version de caracteristicas 1.
-- El rendimiento se ha medido unicamente contra los robots del juego, no contra personas.
-- Es explotable: una red entrenada exclusivamente contra este modelo congelado gana el 57,4% de las partidas, aunque sea mucho mas debil contra los robots. Un oponente que se adapte a el encontrara debilidades.
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no admite prompts; cualquier uso fuera del juego requiere reentrenamiento.
-- Los idiomas declarados (pt, en) se refieren a la documentacion, no a capacidades linguisticas del modelo.
-- No se documentan sesgos, tasas de alucinacion ni restricciones adicionales de licencia para uso comercial; la licencia MIT permite uso comercial con atribucion, pero el autor no ofrece garantias sobre el comportamiento en produccion.
-- El repositorio tiene un tamano declarado de 0.0 GB y 41 descargas en el momento de la consulta, lo que sugiere un proyecto de nicho con poca validacion externa.
+- Solo cubre el juego estándar (paulista): no incluye los rasgos de los oponentes de campaña, amuletos ni barajas modificadas.
+- Un cambio en la versión de reglas del juego puede hacer que el modelo juegue mal; debe reentrenarse.
+- El rendimiento se ha medido únicamente contra los robots del juego, no contra personas.
+- Es explotable: una red entrenada solo contra esta versión congelada gana el 61,3% de las partidas; un oponente que se adapta encuentra debilidades.
+- La red solo ve lo que ve un jugador; no modela explícitamente el historial de manos del rival en la partida (una variante que lo hacía aportó como máximo 2–3 puntos y se descartó).
+- Los metadatos declaran idiomas pt y en, pero el modelo no procesa texto: la entrada es un vector numérico fijo.
+- No hay información sobre sesgos, alucinación o cuantización porque no aplican a este tipo de modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rfoel/retrucada-zero-paulista
+- Hugging Face: https://huggingface.co/rfoel/retrucada-zero-paulista
 - Juego Retrucada: https://retrucada.com
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

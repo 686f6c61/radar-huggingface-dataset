@@ -5,7 +5,7 @@
   "author": "AcidHunter",
   "url": "https://huggingface.co/AcidHunter/light-sufficiency-predictor-v2",
   "created_at": "2026-12-14T19:59:38.000Z",
-  "updated_at": "2026-12-14T19:59:46.000Z",
+  "updated_at": "2026-12-14T20:53:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

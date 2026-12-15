@@ -2,99 +2,100 @@
 
 ## Resumen
 
-WeMM-Embedding-Omni-35B-A3B es un modelo de embeddings omniomodales desarrollado por el WeChat Vision Team de Tencent. Su funcion es proyectar texto, imagenes, documentos visuales, audio y video a un espacio vectorial compartido, de modo que sea posible recuperar contenido de cualquier modalidad mediante similitud coseno en un unico indice. El modelo puede codificar un video junto con su banda sonora y procesar entradas que intercalan varias modalidades en una misma secuencia.
+WeMM-Embedding-Omni-35B-A3B es un modelo de embeddings omnímodo desarrollado por el WeChat Vision Team de Tencent. Su función no es generar texto, sino proyectar texto, imágenes, documentos visuales, audio y vídeo en un espacio vectorial compartido, lo que permite búsqueda y recuperación multimodal mediante similitud coseno. Es relevante porque unifica en un único codificador modalidades que habitualmente requieren modelos separados y pipelines de fusión ad hoc.
 
-Arquitectonicamente se apoya en un backbone de lenguaje de tipo Mixture of Experts con aproximadamente 3.000 millones de parametros activos por token y 35.668.509.560 parametros totales. El embedding completo tiene 2048 dimensiones y admite pooling Matryoshka (MRL) con dimensiones de 64, 128, 256, 512, 1024 y 2048, lo que permite ajustar el coste de almacenamiento y busqueda sin reentrenar. Cada embedding se deriva del estado oculto de la ultima capa, normalizado en L2, asociado a un token dedicado de embedding colocado por defecto al final de la secuencia.
-
-Es relevante porque unifica la recuperacion multimodal en un solo modelo en lugar de mantener codificadores separados por modalidad, y porque su naturaleza MoE mantiene el coste de inferencia por token en el rango de los 3B activos pese al tamano total del checkpoint. Se distribuye bajo licencia Apache 2.0 con pesos en BF16, FP8 y GGUF.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 35 668 509 560 parámetros totales y unos 3B parámetros activos por token, y produce embeddings de 2048 dimensiones con soporte de Matryoshka Representation Learning (dimensiones 64, 128, 256, 512, 1024 y 2048). Cada embedding se deriva del estado oculto de la última capa, normalizado en L2, de un token dedicado `` que por defecto se sitúa al final de la secuencia. Se distribuye bajo licencia Apache 2.0 en formato BF16, con variantes cuantizadas FP8 y GGUF publicadas por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (tipo qwen3_5_moe) con capas de atencion lineal GDN (flash-linear-attention, causal-conv1d) |
-| Parametros totales | 35.668.509.560 |
-| Parametros activos | Aproximadamente 3B por token |
+| Arquitectura | Mezcla de expertos (MoE) con backbone tipo Qwen (`qwen3_5_moe`), codificador multimodal con atención lineal (GDN) |
+| Parametros totales | 35 668 509 560 (~35,7B) |
+| Parametros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint principal), FP8, GGUF |
+| Tipos de cuantizacion | BF16 (checkpoint principal), FP8 y GGUF (variantes publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); variantes FP8 y GGUF publicadas en repositorios separados |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 71,4 GB) |
+| Dimension de embedding | 2048 (Matryoshka: 64, 128, 256, 512, 1024, 2048) |
+| Modalidades de entrada | texto, imagen, documento visual, audio, vídeo (con o sin pista de audio) |
+| Libreria | sentence-transformers (adaptador 5.7.0), transformers 5.11.0 |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone de lenguaje Mixture of Experts con unos 3B de parametros activos por token y 35,67B totales, sobre el que se acoplan codificadores para imagen, video y audio que proyectan sus representaciones al mismo espacio vectorial que el texto. La inferencia hace uso de kernels fusionados para las capas de atencion lineal GDN (flash-linear-attention 0.5.2 y causal-conv1d 1.7.0), lo que sugiere un diseno hibrido con componentes de estado recurrente o convolucional junto a la atencion clasica. El pooling es Matryoshka, con dimensiones nativas de 64 a 2048, y el embedding se extrae del estado oculto de la ultima capa normalizado en L2 en la posicion de un token dedicado de embedding.
+El modelo se construye sobre un backbone de mezcla de expertos de tipo Qwen (`qwen3_5_moe`) con unos 3B parámetros activos por token sobre un total de ~35,7B. Incorpora atención lineal mediante Gated DeltaNet (GDN), con dependencias declaradas `flash-linear-attention==0.5.2` y `causal-conv1d==1.7.0` para kernels fusionados. El proceso de embedding extrae el estado oculto de la última capa asociado a un token especial ``, lo normaliza en L2 y aplica pooling Matryoshka para permitir truncar la dimensión a 64, 128, 256, 512, 1024 o 2048 sin reentrenar. El adaptador de Sentence Transformers expone `encode_query` y `encode_document`, y permite concatenar texto con imagen (imagen con pie) o audio con vídeo (banda sonora original mediante `use_audio_in_video=True`).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF o DPO. La model card referencia dos articulos tecnicos (arXiv:2612.15097 y arXiv:2608.24053) que probablemente contienen esos detalles, pero su contenido no se incluye en la informacion proporcionada. Tampoco se detalla la estrategia de alineacion entre modalidades ni el procedimiento de entrenamiento contrastivo.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. El autor referencia dos informes técnicos (arXiv 2612.15097 y arXiv 2608.24053) donde presumiblemente se documentan estos extremos, pero su contenido no está incluido en los datos disponibles.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales para texto, imagenes, documentos visuales, audio y video en un espacio vectorial compartido.
-- Codificacion conjunta de video con su banda sonora mediante el parametro `use_audio_in_video=True`, o con una pista de audio externa pasada junto al video.
-- Procesamiento de entradas que intercalan modalidades, como una imagen acompanada de un texto descriptivo.
-- Recuperacion cross-modal: consultas de texto contra indices de imagen, video o audio, y viceversa.
-- Pooling Matryoshka con dimensiones seleccionables (64, 128, 256, 512, 1024, 2048) para equilibrar precision y coste.
-- Interfaz compatible con Sentence Transformers (`encode_query`, `encode_document`, `similarity`) y con Transformers (`AutoModel`, `AutoProcessor`).
-- Soporte de serving nativo mediante vLLM y SGLang con despliegue en Docker.
-- Carga multi-GPU mediante `device_map="auto"`.
-- No se documentan capacidades de tool calling, agentes ni modo de razonamiento explicito; el modelo es un codificador de embeddings, no un modelo generativo de uso general.
+- Generación de embeddings multimodales en un espacio vectorial compartido para texto, imagen, documento visual, audio y vídeo.
+- Codificación conjunta de vídeo y su banda sonora, así como de entradas que intercalan varias modalidades.
+- Recuperación y ranking por similitud coseno entre consultas y documentos de distinta modalidad.
+- Soporte de Matryoshka Representation Learning: pooling nativo a 64, 128, 256, 512, 1024 y 2048 dimensiones.
+- Procesamiento de imágenes con pie de foto (pasando `text=` junto a `image=`) y de vídeo con pista de audio externa (`audio=` junto a `video=`).
+- Integración con Sentence Transformers (`encode_query`, `encode_document`, `similarity`) y con Transformers (`AutoModel`, `AutoProcessor`).
+- Compatibilidad con despliegue en vLLM y SGLang mediante configuración nativa con Docker.
+- No es un modelo generativo: no produce texto ni razonamiento, solo representaciones vectoriales.
 
 ## Casos de uso
 
-- Busqueda multimodal unificada: indexar un corpus heterogeneo de articulos, imagenes, videos y audios en un solo indice vectorial y resolver consultas en lenguaje natural contra todas las modalidades con una unica puntuacion de similitud coseno.
-- Busqueda dentro de videotecas: localizar fragmentos de video por descripcion textual, incluyendo el audio de la grabacion, util en archivos audiovisuales, television a la carta o plataformas de formacion.
-- Recuperacion en bases de conocimiento empresariales: combinar documentos escaneados, presentaciones, grabaciones de reuniones y notas de texto en un mismo motor de busqueda interna.
-- Moderacion y deduplicacion de contenido: detectar near-duplicates entre imagenes, videos y audios comparando embeddings a 256 o 512 dimensiones, con un coste de almacenamiento reducido gracias al pooling MRL.
-- Sistemas de recomendacion: representar items de distinta naturaleza (catalogo visual, clips de audio, descripciones) en el mismo espacio para calcular afinidades de usuario de forma homogenea.
-- Accesibilidad y transcripcion semantica: emparejar grabaciones de audio con material textual o visual relacionado, por ejemplo para generar subtitulos o descripciones alternativas en archivos multimedia.
-- Clasificacion zero-shot y clustering multimodal: agrupar documentos visuales y auditivos por tematica sin entrenamiento especifico, usando los embeddings como caracteristicas de entrada a un clasificador ligero.
-- Busqueda en comercio electronico: recuperar productos por imagen, por video de demostracion o por descripcion textual dentro del mismo indice.
+- Búsqueda multimodal en catálogos de producto: indexar fichas con imagen, vídeo de demostración y audio descriptivo en un mismo espacio vectorial y recuperar por consulta textual o por imagen de referencia, usando la dimensión Matryoshka adecuada al coste de almacenamiento.
+- Recuperación aumentada (RAG) sobre documentación visual: indexar PDF con gráficos, capturas y tablas como documentos visuales y recuperar fragmentos relevantes para una consulta en lenguaje natural.
+- Búsqueda en archivos de audio y vídeo: localizar grabaciones que contengan una temática concreta (por ejemplo, conversaciones o música) aprovechando la codificación de audio y de la banda sonora del vídeo.
+- Moderación y deduplicación de contenido multimedia: comparar imágenes, vídeos y audios por similitud coseno para detectar duplicados o contenido casi idéntico a gran escala.
+- Sistemas de recomendación multimodal: representar ítems con texto, imagen y vídeo en un vector común y calcular vecinos más cercanos para sugerencias.
+- Búsqueda por ejemplo visual (image-to-image, video-to-video): usar la embedding de una imagen o fotograma como consulta para recuperar elementos similares en la base indexada.
+- Clasificación zero-shot por prototipos: construir embeddings de descripciones textuales de categorías y asignar cada imagen, audio o vídeo a la categoría más próxima por similitud coseno.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una evaluacion sobre MMEB-v3 y una figura comparativa con benchmarks publicos e internos, pero los valores numericos no estan incluidos en la informacion proporcionada.
+La model card menciona una evaluación en MMEB-v3 con una figura comparativa por número de parámetros activos, pero los valores numéricos no están incluidos en la información proporcionada.
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 71 GB solo para los pesos, mas overhead de activaciones y buffers; se recomienda un nodo con al menos 80 GB utiles o carga multi-GPU con `device_map="auto"`.
-- VRAM estimada en FP8: aproximadamente la mitad del checkpoint BF16, alrededor de 36 GB para pesos, lo que permite un unico acelerador de 48-80 GB.
-- VRAM estimada en GGUF: depende del nivel de cuantizacion; los niveles de 4-5 bits situarian los pesos en el rango de 18-25 GB, aptos para GPU de consumo de 24 GB con margen ajustado.
-- GPU recomendadas: H100 80 GB o A100 80 GB para BF16 en una sola tarjeta; A100 40 GB, L40S o H100 en FP8; RTX 4090 24 GB o RTX 5090 para variantes GGUF cuantizadas.
-- Cabe en GPU de consumo unicamente con cuantizacion GGUF agresiva y procesando ejemplos multimedia de uno en uno; el checkpoint BF16 no cabe.
-- Opciones de despliegue: Sentence Transformers 5.7.0 con Transformers 5.11.0, Transformers nativo con `attn_implementation="sdpa"`, vLLM y SGLang mediante Docker. Requiere compilar flash-linear-attention 0.5.2 y causal-conv1d 1.7.0 para los kernels fusionados GDN.
-- Latencia y throughput: no disponibles. El procesamiento de medios se realiza ejemplo a ejemplo en el adaptador de Sentence Transformers, mientras que el texto de igual longitud puede batchearse; esto condiciona el throughput en cargas mixtas.
+- VRAM estimada para inferencia en BF16: el checkpoint completo ocupa ~71,4 GB en disco, por lo que la carga en BF16 requiere del orden de 70-80 GB de VRAM; con `device_map="auto"` se reparte entre varias GPU.
+- Variante FP8: reduce aproximadamente a la mitad el peso, en torno a 35-40 GB de VRAM.
+- Variante GGUF: permite cuantizaciones de menor precisión (el nivel concreto no está detallado en la información disponible) para ajustar el consumo a GPUs de menor capacidad.
+- GPU recomendadas: para BF16, H100 80 GB o A100 80 GB en una sola tarjeta, o reparto multi-GPU con `device_map="auto"`; para FP8, GPUs con soporte FP8 como H100 o L40S.
+- GPU de consumo: no cabe en tarjetas de 24 GB en BF16; sería necesario recurrir a las variantes cuantizadas GGUF y verificar el tamaño final del archivo, dato no disponible.
+- Opciones de despliegue: Sentence Transformers con `device_map="auto"`, Transformers con `attn_implementation="sdpa"`, y servidores vLLM y SGLang mediante configuración nativa con Docker documentada en el repositorio de GitHub.
+- Dependencias específicas: `flash-linear-attention==0.5.2` y `causal-conv1d==1.7.0` para los kernels fusionados de GDN; PyTorch con CUDA, TorchVision y TorchAudio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Dimension del embedding | Licencia |
-|---|---|---|---|---|---|
-| WeMM-Embedding-Omni-35B-A3B | 35,67B totales / ~3B activos | no disponible | Texto, imagen, documento visual, audio, video | 64-2048 (MRL) | Apache 2.0 |
-| Alternativas de embeddings multimodales de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de modelos comparables de embeddings omnímodos con arquitectura MoE de este tamaño. Como referencia estructural, el propio autor publica variantes cuantizadas del mismo modelo:
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card menciona una coleccion de modelos WeMM-Embedding y una grafica comparativa frente a otros sistemas en MMEB-v3, pero no se detallan nombres, tamanos ni resultados de los competidores.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WeMM-Embedding-Omni-35B-A3B | ~35,7B totales, ~3B activos | no disponible | apache-2.0 | Hugging Face, ModelScope |
+| WeMM-Embedding-Omni-35B-A3B-FP8 | ~35,7B totales, ~3B activos | no disponible | apache-2.0 | Hugging Face |
+| WeMM-Embedding-Omni-35B-A3B-GGUF | ~35,7B totales, ~3B activos | no disponible | apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo es un codificador de embeddings: no genera texto ni mantiene conversaciones, por lo que no debe emplearse como sustituto de un LLM en tareas generativas.
-- No se documentan los sesgos del modelo ni la composicion del corpus de entrenamiento, lo que impide evaluar riesgos de representacion en dominios sensibles.
-- Riesgo de falsos positivos en recuperacion cross-modal cuando las modalidades tienen poca senal compartida (por ejemplo, audio ambiente sin habla frente a consultas textuales genericas).
-- La longitud de contexto no esta publicada; el rendimiento con secuencias largas de video o audio no puede planificarse sin medirlo empiricamente.
-- Los idiomas soportados no estan listados; el comportamiento multilingue debe validarse en el dominio de despliegue antes de asumir cobertura.
-- La extraccion del embedding depende de un token dedicado de embedding colocado al final de la secuencia; alterar su posicion o truncar la entrada puede degradar la calidad de la representacion.
-- El adaptador de Sentence Transformers procesa los ejemplos multimedia de uno en uno, lo que limita el throughput en cargas con muchas imagenes, videos o audios.
-- El checkpoint BF16 requiere infraestructura de gama alta (entorno a 71 GB de pesos); en produccion conviene planificar FP8 o GGUF y validar la perdida de calidad.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias (flash-linear-attention, causal-conv1d, Transformers 5.11.0) por si imponen restricciones adicionales.
-- El modelo se publico en diciembre de 2026 y no registra descargas en el momento de la consulta; la madurez del ecosistema de serving (vLLM, SGLang) debe verificarse contra la version concreta desplegada.
+- No es un modelo generativo: no responde preguntas ni produce texto; solo genera embeddings. No debe usarse como LLM.
+- El adaptador de Sentence Transformers procesa los ejemplos multimedia individualmente; solo agrupa en lote entradas de texto de igual longitud, lo que limita el throughput en cargas multimodales.
+- El ejemplo de vídeo usa los fotogramas por defecto; para incluir la banda sonora hay que pasar `use_audio_in_video=True` explícitamente, de lo contrario se pierde el audio.
+- La dimensión de embedding debe elegirse de forma coherente entre consulta e índice; mezclar dimensiones distintas invalida la comparación por similitud coseno.
+- Requiere `trust_remote_code=True` y versiones muy específicas de Transformers (5.11.0) y Sentence Transformers (5.7.0), lo que puede generar fricción en entornos con versiones distintas.
+- El tamaño del repo (71,4 GB) y la necesidad de kernels CUDA específicos (GDN) complican el despliegue en entornos sin GPU NVIDIA.
+- Sesgos conocidos, riesgo de alucinación en recuperación y cobertura idiomática: no disponibles en la información proporcionada; la lista de idiomas soportados no se detalla.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), conviene revisar los términos de los modelos base y de los datasets de entrenamiento, no detallados aquí.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tencent/WeMM-Embedding-Omni-35B-A3B
-- Version FP8: https://huggingface.co/tencent/WeMM-Embedding-Omni-35B-A3B-FP8
-- Version GGUF: https://huggingface.co/tencent/WeMM-Embedding-Omni-35B-A3B-GGUF
-- Coleccion WeMM-Embedding: https://huggingface.co/collections/tencent/wemm-embedding
+- Variante FP8: https://huggingface.co/tencent/WeMM-Embedding-Omni-35B-A3B-FP8
+- Variante GGUF: https://huggingface.co/tencent/WeMM-Embedding-Omni-35B-A3B-GGUF
+- Colección WeMM-Embedding en Hugging Face: https://huggingface.co/collections/tencent/wemm-embedding
+- Colección en ModelScope: https://www.modelscope.cn/collections/WeChat-Vision/WeMM-Embedding
 - Repositorio en GitHub: https://github.com/Tencent/WeMM-Embedding
-- Informe tecnico (arXiv:2612.15097): https://arxiv.org/abs/2612.15097
-- Articulo adicional (arXiv:2608.24053): https://arxiv.org/abs/2608.24053
+- Informe técnico (arXiv 2612.15097): https://arxiv.org/abs/2612.15097
+- Referencia arXiv 2608.24053: https://arxiv.org/abs/2608.24053
 - Dataset de ejemplo de Sentence Transformers: https://huggingface.co/datasets/sentence-transformers/example-documents

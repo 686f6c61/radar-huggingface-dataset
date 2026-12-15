@@ -2,119 +2,119 @@
 
 ## Resumen
 
-HEF-EmbodiedDirector-Qwen3.5-2B-GGUF es un modelo de lenguaje de 2B parámetros afinado y cuantizado para actuar como "director encarnado" (embodied director) en animación 3D en tiempo real. Lo desarrolla Le Cuong dentro del proyecto de investigación abierta Holistic-Embodied-Flow (HEF), y se construye sobre el modelo base Qwen/Qwen3.5-2B mediante un régimen de entrenamiento en dos fases: 400K muestras bilingües y una destilación Full55-v3 desde un profesor de 122B parámetros.
+HEF-EmbodiedDirector-Qwen3.5-2B-GGUF es un modelo de generacion de texto derivado de Qwen/Qwen3.5-2B, publicado por el autor lecuong25 como parte del proyecto de investigacion abierta Holistic-Embodied-Flow (HEF). Su proposito no es la generacion generica de texto, sino actuar como "director encarnado": un modelo afinado para producir secuencias de animacion 3D sobre esqueletos de 55 huesos y 52 unidades FACS (sistema de codificacion facial), orientado a companeros virtuales y personajes VRM en tiempo real.
 
-El problema que resuelve es la generación de coreografía secuencial sobre esqueletos VRM de 55 huesos (cuerpo y cara) con baja latencia. El modelo produce salidas estructuradas que respetan restricciones físicas (pies plantados, ausencia de brazos bloqueados, suavidad de movimiento) y se distribuye como GGUF Q4_K_M de 1,26 GB, pensado para ejecutarse en GPUs de consumo con 2-3 GB de VRAM.
+El modelo se distribuye en formato GGUF cuantizado Q4_K_M (1,26 GB) con 1.942.653.248 parametros de pesos completos y una ventana de contexto no especificada en la informacion disponible. Su relevancia actual radica en que demuestra que un modelo de 2B puede ejecutarse en GPU de consumo (1,23 GiB de VRAM en una RTX 3050 de 4 GB) a 86,4 tok/s, manteniendo el 100% de acierto en las pruebas de control de pose y rotacion de cadera.
 
-Es relevante ahora porque demuestra que un modelo de 2B cuantizado puede alcanzar 86,4 tok/s en una RTX 3050 de 4 GB manteniendo un 100% de cumplimiento en las pruebas RawStrict y JawLock, lo que abre la puerta a agentes encarnados en hardware de gama baja. Los idiomas declarados son vietnamita e inglés.
+El entrenamiento combina destilacion multi-profesor (multi-teacher distillation) sobre el esqueleto de 55 huesos, con un paradigma bilingue vietnamita-ingles y un flujo de trabajo BF16 puro a GGUF Q4_K_M en un solo paso. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B); no se detalla en la informacion disponible |
-| Parametros totales | 1.942.653.248 (dato real de safetensors) |
+| Arquitectura | Transformer (base Qwen/Qwen3.5-2B) |
+| Parametros totales | 1.942.653.248 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el autor menciona adicionalmente Q3_K_M, Q5_K_M y Q4_K_M para otras tallas de la familia, no para este artefacto |
+| Tipos de cuantizacion | GGUF Q4_K_M (artefacto principal); LoRA en `.pt` (59,72 MB) |
 | Idiomas soportados | vietnamita (vi), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (qwen35_2b_omni_v2_q4_k_m.gguf, 1,26 GB) y LoRA en PyTorch (Qwen__Qwen3.5-2B_omni_400k_lora.pt, 59,72 MB) |
+| Formato de pesos | GGUF (`hef_director_qwen35_2b_q4_k_m.gguf`, 1,26 GB) y LoRA (`hef_director_qwen35_2b_lora.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.5-2B, un transformer de 1,94 mil millones de parámetros. El autor no detalla en la model card la composición interna (número de capas, atención, etc.), por lo que esos datos no están disponibles. El régimen de entrenamiento declarado combina 400K muestras bilingües (vietnamita e inglés) con una destilación Full55-v3 desde un profesor Qwen3.5-122B-A10B en AWQ-4bit más LoRA. El pipeline de publicación indica una conversión directa de BF16 a GGUF Q4_K_M en un solo paso.
+El modelo parte de la arquitectura transformer de Qwen/Qwen3.5-2B y se afina mediante destilacion multi-profesor (multi-teacher distillation) sobre un esqueleto de 55 huesos y 52 unidades FACS. El pipeline de entrenamiento se documenta como "Pure BF16 -> Direct 1-Step Q4_K_M GGUF", es decir, se parte de pesos en BF16 y se cuantiza directamente a Q4_K_M en un unico paso, sin fases intermedias de cuantizacion.
 
-La innovación técnica principal es el acoplamiento de una "rectified flow matching" para 55 huesos de cuerpo y cara, junto con una destilación multi-escala del director encarnado. El modelo se evalúa con puertas físicas explícitas (F8 pies plantados, F9 suavidad de jerk, F10 brazos no bloqueados, F12 rangos articulares) y con pruebas RawStrict y JawLock que verifican el cumplimiento estricto de formato y la liberación del estado previo entre turnos. El autor reporta F9 RMS Jerk = 5.264,1, un 2,85x más suave que la línea base de 400K.
+El profesor de mayor capacidad del proyecto es Qwen3.5-122B-A10B (MoE, AWQ-4bit + LoRA), que actua como "MoE Teacher" y banco de destilacion dorada para los seis niveles de estudiantes y estaciones de trabajo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona innovaciones de control como el "cross-turn pose release" con etiquetas [PREV_TURN] para liberar la pose entre turnos, y metricas fisicas especificas (F8, F9, F10, F11, F12) que actuan como puertas de calidad cinematicas.
 
 ## Capacidades
 
-- Generación de texto conversacional y estructurado orientado a dirección de animación 3D.
-- Producción de coreografías secuenciales de 3 golpes (3-beat) sobre esqueletos VRM de 55 huesos.
-- Control de cinemática corporal y facial con restricciones físicas verificables (pies plantados, rangos articulares, ausencia de brazos bloqueados).
-- Cumplimiento estricto de formato de salida (RawStrict 12/12) y liberación de estado entre turnos (JawLock 12/12, valor 0,000).
-- Soporte bilingüe vietnamita-inglés.
-- Integración con llama.cpp mediante llama-server y endpoints compatibles (tag endpoints_compatible).
-- Capacidad de operar como director encarnado en tiempo real con latencia baja en hardware de consumo.
-- No se declara soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto conversacional en vietnamita e ingles.
+- Generacion de coreografias secuenciales de 3 golpes (3-beat) sobre esqueletos de 55 huesos.
+- Control de unidades FACS (52 unidades) para animacion facial.
+- Control de rotacion de cadera con pies plantados (0,00 grados de deriva en la metrica F8).
+- Liberacion de pose entre turnos mediante etiquetas [PREV_TURN] (100% de exito reportado).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado como tal; el modelo esta orientado a direccion de animacion, no a razonamiento generico.
+- Capacidades multilingues limitadas a vietnamita e ingles.
+- Modo "thinking": no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles; el modelo es text-generation.
 
 ## Casos de uso
 
-- Animación 3D en tiempo real en GPUs de consumo: el modelo cabe en 1,23 GiB de VRAM en una RTX 3050 de 4 GB con -ngl 99, lo que permite generar coreografías de avatar directamente en el dispositivo del usuario sin servidor dedicado.
-- Creación de contenido para VTubers y compañeros virtuales: la salida de 55 huesos con control facial y corporal permite dirigir avatares VRM en directo, con 86,4 tok/s suficientes para respuesta interactiva.
-- Prototipado rápido de cinemáticas en pipelines de animación: la suavidad de jerk (F9 = 5.264,1) y la ausencia de brazos bloqueados (F10 = 0%) reducen el trabajo de limpieza posterior en herramientas de animación.
-- Investigación en agentes encarnados: la familia HEF publica métricas comparables entre tallas (0,8B a 122B) con las mismas puertas físicas, lo que facilita estudios de escalado y ablaciones controladas.
-- Despliegue en edge computing y dispositivos embebidos: con 1,26 GB de GGUF y 86,4 tok/s, es viable en equipos con poca VRAM o en modo CPU/GPU híbrido mediante llama.cpp.
-- Evaluación de destilación de profesores grandes: el artefacto incluye el LoRA de 59,72 MB y el informe de evaluación, útil para reproducir la destilación desde el profesor de 122B.
-- Generación de datos sintéticos de movimiento para entrenamiento de otros modelos: la salida estructurada y validada con puertas físicas sirve como corpus de coreografías con control de calidad automático.
+- Animacion 3D en tiempo real para companeros virtuales: el modelo genera secuencias de animacion sobre esqueletos de 55 huesos a 86,4 tok/s en una RTX 3050, lo que permite controlar un personaje VRM en vivo sin latencia perceptible.
+- Direccion de coreografias de tres tiempos: las metricas F9 (RMS Jerk = 5.264,1) indican que el modelo produce la cadena de tres golpes mas suave de la comparativa, adecuada para animaciones de baile o gestos encadenados.
+- Control facial FACS para avatares: con 52 unidades FACS, el modelo puede dirigir expresiones faciales sincronizadas con el habla en aplicaciones de VTuber o asistencia virtual.
+- Evaluacion academica de destilacion multi-profesor: el repositorio incluye `evaluation_report.json` y el codigo de investigación, lo que permite reproducir la comparativa entre los seis niveles de modelos (0.8B a 122B).
+- Despliegue en hardware de consumo: con 1,23 GiB de VRAM en una RTX 3050 de 4 GB, es adecuado para prototipos de bajo coste y estaciones de trabajo sin GPU dedicada de gama alta.
+- Integracion en pipelines de llama.cpp / llama-server: el quickstart con `llama-server -hf ... -ngl 99 --port 8080` facilita su uso como servicio HTTP local para aplicaciones de animacion.
+- Investigacion en control de pose entre turnos: las etiquetas [PREV_TURN] permiten estudiar la continuidad de pose en conversaciones multi-turno con personajes animados.
 
 ## Benchmarks y rendimiento
 
+Los datos de la model card corresponden a metricas internas del proyecto HEF (no a benchmarks estandar como MMLU o HumanEval, que no se reportan).
+
 | Metrica | Valor |
 |---|---|
-| Throughput (RTX 3050 4GB, -ngl 99) | 86,4 tok/s |
+| Throughput medido | 86,4 tok/s (RTX 3050 4GB, `-ngl 99`) |
 | VRAM en inferencia | 1,23 GiB |
-| RawStrict (12 escenarios) | 12/12 (100,0%) |
-| JawLock (12 escenarios) | 12/12 (100,0%), valor 0,000 |
-| MPJPE InDomain | 1,23 cm |
-| MPJPE OOD_Hard | 3,62 cm |
+| Live 12-Scenario RawStrict | 12/12 (100,0%) |
+| Live 12-Scenario JawLock | 12/12 (100,0%, JawLock 0,000) |
+| 3D Kinematics InDomain MPJPE | 1,23 cm |
+| 3D Kinematics OOD_Hard MPJPE | 3,62 cm |
 | OOD_Hard Val_CE | 0,0280 |
-| F8 pies plantados | 0,00° (frente a 2,54° antes) |
-| F9 RMS Jerk | 5.264,1 (2,85x más suave que la línea base de 400K) |
-| F10 brazos bloqueados | 0% (3,37x más suave) |
-| F12 rangos articulares | 34°/62°/18 cm |
+| F8 planted feet | 0,00 grados |
+| F9 RMS Jerk | 5.264,1 |
+| F10 arm leak | 0% (Jerk 1.855) |
+| F12 | 34 grados / 62 grados / 18 cm |
 
-Comparativa dentro de la familia HEF publicada por el autor:
+Comparativa multi-escala publicada por el autor:
 
-| Modelo | Formato | VRAM | Throughput | RawStrict / JawLock | MPJPE InDomain / OOD_Hard |
+| Modelo | Formato | VRAM objetivo | Throughput | RawStrict / JawLock | InDomain / OOD_Hard MPJPE |
 |---|---|---|---|---|---|
-| Qwen3.5-27B | NF4+BF16 LoRA | 24-32 GB | 3,9 tok/s | 100% / 100% | 1,07 / 1,03 cm |
-| Qwen3.5-9B | BF16 LoRA | 12-16 GB | 10,0 tok/s | 100% / 100% | 2,60 / 4,25 cm |
-| Qwen3.5-4B | Q3_K_M / Q4_K_M | 2,04 / 2,62 GiB | 40,0-40,4 tok/s | 100% / 100% | 1,02 / 2,93 cm |
-| Gemma-4-E2B | Q4_K_M + F16-PLE | 2,57 GiB | 63,4 tok/s | 91,7% / 100% | 1,17 / 2,99 cm |
-| Qwen3.5-2B (este) | Q4_K_M | 1,23 GiB | 86,4 tok/s | 100% / 100% | 1,23 / 3,62 cm |
-| Qwen3.5-0.8B | Q5_K_M | 0,55 GiB | 133,8 tok/s | 100% / 100% | 1,20 / 3,63 cm |
-| Qwen3.5-122B-A10B | AWQ-4bit + LoRA | A100 40/80 GB | 284,0 tok/s | 100% / 100% | 3,13 / 6,74 cm |
-
-No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible.
+| Qwen3.5-27B | NF4+BF16 LoRA (400 capas) | 24-32 GB | 3,9 tok/s (HF eager) | 100% / 100% | 1,07 / 1,03 cm |
+| Qwen3.5-9B | Pure BF16 LoRA (200 capas) | 12-16 GB | 10,0 tok/s (HF eager) | 100% / 100% | 2,60 / 4,25 cm |
+| Qwen3.5-4B | Slim Q3_K_M y MaxPrec Q4_K_M GGUF | 2,04 / 2,62 GiB | 40,0-40,4 tok/s | 100% / 100% | 1,02 / 2,93 cm |
+| Gemma-4-E2B | Q4_K_M + F16-PLE GGUF | 2,57 GiB | 63,4 tok/s | 91,7% / 100% | 1,17 / 2,99 cm |
+| Qwen3.5-2B (este modelo) | Q4_K_M GGUF | 1,23 GiB | 86,4 tok/s | 100% / 100% | 1,23 / 3,62 cm |
+| Qwen3.5-0.8B | Q5_K_M GGUF | 0,55 GiB | 133,8 tok/s | 100% / 100% | 1,20 / 3,63 cm |
+| Qwen3.5-122B-A10B | AWQ-4bit + LoRA (MoE Teacher) | A100 40/80GB | 284,0 tok/s | 100% / 100% | 3,13 / 6,74 cm |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,23 GiB con Q4_K_M y -ngl 99.
-- GPU recomendada por el autor: RTX 3050 de 4 GB; cabe en cualquier GPU de consumo con 2-3 GB de VRAM o más.
-- Cabe en GPUs de consumo: sí, incluidas RTX 3050, RTX 3060, RTX 4060 y superiores; también en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI.
-- Throughput medido: 86,4 tok/s en RTX 3050 4GB. No se dispone de latencia por petición ni de throughput en otras GPUs.
-- El repositorio ocupa 1,4 GB e incluye el GGUF, el LoRA en PyTorch, el informe de evaluación y dos vídeos de demostración.
+- VRAM estimada para inferencia: 1,23 GiB con Q4_K_M y `-ngl 99` (offload completo de capas a GPU).
+- GPU recomendadas: RTX 3050 4GB como hardware de referencia medido; cualquier GPU con 2-3 GB de VRAM libre es suficiente.
+- Cabe en GPU de consumo: si, en RTX 3050 4GB y superiores; tambien en GPUs integradas con 2-3 GB asignados.
+- Opciones de despliegue: llama.cpp / llama-server (comando de quickstart documentado), y por compatibilidad GGUF, teoricamente Ollama y otros runners GGUF; vLLM y TGI no estan documentados para este artefacto.
+- Latencia y throughput estimados: 86,4 tok/s medidos en RTX 3050 4GB con `-ngl 99`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (HEF) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HEF-EmbodiedDirector-Qwen3.5-2B | 1,94B | no disponible | 86,4 tok/s, MPJPE InDomain 1,23 cm, OOD 3,62 cm | Apache 2.0 | GGUF en HF, código en GitHub |
-| HEF Qwen3.5-4B | ~4B | no disponible | 40,0-40,4 tok/s, MPJPE 1,02 / 2,93 cm | Apache 2.0 (según familia) | GGUF en HF |
-| HEF Qwen3.5-0.8B | ~0,8B | no disponible | 133,8 tok/s, MPJPE 1,20 / 3,63 cm | Apache 2.0 (según familia) | GGUF en HF |
-| Gemma-4-E2B (HEF) | ~2B | no disponible | 63,4 tok/s, MPJPE 1,17 / 2,99 cm, RawStrict 91,7% | no disponible | GGUF en HF |
+| HEF-EmbodiedDirector-Qwen3.5-2B (este) | 1,94B | no disponible | 100% RawStrict, 1,23/3,62 cm MPJPE, 86,4 tok/s | Apache 2.0 | Hugging Face (GGUF + LoRA) |
+| HEF-EmbodiedDirector-Qwen3.5-0.8B | 0,8B | no disponible | 100% RawStrict, 1,20/3,63 cm MPJPE, 133,8 tok/s | Apache 2.0 (según proyecto) | Hugging Face |
+| HEF-EmbodiedDirector-Qwen3.5-4B | 4B | no disponible | 100% RawStrict, 1,02/2,93 cm MPJPE, 40,0-40,4 tok/s | Apache 2.0 (según proyecto) | Hugging Face |
+| HEF-EmbodiedDirector-Gemma-4-E2B | 2B (Gemma 4) | no disponible | 91,7% RawStrict, 1,17/2,99 cm MPJPE, 63,4 tok/s | no disponible | Hugging Face |
 
-La comparación con modelos de propósito general (Qwen3.5-2B base, Llama 3.2 1B/3B) no está disponible en la información proporcionada, ya que este modelo está especializado en dirección encarnada y no publica benchmarks de lenguaje estándar.
+Los modelos comparables son los propios niveles del proyecto HEF. Fuera del proyecto, no se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) para comparar con alternativas genericas de 2B como Qwen3.5-2B base, por lo que la comparativa se limita a las metricas internas publicadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: su rendimiento está validado en dirección de animación 3D con esqueleto VRM de 55 huesos; no se han publicado evaluaciones en tareas generales de lenguaje, código o matemáticas.
-- Idiomas limitados a vietnamita e inglés; no se declara soporte de castellano ni de otros idiomas.
-- Riesgo de alucinación en la generación de texto libre no verificado; las métricas publicadas se centran en el cumplimiento de formato y en la cinemática, no en la veracidad factual.
-- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Qwen3.5-2B y de un corpus bilingüe vietnamita-inglés, es previsible que herede sesgos del modelo base y del dataset de destilación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-2B y del profesor de 122B utilizados en la destilación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación reciente (creado el 11 de diciembre de 2026) sin validación independiente.
-- Las métricas de cinemática y de puertas físicas las reporta el propio autor; no se han replicado de forma externa.
-- El contexto máximo no está documentado, lo que impide planificar conversaciones multi-turno largas con garantías.
-- La cuantización Q4_K_M puede degradar la precisión respecto a BF16; el autor no publica una comparativa Q4_K_M frente a BF16 para este artefacto concreto.
+- Los benchmarks reportados son metricas propietarias del proyecto HEF (MPJPE, RawStrict, JawLock, Jerk), no benchmarks estandar de la comunidad; no son directamente comparables con MMLU, HumanEval o GSM8K.
+- El modelo esta especializado en direccion de animacion 3D; su rendimiento en generacion de texto generico, codigo o matematicas no esta documentado y probablemente sea inferior al del Qwen3.5-2B base.
+- Idiomas limitados a vietnamita e ingles; no hay soporte documentado de castellano.
+- La longitud de contexto no se especifica en la informacion disponible, lo que impide evaluar su comportamiento en conversaciones largas.
+- Riesgo de alucinacion en la generacion de poses o parametros fuera de dominio: la metrica OOD_Hard MPJPE (3,62 cm) es peor que la InDomain (1,23 cm), lo que indica degradacion fuera de la distribucion de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial del modelo, pero las demostraciones visuales incluyen el personaje Mornye de Wuthering Waves (copyright de Kuro Games), cuyos modelos `.vrm` no se redistribuyen y cuyo uso es solo para evaluacion academica no comercial.
+- El modelo base Qwen/Qwen3.5-2B puede tener sus propias limitaciones y sesgos heredados no documentados en esta ficha.
+- No se documenta soporte de tool calling ni de modo thinking, por lo que no es adecuado para pipelines de agentes genericos sin verificacion previa.
+- El repositorio tiene pocas descargas (880) y likes (3); es un proyecto de investigacion reciente (creado en diciembre de 2026) sin validacion independiente de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-2B-GGUF
-- Repositorio de investigación Holistic-Embodied-Flow: https://github.com/lecuong2512/Holistic-Embodied-Flow
-- Espacio de autor en Hugging Face: https://huggingface.co/lecuong25
-- Demostración 4-View (MP4): https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-2B-GGUF/resolve/main/demo_4view.mp4
-- Ablación previa a Full55-v3 (MP4): https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-2B-GGUF/resolve/main/ablation_before_full55_4view.mp4
+- Hugging Face: https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-2B-GGUF
+- Repositorio de investigacion (codigo, studio, figuras): https://github.com/lecuong2512/Holistic-Embodied-Flow
+- Perfil del autor en Hugging Face: https://huggingface.co/lecuong25
+- Demo 4-view (MP4): https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-2B-GGUF/resolve/main/demo_4view.mp4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

@@ -2,42 +2,48 @@
 
 ## Resumen
 
-Pixel-Hydrogen-1 es un modelo publicado en Hugging Face por el usuario Lunarster bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción técnica, arquitectura, tamaño, contexto ni información sobre datos de entrenamiento; únicamente incluye la declaración de licencia. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que sugiere una publicación reciente sin adopción conocida.
+Pixel Hydrogen 1 es un modelo de lenguaje de 12B parámetros publicado por Lunarster, distribuido en formato GGUF para inferencia local con llama.cpp. Se trata de una derivación de google/gemma-4-12B-it: los pesos son idénticos al modelo base y los cambios introducidos por Lunarster se limitan al renombrado del paquete (metadatos GGUF) y a una plantilla de chat personalizada que otorga al modelo la identidad "Pixel Hydrogen 1" en cada conversación.
 
-No es posible determinar qué problema resuelve, qué arquitectura emplea ni por qué sería relevante, ya que no se ha publicado documentación técnica ni resultados de evaluación. La ficha que sigue refleja esta ausencia de información de forma explícita en cada apartado, indicando "no disponible" donde no existen datos verificables.
+El modelo está pensado para ejecución local en equipos de consumo, con una ventana de contexto de 131.072 tokens y una cuantización Q4_K_M de aproximadamente 7,4 GB. Es relevante ahora porque permite desplegar un modelo instructivo de 12B con contexto largo en hardware modesto (8-10 GB de RAM o VRAM) usando herramientas estándar del ecosistema llama.cpp como LM Studio, Jan o llama-server.
 
-Dada la falta de especificaciones, cualquier evaluación práctica del modelo requeriría inspeccionar directamente los archivos del repositorio (pesos, configuración, tokenizador) y ejecutar pruebas propias. Esta ficha no debe interpretarse como una recomendación de uso.
+Al ser una cuantización con identidad modificada de Gemma 4 12B, sus capacidades efectivas son las del modelo base; no se han publicado datos adicionales de entrenamiento, benchmarks ni evaluación específica de esta variante.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
+| Arquitectura | no disponible (derivado de google/gemma-4-12B-it) |
+| Parámetros totales | 11.907.350.576 (aproximadamente 12B) |
 | Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantización | GGUF Q4_K_M (aproximadamente 7,4 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card únicamente declara la licencia Apache 2.0 y no incluye ninguna innovación técnica documentada.
+No se ha publicado información sobre la arquitectura interna en la model card de esta variante. El modelo es una cuantización de google/gemma-4-12B-it, por lo que hereda la arquitectura y el entrenamiento del modelo base de Google, que no se detallan en la documentación proporcionada.
 
-Tampoco se indica el pipeline de Hugging Face asociado, lo que impide inferir la modalidad (text-generation, image-text-to-text, etc.). Cualquier afirmación sobre su diseño sería especulativa.
+Los únicos cambios documentados respecto al modelo base son el renombrado del paquete en los metadatos GGUF (nombre y descripción) y una plantilla de chat personalizada que introduce la identidad "Pixel Hydrogen 1" en cada conversación, combinada con el system prompt que proporcione el usuario. Los pesos no han sido modificados. No se indica si hubo ajuste fino, RLHF, DPO ni datos de entrenamiento adicionales.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica (generación de texto, razonamiento, código, matemáticas, visión, audio).
-- No hay información sobre soporte de tool calling o function calling.
-- No hay información sobre capacidades de agente o razonamiento multi-paso.
-- No hay información sobre cobertura multilingüe.
-- No hay información sobre modos especiales (thinking mode, visión, audio).
+- Generación de texto conversacional e instrucciones, heredadas de Gemma 4 12B instruction-tuned.
+- Ventana de contexto larga de 131.072 tokens, adecuada para documentos extensos y conversaciones multi-turno.
+- Compatibilidad con llama.cpp y aplicaciones que leen la plantilla de chat almacenada en el GGUF (Jan, LM Studio, llama-server con `--jinja`).
+- Identidad personalizada "Pixel Hydrogen 1" aplicada mediante plantilla de chat, siempre que la aplicación no la sustituya por la suya propia.
+- Ajustes de muestreo recomendados: temperature 1.0, top_p 0.95, top_k 64.
+- Capacidades específicas de razonamiento, código, matemáticas, tool calling, agentes, visión o audio: no disponibles en la información proporcionada (dependen del modelo base, no documentadas aquí).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer las capacidades, el tamaño y la modalidad del modelo. Cualquier escenario de aplicación (atención al cliente, generación de código, análisis de documentos, etc.) sería una suposición no respaldada por la documentación disponible. Se recomienda inspeccionar los archivos del repositorio y ejecutar evaluaciones propias antes de considerar su uso en cualquier escenario.
+- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno con contexto de hasta 131.072 tokens, ejecutándose en un equipo con 8-10 GB de RAM o VRAM mediante LM Studio o Jan, sin depender de servicios en la nube.
+- Procesamiento de documentos largos: gracias a la ventana de contexto de 131.072 tokens, es adecuado para resumir, extraer información o responder preguntas sobre contratos, informes o bases de conocimiento extensas en local.
+- Despliegue en servidor con llama.cpp: usando `llama-server -m Pixel-Hydrogen-1-Q4_K_M.gguf --jinja` se puede exponer una API compatible con endpoints para integrarla en aplicaciones internas.
+- Prototipado de chatbots con identidad propia: la plantilla de chat personalizada permite arrancar un asistente con personalidad definida sin necesidad de reentrenar pesos, útil para demos y pruebas de concepto.
+- Inferencia en entornos con privacidad estricta: al ejecutarse íntegramente en local en formato GGUF, los datos no salen del equipo, lo que encaja en escenarios con requisitos de confidencialidad.
+- Evaluación comparativa de cuantizaciones: sirve como caso práctico para medir el equilibrio calidad/tamaño de Q4_K_M en un modelo de 12B con contexto largo en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
@@ -45,27 +51,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha especificado.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada: 8-10 GB libres para el archivo Q4_K_M (aproximadamente 7,4 GB) con contexto corto; más memoria para contexto largo (hasta 131.072 tokens).
+- GPU recomendadas: no disponibles en la información proporcionada; el modelo está orientado a ejecución local con llama.cpp y puede correr en CPU o GPU.
+- Cabe en GPU de consumo: sí, con 8-10 GB de VRAM libres como mínimo para Q4_K_M en contexto corto.
+- Opciones de despliegue: llama.cpp (`llama-server --jinja`), LM Studio, Jan y cualquier aplicación basada en llama.cpp que lea la plantilla de chat del GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el tamaño, la arquitectura y la modalidad del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Pixel Hydrogen 1 | 12B | 131.072 tokens | GGUF (Q4_K_M) | Apache 2.0 | Cuantización de Gemma 4 12B con plantilla de chat personalizada |
+| google/gemma-4-12B-it | 12B | no disponible | no disponible | Apache 2.0 | Modelo base original de Google; pesos idénticos a esta variante |
+| Alternativas de 12B en GGUF | no disponible | no disponible | GGUF | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se puede verificar arquitectura, tamaño, contexto ni datos de entrenamiento.
-- Riesgo elevado de comportamiento impredecible al no existir información sobre alineación, filtrado de datos o evaluaciones de seguridad.
-- Sesgos y riesgo de alucinación: no evaluados ni documentados.
-- Cobertura idiomática desconocida; no se puede garantizar un rendimiento adecuado en castellano.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de especificaciones impide valorar su idoneidad en producción.
-- Cero descargas y cero likes: sin evidencia de uso comunitario ni validación externa.
-- Se recomienda auditar los archivos del repositorio antes de cualquier despliegue.
+- Los pesos son idénticos a google/gemma-4-12B-it; cualquier limitación del modelo base se hereda sin cambios.
+- Aplicaciones que sustituyen la plantilla de chat del GGUF por la suya propia (por ejemplo, algunas configuraciones de Ollama) no aplicarán la identidad "Pixel Hydrogen 1".
+- No se han publicado datos de sesgos, alucinación ni evaluación de calidad específicos de esta variante.
+- Idiomas soportados no documentados en la model card; conviene verificar el comportamiento multilingüe antes de usarlo en producción.
+- El contexto largo (131.072 tokens) incrementa notablemente el consumo de memoria respecto a los 8-10 GB indicados para contexto corto.
+- Aunque la licencia declarada es Apache 2.0, el enlace de licencia apunta a la licencia de Gemma 4 de Google; conviene revisar los términos del modelo base antes de uso comercial.
+- Modelo con 468 descargas y 0 likes en el momento de la consulta: ecosistema de usuarios y soporte limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lunarster/Pixel-Hydrogen-1
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

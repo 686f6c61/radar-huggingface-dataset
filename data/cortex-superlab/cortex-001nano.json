@@ -33,8 +33,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 84,
+  "likes": 2,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": 437760960,
   "parameters_human": "437.8M",
@@ -56,29 +56,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Razer Cortex — Améliorez plus rapidement et facilement les …",
-      "url": "https://www.razer.com/fr-fr/cortex",
-      "snippet": "Razer Cortex: Booster Prime Épurez automatiquement les performances et les visuels de votre PC pour les jeux pris en charge …Read more"
-    },
-    {
       "title": "Cortex cérébral — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Cortex_c%C3%A9r%C3%A9bral",
-      "snippet": "Le cortex peut être segmenté en différentes aires selon des critères cytoarchitectoniques (nombre de couches, type de neurones), …Read more"
+      "snippet": "Le cortex peut être segmenté en différentes aires selon des critères cytoarchitectoniques (nombre de couches, type de neurones), …"
     },
     {
-      "title": "Cortex — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Cortex",
-      "snippet": "En biologie, le cortex (mot latin signifiant écorce, l'adjectif étant cortical) est la couche superficielle ou périphérique d'un tissu …Read more"
+      "title": "Razer Cortex — Améliorez plus rapidement et facilement les …",
+      "url": "https://www.razer.com/fr-fr/cortex",
+      "snippet": "Razer Cortex: Booster Prime Épurez automatiquement les performances et les visuels de votre PC pour les jeux pris en charge …"
     },
     {
-      "title": "Cortex Cérébral : Définition, Anatomie de la Substance Grise",
-      "url": "https://www.passeportsante.net/fr/parties-corps/Fiche.aspx?doc=cortex-cerebral-definition-anatomie-substance-grise",
-      "snippet": "Qu'est-ce que le cortex cérébral ? Quels sont ses rôles et les pathologies associées ? On vous dit tout ce qu'il faut savoir sur la …Read more"
+      "title": "Cortex | Mission control for the AI software factory",
+      "url": "https://www.cortex.io/",
+      "snippet": "Cortex is the Engineering Operations Platform that gives engineering teams the visibility, governance, and golden paths to ship faster …"
     },
     {
       "title": "Cortex cérébral - Symptômes, Causes et traitements",
       "url": "https://www.vulgaris-medical.com/encyclopedie-medicale/cortex-cerebral/",
-      "snippet": "Jan 9, 2009 · Le cortex cérébral est un tissu organique, appelé aussi substance grise, qui recouvre les deux hémisphères du …Read more"
+      "snippet": "Jan 9, 2009 · Le cortex cérébral est un tissu organique, appelé aussi substance grise, qui recouvre les deux hémisphères du …"
+    },
+    {
+      "title": "Cortex | Gestion Et Traitement Des Documents (papier Et Numérique)",
+      "url": "https://www.cortex-sa.com/",
+      "snippet": "Le Groupe Cortex prend en charge, depuis 1998, la gestion et le traitement de vos documents print et numériques (courriers, …"
     }
   ]
 }

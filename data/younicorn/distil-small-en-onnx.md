@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Distil-small.en-ONNX es una distribucion en formato ONNX del modelo de reconocimiento automatico del habla (ASR) distil-whisper/distil-small.en, publicado por el usuario Younicorn. El modelo base es una version destilada de Whisper small.en de OpenAI, desarrollada por el equipo de Distil-Whisper, orientada a transcripcion de audio en ingles con un coste computacional reducido respecto al modelo original. Esta publicacion no entrena un modelo nuevo: empaqueta el modelo base en grafos ONNX con multiples precisiones numericas para su despliegue en distintos backends.
+`Younicorn/distil-small.en-ONNX` es una exportación a formato ONNX del modelo de reconocimiento automático de voz `distil-whisper/distil-small.en`, publicada por el usuario Younicorn. El modelo base es una versión destilada de Whisper small.en, orientada exclusivamente a transcripción de audio en inglés y optimizada para reducir el coste computacional frente al Whisper small original. Esta variante ONNX empaqueta el modelo en múltiples precisiones (fp16, fp8, int16, q8 y yd-q8xf16) dentro de un mismo repositorio, de modo que cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente.
 
-La relevancia de esta ficha reside en la portabilidad: el repositorio incluye cinco variantes de precision (fp16, fp8, int16, q8 y yd-q8xf16) en una unica ubicacion, con pesos externos en archivos `.onnx_data`, de modo que cualquier programa compatible con ONNX Runtime puede cargarlas directamente. El repositorio ocupa 2,3 GB y la licencia es MIT, heredada del modelo base.
-
-Se trata de un modelo especializado exclusivamente en transcripcion de voz en ingles, sin capacidades de generacion de texto, razonamiento o vision. Su interes practico esta en el despliegue de ASR en produccion con requisitos de latencia y memoria ajustados, no en tareas generativas generales.
+La relevancia de esta publicación radica en que ofrece alternativas cuantizadas listas para desplegar en distintos entornos: desde GPU con CUDA o TensorRT hasta CPU, WebGPU, WASM o NPU, con tamaños que van de 172 MB (q8) a 492 MB (int16). El autor reporta mediciones de velocidad, memoria y fidelidad frente al grafo float32 de referencia, lo que facilita la selección de la precisión adecuada según el hardware disponible. Con 29 descargas y 0 likes, es un repositorio de reciente creación (diciembre de 2026) y de alcance limitado dentro del ecosistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper destilado), exportado a ONNX |
-| Parametros totales | no disponible (modelo base: distil-whisper/distil-small.en) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper; valor exacto no indicado en la informacion) |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico), yd-q8xf16 (Youni Dynamic, 9,0 bits de media) |
-| Idiomas soportados | ingles (el sufijo `.en` del modelo base lo restringe a ingles) |
+| Arquitectura | Whisper (encoder-decoder transformer) destilado, exportado a ONNX |
+| Parametros totales | no disponible (el modelo base distil-small.en ronda los 166 M, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la ficha) |
+| Tipos de cuantizacion | fp16, fp8 (FP8 E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico), yd-q8xf16 (Youni Dynamic, ~9.0 bits de media con computo fp16) |
+| Idiomas soportados | ingles (modelo `.en`); no se listan otros idiomas |
 | Licencia | MIT |
-| Formato de pesos | ONNX con pesos externos (`.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es distil-whisper/distil-small.en, una destilacion de Whisper small.en. La arquitectura es la de Whisper: un transformer encoder-decoder que procesa espectrogramas Mel del audio de entrada y genera tokens de transcripcion de forma autorregresiva, con tokens especiales para marcas de tiempo y deteccion de idioma. La destilacion reduce el numero de capas del decoder respecto al modelo original, lo que disminuye el coste de inferencia a costa de una ligera perdida de precision en la transcripcion.
+El modelo subyacente, `distil-whisper/distil-small.en`, es una destilación de Whisper small.en que conserva la arquitectura encoder-decoder transformer de Whisper pero con menos capas y menor coste de inferencia. La destilación se realiza sobre el modelo grande como profesor, manteniendo el comportamiento de transcripción en inglés con una fracción de los parámetros. La model card de esta exportación no detalla el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos no están disponibles en la información proporcionada.
 
-Esta publicacion concreta no aporta entrenamiento nuevo: el autor exporta los pesos del modelo base a grafos ONNX en varias precisiones. Segun la model card, los grafos float32 son la referencia a partir de la cual se construyen las demas variantes y no se publican. Las variantes que perdian calidad fueron eliminadas y no se listan. No se detalla en la informacion disponible la composicion del dataset de destilacion ni si el modelo base uso RLHF u otras tecnicas de alineacion, ya que esos datos pertenecen al modelo original y no se reproducen aqui.
+La contribución técnica de esta publicación es la exportación a ONNX en cinco precisiones distintas, con pesos externos adyacentes a cada grafo. El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y que los grafos float32 de referencia no se publican. Se incluye una precisión propietaria denominada "Youni Dynamic" (`yd-q8xf16`) que combina una media de 9.0 bits con cómputo en float16. Las mediciones se realizaron con ONNX Runtime 1.29 sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K.
 
 ## Capacidades
 
-- Transcripcion de audio a texto en ingles (reconocimiento automatico del habla).
-- Generacion de marcas de tiempo (timestamps) en la transcripcion, segun el comportamiento estandar de la familia Whisper.
-- Deteccion de silencio y segmentacion de audio larga mediante el pipeline habitual de Whisper.
-- Ejecucion en multiples backends via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y NPU.
-- Soporte de precisiones mixtas para equilibrar calidad, velocidad y consumo de memoria.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada distinto de voz ni generacion de texto libre.
-- Capacidad multilingue: no, el modelo esta restringido a ingles.
+- Transcripción de audio a texto en inglés (speech-to-text).
+- Ejecución en múltiples backends mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, WebNN y NPU.
+- Selección de precisión según el compromiso calidad/velocidad/memoria: fp16 y fp8 para GPU, q8 para CPU/WASM, int16 para NPU/CPU/WebNN.
+- Procesamiento por lotes (el autor advierte que lotes mayores incrementan el uso de memoria).
+- No se documentan capacidades de traducción, detección de idioma, tool calling, agentes ni modo de razonamiento; al ser un modelo `.en` destilado, su alcance es la transcripción en inglés.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en ingles: el modelo convierte audio a texto con marcas de tiempo, adecuado para generar actas o subtitulos en pipelines internos donde el audio esta en ingles.
-- Subtitulado automatico de video: la variante fp16 alcanza 49,8 veces el tiempo real en una RTX 4070 Ti, lo que permite procesar horas de video en minutos y generar subtitulos sincronizados.
-- Despliegue en navegador con WebGPU o wasm: la variante yd-q8xf16 (567 MB) esta pensada para ejecutarse en GPU, CPU y wasm, permitiendo transcripcion local en el cliente sin enviar audio a un servidor.
-- Asistentes de voz en dispositivos con NPU: la variante int16 (492 MB) esta orientada a aceleradores NPU, util para integrar ASR en hardware de bajo consumo.
-- Servicios de transcripcion de bajo coste en CPU: la variante q8 (366 MB) funciona en CPU con un WER de 8,07 % en fleurs-en, apropiada para servidores sin GPU.
-- Procesamiento por lotes de archivos de audio: el modelo puede integrarse en pipelines de datos para transcribir grandes volumenes de grabaciones en ingles con un coste de memoria reducido (784-936 MB de VRAM en las variantes medidas).
-- Prototipado rapido con transformers.js: al estar en ONNX, se puede cargar en aplicaciones JavaScript sin infraestructura de Python.
+- Transcripción de reuniones y notas de voz en inglés: el modelo q8 (172 MB) corre a 5.0x tiempo real en CPU, lo que permite transcribir grabaciones en portátiles sin GPU.
+- Subtitulado y postproducción de vídeo en inglés: con fp16 en GPU a 64.5x tiempo real, se puede transcribir material largo en segundos y generar subtítulos automáticos.
+- Integración en aplicaciones web del navegador: las variantes WASM/WebGPU permiten transcripción local en el cliente sin enviar audio a servidores, útil por privacidad.
+- Despliegue en dispositivos edge o NPU: la variante int16 (492 MB) está pensada para NPU, WebNN y WASM, adecuada para asistentes de voz embebidos.
+- Pipelines de análisis de llamadas o atención al cliente en inglés: transcripción por lotes de grabaciones para extraer texto y alimentar sistemas de búsqueda o resumen posteriores.
+- Prototipado rápido con ONNX Runtime: al incluir todas las precisiones en un repositorio, un equipo puede comparar latencia y fidelidad en su propio hardware sin reexportar el modelo.
+- Servicios de accesibilidad: generación de transcripciones en tiempo casi real para contenido en inglés en aplicaciones de escritorio o móviles.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card se midieron en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, salvo las precisiones exclusivas de CPU. La calidad se expresa como WER en fleurs-en (menor es mejor) o como fidelidad al grafo float32 (similitud coseno, 1 = identico).
+Datos reportados por el autor en la model card (RTX 4070 Ti 12 GB e Intel i7-8700K, ONNX Runtime 1.29):
 
-| Precision | Tamano | Ejecuta en | Calidad | Velocidad | VRAM |
+| Precision | Tamano | Ejecuta en | Calidad | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 636 MB | GPU, WebGPU | transcripcion fleurs-en: WER 8,33 % | 49,8x tiempo real | 936 MB |
-| fp8 | 248 MB | CUDA, TensorRT | fidelidad a float32 0,997 | no disponible | no disponible |
-| int16 | 492 MB | NPU | fidelidad a float32 1,000 | no disponible | no disponible |
-| q8 | 366 MB | CPU | transcripcion fleurs-en: WER 8,07 % | no disponible | no disponible |
-| yd-q8xf16 | 567 MB | GPU, CPU, wasm | transcripcion fleurs-en: WER 8,33 % | 71,6x tiempo real | 784 MB |
+| fp16 | 333 MB | GPU, CPU, WebGPU, WASM | WER 8.33 % en fleurs-en | 64.5x tiempo real (GPU) | 1,195 MB |
+| fp8 | 248 MB | TensorRT, CUDA | fidelidad a float32: 0.997 | 66.0x tiempo real | 1,062 MB |
+| int16 | 492 MB | NPU, CPU, WebNN, WASM | fidelidad a float32: 1.000 | no disponible | no disponible |
+| q8 | 172 MB | CPU, WASM | WER 8.07 % en fleurs-en | 5.0x tiempo real | 666 MB |
+| yd-q8xf16 | 294 MB | GPU, CPU, WASM | WER 8.33 % en fleurs-en | 61.9x tiempo real (GPU) | 1,019 MB |
 
-No se han publicado en la informacion disponible resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) porque el modelo no realiza esas tareas. Los unicos datos de rendimiento son los de la tabla anterior.
+Notas del autor: la fidelidad es la similitud coseno de las salidas frente al grafo float32 en entradas reales (1 = idéntico); la memoria corresponde a carga ligera del proceso; el tamano es lo que carga un programa (decoder fusionado o su par dividido, no ambos). La velocidad y memoria de fp8 son su ganancia sobre fp16 en TensorRT aplicada a la fila fp16. Las celdas vacías no se midieron en las condiciones propias de esa precisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 784 MB para yd-q8xf16 y 936 MB para fp16, medidos en RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU con soporte CUDA para fp16 y fp8 (TensorRT para fp8); la RTX 4070 Ti es la referencia medida. No se detallan otras GPU en la informacion.
-- Cabe en GPU de consumo: si, con margen amplio; las variantes medidas no superan 1 GB de VRAM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, wasm y NPU para int16. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 49,8x tiempo real en fp16 y 71,6x tiempo real en yd-q8xf16 sobre RTX 4070 Ti. No hay cifras de latencia absoluta ni de throughput por lote.
+- VRAM/RAM estimada: entre 666 MB (q8 en CPU) y 1,195 MB (fp16 en GPU) según la tabla del autor, en carga ligera.
+- GPU recomendadas: el autor midió sobre NVIDIA RTX 4070 Ti (12 GB) con CUDA; fp8 requiere TensorRT o CUDA; fp16 funciona en GPU, CPU, WebGPU y WASM.
+- Cabe en GPU de consumo: sí, con margen amplio; cualquier GPU con al menos 2 GB de VRAM puede ejecutar fp16, y fp8 requiere soporte de FP8/TensorRT.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT para fp8, WebGPU/WASM/WebNN para entornos web y NPU.
+- Latencia y throughput: 64.5x tiempo real en GPU (fp16), 61.9x en GPU (yd-q8xf16), 66.0x en TensorRT (fp8) y 5.0x en CPU (q8), según mediciones del autor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/distil-small.en-ONNX | no disponible | no disponible | WER 8,07-8,33 % en fleurs-en (segun precision) | MIT | ONNX en HF |
-| distil-whisper/distil-small.en | no disponible | no disponible | no disponible en esta informacion | MIT | PyTorch en HF |
-| Whisper small.en (OpenAI) | no disponible | no disponible | no disponible en esta informacion | MIT | PyTorch en HF |
+| Younicorn/distil-small.en-ONNX | no disponible (base distil-small.en) | no disponible | WER 8.33 % (fp16, fleurs-en); 64.5x tiempo real GPU | MIT | Hugging Face (ONNX) |
+| distil-whisper/distil-small.en | no disponible en la informacion | no disponible | no disponible en la informacion | MIT | Hugging Face (modelo base) |
+| Whisper small.en (original) | no disponible en la informacion | no disponible | no disponible en la informacion | MIT | OpenAI / Hugging Face |
 
-No se dispone en la informacion proporcionada de cifras comparativas de rendimiento entre estas alternativas. La diferencia principal de esta publicacion frente al modelo base es el formato ONNX y la disponibilidad de varias precisiones cuantizadas en un mismo repositorio.
+No se dispone de datos comparativos de benchmarks frente a alternativas en la información proporcionada; la única referencia es el modelo base del que deriva esta exportación.
 
 ## Limitaciones y advertencias
 
-- Solo transcribe ingles; el sufijo `.en` del modelo base descarta el resto de idiomas.
-- Es un modelo de ASR, no un modelo de lenguaje: no responde preguntas, no razona ni genera texto libre.
-- Riesgo de errores de transcripcion en audio con ruido, acentos marcados, jerga o nombres propios; el WER medido en fleurs-en es de aproximadamente 8 %.
-- La destilacion respecto a Whisper small.en puede implicar perdida de precision en condiciones dificiles.
-- Las cifras de velocidad y VRAM solo estan medidas para fp16 y yd-q8xf16 en una RTX 4070 Ti; para fp8 e int16 no hay datos de rendimiento publicados.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en 2026: no hay evidencia de uso en produccion ni validacion por terceros.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base distil-whisper/distil-small.en, tambien MIT segun la model card.
-- No se publican los grafos float32 de referencia, lo que dificulta la reproducibilidad de las mediciones de fidelidad.
+- Solo soporta inglés: al ser un modelo `.en`, no transcribe ni traduce otros idiomas.
+- Riesgo de errores de transcripción (WER ~8 % en fleurs-en con fp16 y q8), especialmente en audio con ruido, acentos marcados o vocabulario técnico.
+- La variante fp8 solo funciona en TensorRT o CUDA con soporte FP8; no es portable a CPU ni a navegador.
+- El uso de memoria crece con lotes mayores y con el pool de memoria por defecto de ONNX Runtime.
+- Los grafos float32 de referencia no se publican, por lo que no se puede reproducir la fidelidad reportada sin el original.
+- Repositorio con muy poca tracción (29 descargas, 0 likes) y creado recientemente; conviene validar la calidad en el caso de uso concreto antes de llevarlo a producción.
+- Licencia MIT heredada del modelo base: permite uso comercial, pero se recomienda revisar las condiciones del modelo `distil-whisper/distil-small.en` original.
+- No se documentan sesgos específicos ni datos de entrenamiento; al derivar de Whisper, hereda los sesgos conocidos de ese modelo en cuanto a acentos y dominios.
 
 ## Enlaces
 

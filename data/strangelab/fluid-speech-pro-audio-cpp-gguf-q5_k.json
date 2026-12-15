@@ -1,0 +1,205 @@
+{
+  "schema": 2,
+  "id": "strangelab/Fluid-Speech-Pro-audio.cpp-GGUF-Q5_K",
+  "slug": "strangelab-fluid-speech-pro-audio-cpp-gguf-q5_k",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Fluid-Speech-Pro-audio.cpp-GGUF-Q5_K",
+  "created_at": "2026-12-14T22:11:13.000Z",
+  "updated_at": "2026-12-14T22:20:02.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "audio.cpp",
+  "languages": [
+    "en",
+    "bg",
+    "hr",
+    "cs",
+    "da",
+    "nl",
+    "et",
+    "fi",
+    "fr",
+    "de",
+    "el",
+    "hu",
+    "it",
+    "lv",
+    "lt",
+    "mt",
+    "pl",
+    "pt",
+    "ro",
+    "sk",
+    "sl",
+    "es",
+    "sv",
+    "ru",
+    "uk"
+  ],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "parakeet",
+    "fluid-speech",
+    "speech-to-text",
+    "dictation",
+    "apple-silicon",
+    "automatic-speech-recognition",
+    "en",
+    "bg",
+    "hr",
+    "cs",
+    "da",
+    "nl",
+    "et",
+    "fi",
+    "fr",
+    "de",
+    "el",
+    "hu",
+    "it",
+    "lv",
+    "lt",
+    "mt",
+    "pl",
+    "pt",
+    "ro",
+    "sk",
+    "sl",
+    "es",
+    "sv",
+    "ru",
+    "uk",
+    "base_model:FluidVoice-Labs/fluid-speech-pro",
+    "base_model:quantized:FluidVoice-Labs/fluid-speech-pro",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 556868128,
+  "storage_human": "557 MB",
+  "context_length": null,
+  "base_model": "FluidVoice-Labs/fluid-speech-pro",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Q5_K model bytes",
+      "value": 556868128
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Standard verbatim Q8_0 model bytes",
+      "value": 918042928
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Model download reduction vs Q8_0 (%)",
+      "value": 39.342
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Recordings in panel",
+      "value": 80
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Reference words on 80 clips",
+      "value": 1178
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Q5_K word error rate on 80 clips (%)",
+      "value": 8.1494
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Q8_0 word error rate on 80 clips (%)",
+      "value": 8.2343
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Matching normalized transcripts vs Q8_0 on 80 clips",
+      "value": 78
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "More word errors vs Q8_0 on 80 clips",
+      "value": 0
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Empty Q5_K outputs on 80 clips",
+      "value": 1
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Recordings in confirm",
+      "value": 30
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Reference words on 30 clips",
+      "value": 732
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Q5_K word error rate on 30 clips (%)",
+      "value": 27.8689
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Q8_0 word error rate on 30 clips (%)",
+      "value": 27.8689
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Matching normalized transcripts vs Q8_0 on 30 clips",
+      "value": 15
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "More word errors vs Q8_0 on 30 clips",
+      "value": 5
+    },
+    {
+      "task": "Offline verbatim speech recognition",
+      "dataset": "VoxPopuli test subsets on M4 Metal, 80 DE/EN/ES/FR and 30 ET/LT/SL clips. Small parliamentary sample. Both models missed one German clip.",
+      "metric": "Empty Q5_K outputs on 30 clips",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

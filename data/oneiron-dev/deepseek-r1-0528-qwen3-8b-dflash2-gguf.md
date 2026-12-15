@@ -2,118 +2,120 @@
 
 ## Resumen
 
-DeepSeek-R1-0528-Qwen3-8B-DFlash2-GGUF es un modelo borrador (draft model) de decodificación especulativa publicado por el usuario oneiron-dev, diseñado específicamente para acelerar la inferencia del modelo objetivo deepseek-ai/DeepSeek-R1-0528-Qwen3-8B. No es un modelo generativo autónomo: es un componente auxiliar de 5 capas que propone tokens candidatos que el modelo objetivo verifica después, manteniendo la salida exacta del modelo grande mientras multiplica el throughput.
+DeepSeek-R1-0528-Qwen3-8B-DFlash2-GGUF es un modelo borrador (draft model) de decodificacion especulativa en formato GGUF, publicado por oneiron-dev, destinado a acelerar la inferencia de `deepseek-ai/DeepSeek-R1-0528-Qwen3-8B` en `llama.cpp`. No es un modelo generativo autonomo, sino un componente auxiliar de 5 capas que propone tokens candidatos en bloques de 16 (`block_size=16`) que el modelo objetivo verifica en un unico pase. Se apoya en la tecnica DFlash2 con cinco taps de atencion sobre el modelo objetivo (`[1, 9, 17, 25, 33]`) y `mask_token_id=151655`.
 
-El borrador emplea la técnica DFlash2, con block_size=16, cinco taps objetivo en las posiciones [1, 9, 17, 25, 33] y mask_token_id=151655, y se ha entrenado sobre trayectorias on-policy del DeepSeek-R1-0528-Qwen3-8B en BF16 completo, incluyendo trazas de razonamiento con etiquetas think. Se calienta desde arbora-anon/arbora-qwen3-8b-dflash2-drafter y añade un selector de candidatos residual con delta atado y destilación KL dispersa top-64.
+El modelo parte de `arbora-anon/arbora-qwen3-8b-dflash2-drafter` (Apache-2.0) y se adapta sobre trayectorias on-policy de DeepSeek-R1 en BF16 completo, incluyendo trazas de razonamiento con etiquetas think, mediante un selector de candidatos residual tied-delta y destilacion KL dispersa top-64. Su relevancia practica es directa: en una RTX 4090 con el objetivo en Q4_K_M y cache KV `q8_0`, eleva el rendimiento de 156,25 a 276,98 tok/s (1,773x) con un sobrecoste de 1.628 MiB de VRAM y sin parches al motor.
 
-Su relevancia práctica es inmediata: en una RTX 4090 con llama.cpp upstream, la variante ganadora alcanza 272,34 tok/s frente a 156,12 tok/s del objetivo en solitario, un 1,744x de aceleración con longitud de aceptación media de 3,03 tokens. Se distribuye en formato GGUF bajo licencia Apache-2.0 y se carga con el flag -md y --spec-type draft-dflash2 sin necesidad de parchear el motor.
+La publicacion incluye variantes con VocaTrim (recorte de vocabulario destino a 65K, 98K, 114K y 131K) y distintas cuantizaciones del cuerpo, con la variante `Q4_0-mix + VocaTrim d2t-98K Q4_0` como mejor resultado medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2 speculative draft (transformer de 5 capas, block_size=16, 5 target taps [1, 9, 17, 25, 33], mask_token_id=151655) |
-| Parametros totales | 1.303.823.616 (1,3 B) |
+| Arquitectura | Draft model DFlash2 de 5 capas para decodificacion especulativa sobre DeepSeek-R1-0528-Qwen3-8B (block_size=16, taps [1, 9, 17, 25, 33]) |
+| Parametros totales | 1.572.324.608 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como valor propio; validado con -c 4096 en el benchmark del autor |
-| Tipos de cuantizacion | Q8_0 (cuerpo completo), Q4_K_M, Q4_0-mix (cabeza Q4_0 + cuerpo Q4_0-mix), Q8_0 con VocaTrim d2t-65K y d2t-98K, Q4_0-mix con VocaTrim d2t-32K, d2t-65K y d2t-98K |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible de forma nativa; en las pruebas se uso `-c 4096` sobre el modelo objetivo |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, Q4_0-mix, Q4_0_D2 (con selector y convolucion en Q8_0 o F16); cabezal Q4_0 en variantes VocaTrim |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador especulativo DFlash2 de 5 capas que opera junto al objetivo DeepSeek-R1-0528-Qwen3-8B. La arquitectura DFlash2 propone bloques de hasta 16 tokens candidatos condicionados por cinco puntos de anclaje del contexto objetivo (taps en las posiciones 1, 9, 17, 25 y 33) y utiliza un token máscara con id 151655 para rellenar las posiciones del bloque. El entrenamiento parte del checkpoint arbora-anon/arbora-qwen3-8b-dflash2-drafter (Apache-2.0) como warm start y se adapta en BF16 completo sobre trayectorias on-policy generadas por el propio DeepSeek-R1-0528-Qwen3-8B, incluyendo las trazas de razonamiento con etiquetas think.
+El modelo es un borrador DFlash2 de 5 capas que condiciona su prediccion a cinco taps del modelo objetivo (`[1, 9, 17, 25, 33]`), con `block_size=16` y `mask_token_id=151655`. Se inicializa desde `arbora-anon/arbora-qwen3-8b-dflash2-drafter` y se adapta en BF16 completo sobre trayectorias on-policy generadas por DeepSeek-R1-0528-Qwen3-8B, incluidas las trazas de razonamiento con etiquetas think. El entrenamiento emplea un selector de candidatos residual tied-delta y destilacion KL dispersa top-64.
 
-La innovación técnica principal es el selector de candidatos residual con delta atado (residual tied-delta candidate selector) combinado con destilación KL dispersa top-64, que concentra el aprendizaje en las distribuciones de tokens más probables del objetivo. Las variantes VocaTrim reducen el vocabulario del cabezal del borrador (d2t-32K, d2t-65K, d2t-98K) para recortar peso y memoria; el objetivo completo verifica cada paso, de modo que la salida final permanece exacta y los tokens raros fuera de la tabla caen en verificación del objetivo.
+La innovacion principal es la combinacion de DFlash2 con VocaTrim: el vocabulario destino se recorta a 65K, 98K, 114K o 131K entradas para reducir el coste del cabezal de salida del borrador. La variante d2t-98K con cuerpo Q4_0-mix y cabezal Q4_0 obtiene el mejor rendimiento medido. El borrador se carga con `-md` y `--spec-type draft-dflash2` en `llama.cpp` b12377 o superior, sin modificaciones del motor ni del cliente.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa del objetivo DeepSeek-R1-0528-Qwen3-8B en llama.cpp upstream.
-- Propuesta de bloques de hasta 16 tokens candidatos por paso de verificación.
-- Longitud de aceptación media en torno a 3,0 tokens en decodificación greedy y 2,9-3,0 en muestreo no greedy.
-- Funcionamiento con decodificación greedy del borrador o con muestreo probabilístico (--spec-draft-sampling probabilistic) para servir con T=0,6 y top_p=0,95.
-- Compatibilidad con caché KV cuantizada q8_0 y con atención flash (-fa on).
-- Soporte de trayectorias de razonamiento con etiquetas think, al haberse entrenado sobre ellas.
-- No genera respuestas por sí mismo: requiere siempre el modelo objetivo para verificar y producir la salida final.
-- Solo inglés como idioma declarado en la model card.
+- Aceleracion de decodificacion especulativa de DeepSeek-R1-0528-Qwen3-8B en llama.cpp con bloques de 16 tokens candidatos.
+- Verificacion en un unico pase sobre el vocabulario completo (151.936 tokens) en las variantes sin recorte.
+- Compatibilidad con decodificacion greedy y con muestreo probabilistico del borrador (`--spec-draft-sampling probabilistic`) para el ajuste recomendado T=0.6, top_p=0.95.
+- Soporte de cache KV cuantizada (`q8_0`) y Flash Attention en el servidor llama.cpp.
+- No es un modelo conversacional ni genera respuestas por si mismo: no dispone de tool calling, agentes ni capacidades multilingues propias.
+- Capacidad de razonamiento: hereda la distribucion del objetivo al estar entrenado sobre sus trazas, incluidas las etiquetas think.
 
 ## Casos de uso
 
-- Servicio de razonamiento en producción con DeepSeek-R1-0528-Qwen3-8B: cargar el borrador con -md y --spec-type draft-dflash2 acelera el throughput un 1,7x aproximadamente, lo que reduce coste por token en despliegues con muchas peticiones concurrentes de razonamiento matemático (categoría math: 477,46 tok/s, 3,058x).
-- Generación de código asistida: en la categoría coding el borrador alcanza 318,90 tok/s (2,042x) con longitud de aceptación de 3,56, adecuado para autocompletado e integración en pipelines de CI/CD que invocan el modelo vía llama-server.
-- Extracción de información estructurada: la categoría extraction logra 331,07 tok/s (2,126x) con aceptación de 3,73, útil en procesos batch de parseo de documentos y normalización de datos.
-- Despliegue en hardware de consumo: con el objetivo en Q4_K_M, el borrador ganador y caché KV q8_0 a -c 4096, el pico de VRAM es de 6994 MiB, lo que permite servir el conjunto en una única RTX 4090 con un overhead de 1636 MiB sobre el objetivo en solitario (5358 MiB).
-- Evaluación comparativa de técnicas de decodificación especulativa: el borrador sirve como referencia reproducible frente a ngram-mod (1,004x) para medir ganancias reales en llama.cpp con prompts MT-Bench.
-- Chat conversacional y roleplay de baja latencia: aunque las ganancias son menores en prosa (writing 1,301x, roleplay 1,373x), el borrador sigue reduciendo latencia percibida en asistentes multi-turno servidos con llama-server y sampling T=0,6/top_p=0,95.
-- Investigación sobre destilación y vocabularios recortados: las variantes VocaTrim d2t-32K/65K/98K permiten estudiar el compromiso entre tamaño del cabezal, tasa de aceptación y velocidad en distintos dominios.
+- Servicio de inferencia interactiva en una unica GPU: desplegar `llama-server` con el objetivo Q4_K_M y el borrador d2t-98K para pasar de 156,25 a 276,98 tok/s en una RTX 4090, con 6.986 MiB de VRAM pico.
+- Generacion de codigo en produccion: la categoria coding alcanza 330,22 tok/s (2,112x) con longitud de aceptacion 3,69, adecuada para asistentes de autocompletado con latencia baja.
+- Extraccion estructurada de datos: la categoria extraction logra 353,70 tok/s (2,269x) y aceptacion 3,99, util en pipelines de parseo de documentos con salida JSON.
+- Razonamiento matematico por lotes: math llega a 480,82 tok/s (3,083x) con aceptacion 5,45, el mejor caso del borrador, apropiado para evaluaciones offline de problemas aritmeticos.
+- Despliegue en estaciones de trabajo con una sola GPU consumer: el sobrecoste del borrador es de 1.628 MiB frente a 5.358 MiB del objetivo solo, lo que permite servir en tarjetas de 8-12 GB con cuantizacion Q4.
+- Reduccion de coste en endpoints compatibles: el modelo esta marcado como `endpoints_compatible`, por lo que puede integrarse en servidores llama.cpp expuestos como API compatible con OpenAI sin cambios en el cliente.
+- Evaluacion comparativa de tecnicas de especulacion: las variantes Q8_0, Q4_K_M, Q4_0-mix y Q4_0_D2 con distintos recortes de vocabulario permiten medir el compromiso entre precision del borrador y velocidad en un mismo banco de pruebas.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor en RTX 4090 con llama.cpp upstream, sobre question.jsonl (80 prompts MT-Bench no vistos, 8 categorías balanceadas, decodificación greedy, un solo usuario, -c 4096, caché KV q8_0, orden simétrico A/B/B/A, dispersión A/A del 0,09%):
+Resultados en RTX 4090 con `llama.cpp` upstream, banco `question.jsonl` (80 prompts MT-Bench, decodificacion greedy, un usuario, `-c 4096`, cache KV `q8_0`), orden simetrico A/B/B/A y dos ejecuciones en frio del objetivo solo (dispersion A/A del 0,16%). Ancho de borrador `--spec-draft-n-max 15`.
 
-| Arm | tok/s ponderados | vs Plain (IC bootstrap) | vs ngram-mod | Long. aceptación |
-|---|---:|---:|---:|---:|
-| Plain target (dos ejecuciones en frío) | 156,12 | baseline | — | — |
-| ngram-mod | 156,72 | 1,004x | baseline | — |
-| 5L DFlash2 Q8_0 (152K completo) | 262,08 | 1,679x [1,574; 1,798] | 1,672x | 3,09 |
-| 5L DFlash2 Q4_K_M (152K completo) | 269,95 | 1,729x [1,622; 1,852] | 1,722x | 3,06 |
-| 5L DFlash2 Q4_0-mix (152K completo) | 268,76 | 1,722x [1,615; 1,843] | 1,715x | 3,07 |
-| 5L DFlash2 Q4_0-mix + VocaTrim d2t-32K Q4_0 | 264,07 | 1,692x [1,583; 1,815] | 1,685x | 2,89 |
-| 5L DFlash2 Q4_0-mix + VocaTrim d2t-65K Q4_0 | 269,46 | 1,726x [1,615; 1,853] | 1,719x | 2,98 |
-| 5L DFlash2 Q4_0-mix + VocaTrim d2t-98K Q4_0 | 272,34 | 1,744x [1,631; 1,873] | 1,738x | 3,03 |
-| 5L DFlash2 Q8_0 + VocaTrim d2t-65K Q4_0 | 263,24 | 1,686x [1,577; 1,810] | 1,680x | 3,00 |
-| 5L DFlash2 Q8_0 + VocaTrim d2t-98K Q4_0 | 265,36 | 1,700x [1,589; 1,825] | 1,693x | 3,06 |
+| Brazo | tok/s ponderados | vs Plain (IC bootstrap) | vs ngram-mod | Long. aceptacion | Divergencias >0,50 |
+|---|---:|---:|---:|---:|---:|
+| Objetivo solo (dos ejecuciones) | 156,25 | base | — | — | — |
+| `ngram-mod` | 156,73 | 1,003x | base | — | — |
+| 5L DFlash2 Q8_0 (152K) | 265,49 | 1,699x [1,593; 1,822] | 1,694x | 3,13 | 0 |
+| 5L DFlash2 Q4_K_M (152K) | 274,36 | 1,756x [1,646; 1,883] | 1,750x | 3,11 | 0 |
+| 5L DFlash2 Q4_0-mix (152K) | 272,21 | 1,742x [1,634; 1,866] | 1,737x | 3,12 | 0 |
+| 5L DFlash2 Q4_0_D2 (152K) | 271,54 | 1,738x [1,629; 1,863] | 1,732x | 3,12 | 0 |
+| Q4_0-mix + VocaTrim d2t-65K | 274,00 | 1,754x [1,644; 1,880] | 1,748x | 3,02 | 0 |
+| Q4_0-mix + VocaTrim d2t-98K | 276,98 | 1,773x [1,661; 1,902] | 1,767x | 3,08 | 0 |
+| Q4_0-mix + VocaTrim d2t-114K | 276,35 | 1,769x [1,658; 1,897] | 1,763x | 3,09 | 0 |
+| Q4_0-mix + VocaTrim d2t-131K | 275,19 | 1,761x [1,651; 1,889] | 1,756x | 3,09 | 0 |
+| Q4_0_D2 + VocaTrim d2t-98K | 275,74 | 1,765x [1,653; 1,894] | 1,759x | 3,08 | 0 |
 
-Desglose por categoría de la variante ganadora (Q4_0-mix + VocaTrim d2t-98K Q4_0):
+Desglose por categoria de la variante ganadora (Q4_0-mix + VocaTrim d2t-98K):
 
-| Categoría | tok/s ponderados | vs Plain | Long. aceptación |
+| Categoria | tok/s ponderados | vs Plain | Long. aceptacion |
 |---|---:|---:|---:|
-| coding | 318,90 | 2,042x | 3,56 |
-| extraction | 331,07 | 2,126x | 3,73 |
-| humanities | 225,10 | 1,441x | 2,49 |
-| math | 477,46 | 3,058x | 5,42 |
-| reasoning | 310,68 | 1,988x | 3,47 |
-| roleplay | 214,38 | 1,373x | 2,37 |
-| stem | 258,13 | 1,652x | 2,87 |
-| writing | 203,08 | 1,301x | 2,24 |
+| coding | 330,22 | 2,112x | 3,69 |
+| extraction | 353,70 | 2,269x | 3,99 |
+| humanities | 226,22 | 1,445x | 2,50 |
+| math | 480,82 | 3,083x | 5,45 |
+| reasoning | 303,46 | 1,942x | 3,39 |
+| roleplay | 224,21 | 1,437x | 2,48 |
+| stem | 263,17 | 1,681x | 2,93 |
+| writing | 201,11 | 1,286x | 2,22 |
 
-Comprobación con muestreo no greedy (T=0,6, top_p=0,95, 16 prompts): objetivo en solitario 156,27 tok/s; borrador ganador con muestreo greedy del draft 266,10 tok/s (1,703x, aceptación 2,97); borrador ganador con --spec-draft-sampling probabilistic 261,61 tok/s (1,674x, aceptación 2,92).
+Comprobacion con muestreo no greedy (T=0,6, top_p=0,95, 16 prompts): objetivo solo 156,00 tok/s; borrador ganador con muestreo greedy del draft 269,99 tok/s (1,731x, aceptacion 3,02); con `--spec-draft-sampling probabilistic` 281,63 tok/s (1,805x, aceptacion 3,15).
+
+VRAM pico con objetivo Q4_K_M, borrador ganador y cache KV `q8_0` a `-c 4096`: 6.986 MiB (objetivo solo 5.358 MiB; sobrecoste del borrador 1.628 MiB).
 
 ## Requisitos de hardware
 
-- VRAM pico medida: 6994 MiB con objetivo DeepSeek-R1-0528-Qwen3-8B-Q4_K_M, borrador ganador y caché KV q8_0 a -c 4096; el objetivo en solitario consume 5358 MiB, por lo que el overhead del borrador es de 1636 MiB.
-- GPU de referencia del benchmark: RTX 4090. Cabe en GPU de consumo de gama alta con 8 GB o más de VRAM libre para el conjunto objetivo + borrador en Q4_K_M.
-- GPU profesionales recomendadas para mayor contexto o concurrencia: A100, H100 y similares, aunque el autor no publica cifras para estas.
-- Despliegue exclusivamente en llama.cpp upstream versión b12377 o superior, con los flags --spec-type draft-dflash2, --spec-draft-n-max 15, --spec-draft-p-min 0, -ngl 99, -ngld 99, -fa on y caché --cache-type-k/v q8_0.
-- Compatible con llama-server y endpoints compatibles (tag endpoints_compatible); no requiere parches del motor ni cambios en el cliente.
-- Throughput medido: 272,34 tok/s en la variante ganadora frente a 156,12 tok/s del objetivo en solitario en RTX 4090.
-- El tamaño de los ficheros GGUF oscila entre 800,7 MB (d2t-32K Q4_0-mix) y 1,48 GB (Q8_0 d2t-98K), lo que condiciona el overhead de VRAM según variante.
+- VRAM estimada: 6.986 MiB en pico para objetivo Q4_K_M + borrador d2t-98K + cache KV `q8_0` con contexto de 4.096; el borrador anade unos 1.628 MiB sobre los 5.358 MiB del objetivo solo.
+- GPU recomendadas: RTX 4090 (configuracion medida); cualquier GPU con al menos 7-8 GB de VRAM libre para el conjunto completo en Q4.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores con el objetivo en Q4_K_M y contexto moderado; en 12 GB o mas con margen para contextos mayores o cache KV en F16.
+- Opciones de despliegue: `llama-server` de `llama.cpp` b12377 o superior con `-md`, `--spec-type draft-dflash2`, `-ngl 99 -ngld 99`, `-fa on` y `--cache-type-k/v q8_0`. No se documentan soportes para vLLM, TGI ni Ollama.
+- Latencia y throughput: 276,98 tok/s ponderados de media en 80 prompts (1,773x sobre 156,25 tok/s del objetivo solo); pico por categoria de 480,82 tok/s en math y minimo de 201,11 tok/s en writing. Con muestreo probabilistico se alcanzan 281,63 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Aceleración medida | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|---|
-| DeepSeek-R1-0528-Qwen3-8B-DFlash2 (este) | Draft DFlash2 5 capas | 1,3 B | no disponible (validado a 4096) | 1,744x vs plain en RTX 4090 | apache-2.0 | GGUF en HF |
-| ngram-mod (baseline en llama.cpp) | Decodificación especulativa por n-gramas | no aplica | no aplica | 1,004x vs plain | integrado en llama.cpp | incluido en llama.cpp |
-| arbora-anon/arbora-qwen3-8b-dflash2-drafter | Draft DFlash2 (warm start) | no disponible | no disponible | no disponible | apache-2.0 | HF |
-| Objetivo DeepSeek-R1-0528-Qwen3-8B en solitario | Modelo generativo | 8 B (Qwen3) | no disponible en esta ficha | 1,0x (baseline) | no disponible en esta ficha | HF / GGUF vía unsloth |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| oneiron-dev DeepSeek-R1-0528-Qwen3-8B-DFlash2-GGUF | Borrador especulativo DFlash2 | 1,57B | no disponible (pruebas a 4.096) | 276,98 tok/s (1,773x) en RTX 4090 | Apache-2.0 | GGUF en Hugging Face |
+| `ngram-mod` (incluido en llama.cpp) | Borrador n-grama | no aplica | no aplica | 156,73 tok/s (1,003x) | MIT (llama.cpp) | Incluido en llama.cpp |
+| arbora-anon/arbora-qwen3-8b-dflash2-drafter | Borrador DFlash2 base | no disponible | no disponible | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| Decodificacion especulativa clasica (draft de menor tamano del mismo familia) | Borrador generico | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | no disponible |
+
+El borrador supera a `ngram-mod` en 1,767x en el mismo banco y con el mismo objetivo, y es la unica alternativa con datos publicados de velocidad y aceptacion para este objetivo concreto en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: sin el objetivo DeepSeek-R1-0528-Qwen3-8B no produce respuestas; su función es exclusivamente proponer tokens candidatos.
-- Solo declara inglés como idioma; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Las variantes VocaTrim (d2t-32K, d2t-65K, d2t-98K) solo proponen tokens dentro de su vocabulario recortado; los tokens raros fuera de la tabla caen en verificación del objetivo, lo que puede reducir la tasa de aceptación en dominios con vocabulario poco frecuente.
-- La carga del borrador añade peso y memoria de KV del draft: 1636 MiB de overhead medidos en el escenario de referencia, con el consiguiente compromiso entre memoria y contexto disponible.
-- Requiere llama.cpp b12377 o superior; versiones anteriores no soportan --spec-type draft-dflash2.
-- Las ganancias son muy dependientes de la categoría: en writing (1,301x) y roleplay (1,373x) el beneficio es modesto frente a math (3,058x) o extraction (2,126x).
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación independiente de la comunidad.
-- No se han publicado evaluaciones de sesgo, alucinación ni robustez para este borrador; al heredar el comportamiento del objetivo, los sesgos del modelo grande se mantienen en la salida final.
+- No es un modelo autonomo: solo funciona emparejado con `deepseek-ai/DeepSeek-R1-0528-Qwen3-8B` y con `llama.cpp` b12377 o superior; no puede usarse con otros objetivos ni con motores que no implementen `--spec-type draft-dflash2`.
+- Solo soporta ingles segun la model card; el rendimiento en otros idiomas no esta medido.
+- Las ganancias dependen de la categoria: en writing (1,286x) y roleplay (1,437x) el margen es mucho menor que en math (3,083x) o extraction (2,269x).
+- El banco de evaluacion es reducido (80 prompts MT-Bench) y de un solo usuario; el rendimiento con concurrencia (`-np` mayor que 1) no esta documentado.
+- El sobrecoste de VRAM de 1.628 MiB puede impedir el despliegue en GPUs con menos de 8 GB libres.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base DeepSeek-R1-0528-Qwen3-8B tiene su propia licencia que debe verificarse por separado antes de produccion.
+- Riesgo de divergencia del borrador: el autor reporta 0 divergencias con margen de logit superior a 0,50 en el banco, pero no se documenta el comportamiento fuera de distribucion ni con prompts adversariales.
+- Las variantes VocaTrim recortan el vocabulario destino (65K-131K de 151.936 tokens); no se detalla el impacto en tokens raros o fuera del recorte.
+- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) porque el modelo no genera respuestas propias; solo se reportan metricas de velocidad y aceptacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oneiron-dev/DeepSeek-R1-0528-Qwen3-8B-DFlash2-GGUF
-- Modelo objetivo: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B
-- Checkpoint de warm start: https://huggingface.co/arbora-anon/arbora-qwen3-8b-dflash2-drafter
-- GGUF del objetivo (Q4_K_M): https://huggingface.co/unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF
-- llama.cpp (requiere b12377 o superior): https://github.com/ggml-org/llama.cpp
+- Modelo base objetivo: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B
+- Borrador original: https://huggingface.co/arbora-anon/arbora-qwen3-8b-dflash2-drafter
+- GGUF del objetivo usado en las pruebas: https://huggingface.co/unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

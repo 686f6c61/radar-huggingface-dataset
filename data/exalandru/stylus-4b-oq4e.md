@@ -2,89 +2,83 @@
 
 ## Resumen
 
-Stylus 4B es un modelo de lenguaje especializado en la reescritura de prompts para modelos generativos. Lo desarrolla el autor independiente exalandru y su funcion es transformar una idea expresada en lenguaje natural, en cualquier idioma, en el prompt final con el formato exacto que espera un modelo destino de imagen, video, cancion o musica. El modelo conoce 34 destinos distintos, cada uno con sus propias reglas de formato: parrafo descriptivo, lista de etiquetas, caption estructurado o JSON.
+Stylus 4B oQ4e es una cuantización de 4 bits del modelo Stylus 4B, desarrollado por el usuario exalandru, empaquetada en formato MLX para su ejecución en Apple Silicon. El modelo base es un rewriter de prompts especializado: recibe una idea escrita en cualquier idioma junto con el nombre de un modelo generativo objetivo (imagen, vídeo, música o canción) y devuelve únicamente el prompt final en el formato exacto que ese modelo espera, sin preámbulo ni explicaciones.
 
-La relevancia de este modelo radica en su especializacion y su tamano reducido. Con 4B parametros nominales puede ejecutarse en un portatil, lo que lo convierte en una pieza local para pipelines de generacion que no quieren depender de servicios en la nube para la fase de construccion del prompt. Esta ficha describe la variante cuantizada oQ4e, distribuida en formato MLX para Apple Silicon, que ocupa 4,48 GB en disco y emplea 4,801 bits por peso.
+La propuesta es relevante porque resuelve un problema concreto de los pipelines de generación: la traducción entre la intención del usuario y las convenciones de prompting de 34 modelos objetivo distintos, cada uno con sus reglas de formato (párrafo descriptivo, listas de tags, captions estructurados o JSON). Al tratarse de un modelo de 4B parámetros cuantizado a 4 bits (4,48 GB en disco), puede ejecutarse en local en un portátil con chip de Apple, lo que evita depender de APIs externas para esta tarea auxiliar.
 
-La arquitectura declarada en las etiquetas es gemma4, aunque la model card no aporta detalles sobre la composicion del dataset de entrenamiento ni sobre el proceso de alineamiento. El modelo esta publicado bajo licencia Apache 2.0 y se integra de forma nativa en las aplicaciones Quantum Image Studio y Quantum Music Composer como reescritor de prompts.
+El modelo está etiquetado como `gemma4` en sus tags, lo que sugiere que el base model deriva de la familia Gemma, aunque la model card no detalla la arquitectura subyacente. Se distribuye bajo licencia Apache 2.0 y está integrado en las aplicaciones Quantum Image Studio y Quantum Music Composer como rewriter de prompts.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | gemma4 (segun etiquetas del repositorio); detalles no disponibles |
-| Parametros totales | 7.463.013.418 (pesos reales en safetensors); nominal 4B |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ4e (4,801 bits por peso); existen variantes oQ5e y oQ6e |
-| Idiomas soportados | no disponible (la model card afirma soporte de entrada en cualquier idioma) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Arquitectura | No disponible (tag `gemma4` sugiere base Gemma; no confirmado en la model card) |
+| Parámetros totales | 4B (según nombre del modelo y highlights de la model card) |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4 bits, esquema oQ4e (4,801 bits por peso) |
+| Idiomas soportados | No disponible (la model card afirma "any input language") |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (librería `mlx`), 4,48 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo base como exalandru/Stylus-4B y esta variante como una cuantizacion del mismo mediante el esquema oQ (oQ4e), orientado a Apple Silicon y a la libreria MLX. No se especifica en la informacion disponible la arquitectura interna mas alla de la etiqueta gemma4, ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otro tipo de alineamiento.
+La model card no proporciona detalles sobre la arquitectura interna del modelo base Stylus 4B (número de capas, dimensiones, mecanismo de atención, tipo de transformer o híbrido). El tag `gemma4` sugiere que se construye sobre la familia Gemma de Google, pero no hay confirmación explícita en la documentación disponible. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El unico detalle tecnico relevante documentado es el control del modo de razonamiento: el chat template desactiva el modo thinking, de modo que activarlo desde un cliente no tiene efecto. El modelo esta disenado para una unica interaccion de chat por peticion, con un system prompt fijo y un mensaje de usuario que declara el destino y la idea a reescribir. La configuracion de muestreo recomendada es temperatura 0,2, top_p 0,95 y top_k 64, ya establecida por defecto en generation_config.json.
+La innovación principal del modelo no es arquitectónica sino funcional: un ajuste específico para la tarea de reescritura de prompts con 34 objetivos distintos, cada uno con su formato de salida y sus reglas. La cuantización oQ4e (4,801 bits por peso) es una técnica de cuantización propia del ecosistema exa-quants orientada a MLX y Apple Silicon. El chat template tiene el modo de razonamiento (etiquetas think) deshabilitado de forma fija, de modo que activarlo en un cliente no tiene efecto.
 
 ## Capacidades
 
-- Reescritura de prompts para 34 modelos destino de imagen, video, cancion y musica, cada uno con su formato especifico.
-- Generacion de parrafos descriptivos detallados, listas de etiquetas, captions estructurados y salidas JSON.
-- Aceptacion de la idea de entrada en cualquier idioma, con salida en el formato que espera el modelo destino.
-- Salida limpia: solo el prompt, sin preambulo, explicacion ni advertencias.
-- Respuesta a preguntas sobre si mismo y sobre la suite Quantum cuando la peticion no incluye linea Target.
-- Soporte de conversacion de un solo turno por peticion.
-- No dispone de modo thinking activo (deshabilitado en el chat template).
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Reescritura de prompts para 34 modelos objetivo de imagen, vídeo, canción y música, cada uno con su formato específico (párrafo descriptivo, tags, caption estructurado o JSON).
+- Acepta la idea de entrada en cualquier idioma y produce el prompt en el formato que espera el modelo objetivo.
+- Salida estricta: devuelve solo el prompt, sin preámbulo, explicación ni advertencias.
+- Conversación de un solo turno por petición mediante el system prompt fijo de Stylus.
+- Sin `Target:` en la petición, responde preguntas sobre sí mismo y sobre la Quantum Suite.
+- No genera parámetros de generación (aspect ratio, duración, seed); estos deben pasarse directamente al modelo objetivo.
+- Modo de razonamiento deshabilitado en el chat template.
+- No se documentan capacidades de tool calling, function calling, agentes ni visión.
 
 ## Casos de uso
 
-- Generacion de imagenes asistida: el usuario escribe una idea escueta y Stylus la convierte en el prompt descriptivo que espera el modelo de imagen destino, con composicion, iluminacion, paleta y profundidad de campo, evitando que el usuario tenga que conocer la sintaxis de cada modelo.
-- Generacion de video: con destinos como ltx, Stylus produce prompts de hasta 1.100 tokens adaptados a la duracion indicada, adecuados para pipelines de video generativo que requieren descripciones temporales coherentes.
-- Composicion musical y de canciones: reescribe ideas en prompts de hasta 1.400 tokens para modelos de musica, con el formato que cada destino espera.
-- Integracion en aplicaciones de escritorio: las apps Quantum Image Studio y Quantum Music Composer lo usan como reescritor integrado, descargandolo desde la hoja de modelos sin configuracion adicional.
-- Flujos locales sin conexion: al ejecutarse en Apple Silicon con MLX y ocupar 4,48 GB, permite construir prompts en un portatil sin enviar las ideas del usuario a servicios externos.
-- Estandarizacion de prompts en equipos: con temperatura 0 se obtiene el mismo prompt para la misma entrada, lo que facilita pruebas reproducibles y control de versiones de prompts en produccion.
-- Traduccion de ideas entre idiomas y formatos: un usuario que escribe en frances, castellano o cualquier otro idioma obtiene la salida en el formato y el idioma que requiere el modelo destino.
+- Generación de prompts para modelos de imagen: el usuario escribe una idea en su idioma y el modelo la convierte en un párrafo descriptivo o una lista de tags adaptada al modelo objetivo (por ejemplo, krea-2), lista para pegar directamente.
+- Prompts para vídeo: con el objetivo `ltx` y opciones como duración, Stylus produce el prompt en el formato que el modelo de vídeo espera, con un presupuesto de 1.100 tokens.
+- Prompts para música y canciones: los targets de música y canción reciben prompts en su formato específico con un presupuesto de hasta 1.400 tokens.
+- Targets con salida JSON: para los modelos que esperan captions estructurados o JSON, Stylus genera la estructura con un presupuesto de hasta 1.800 tokens.
+- Integración en aplicaciones de escritorio: se usa como rewriter integrado en Quantum Image Studio y Quantum Music Composer, descargándose desde la hoja de Models de la app.
+- Servicio local con API compatible con OpenAI: se puede servir con oMLX u otro servidor compatible y consumir desde cualquier plataforma mediante el SDK de OpenAI, lo que permite integrarlo en pipelines de generación existentes.
+- Uso en portátil con Apple Silicon: al ser un modelo de 4B cuantizado a 4 bits (4,48 GB), puede ejecutarse en local sin GPU dedicada, útil para prototipado y flujos de trabajo offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 4,48 GB en disco; la inferencia requiere al menos esa cantidad de memoria unificada o VRAM, con margen adicional para el contexto y la cache KV.
-- Plataforma objetivo: Apple Silicon mediante MLX; el modelo esta empaquetado especificamente para esta libreria.
-- GPU recomendadas: no se documentan; por formato, el hardware natural son los chips de Apple con memoria unificada suficiente (M-series).
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada; no se documenta soporte para GPU NVIDIA o AMD en esta variante.
-- Opciones de despliegue: mlx-lm directamente, o cualquier servidor con API compatible con OpenAI (la model card menciona oMLX como ejemplo).
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 4,48 GB en disco en cuantización oQ4e (4,801 bits por peso), por lo que la memoria necesaria para inferencia será del orden de esa cifra más el overhead de contexto.
+- GPU recomendadas: no se especifican; el modelo está orientado a Apple Silicon (tag `apple-silicon`) y a la librería MLX.
+- Cabe en consumer GPU: no se indica; el formato MLX está pensado para chips de Apple, no para GPUs NVIDIA.
+- Opciones de despliegue: mlx-lm (Python), oMLX u otro servidor con API compatible con OpenAI, y las aplicaciones Quantum Image Studio y Quantum Music Composer.
 - Latencia y throughput: no disponibles.
+- Parámetros de muestreo recomendados: temperature 0.2, top_p 0.95, top_k 64 (por defecto en `generation_config.json`); temperature 0 para salida determinista. Presupuesto de tokens: 700 para prosa y tags de imagen, 1.800 para JSON, 1.100 para vídeo, 1.400 para música y canciones. Para el target `anima`, añadir repetition penalty de 1.1 sobre los últimos 64 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Stylus 4B oQ4e | 7,46 mil millones (pesos reales) | no disponible | MLX safetensors | apache-2.0 | Reescritura de prompts para 34 destinos |
-| Stylus 4B oQ5e | no disponible | no disponible | MLX safetensors | apache-2.0 | Misma funcion, 5,701 bits por peso, 5,32 GB |
-| Stylus 4B oQ6e | no disponible | no disponible | MLX safetensors | apache-2.0 | Misma funcion, mayor precision de cuantizacion |
-
-No se dispone de informacion sobre modelos alternativos de reescritura de prompts con los que comparar parametros, contexto o rendimiento.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (rewriters de prompts especializados en modelos generativos).
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en reescritura de prompts; fuera de ese dominio su utilidad es limitada y solo responde preguntas sobre si mismo y la suite Quantum.
-- La model card advierte que con temperatura 1 el modelo empieza a inventar detalles; se recomienda 0,2 o 0 para reproducibilidad.
-- El modo thinking esta deshabilitado en el chat template y no puede activarse desde el cliente.
-- Stylus no escribe parametros de generacion como relacion de aspecto, duracion o semilla en el prompt; deben pasarse directamente al modelo destino.
-- Para el destino anima se requiere una penalizacion de repeticion de 1,1 sobre los ultimos 64 tokens.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de contexto o idioma mas alla de lo indicado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y su proceso de entrenamiento no estan documentados, lo que dificulta evaluar su procedencia de datos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy baja y ausencia de validacion externa.
+- La model card no documenta sesgos conocidos ni evaluación de alucinación; al ser un modelo de reescritura, puede inventar detalles si se usan temperaturas altas (la propia card advierte que con temperature 1 "empieza a inventar detalles").
+- La longitud de contexto no está documentada, lo que dificulta planificar entradas largas.
+- El modo de razonamiento está deshabilitado en el chat template; activarlo en un cliente no tiene efecto.
+- Stylus no escribe parámetros de generación (aspect ratio, duración, seed) en el prompt; deben pasarse al modelo objetivo por separado.
+- El formato MLX limita el despliegue a entornos Apple Silicon o a servidores que soporten MLX; no hay pesos GGUF ni safetensors estándar para vLLM o llama.cpp en la información disponible.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- El recuento de parámetros no está verificado según la información de Hugging Face; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- La model card no detalla el proceso de entrenamiento ni la composición del dataset, lo que limita la evaluación de riesgos de sesgo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/exalandru/Stylus-4B-oQ4e
 - Modelo base: https://huggingface.co/exalandru/Stylus-4B
-- Variante oQ5e: https://huggingface.co/exalandru/Stylus-4B-oQ5e
-- Pagina de producto: https://exalandru.com/stylus-4b
+- Repositorio de cuantización referenciado en la model card: https://huggingface.co/exa-quants/Stylus-4B-oQ4e
+- Página del proyecto: https://exalandru.com/stylus-4b

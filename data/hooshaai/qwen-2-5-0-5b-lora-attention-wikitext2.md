@@ -2,101 +2,100 @@
 
 ## Resumen
 
-`Hooshaai/qwen-2.5-0.5b-lora-attention-wikitext2` es un checkpoint experimental publicado por el usuario Hooshaai dentro del proyecto NeuralOps Attention Surgery Zoo. No se trata de un modelo entrenado desde cero, sino de una intervención quirúrgica sobre `Qwen/Qwen2.5-0.5B`: 18 de sus 24 bloques de atención del decoder han sido sustituidos por el operador `LoRAAttention` de la librería NeuralOps, con un esquema híbrido 3:1 que preserva 6 capas con la atención GQA original de Qwen2.
+`Hooshaai/qwen-2.5-0.5b-lora-attention-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atencion del decodificador por el operador `LoRAAttention` de la libreria NeuralOps, con un patron hibrido 3:1. El modelo se ha sometido despues a una destilacion de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`). Lo publica el usuario Hooshaai dentro del proyecto NeuralOps Attention Surgery Zoo.
 
-El objetivo declarado es explorar si es posible reemplazar atención softmax estándar por variantes envueltas en LoRA manteniendo la coherencia del modelo mediante destilación de representaciones ocultas en dos etapas sobre WikiText-2. El resultado es un modelo de 535 millones de parámetros (frente a los 494 M del base, por los adaptadores añadidos) que alcanza una perplejidad de 207,14 en el split de validación de WikiText-2, frente a los 15,38 del profesor original.
+El interes no es tanto la calidad final del modelo como la demostracion metodologica: sirve como banco de pruebas reproducible para evaluar tecnicas de "cirugia de atencion" (sustitucion de bloques de atencion softmax por operadores alternativos) y de destilacion de representaciones ocultas en modelos causales pequenos. Con 535.364.224 parametros en pesos y una ventana de contexto heredada de Qwen2.5-0.5B, el checkpoint ocupa 1,3 GB en el repositorio y se distribuye con licencia MIT.
 
-Es relevante ahora como artefacto de investigación reproducible para quienes estudian sustitución de operadores de atención, destilación de conocimiento en modelos pequeños y el ecosistema NeuralOps. No está pensado como modelo de producción: la degradación de perplejidad es sustancial y el modelo solo declara soporte para inglés.
+Es relevante ahora porque documenta de forma transparente la degradacion inicial tras la sustitucion de capas (perplejidad de 126.790,99 en zero-shot) y la recuperacion parcial tras la destilacion (perplejidad de 207,14), frente a la linea base del profesor (15,38). Es un caso de estudio util para quienes investigan atencion subcuadratica y distillation pipelines, no un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal (Qwen2) con 18/24 capas sustituidas por `LoRAAttention` (híbrido 3:1) |
-| Parametros totales | 535.364.224 |
+| Arquitectura | Transformer causal autoregresivo Qwen2 con 24 bloques decodificadores; 18/24 capas sustituidas por `LoRAAttention` (patron hibrido 3:1) y 6/24 capas nativas GQA softmax |
+| Parametros totales | 535.364.224 (metadatos del Hub); el modelo base Qwen2.5-0.5B declara 494M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B soporta 32.768 tokens, pero la model card no lo confirma para este checkpoint) |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16 completo, 1021,18 MB, mas adaptador) |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-0.5B, no se especifica en la ficha) |
+| Tipos de cuantizacion | no disponible (el autor publica pesos completos en FP16, 1021,18 MB, mas adaptador) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16 completo + adaptador) |
+| Formato de pesos | safetensors (repo de 1,3 GB; FP16 completo 1021,18 MB + adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B`, un transformer decoder causal con 24 capas, dimensión oculta D=896, 14 cabezas de consulta y 2 cabezas KV (GQA), dimensión por cabeza d_h=64 y RoPE con theta=1.000.000. Sobre esa base se aplica una "cirugía" determinista: las capas con índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `LoRAAttention` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atención GQA softmax original como anclas de enrutamiento global. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única proyección de salida sin duplicación. El operador `LoRAAttention` es explícitamente un wrapper PEFT, no un compresor: mantiene `compression_rate` ≈ 1.0 y `num_compressed_layers` = 0, y ofrece despacho de kernels en tres niveles (CUDA, Triton, PyTorch).
+El modelo parte de `Qwen/Qwen2.5-0.5B` (24 capas, dimension oculta D=896, 14 cabezas de consulta, 2 cabezas KV, dimension por cabeza 64, RoPE con theta=1.000.000, soporte GQA y despacho de kernel en tres niveles CUDA/Triton/PyTorch). Sobre esa base se aplica la operacion `hybrid_3_1`: las capas con indices `[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22]` (18 de 24, el 75%) se reemplazan por `LoRAAttention` envuelto en `QwenAttentionAdapter`, mientras que las capas `[3, 7, 11, 15, 19, 23]` (6 de 24, el 25%) conservan la atencion softmax GQA original como anclas de enrutamiento contextual global. Cada capa trasplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansion de cabezas KV de 2 a 14, evitando proyecciones sin inicializar. Conviene subrayar que `LoRAAttention` es, segun la propia model card, un wrapper PEFT con residual LoRA entrenable sobre pesos de atencion congelados, no un compresor: `compression_rate` se mantiene en ~1,0 y `num_compressed_layers` en 0.
 
-El entrenamiento consiste en destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), con longitud de secuencia 512, batch 8 y acumulación de gradiente 4, ejecutada en una única RTX 3090 de 24 GB usando la arquitectura de caché offline del profesor (0 MB de VRAM del teacher en GPU). La etapa 1 (30 % del presupuesto, 115 pasos) congela embeddings, MLPs y `lm_head`, y entrena solo módulos de atención y layer norms con AdamW (lr 2.0e-4, weight decay 0.01, clipping 1.0), pesos maestros FP32 con AMP FP16, minimizando MSE por capa más 0.25·(1 − coseno). La etapa 2 (70 % del presupuesto, 263 pasos) hace destilación extremo a extremo con el término coseno reforzado a 0.50. El resultado es una recuperación del 99,84 % de la perplejidad respecto al pico post-cirugía, aunque queda muy lejos del profesor.
+El entrenamiento consiste en una destilacion de representaciones ocultas en dos etapas sobre WikiText-2, ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con la arquitectura de cacheado offline de representaciones de NeuralOps (0 MB de VRAM del profesor en GPU). La etapa 1 (30% del presupuesto, 115 pasos) congela embeddings, MLPs y `lm_head`, y entrena solo modulos de atencion y layer norms con AdamW (lr=2,0e-4, weight_decay=0,01, clipping de gradiente 1,0), pesos maestros FP32 con AMP FP16 y `GradScaler`, minimizando una perdida por capa de MSE mas 0,25 por el termino 1 menos similitud coseno entre estados ocultos del estudiante y del profesor. La etapa 2 (70% del presupuesto, 263 pasos) realiza destilacion de representaciones extremo a extremo con el coeficiente coseno elevado a 0,50.
 
 ## Capacidades
 
-- Generación de texto causal autoregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
-- Conversación multi-turno en formato chat (la model card declara `pipeline_tag: text-generation` y tags `conversational`).
-- Soporte de GQA y RoPE en las capas nativas preservadas.
-- Despacho de kernels en CUDA, Triton y PyTorch para el operador `LoRAAttention`.
-- Capacidad de razonamiento, código y matemáticas: no disponible de forma fiable; la perplejidad de 207,14 en WikiText-2 sugiere degradación severa de la calidad lingüística frente al base.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente o multi-step reasoning: no disponible.
-- Capacidades multimodales (visión, audio): no soportadas.
-- Modo thinking: no soportado.
+- Generacion de texto causal autoregresiva en ingles, heredada del modelo base Qwen2.5-0.5B.
+- Conversacion y generacion de texto segun la etiqueta de pipeline `text-generation` y el tag `conversational`.
+- Soporte de atencion causal con RoPE y GQA en las capas ancla no sustituidas.
+- Capacidad de inferencia bajo el runtime NeuralOps con despacho de kernel CUDA, Triton o PyTorch.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo de pensamiento en la informacion disponible.
+- El soporte multilingue se limita al ingles segun el campo `language` de la model card.
 
 ## Casos de uso
 
-- Investigación en sustitución de operadores de atención: sirve como punto de partida reproducible para medir el impacto de reemplazar atención softmax por variantes LoRA en modelos pequeños, comparando directamente contra el profesor Qwen2.5-0.5B con la misma tokenización y dataset.
-- Estudio de destilación de representaciones ocultas: el checkpoint documenta telemetría detallada (PPL pre-KD de 126.790,99, post-KD de 207,14, reducción relativa del 99,84 %) útil para calibrar protocolos de dos etapas con presupuestos 30/70.
-- Validación de la librería NeuralOps: permite a desarrolladores probar el operador `LoRAAttention`, el `QwenAttentionAdapter` y el despacho de kernels en un caso real con pesos publicados.
-- Benchmarking de esquemas híbridos: el layout 3:1 con anclas GQA cada cuatro capas es un diseño concreto que se puede replicar o modificar para estudiar el equilibrio entre eficiencia y recall de induction heads.
-- Reproducción en hardware de consumo: al ocupar 1,3 GB en FP16 y haberse entrenado en una RTX 3090, es viable experimentar en GPUs consumer de 8-24 GB con fines de investigación.
-- Docencia y divulgación: ejemplo didáctico de cirugía de atención, LoRA como wrapper PEFT y destilación offline con caché de representaciones del profesor.
+- Investigacion en cirugia de atencion: el checkpoint permite reproducir el protocolo de sustitucion de 18/24 capas y medir el impacto de distintas topologias hibridas sobre perplejidad en WikiText-2, sirviendo como referencia experimental para comparar operadores alternativos de atencion.
+- Validacion de pipelines de destilacion de representaciones: los datos de la model card (perplejidad 126.790,99 en zero-shot frente a 207,14 tras destilacion) permiten calibrar recetas de destilacion en dos etapas y verificar que una cache offline de representaciones del profesor funciona con 0 MB de VRAM adicional.
+- Banco de pruebas de operadores LoRA en atencion: al mantener `compression_rate` en ~1,0, el modelo sirve para estudiar el efecto de residuales LoRA entrenables sobre pesos congelados sin introducir cambios de complejidad algorítmica.
+- Experimentos academicos de cuantizacion y despliegue en consumer GPU: con 535M parametros y pesos FP16 de 1021,18 MB, cabe en GPUs de consumo como la RTX 3090 empleada por el autor, lo que facilita replicar experimentos de bajo coste.
+- Evaluacion comparativa de perplejidad en WikiText-2: el valor de 207,14 sobre el split de validacion a longitud de secuencia 512 (batch_size=8, grad_accum=4) actua como punto de referencia para futuras iteraciones del zoo de atencion.
+- Docencia y formacion en tecnicas de knowledge distillation: la transparencia del protocolo (dos etapas con presupuestos 30/70, 115 y 263 pasos, hiperparametros completos) lo convierte en material didactico reproducible.
+- Analisis de degradacion por trasplante quirurgico: la diferencia de perplejidad entre el profesor (15,38) y el estudiante destilado (207,14) permite cuantificar el coste de sustituir bloques de atencion softmax por operadores LoRA en modelos de 0,5B.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en la model card (no verificados de forma independiente), medidos sobre WikiText-2 `wikitext-2-raw-v1` split de validacion a longitud de secuencia 512, batch_size=8 y grad_accum=4 en una NVIDIA GeForce RTX 3090 de 24 GB:
 
 | Metrica | Valor | Notas |
 |---|---:|---|
-| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Referencia GQA softmax causal |
-| Perplejidad del estudiante zero-shot tras cirugía | 126.790,99 | Inmediatamente después del transplante de 18/24 capas |
-| Perplejidad del estudiante tras destilación | 207,14 | Split de validación de WikiText-2, seq_len 512 |
-| Delta absoluto de perplejidad | −126.583,85 | Mejora atribuida a la destilación |
-| Reducción relativa de perplejidad | 99,84 % | Recuperación respecto al pico post-cirugía |
+| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Referencia exacta GQA softmax causal |
+| Perplejidad del estudiante en zero-shot tras cirugia | 126.790,99 | Inmediatamente despues del trasplante de 18/24 capas |
+| Perplejidad del estudiante tras destilacion | 207,14 | Tras destilacion de representaciones en dos etapas |
+| Delta absoluto de perplejidad | -126.583,85 | Cambio logrado mediante destilacion |
+| Reduccion relativa de perplejidad | 99,84% | Recuperacion desde el pico post-cirugia |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. La única métrica reportada es perplejidad en WikiText-2.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,1-1,5 GB para los pesos (1021,18 MB de pesos completos más el adaptador), con overhead adicional de activaciones y caché KV según longitud de contexto.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; una RTX 3090 (24 GB) fue suficiente para el entrenamiento completo con destilación offline.
-- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y equivalentes; también en GPUs integradas con suficiente memoria compartida si se cuantiza (aunque no se publican pesos cuantizados).
-- Opciones de despliegue: al usar la librería `neuralops` como `library_name`, la integración con vLLM, llama.cpp, Ollama o TGI no está garantizada; requeriría exportación a un formato estándar (safetensors a transformers) o adaptación del operador `LoRAAttention` a los kernels del runtime elegido.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; los pesos completos en FP16 ocupan 1021,18 MB, mas el adaptador, por lo que se puede inferir en torno a 2-3 GB de VRAM en funcion del overhead del runtime y la longitud de secuencia.
+- GPU recomendadas: el autor valida el entrenamiento en NVIDIA GeForce RTX 3090 de 24 GB; para inferencia bastaria una GPU consumer de gama media.
+- Cabe en GPU consumer: si, con margen amplio en tarjetas tipo RTX 3090, RTX 4090 o inferiores con al menos 4 GB de VRAM.
+- Opciones de despliegue: la model card indica la libreria `neuralops` con despacho de kernel CUDA, Triton y PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| `Hooshaai/qwen-2.5-0.5b-lora-attention-wikitext2` | 535 M | no disponible | MIT | Checkpoint experimental, PPL 207,14 en WikiText-2 |
-| `Qwen/Qwen2.5-0.5B` (profesor) | 494 M | 32.768 tokens (según modelo base) | Apache 2.0 | Modelo de producción, PPL 15,38 en WikiText-2 |
-| `Qwen/Qwen2.5-1.5B` | 1.540 M | 32.768 tokens | Apache 2.0 | Modelo de producción de la misma familia |
-| `meta-llama/Llama-3.2-1B` | 1.240 M | 128.000 tokens | Llama 3.2 Community License | Alternativa de tamaño similar en el ecosistema abierto |
+| Modelo | Parametros | Contexto | Rendimiento WikiText-2 (PPL) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| `Hooshaai/qwen-2.5-0.5b-lora-attention-wikitext2` | 535.364.224 | no disponible | 207,14 (destilado) | MIT | Hugging Face, 86 descargas |
+| `Qwen/Qwen2.5-0.5B` (profesor) | 494M | no disponible | 15,38 | no disponible en la informacion proporcionada | Hugging Face |
+| Alternativas de ~0,5B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa más informativa es contra su propio profesor: el checkpoint quirúrgico multiplica por más de 13 la perplejidad del base (207,14 frente a 15,38), lo que refleja el coste de la sustitución de atención. Frente a alternativas de tamaño similar como Qwen2.5-1.5B o Llama-3.2-1B, carece de benchmarks estándar publicados y su licencia MIT es más permisiva que la de Llama 3.2, pero su calidad lingüística medida es muy inferior.
+La comparativa se limita al modelo base del que deriva, ya que la informacion proporcionada no incluye datos de otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Degradación severa de calidad: la perplejidad de 207,14 frente a 15,38 del profesor indica que el modelo no es apto para generación de texto de calidad en producción.
-- Solo inglés declarado; no hay evidencia de capacidades multilingües.
-- Riesgo elevado de alucinación y de incoherencia por la sustitución de 18 de 24 capas de atención y la consiguiente pérdida de recall de induction heads.
-- Longitud de contexto no documentada para este checkpoint; no se debe asumir la ventana de 32.768 tokens del base sin verificación empírica.
-- Dependencia de la librería `neuralops` y del operador `LoRAAttention`: no es un checkpoint estándar de transformers y puede requerir código específico para cargarse y ejecutarse.
-- Los benchmarks son telemetría del autor, marcados como `verified: false`; no han sido replicados de forma independiente.
-- Licencia MIT: permite uso comercial, pero la calidad del modelo hace desaconsejable cualquier despliegue productivo sin una evaluación exhaustiva previa.
-- El modelo base Qwen2.5-0.5B tiene su propia licencia Apache 2.0; conviene revisar la compatibilidad de ambas licencias en el contexto de uso previsto.
+- Degradacion severa de calidad: la perplejidad destilada de 207,14 es mas de trece veces superior a la del profesor (15,38), lo que indica que el modelo no es apto para tareas de generacion de texto en produccion.
+- El resultado de 207,14 esta marcado como no verificado (`verified: false`) en el model-index; procede del propio autor.
+- Idioma unico: solo ingles segun el campo `language`; no hay garantia de comportamiento en castellano u otros idiomas.
+- El operador `LoRAAttention` no es un compresor: `compression_rate` ~1,0 y `num_compressed_layers` 0, por lo que no aporta eficiencia subcuadratica real pese a las etiquetas `subquadratic-attention`.
+- Dependencia de la libreria `neuralops` y de sus adaptadores (`QwenAttentionAdapter`) para cargar el checkpoint; no se documenta interoperabilidad con runtimes estandar de transformers.
+- Riesgo de alucinacion y de degeneracion de texto elevado por la combinacion de modelo base de 0,5B y destilacion parcial sobre WikiText-2.
+- La evaluacion se limita a WikiText-2 a longitud de secuencia 512; no hay evidencia sobre contextos largos ni sobre tareas de instruccion, codigo o razonamiento.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base Qwen2.5-0.5B.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base Qwen2.5-0.5B puede tener condiciones propias no detalladas aqui; conviene revisar la licencia del modelo base antes de reutilizarlo.
+- Caveat de produccion: el checkpoint esta concebido como experimento de investigacion dentro del Attention Surgery Zoo, no como modelo listo para despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-lora-attention-wikitext2
+- Modelo en Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-lora-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador `LoRAAttention`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/svd/lora_attention.py
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion de `LoRAAttention`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/svd/lora_attention.py
+- Licencia del proyecto NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

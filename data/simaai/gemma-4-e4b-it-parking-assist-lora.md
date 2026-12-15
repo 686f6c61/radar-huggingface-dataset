@@ -2,100 +2,84 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-parking-assist-LoRA es un adaptador PEFT de tipo LoRA desarrollado por SiMa.ai para el modelo base google/gemma-4-E4B-it. Su proposito concreto es la comprension de escenas de aparcamiento (parking-scene understanding) dentro de la aplicacion Palette IVI, un sistema de infoentretenimiento vehicular. El repositorio contiene unicamente los pesos del adaptador, no un checkpoint base ni un despliegue ejecutable de Modalix.
+Gemma-4-E4B-it-parking-assist-LoRA es un adaptador LoRA publicado por SiMa.ai sobre el modelo base google/gemma-4-E4B-it, orientado a la comprensión de escenas de aparcamiento (parking-scene understanding) en el contexto de su demo Palette IVI. El adaptador modifica únicamente las capas de lenguaje del modelo base, manteniendo intacto el codificador de visión nativo de Gemma 4, y se distribuye como pesos PEFT en formato safetensors con un tamaño de repositorio de 0,1 GB.
 
-El adaptador tiene rango 16 y alpha 32, y ataca explicitamente 258 modulos de atencion y MLP del componente de lenguaje. Se selecciono el checkpoint de entrenamiento en el paso 342. El modelo base emplea el codificador nativo gemma4_vision (16 capas, tamano oculto 768, patch size 16), en lugar del codificador SigLIP448 de demos anteriores.
+Se trata de un artefacto muy especializado, pensado para demostración y evaluación de casos de uso de asistencia al aparcamiento en vehículos o sistemas de infoentretenimiento, más que para uso general. Su relevancia radica en mostrar cómo un adaptador de bajo rango (rank 16, alpha 32) puede especializar un modelo multimodal de última generación para una tarea vertical concreta sin reentrenar el modelo completo, y en venir acompañado de una receta de compilación cuantizada (BF16 en visión, INT8 en prefill, INT4 en decode) para despliegue en hardware de borde.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de evaluacion para un pipeline de compilacion hardware-especifico (LLiMa sobre Modalix), no de un modelo de proposito general. La model card advierte explicitamente de que no es software de control vehicular critico para la seguridad ni una version firmada para cliente.
+La información pública disponible es escasa: no se especifican licencia del adaptador, idiomas soportados, pipeline ni resultados de benchmarks. La atribución de licencia Apache 2.0 mencionada en la model card aplica únicamente al modelo base de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Gemma 4 con codificador gemma4_vision |
-| Parametros totales | no disponible (el adaptador ocupa 0,1 GB en el repositorio) |
+| Arquitectura | LoRA (PEFT) sobre transformer multimodal Gemma 4; solo capas de lenguaje |
+| Parametros totales | no disponible (adaptador de bajo rango sobre Gemma-4-E4B-it) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4096 tokens maximos en la compilacion historica |
-| Tipos de cuantizacion | En despliegue compilado: BF16 (vision), INT8 pesos + BF16 activaciones (prefill/grupo de lenguaje), INT4 pesos + BF16 activaciones (decode de lenguaje) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (visión), INT8 (prefill), INT4 (decode) en la receta compilada; pesos del adaptador en safetensors |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | 16 |
-| Alpha LoRA | 32 |
-| Modulos objetivo | 258 modulos de atencion y MLP de lenguaje |
-| Checkpoint de entrenamiento | paso 342 |
-| Revision del modelo base | ee0ef6023621cff504d758262d4e04895a5af4a2 |
+| Licencia | no disponible para el adaptador; Apache 2.0 para el modelo base google/gemma-4-E4B-it |
+| Formato de pesos | safetensors (PEFT/LoRA); librería peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/gemma-4-E4B-it, un modelo multimodal que combina un codificador de vision nativo gemma4_vision (16 capas, hidden size 768, patch size 16) con un componente de lenguaje transformer. El LoRA se limita a las ramas de lenguaje: 258 modulos de atencion y MLP estan explicitamente seleccionados como objetivo, con rango 16 y alpha 32. La vision permanece congelada (LoRA deshabilitado en ese componente durante la compilacion).
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado exclusivamente a las capas de lenguaje del modelo google/gemma-4-E4B-it. El codificador de visión nativo de Gemma 4 no se modifica, de modo que las capacidades visuales del modelo base se conservan tal cual. El repositorio contiene los pesos del adaptador y su configuración (adapter_config.json); los pesos base deben descargarse por separado.
 
-El entrenamiento se realizo con una politica de preprocesado de imagen concreta: las imagenes se estiran a 288 de alto por 864 de ancho usando OpenCV INTER_CUBIC, sin padding. La compilacion historica de Modalix parte de pesos originales FP/BF16, no de un checkpoint GPTQ pre-cuantizado, y aplica una politica LLiMa diferenciada por componente (vision en BF16, prefill de lenguaje con pesos INT8 y decode con pesos INT4). No se especifica en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens, la composición de las muestras ni si se empleó RLHF o DPO. La model card indica únicamente que el adaptador fue entrenado por SiMa.ai para comprensión de escenas de aparcamiento y que la política de preprocesado de imagen se documenta en preprocessing_policy.json, con entrada de imagen de 288 × 864 (alto × ancho). La receta de despliegue compilada asociada (Gemma-4-E4B-it-parking-assist-a16w8-4) utiliza BF16 en visión, INT8 en prefill e INT4 en decode, y no es un checkpoint GPTQ pre-cuantizado.
 
 ## Capacidades
 
-- Comprension de escenas de aparcamiento: identificacion y conteo de plazas de aparcamiento en imagenes, orientada a la aplicacion Palette IVI.
-- Generacion de comandos estructurados: produce envoltorios JSON validos (50/50 en la evaluacion de aplicacion).
-- Conversacion multi-turno: soporta turnos de seguimiento (12/12 en la evaluacion).
-- Procesamiento multimodal: entrada de imagen junto con texto, mediante el codificador gemma4_vision.
-- Integracion en pipelines de compilacion LLiMa sobre hardware Modalix.
-- Capacidades generales del modelo base (generacion de texto, razonamiento, codigo) potencialmente disponibles, aunque no evaluadas en este adaptador.
+- Comprensión de escenas de aparcamiento: interpretación de imágenes de plazas, vehículos y conteo de plazas libres u ocupadas, según la model card.
+- Capacidades multimodales heredadas del modelo base Gemma 4 (visión + lenguaje), no alteradas por el adaptador.
+- Generación de texto y respuestas en lenguaje natural orientadas a asistencia al conductor o al sistema de infoentretenimiento.
+- Integración con el pipeline de compilación LLiMa 0.6.1 con configuración LoRA habilitada.
+- Soporte de tool calling, agentes, modo thinking o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia al aparcamiento en cabina: el adaptador interpreta la imagen de la camara y genera comandos o respuestas en JSON para el sistema de infoentretenimiento, aprovechando el envoltorio estructurado validado en la evaluacion.
-- Conteo de plazas libres en parkings: dado que las etiquetas cubren solo un subconjunto de las plazas visibles, es adecuado para estimaciones por zona mas que para recuentos de escena completa.
-- Dialogo de seguimiento con el conductor: los 12/12 turnos de seguimiento validos indican que puede mantener conversaciones multi-turno sobre la escena de aparcamiento.
-- Prototipado de funciones IVI en hardware Modalix: sirve como adaptador de referencia para validar el pipeline de compilacion LLiMa con soporte LoRA.
-- Evaluacion de preprocesado de imagen en produccion: util para verificar que las dimensiones 288x864 y el remuestreo INTER_CUBIC se preservan en el runtime desplegado.
-- Investigacion de cuantizacion mixta: el despliegue combina INT8 en prefill e INT4 en decode, lo que lo convierte en un caso de estudio para tecnicas de cuantizacion por fase.
+- Asistencia al aparcamiento en vehículo: el adaptador analiza la imagen de la cámara y responde a preguntas sobre disponibilidad de plazas, integrándose en el sistema de infoentretenimiento Palette IVI de SiMa.ai.
+- Demostración de especialización eficiente con LoRA: sirve como ejemplo reproducible de cómo adaptar un modelo multimodal de gran tamaño a una tarea vertical con un adaptador de 0,1 GB y rank 16.
+- Evaluación de despliegue en hardware de borde: la receta compilada con INT8 en prefill e INT4 en decode permite probar el modelo en plataformas con presupuesto de memoria reducido.
+- Conteo de plazas en escenas controladas: útil para validar pipelines de visión en cámaras de aparcamiento con encuadres y prompts acotados, tal como advierte la model card.
+- Prototipado de funciones ADAS de bajo coste: base para experimentar con asistentes de aparcamiento en entornos de simulación o vehículos de prueba.
+- Investigación en adaptadores multimodales: referencia para estudiar el efecto de LoRA solo en capas de lenguaje sobre tareas visoespaciales.
 
 ## Benchmarks y rendimiento
 
-Evaluacion a nivel de aplicacion realizada el 1 de diciembre de 2026 sobre un Modalix de 32 GB con Platform 3.0.0 y Neat/LLiMa/PyNeat 0.6.1. Los resultados son del sistema completo, no una medida aislada de la mejora aportada por el LoRA.
-
-| Metrica | Resultado |
-|---|---|
-| Coincidencias estrictas de comando | 45/50 |
-| Envoltorios JSON validos | 50/50 |
-| Turnos de seguimiento validos | 12/12 |
-| TTFT mediano del modelo | 0,418 s |
-| Tiempo completo de respuesta del backend | 1,065 s |
-| Latencia de la primera peticion | 4,430 s |
-
-La evaluacion se realizo en una unica pasada secuencial con temperatura 0. No son medidas de latencia voz-a-audio e incluyen comportamiento de cache en caliente. No se proporcionan resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma independiente; el despliegue de referencia se ejecuto en un Modalix de 32 GB.
-- GPU recomendadas: hardware Modalix con Platform 3.0.0 y Neat/LLiMa/PyNeat 0.6.1 (entorno validado). Otras GPU no estan cualificadas en la informacion disponible.
-- Cabe en GPU de consumo: no disponible; el adaptador requiere el checkpoint base completo, cuyo tamano no se especifica.
-- Opciones de despliegue: compilacion LLiMa con `--lora_name parking_assist --lora_path /path/to/parking_assist` y una configuracion de compilacion compatible con LoRA. Esas flags por si solas no constituyen una receta completa de compilacion.
-- Latencia: TTFT mediano de 0,418 s y respuesta completa de 1,065 s en el entorno de referencia; primera peticion de 4,430 s.
-- El funcionamiento en 16 GB y con Platform 3.0.1 / Neat 0.6.2 no esta cualificado por estos resultados.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 0,1 GB y los pesos base de Gemma-4-E4B-it deben descargarse aparte.
+- GPU recomendadas: no disponible; la receta compilada apunta a despliegue con BF16 en visión, INT8 en prefill e INT4 en decode, compatible con hardware de borde con soporte para esas precisiones.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: compilación con LLiMa 0.6.1 y configuración LoRA habilitada (--lora_name parking_assist --lora_path); descarga con hf download. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA para comprension de escenas de aparcamiento sobre Gemma 4) ni datos de rendimiento de alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| simaai/Gemma-4-E4B-it-parking-assist-LoRA | Adaptador LoRA sobre Gemma-4-E4B-it | no disponible (adaptador 0,1 GB) | no disponible | no disponible (base Apache 2.0) | Hugging Face, 40 descargas |
+| google/gemma-4-E4B-it | Modelo base multimodal | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Gemma-4-E4B-it-parking-assist-a16w8-4 | Receta compilada del mismo adaptador | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento ni de otros adaptadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo pesos de adaptador: no es un checkpoint base ni un despliegue ejecutable de Modalix.
-- No es software de control vehicular critico para la seguridad ni una version firmada para cliente; es una release de evaluacion.
-- El conteo de plazas es sensible al prompt y las etiquetas existentes cubren solo un subconjunto de las plazas visibles, por lo que no se reclama ninguna precision de escena completa.
-- La equivalencia de pixeles entre runtime y entrenamiento quedo marcada como NOT_CHECKED; coincidir en dimensiones no garantiza un preprocesado identico. Deben preservarse los ajustes del procesador desplegado.
-- La precision de embeddings y de la cache KV no esta verificada de forma independiente.
-- La compilacion basada en GPTQ no ha sido cualificada con este adaptador.
-- No se debe sustituir el modelo base ni usar un checkpoint cuantizado diferente sin validacion.
-- Los pesos fuente y los tensores del adaptador compilado son artefactos distintos.
-- Se produjo un timeout inicial de MLA del modelo base cuyo origen sigue sin resolverse.
-- Las metricas de latencia incluyen comportamiento de cache y no son medidas de latencia voz-a-audio; los modelos de voz no se cargaron en la auditoria.
-- Licencia no disponible: no puede confirmarse el uso comercial.
-- Idiomas soportados no disponibles.
+- Los conteos de plazas dependen del encuadre de la escena y de los prompts; la model card lo advierte explícitamente.
+- Uso previsto para demostración y evaluación, no para producción sin validación adicional.
+- Licencia del adaptador no especificada; la licencia Apache 2.0 solo aplica al modelo base de Google.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe más allá de la del modelo base.
+- Riesgo de alucinación en conteos y descripciones de escenas no verificado con benchmarks públicos.
+- Requiere descargar los pesos base por separado y compilar con LLiMa 0.6.1 y configuración LoRA; no es un checkpoint autónomo.
+- Entrada de imagen fijada en 288 × 864 (alto × ancho) según la política de preprocesado; otros tamaños pueden degradar el rendimiento.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-LoRA
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio PEFT: https://github.com/huggingface/peft
-- No se han encontrado en la informacion disponible papers, blogs, repos de codigo ni demos adicionales.
+- Receta compilada: https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4
+- Demo Palette IVI: https://github.com/SiMa-ai/demo-palette-ivi

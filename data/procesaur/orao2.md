@@ -2,61 +2,58 @@
 
 ## Resumen
 
-Orao2 es un modelo de lenguaje generativo de 9.409.813.744 parámetros (9,4 mil millones) desarrollado por Mihailo Škorić (usuario `procesaur` en Hugging Face) y orientado específicamente al serbio (código de idioma `sr`). Se presenta como un asistente virtual para serbio, construido sobre el modelo base Orao2-GPT y la arquitectura Qwen3.5, y ajustado mediante SFT sobre un conjunto de datos experimental. Su rasgo diferencial más destacado es la ampliación del vocabulario del tokenizador con 50.000 tokens nuevos para el serbio, lo que según el autor acelera un 30 % el entrenamiento y la inferencia y mejora el alineamiento con el idioma.
+Orao2 es un modelo de lenguaje de 9.409.813.744 parámetros (aproximadamente 9,4 mil millones) desarrollado por Mihailo Škorić (usuario `procesaur` en Hugging Face), orientado específicamente al idioma serbio. Se presenta como un asistente virtual de IA para serbio, con pipeline `text-generation` y soporte para conversación, razonamiento, resumen, traducción y respuesta a preguntas. Está construido sobre el modelo base `procesaur/Orao2-GPT` y emplea la arquitectura Qwen3.5, según indica la model card.
 
-El modelo se distribuye bajo licencia CC BY-SA 4.0, en formato safetensors y con soporte para la librería transformers. El repositorio ocupa 18,8 GB y acumula 1.870 descargas en el momento de la consulta. Está etiquetado para tareas de generación de texto, control de calidad (QA), resumen, traducción y razonamiento, e incluye un modo de pensamiento (thinking) configurable mediante los parámetros de la plantilla de chat.
+Su principal rasgo diferencial es la ampliación del vocabulario del tokenizador con 50.000 tokens nuevos para serbio, lo que según el autor permite un entrenamiento e inferencia un 30 % más rápidos y un mejor alineamiento con el idioma. Además, integra el tokenizador SRNA, con soporte para transliteración automática entre cirílico y latino, de modo que ambas escrituras se procesan en el mismo espacio vectorial.
 
-La relevancia de Orao2 reside en su especialización lingüística: frente a modelos multilingües genéricos, incorpora un tokenizador propio (SRNA) con soporte de transliteración automática entre cirílico y latino, tratando ambos alfabetos en el mismo espacio vectorial. Esto lo hace interesante para desarrolladores que necesiten procesamiento de lengua serbia con fidelidad ortográfica y cultural. No obstante, la información pública disponible es limitada: no hay datos de benchmarks, de composición detallada del dataset ni de la longitud de contexto.
+El modelo fue afinado mediante SFT sobre un conjunto experimental y se distribuye bajo licencia CC-BY-SA-4.0 en formato safetensors, con un tamaño de repositorio de 18,8 GB. En el momento de la consulta acumula 1.989 descargas y 1 like en el Hub.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en Qwen3.5 (según model card) |
-| Parámetros totales | 9.409.813.744 (9,4 mil millones) |
+| Arquitectura | Qwen3.5 (transformer, según la model card) |
+| Parámetros totales | 9.409.813.744 (aprox. 9,4 mil millones) |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repo contiene safetensors sin cuantizar; no se listan variantes GGUF) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | serbio (`sr`) |
-| Licencia | CC BY-SA 4.0 |
+| Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | safetensors |
 | Librería | transformers |
 | Modelo base | procesaur/Orao2-GPT |
 | Tamaño del repositorio | 18,8 GB |
 | Pipeline | text-generation |
-| Tokenizador | SRNA, con vocabulario ampliado en 50.000 tokens y transliteración cirílico/latino |
-| Datasets de entrenamiento | HuggingFaceH4/ultrachat_200k, OpenDataArena/ODA-Mixture-100k, te-sla/sft |
 
 ## Arquitectura y entrenamiento
 
-Orao2 se basa en la arquitectura Qwen3.5, un transformer decoder-only, y parte del modelo Orao2-GPT como base sobre la que se aplica un ajuste supervisado (SFT). La model card indica que el entrenamiento se realizó sobre un conjunto SFT experimental que combina tres datasets: `HuggingFaceH4/ultrachat_200k` (conversación), `OpenDataArena/ODA-Mixture-100k` (mezcla diversa) y `te-sla/sft` (datos SFT específicos). No se especifica el número total de tokens de entrenamiento, la composición exacta de la mezcla ni si hubo fases de RLHF o DPO.
+Orao2 se basa en la arquitectura Qwen3.5 y parte del modelo `procesaur/Orao2-GPT`, sobre el que se realiza un ajuste supervisado (SFT). La model card indica que el entrenamiento se llevó a cabo sobre un conjunto SFT experimental, y los metadatos del Hub listan tres datasets: `HuggingFaceH4/ultrachat_200k`, `OpenDataArena/ODA-Mixture-100k` y `te-sla/sft`. No se especifica el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovación técnica más relevante es el tokenizador SRNA, que amplía el vocabulario en 50.000 tokens para el serbio y soporta transliteración automática entre cirílico y latino. Según el autor, esto permite un 30 % más de velocidad tanto en entrenamiento como en inferencia y una mejor alineación con el idioma. Además, el modelo incorpora un modo de pensamiento (thinking) que puede activarse o desactivarse mediante el parámetro `enable_thinking` de la plantilla de chat, y la model card muestra ejemplos de generación de código, respuesta a preguntas y generación de imágenes vectoriales SVG. No se detallan otras innovaciones como decodificación especulativa o atención lineal.
+La innovación técnica más destacada es la ampliación del vocabulario del tokenizador con 50.000 tokens adicionales para serbio, lo que el autor cifra en una mejora del 30 % en velocidad de entrenamiento e inferencia. El tokenizador SRNA añade soporte de transliteración automática, permitiendo que el cirílico y el latino se representen en un espacio vectorial unificado. La model card menciona además un modo de razonamiento (etiquetas think) activable mediante el parámetro `enable_thinking` en la plantilla de chat.
 
 ## Capacidades
 
-- Generación de texto en serbio, tanto en cirílico como en latino, con transliteración automática entre ambos alfabetos.
-- Respuesta a preguntas (QA) sobre conocimiento general y cultural serbio (el ejemplo de la model card responde a la fecha de la slava de San Nicolás).
-- Resumen y análisis de textos, según las etiquetas de la model card.
-- Traducción, según las etiquetas del modelo.
-- Razonamiento con modo de pensamiento activable (etiquetas think) y desactivable para respuestas directas.
-- Generación de código en Python, con explicación de la solución y casos de uso.
+- Generación de texto conversacional en serbio, con soporte de plantilla de chat y roles system/user.
+- Razonamiento con modo thinking activable (`enable_thinking=True`), con etiquetas think en la salida.
+- Respuesta a preguntas (QA) sobre conocimiento general y cultural serbio.
+- Resumen y análisis de textos.
+- Traducción y transliteración automática entre cirílico y latino.
+- Generación de código, con ejemplo documentado de una función Python para leer DOCX, transliterar y guardar TXT.
 - Generación de imágenes vectoriales en formato SVG a partir de descripciones en serbio.
-- OCR de texto impreso en cirílico (la model card muestra un ejemplo de extracción de texto de una imagen).
-- Soporte de conversación multi-turno mediante plantilla de chat con roles system/user/assistant.
-- No se documenta soporte explícito de tool calling ni de function calling.
-- No se documenta soporte de agentes multi-paso ni de visión más allá del OCR mostrado.
+- Capacidad de OCR documentada mediante ejemplo (extracción de texto de una imagen).
+- Procesamiento de entrada image-text-to-text según los tags del Hub, aunque la model card no detalla el pipeline de visión.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo thinking y los ejemplos de análisis paso a paso sugieren cierta capacidad.
 
 ## Casos de uso
 
-- Atención al cliente en serbio: el modelo puede gestionar conversaciones multi-turno en cirílico o latino gracias a su tokenizador especializado, lo que resulta adecuado para empresas que operan en Serbia y necesitan respuestas coherentes con la tradición cultural local.
-- Procesamiento de documentos oficiales: con capacidades de OCR y transliteración, puede extraer texto de imágenes o DOCX, convertirlo entre alfabetos y resumirlo, integrándose en flujos de digitalización de archivos.
-- Generación de código para pipelines internos: la model card demuestra la escritura de funciones Python (lectura de DOCX, transliteración y guardado en TXT), útil para automatizar tareas de preprocesamiento lingüístico.
-- Educación y divulgación cultural: respuesta a preguntas sobre festividades, historia o tradiciones serbias, con un system prompt que orienta el tono cultural.
-- Creación de contenido gráfico vectorial: generación de SVG a partir de descripciones en serbio, útil para prototipos de ilustraciones o carteles con texto en cirílico y latino.
-- Traducción y adaptación de textos entre alfabetos: conversión fiable de cirílico a latino y viceversa en corpus serbios, aprovechando el espacio vectorial unificado del tokenizador.
-- Resumen automático de noticias o informes en serbio: etiquetado explícitamente para summarization, adecuado para boletines o sistemas de alertas.
-- Asistente de razonamiento paso a paso: con el modo thinking activado, puede descomponer problemas complejos antes de responder, útil en tareas analíticas.
+- Atención al cliente en serbio: el modelo gestiona conversaciones multi-turno mediante plantilla de chat con roles system y user, respondiendo en cirílico o latino según se solicite. Es adecuado por su entrenamiento específico en serbio y su tokenizador ampliado.
+- Generación de código en producción: la model card documenta la generación de funciones Python completas (lectura de DOCX, transliteración, escritura de TXT) con explicación paso a paso, lo que permite integrarlo en asistentes de desarrollo para equipos serbios.
+- Transliteración y normalización de textos: el tokenizador SRNA permite convertir cirílico a latino y viceversa, útil en pipelines de digitalización de documentos y corpus serbios.
+- OCR de documentos históricos: la model card incluye un ejemplo de extracción de texto de una imagen con texto serbio antiguo, aplicable a digitalización de archivos y bibliotecas.
+- Generación de gráficos SVG: el modelo produce SVG válidos a partir de descripciones en serbio, útil para prototipado rápido de infografías y materiales didácticos.
+- Resumen y análisis de documentos: con capacidades de summarization y QA, puede emplearse para resumir informes, artículos o transcripciones en serbio.
+- Asistente educativo cultural: el ejemplo de la model card sobre la fecha de San Nicolás (Никољдан) muestra su uso para responder preguntas de conocimiento cultural serbio con contexto de tradición local.
 
 ## Benchmarks y rendimiento
 
@@ -64,39 +61,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 18,8 GB solo para los pesos, más overhead de activaciones y KV cache; se recomienda al menos 24 GB para comodidad.
-- En cuantización de 8 bits: en torno a 9-10 GB de VRAM; en 4 bits: en torno a 5-6 GB, aunque no se listan variantes GGUF oficiales en el repositorio.
-- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue en fp16 con contexto largo; RTX 4090 (24 GB) para fp16 ajustado o 8 bits; RTX 3090 (24 GB) similar.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización 8 bits o 4 bits; en fp16 completo requiere al menos 24 GB y puede quedar justo.
-- Opciones de despliegue: transformers (según la model card, con `trust_remote_code=True`), y potencialmente vLLM o TGI si se generan pesos compatibles; llama.cpp/Ollama requerirían conversión a GGUF, no documentada.
-- Latencia y throughput estimados: no disponibles; el autor afirma una mejora del 30 % en inferencia gracias al tokenizador ampliado, pero sin cifras absolutas.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 9,4 mil millones de parámetros, en FP16 se estiman aproximadamente 18,8 GB de pesos (coherente con el tamaño del repositorio); en cuantización de 8 bits rondaría los 9-10 GB y en 4 bits los 5-6 GB, aunque estos valores son estimaciones y no datos publicados.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar viabilidad en A100, H100 y GPUs consumer de gama alta (RTX 4090 de 24 GB en FP16, o GPUs de 8-12 GB con cuantización), pero el autor no lo especifica.
+- Opciones de despliegue: la model card documenta únicamente el uso con `transformers` (`AutoTokenizer` y `AutoModelForCausalLM` con `device_map="auto"`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El autor afirma una mejora del 30 % en velocidad de entrenamiento e inferencia gracias al vocabulario ampliado, pero sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Orao2 | 9,4 mil millones | no disponible | serbio | CC BY-SA 4.0 | Hugging Face |
-| Qwen3.5 (referencia arquitectónica) | no disponible en la información | no disponible | multilingüe | no disponible en la información | no disponible en la información |
-| Modelos multilingües genéricos de ~9B | ~7-9 mil millones | variable | multilingüe | variable | amplia |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el modelo comparte arquitectura Qwen3.5 con la familia Qwen, pero no se han publicado métricas que permitan una comparación rigurosa.
 
-No se dispone de datos de benchmarks ni de modelos comparables directos en la información proporcionada; la comparación con Qwen3.5 es solo arquitectónica y no se aportan cifras de rendimiento.
+| Modelo | Parámetros | Contexto | Licencia | Idioma principal |
+|---|---|---|---|---|
+| Orao2 | 9,4 mil millones | no disponible | CC-BY-SA-4.0 | serbio |
+| Qwen3.5 (familia base) | no disponible | no disponible | no disponible | multilingüe |
+| Orao2-GPT (modelo base) | no disponible | no disponible | no disponible | serbio |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse con datasets mayoritariamente en inglés y mezclas genéricas, puede heredar sesgos de esos corpus y presentar un alineamiento cultural limitado fuera del serbio.
-- Riesgo de alucinación: no se reportan evaluaciones de fidelidad; como todo modelo generativo, puede inventar datos, especialmente en preguntas factuales o culturales.
-- Limitaciones de contexto: la longitud de contexto no está publicada, lo que impide planificar su uso en tareas de contexto largo.
-- Limitaciones de idioma: el modelo está etiquetado solo para serbio; su rendimiento en otros idiomas no está garantizado ni documentado.
-- Restricciones de licencia: CC BY-SA 4.0 permite uso comercial pero exige atribución y compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Caveat de producción: el entrenamiento se realizó sobre un conjunto SFT experimental, sin datos de RLHF/DPO ni benchmarks publicados; se recomienda validación exhaustiva antes de desplegar en entornos críticos.
-- El repositorio no incluye variantes cuantizadas oficiales, lo que obliga a convertir los pesos para despliegues ligeros.
+- Entrenado sobre un conjunto SFT experimental, según la model card, lo que implica que su calidad puede no estar consolidada para producción.
+- Idioma limitado al serbio (`sr`); no se garantiza un rendimiento adecuado en otros idiomas.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de tasas de alucinación.
+- Sesgos conocidos: no disponible.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obliga a compartir derivados bajo la misma licencia (copyleft). Es importante revisar las implicaciones para productos propietarios.
+- Longitud de contexto no documentada: limita la planificación de casos de uso con documentos largos.
+- El modo thinking requiere gestionar las etiquetas think en la salida; la model card muestra cómo filtrarlas con `split`.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su soporte en producción.
+- La capacidad image-text-to-text aparece en los tags del Hub, pero la model card no detalla el pipeline de visión ni sus límites.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/procesaur/Orao2
-- Perfil del autor: https://huggingface.co/procesaur
+- Hugging Face: https://huggingface.co/procesaur/Orao2
 - Tokenizador SRNA: https://huggingface.co/procesaur/Srna_tokenizer
+- Perfil del autor: https://huggingface.co/procesaur
 - Recursos de cómputo (TESLA, RGF): https://tesla.rgf.bg.ac.rs
-- Dataset HuggingFaceH4/ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Dataset OpenDataArena/ODA-Mixture-100k: https://huggingface.co/datasets/OpenDataArena/ODA-Mixture-100k
+- Dataset ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset ODA-Mixture-100k: https://huggingface.co/datasets/OpenDataArena/ODA-Mixture-100k
 - Dataset te-sla/sft: https://huggingface.co/datasets/te-sla/sft

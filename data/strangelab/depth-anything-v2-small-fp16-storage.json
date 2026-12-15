@@ -47,6 +47,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — TUM RGB-D. 25 indoor frames from five sequences.",
+      "metric": "Weight download (bytes)",
+      "value": 49603410
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — TUM RGB-D. 25 indoor frames from five sequences.",
+      "metric": "Near-far pairs ordered as measured by the depth sensor (count out of 393051)",
+      "value": 383579
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — TUM RGB-D. 25 indoor frames from five sequences.",
+      "metric": "Denominator for near-far pairs ordered as measured by the depth sensor",
+      "value": 393051
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — TUM RGB-D. 25 indoor frames from five sequences.",
+      "metric": "Near-far decisions matching stock (count out of 393051)",
+      "value": 393035
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — TUM RGB-D. 25 indoor frames from five sequences.",
+      "metric": "Denominator for near-far decisions matching stock",
+      "value": 393051
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — TUM RGB-D. 25 indoor frames from five sequences.",
+      "metric": "Median warm inference in one CPU run (ms)",
+      "value": 257
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — TUM RGB-D. 25 indoor frames from five sequences.",
+      "metric": "Reference Weight download (bytes)",
+      "value": 99173660
+    }
+  ],
   "sources": []
 }

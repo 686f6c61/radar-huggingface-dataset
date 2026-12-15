@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "VibeHash/laya-content-safety",
+  "slug": "vibehash-laya-content-safety",
+  "author": "VibeHash",
+  "url": "https://huggingface.co/VibeHash/laya-content-safety",
+  "created_at": "2026-12-15T00:19:33.000Z",
+  "updated_at": "2026-12-15T00:19:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "laya",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "laya",
+    "safetensors",
+    "content-safety",
+    "content-moderation",
+    "llm-safety",
+    "guardrails",
+    "aegis",
+    "text-classification",
+    "en",
+    "dataset:nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
+    "base_model:convaiinnovations/laya",
+    "base_model:finetune:convaiinnovations/laya",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 421293830,
+  "parameters_human": "421.3M",
+  "storage_bytes": 842609220,
+  "storage_human": "843 MB",
+  "context_length": null,
+  "base_model": "convaiinnovations/laya",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt safety classification",
+      "dataset": "Aegis 2.0 (Nemotron Content Safety Dataset V2), prompts",
+      "metric": "F1 (unsafe is positive)",
+      "value": 0.8559
+    },
+    {
+      "task": "Prompt safety classification",
+      "dataset": "Aegis 2.0 (Nemotron Content Safety Dataset V2), prompts",
+      "metric": null,
+      "value": 0.8454
+    }
+  ],
+  "sources": []
+}

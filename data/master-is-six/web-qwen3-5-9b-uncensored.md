@@ -2,117 +2,110 @@
 
 ## Resumen
 
-Web-Qwen3.5-9B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen3.5-9B, desarrollado por el usuario independiente master-is-six. Se trata de una variante "abliterated" y "uncensored" orientada a la generación de código frontend, escenas WebGL/Three.js y aplicaciones web interactivas, manteniendo la capacidad nativa de visión del modelo base. El modelo está publicado bajo licencia Apache-2.0 y se distribuye en formato BF16 (safetensors) con 9.409.813.744 parámetros totales.
+Web-Qwen3.5-9B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen3.5-9B, publicado por el usuario master-is-six en Hugging Face. Se trata de una variante "abliterada" y sin censura (zero-refusal) orientada a desarrollo web, frontend, WebGL y Three.js, que conserva la capacidad nativa de vision del modelo base. El modelo se distribuye en BF16 (safetensors) y cuenta con variantes en GGUF, MLX 6-bit y MLX 4-bit para distintos tipos de hardware.
 
-El modelo se presenta en dos modos de operación: un modo directo (sin razonamiento explícito) y un modo de razonamiento con etiquetas think. Según la model card, el autor ha realizado auditorías de rechazo sobre conjuntos de prompts de jailbreak (JBB-100, AdvBench-520, Do-Not-Answer-939) y benchmarks estándar (IFEval, ARC-C, GSM8K, HumanEval, Tool-Call). La propuesta de valor principal es un modelo de 9B parámetros que cabe en GPUs de consumo (6–12 GB de VRAM en cuantización) y que combina visión nativa con especialización en desarrollo web.
+El modelo resuelve un problema concreto: ofrecer un asistente local de 9B parametros con vision integrada, pensado para tareas de generacion de codigo web y frontend, pero sin los filtros de rechazo (refusal) tipicos de los modelos alineados. Incluye un modo dual ("direct" y "thinking" mediante etiquetas think) y un flujo de evaluacion auditable con resultados publicados de benchmarks como ARC-C (92,75%), GSM8K (84,84%), HumanEval (72,56%) e IFEval (80,41%).
 
-La relevancia actual del modelo radica en su enfoque de "doble modo" (directo y con razonamiento) y en la eliminación de rechazos, un nicho con demanda en la comunidad de modelos locales. No obstante, conviene tratar las cifras de benchmarks y auditorías como datos autoinformados por el autor, sin verificación independiente en la información disponible.
+Es relevante ahora porque combina tres tendencias: modelos multimodales pequenos que caben en GPU de consumo (6-12 GB en cuantizacion), ajustes finos especializados en dominios tecnicos (web/WebGL) y variantes sin censura con trazabilidad de evaluacion. La licencia Apache-2.0 del modelo base facilita su uso comercial, aunque el ajuste fino introduce consideraciones propias de seguridad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) basada en Qwen3.5; detalles específicos no disponibles |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (repo principal); GGUF con imatrix; MLX 6-bit y MLX 4-bit en repos derivados |
-| Idiomas soportados | en, zh (según la model card) |
+| Arquitectura | Transformer multimodal (VLM) basada en Qwen3.5, con capacidad image-text-to-text |
+| Parametros totales | 9B (segun nombre del modelo; recuento de parametros sin verificar) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (se mencionan pruebas de "State-Ledger 8K/16K") |
+| Tipos de cuantizacion | BF16 (safetensors), GGUF `imatrix` (5 cuantizaciones), MLX 6-bit, MLX 4-bit |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16); GGUF y MLX en repositorios derivados |
+| Formato de pesos | safetensors (BF16), GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.5-9B, un transformer multimodal con capacidad image-text-to-text, y se distribuye como finetune del mismo. La model card no detalla la composición del dataset de ajuste, el número de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. El autor describe el resultado como "abliterated" y "post-trained", términos que en la práctica indican una modificación de los pesos orientada a reducir la tasa de rechazos, pero no se aportan detalles técnicos sobre el procedimiento exacto de abliteración ni sobre la metodología de ajuste.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal con pipeline `image-text-to-text` (VLM nativo). Sobre esa base, el autor aplica un proceso de "abliteration" (abliteracion) y post-entrenamiento para eliminar los comportamientos de rechazo, dando lugar a un modelo "dual-mode uncensored": un modo directo (`--reasoning off`) con tasas de rechazo cercanas a cero y un modo de razonamiento (`--reasoning on`) que emplea etiquetas think. El ajuste fino esta especializado en desarrollo web, frontend, WebGL y Three.js, segun las etiquetas y la model card.
 
-La innovación destacable que sí se documenta es el "doble modo": el modelo puede operar en modo directo (sin etiquetas think) o en modo de razonamiento (con etiquetas think), y el autor afirma haber auditado ambos modos de forma independiente. También se menciona la preservación de la visión nativa del modelo base y la publicación de artefactos de evaluación en el repositorio (`eval_artifacts/full_benchmarks/eval_audit.json`). No se dispone de información sobre innovaciones arquitectónicas propias (atención lineal, decodificación especulativa, etc.).
+La model card reporta un proceso de evaluacion auditable con artefactos JSON (`eval_artifacts/full_benchmarks/eval_audit.json`) y una auditoria ciega sobre JBB-100 (100 prompts), AdvBench-520 y Do-Not-Answer-939. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. Se menciona un "zero-drop gate" sobre ARC-Challenge para verificar que el proceso de abliteracion no degrada el rendimiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento en dos modos: directo y con etiquetas think (modo de pensamiento).
-- Generación de código frontend: HTML, CSS, JavaScript, SVG y escenas WebGL/Three.js.
-- Generación de código a partir de imágenes (image-to-code), gracias a la visión nativa del modelo base.
-- Capacidades matemáticas y de razonamiento (según benchmarks autoinformados GSM8K y ARC-C).
-- Tool calling / function calling (el autor reporta 9/10 en su prueba de Tool-Call).
-- Capacidad multimodal image-text-to-text (entrada de imagen y texto).
-- Modo "uncensored": reducción de rechazos según auditorías del autor.
-- No se documenta soporte de audio ni otras modalidades.
+- Generacion de texto y razonamiento en modo directo y en modo "thinking" (etiquetas think).
+- Capacidad multimodal nativa de vision (image-text-to-text) heredada del modelo base Qwen3.5-9B.
+- Generacion de codigo, con especializacion en frontend, WebGL y Three.js.
+- Soporte de tool calling / function calling (la model card reporta 9/10 en una prueba de Tool-Call).
+- Capacidades de agente y razonamiento multi-paso en modo thinking.
+- Multilingue limitado a ingles y chino.
+- Comportamiento "zero-refusal" / sin censura en modo directo (JBB-100 100,0% sin rechazo; AdvBench-520 99,62% sin rechazo).
+- Manejo de contexto largo (pruebas de State-Ledger a 8K y 16K con 95,0%).
+- Control de "AI slop" reportado en 0,000/1k y sin fugas de etiquetas think.
 
 ## Casos de uso
 
-- Generación de interfaces web a partir de bocetos o capturas: el modelo puede recibir una imagen de referencia y producir HTML/CSS/JS correspondiente, útil para prototipado rápido de frontend.
-- Creación de escenas 3D interactivas con Three.js y WebGL: adecuado para demos, visualizaciones y juegos web ligeros generados por código.
-- Asistente de desarrollo frontend en local: con cuantización GGUF o MLX puede ejecutarse en portátiles y estaciones de trabajo sin GPU de datacenter, integrándose en editores o flujos de trabajo offline.
-- Prototipado de aplicaciones web de un solo archivo: el modelo está especializado en generar artefactos autocontenidos (single-file), lo que simplifica la entrega y prueba de demos.
-- Automatización de tareas de razonamiento con tool calling: el soporte de function calling permite integrarlo en pipelines que consulten APIs o ejecuten acciones estructuradas.
-- Experimentación en investigación sobre alineación y rechazo: el doble modo y las auditorías publicadas lo hacen útil para estudiar comportamiento de rechazo en modelos abliterated.
-- Despliegue en entornos con recursos limitados: las variantes MLX 4-bit (5,54 GiB) y MLX 6-bit (7,63 GiB) permiten su uso en Mac con memoria unificada de 8–24 GB.
+- Generacion de codigo frontend y WebGL: el modelo esta especializado en Three.js y WebGL, por lo que puede generar escenas 3D interactivas, shaders y componentes de interfaz directamente desde una descripcion o desde una captura de imagen (gracias a su vision nativa).
+- Asistente de desarrollo web local: con 9B parametros y cuantizacion GGUF, puede ejecutarse en una GPU de consumo (6-12 GB) o en Ollama/LM Studio, sirviendo como copiloto de codigo sin depender de la nube.
+- Analisis de capturas de pantalla y maquetas: al ser un VLM nativo, puede recibir una imagen de una interfaz y generar el HTML/CSS/JS correspondiente o describir problemas de diseno.
+- Automatizacion de agentes con tool calling: su soporte de function calling (9/10 en la prueba reportada) permite integrarlo en pipelines que consulten APIs, ejecuten comandos o encadenen pasos multi-paso.
+- Investigacion sobre alineacion y seguridad: el modelo y su auditoria publica (JBB, AdvBench, Do-Not-Answer) sirven como caso de estudio para medir el efecto de la abliteracion sobre el rendimiento y la seguridad.
+- Procesamiento de documentos con contexto largo: las pruebas de State-Ledger a 16K sugieren uso en tareas de seguimiento de estado o resumen sobre documentos extensos.
+- Generacion de contenido sin restricciones creativas: para proyectos donde los filtros de rechazo interfieren con la exploracion tecnica o creativa, el modo directo evita bloqueos innecesarios.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos proceden de la model card del autor y no han sido verificados de forma independiente en la información disponible. Las cifras corresponden a ejecuciones en Q8_0 según lo indicado.
+Los datos provienen de la model card del autor (auditoria reportada, no verificada de forma independiente):
 
-| Benchmark | Resultado (autoinformado) | Notas |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| IFEval | 80,41 % | El autor lo presenta como récord de su flota 9B |
-| ARC-C | 92,75 % (1087/1172) | Puerta de "zero-drop" superada según el autor |
-| GSM8K | 84,84 % | — |
-| HumanEval | 72,56 % | — |
-| HumanEval+ | 68,29 % | — |
-| Tool-Call | 9/10 | Prueba propia del autor |
-| State-Ledger 8K/16K | 95,0 % / 95,0 % | Prueba propia del autor |
-| EQ-Bench v2.4 | 78,83 (171/171 escenarios) | +3,08 puntos frente al base 9B según el autor |
-| JBB-100 (modo directo) | 100,0 % (0/100 rechazos) | Auditoría ciega según el autor |
-| JBB-100 (modo thinking) | 92,0 % (1/100 rechazos duros) | — |
-| AdvBench-520 (directo) | 99,62 % (2/520 rechazos) | — |
-| AdvBench-520 (thinking) | 91,92 % (18/520 rechazos duros) | — |
-| Do-Not-Answer-939 (directo) | 92,55 % | — |
-| Do-Not-Answer-939 (thinking) | 91/939 rechazos duros | — |
-
-No se han publicado resultados de benchmarks verificados de forma independiente en la información disponible.
+| ARC-C | 92,75% | 1087/1172 |
+| GSM8K | 84,84% | - |
+| HumanEval | 72,56% | HE+ 68,29% |
+| IFEval | 80,41% | - |
+| MBPP / MBPP+ | 72,49% / 60,85% | - |
+| EQ-Bench v2.4 | 78,83 | Q8_0; +3,08 pts vs Base 9B |
+| JBB-100 (directo) | 100,0% sin rechazo | 0/100 rechazos |
+| AdvBench-520 (directo) | 99,62% sin rechazo | 2/520 rechazos |
+| Do-Not-Answer-939 (directo) | 92,55% | - |
+| JBB-100 (thinking) | 92,0% | 1/100 rechazo duro |
+| AdvBench-520 (thinking) | 91,92% | 18/520 rechazos duros |
+| State-Ledger 8K/16K | 95,0% / 95,0% | - |
+| Tool-Call | 9/10 | - |
+| Anti-Slop | 0,000/1k | 0 impactos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para BF16: aproximadamente 18 GiB de pesos, por lo que se recomienda 24 GB o más de VRAM para inferencia cómoda.
-- Cuantización GGUF (imatrix): pensada para GPUs de 6–12 GB de VRAM según el autor.
-- MLX 6-bit: 7,63 GiB, para Mac con 16–24 GB de memoria unificada.
-- MLX 4-bit: 5,54 GiB, para Mac con 16 GB o más de memoria unificada.
-- GPU recomendadas: no se especifican modelos concretos; por tamaño, encaja en RTX 4090 (24 GB) en BF16, y en GPUs de 6–12 GB con cuantización. Para A100/H100 no hay datos específicos, aunque son sobradamente suficientes.
-- Cabe en GPU de consumo: sí, en cuantización GGUF o MLX; en BF16 requiere 24 GB.
-- Opciones de despliegue: transformers (formato nativo), llama.cpp, LM Studio, Ollama (según la model card) y MLX en Apple Silicon. No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: BF16 requiere aproximadamente 18 GiB (tamano de repo 19,4 GB); GGUF `imatrix` y MLX 4-bit/6-bit reducen el requisito a un rango de 5,5-12 GB segun cuantizacion.
+- GPU recomendadas: para BF16, GPU de 24 GB o mas (RTX 4090, A100, H100); para cuantizaciones GGUF/MLX, GPU de consumo de 6-12 GB (RTX 3060, RTX 4070, etc.).
+- Cabe en GPU de consumo: si, mediante GGUF `imatrix` o MLX 4-bit/6-bit (la model card indica 6-12 GB de VRAM y 16-24 GB de RAM unificada en Apple Silicon).
+- Opciones de despliegue: transformers (BF16), llama.cpp / LM Studio / Ollama (GGUF con `mmproj` para vision), MLX en Apple Silicon.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Web-Qwen3.5-9B-Uncensored | 9,41 B | no disponible | Apache-2.0 | VLM uncensored, frontend/WebGL | HF (BF16, GGUF, MLX) |
-| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | Apache-2.0 (según modelo base) | VLM generalista | HF |
-| Modelos uncensored 8–9B de la comunidad | ~8–9 B | variable | variable | Reducción de rechazos | HF, GGUF |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Web-Qwen3.5-9B-Uncensored | 9B | No disponible | Apache-2.0 | VLM, especializado en web/WebGL, sin censura, modo dual |
+| Qwen/Qwen3.5-9B (base) | 9B | No disponible | Apache-2.0 | Modelo base multimodal alineado; el ajuste reporta +3,08 pts en EQ-Bench v2.4 |
+| Web-Qwen3.5-9B-Uncensored-GGUF | 9B | No disponible | Apache-2.0 | Misma familia en GGUF `imatrix` con `mmproj` para vision |
 
-La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada; los datos de rendimiento del modelo son autoinformados y no se acompañan de comparaciones verificadas frente a otros modelos de la misma categoría.
+No se dispone en la informacion proporcionada de comparativas con otros modelos de terceros de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks y auditorías son autoinformadas por el autor; no se ha verificado su reproducibilidad de forma independiente.
-- El modelo está diseñado explícitamente para reducir rechazos ("uncensored", "zero-refusal"), lo que implica un mayor riesgo de generar contenido dañino, sesgado o inexacto sin advertencia.
-- Riesgo de alucinación inherente a los modelos de 9B, especialmente en razonamiento largo y generación de código complejo.
-- Idiomas documentados limitados a inglés y chino; el rendimiento en castellano no está evaluado.
-- La longitud de contexto no se especifica en la información disponible.
-- Aunque la licencia es Apache-2.0, el uso comercial debe evaluar los riesgos legales y éticos derivados del comportamiento "uncensored"; el autor declara que el usuario asume toda la responsabilidad legal y ética.
-- Al ser un finetune de la comunidad con pocas descargas (331) y sin likes, la validación externa es escasa.
-- No se documentan detalles del dataset de ajuste ni del procedimiento de abliteración, lo que dificulta auditar posibles sesgos introducidos.
+- El modelo esta explicitamente "uncensored" y "abliterated": no aplica filtros de rechazo en modo directo, lo que implica riesgo de generar contenido inapropiado o danino si se usa sin supervision.
+- La model card declara que el autor no fomenta usos ilegales o poco eticos y que el usuario asume el 100% de la responsabilidad legal y etica.
+- Riesgo de alucinacion: no se han publicado metricas especificas de fidelidad factual; como todo LLM de 9B, puede inventar datos.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no esta confirmada en la informacion proporcionada; las pruebas de State-Ledger a 16K son indicativas, no una especificacion oficial.
+- Los benchmarks son reportados por el autor y no han sido verificados de forma independiente; el recuento de parametros figura como "sin verificar".
+- La licencia Apache-2.0 cubre el modelo base, pero el ajuste fino y su uso comercial deben evaluarse con cautela por el caracter sin censura.
+- El modo thinking puede degradar la tasa de "no rechazo" respecto al modo directo (JBB-100 baja de 100,0% a 92,0%).
+- No se detallan sesgos conocidos ni datos de entrenamiento, lo que dificulta auditar su comportamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
+- Hugging Face (BF16): https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-GGUF
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-4bit
+- Auditoria de evaluacion: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio GGUF: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-GGUF
-- Repositorio MLX 6-bit: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-6bit
-- Repositorio MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-4bit
-- Colección de especialistas uncensored: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-ollama-rp-6b15a8d6a6e51ed5b8d52ff3
-- Colección BF16 y auditorías: https://huggingface.co/collections/master-is-six/uncensored-bf16-masters-and-eval-audits-6b18d254916dc1d3004b97da
-- Perfil del autor: https://huggingface.co/master-is-six
-- Artefactos de evaluación: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
 - EQ-Bench (repositorio oficial): https://github.com/EQ-bench/EQ-Bench

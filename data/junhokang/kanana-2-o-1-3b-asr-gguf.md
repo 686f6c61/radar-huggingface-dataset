@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Kanana-2-o ASR GGUF es una adaptación empaquetada del modelo multimodal `kakaocorp/kanana-2-o-1.3b` de KAKAO Corp., orientada a reconocimiento automático de habla (ASR) en coreano y ejecutada íntegramente en un teléfono Android mediante Termux. El paquete lo publica el usuario JunhoKang y combina una torre de audio (pesos en PyTorch, 254 MB) con un decodificador de texto cuantizado en GGUF Q4_K_M (903 MB), más una pequeña biblioteca nativa aarch64 (`decoder.so`, 47 KB) basada en llama.cpp. No requiere red en tiempo de inferencia.
+Kanana-2-o ASR GGUF es un empaquetado para inferencia local en Android del modelo multimodal kakaocorp/kanana-2-o-1.3b, orientado a reconocimiento automatico del habla (ASR) en coreano. Lo publica el usuario JunhoKang en Hugging Face y combina el decodificador de texto convertido a GGUF (cuantizacion Q4_K_M) con la torre de audio original en PyTorch, mas una libreria nativa `decoder.so` compilada sobre llama.cpp para aarch64.
 
-El modelo resuelve el caso de transcripción de voz en coreano sin conexión, incluyendo diarización de hablantes, en hardware móvil de gama alta. La arquitectura del decodificador es `step35` (32 capas, contexto de 32K tokens según la model card), con 1.455.663.936 parámetros totales en el modelo base. La torre de audio procesa la señal y el decodificador cuantizado genera la transcripción.
+El objetivo es ejecutar transcripcion de voz coreana completamente en un telefono (probado en un Samsung Galaxy Z Fold8 Ultra con Termux), sin conexion de red en tiempo de inferencia. Ademas del modo de transcripcion simple, incluye un modo de diarizacion de hablantes (`--diarize`) que etiqueta cada intervencion con un identificador de hablante y marcas temporales reutilizando el mismo conjunto de pesos.
 
-Es relevante porque demuestra un pipeline ASR completo en dispositivo, con métricas medidas sobre un Galaxy Z Fold8 Ultra (SM-F976N) en Termux y solo CPU: RTF de 1,33–1,70 en modo normal y 1,86–2,96 en modo diarización, con picos de RSS de 1,88–2,8 GiB. La licencia es la Kanana Open License (no estándar, marcada como `other`), lo que condiciona el uso comercial.
+Su relevancia radica en que demuestra un flujo de despliegue on-device de un modelo de ~1.455 millones de parametros en un dispositivo movil, con metricas medidas de tiempo real y memoria pico, y con una variante adicional para NPU Qualcomm Hexagon HTP v81 (Snapdragon 8 Elite Gen 5).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador de texto `step35` (32 capas) + torre de audio multimodal; runtime nativo basado en llama.cpp |
-| Parametros totales | 1.455.663.936 (modelo base); decodificador GGUF de 356 tensores |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32K tokens (decodificador) |
+| Arquitectura | Decodificador de texto transformer (arquitectura `step35` en GGUF) con torre de audio multimodal; 32 capas en el decodificador |
+| Parametros totales | 1.455.663.936 (segun metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32K tokens en el decodificador |
 | Tipos de cuantizacion | Q4_K_M (decodificador GGUF); torre de audio en pesos PyTorch sin cuantizar |
-| Idiomas soportados | Coreano (`ko`); prompt de diarización también en inglés (`en`) |
-| Licencia | Kanana Open License (`license: other`, `license_name: kanana-open-license`) |
-| Formato de pesos | GGUF (decodificador) + PyTorch state dict `.pt` (torre de audio) + biblioteca nativa `.so` aarch64 |
+| Idiomas soportados | Coreano (`ko`) |
+| Licencia | Kanana Open License (`kanana-open-license`, etiqueta `other`) |
+| Formato de pesos | GGUF (decodificador, 903 MB, 356 tensores) + PyTorch state dict (torre de audio, 254 MB) + libreria nativa `decoder.so` (aarch64) |
 
 ## Arquitectura y entrenamiento
 
-El paquete es una adaptación de inferencia, no un reentrenamiento: parte de la revisión `5112669c1f031c13c2e648c23fdaaa6e33ad88e3` de `kakaocorp/kanana-2-o-1.3b`. La señal de audio pasa por la torre de audio de Kanana (pesos en `audio_pack/weights.pt`, 254 MB, con configuración, filtros mel y token ids de prompt) y a continuación el decodificador de texto cuantizado genera la transcripción. El decodificador se convirtió a GGUF Q4_K_M (356 tensores, 32 capas, contexto de 32K) y se ejecuta mediante una biblioteca nativa `decoder.so` de 47 KB escrita en C++ sobre llama.cpp, expuesta a Python vía ctypes (`mobile.py`).
+El modelo base es kakaocorp/kanana-2-o-1.3b (revision `5112669c1f031c13c2e648c23fdaaa6e33ad88e3`), un modelo multimodal con torre de audio y decodificador de texto. En este empaquetado, el audio se procesa primero mediante la torre de audio de Kanana (pesos en `audio_pack/weights.pt`, con configuracion, filtros mel e ids de tokens de prompt en `prompt.json` y `prompts.json`) y despues el decodificador de texto cuantizado genera la transcripcion.
 
-El prompt de transcripción en modo normal es fijo (`audio_pack/prompt.json`); el modo multihablante se expone mediante `--diarize`, que usa los prompts de `audio_pack/prompts.json`. Para diarización, `decoder.cpp` añade `open_decoder_ex` (contexto configurable) y `transcribe_ex` (máximo de tokens configurable), manteniendo las funciones originales como envoltorios. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO. El codificador de visión del modelo base no está incluido.
+El decodificador se convirtio a GGUF con cuantizacion Q4_K_M (356 tensores, 32 capas, contexto de 32K) y se ejecuta mediante una libreria nativa `decoder.so` de 47 KB basada en llama.cpp, compilada para Android aarch64. El repositorio incluye scripts para recompilar (`build_decoder.sh`, `rebuild_so.sh`), re-descargar los pesos originales (`fetch_model.py`) y medir tiempo y memoria (`measure.py`). No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático de habla en coreano, con salida de transcripción fluida y sin puntuación.
-- Diarización de hablantes con marcas de hablante y timestamps por intervención (formato `[speaker_N | inicio~fin | texto]`).
-- Procesamiento por trozos configurable (`--chunk-length`, 1–60 s en modo normal; 10–300 s en diarización, por defecto 120 s).
-- Ejecución completamente offline en el dispositivo, sin llamadas de red en inferencia.
-- Limpieza conservadora de artefactos del decodificador (líneas repetidas y solapamientos), con listado de líneas eliminadas en stderr.
-- Soporte de prompt de diarización en coreano e inglés (`--prompt-lang`).
-- No se documentan tool calling, function calling, razonamiento multi-paso, visión ni audio más allá del pipeline ASR.
+- Reconocimiento automatico del habla en coreano a partir de audio, con salida de texto plano.
+- Diarizacion de hablantes (`--diarize`): etiqueta cada intervencion con `speaker_N` y marcas temporales, usando el mismo conjunto de pesos que el modo normal.
+- Procesamiento por fragmentos (`--chunk-length` de 1 a 60 segundos en modo normal; de 10 a 300 segundos en diarizacion).
+- Limpieza conservadora de artefactos del decodificador en diarizacion (lineas duplicadas o solapadas), con opcion `--no-dedupe` para conservar la salida cruda.
+- Ejecucion completamente on-device, sin red en tiempo de inferencia.
+- Soporte de prompt de diarizacion en coreano o ingles (`--prompt-lang ko|en`).
+- No se documentan capacidades de tool calling, agentes, vision, matematicas ni generacion de codigo en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripción de clases y conferencias en coreano: con `--chunk-length 30` y una ventana de contexto de 32K en el decodificador, se transcriben grabaciones por tramos sin conexión; en el dispositivo medido, una grabación de 10 minutos tarda aproximadamente 13–15 minutos.
-- Actas de reuniones con varios participantes: `--diarize` etiqueta cada intervención con hablante y timestamps, útil para generar resúmenes por participante; conviene usar ventanas de 120 s para mantener la coherencia de los identificadores dentro de cada bloque.
-- Notas de voz en movilidad: al ejecutarse en Termux sobre un teléfono arm64 con solo CPU, permite transcribir grabaciones en entornos sin conectividad, como desplazamientos o zonas sin cobertura.
-- Entrevistas y cuestionarios pregunta-respuesta: el benchmark de diarización con cuatro cambios de hablante (0→1→0→1→0) en 120 s muestra que el modelo separa turnos de forma utilizable, aunque con RTF de 2,96.
-- Subtitulado offline de material audiovisual coreano: el flujo acepta ficheros de audio vía `ffmpeg` y guarda la salida en `out/<nombre>_KANANA.txt`, integrable en un script de postproceso.
-- Archivado y búsqueda de audio histórico: la transcripción local evita enviar material sensible a servicios en la nube, con un pico de memoria de aproximadamente 2,8 GB en modo normal.
-- Prototipado de ASR en Android: el paquete incluye `build_decoder.sh`, `llama.tar.gz` y `rebuild_so.sh` para recompilar `decoder.so` contra las bibliotecas de llama.cpp ya construidas, lo que facilita adaptar el runtime a otros targets.
+- Transcripcion de clases y conferencias en coreano en el propio telefono: el modelo procesa clips de 30 segundos en ~45,8 segundos en un Galaxy Z Fold8 Ultra con Termux, lo que permite transcribir grabaciones largas por fragmentos sin enviar audio a la nube.
+- Actas de reuniones con multiples participantes: el modo `--diarize` asigna hablantes y marcas temporales a cada intervencion, util para generar actas estructuradas de reuniones de hasta 120 segundos por ventana.
+- Asistentes de voz offline en Android: al no usar red en inferencia, encaja en aplicaciones que requieren privacidad o funcionamiento sin conectividad, como notas de voz dictadas o comandos hablados.
+- Subtitulado y transcripcion de contenido audiovisual coreano: el script `asr.py` acepta un fichero de audio y guarda la transcripcion en `out/<name>_KANANA.txt`, integrable en un flujo de postproduccion local.
+- Investigacion en ASR on-device: el repositorio incluye `measure.py` para medir tiempo de reloj y RSS pico, lo que facilita reproducir y comparar experimentos de despliegue en movil.
+- Despliegue en NPU Qualcomm: para dispositivos con Snapdragon 8 Elite Gen 5 (Hexagon HTP v81) existe una variante QNN con aplicacion Android instalable y tres variantes de decodificador (v4c, v4b, Full-FP16), segun se indica en el repositorio enlazado.
+- Prototipado de diarizacion sin modelos adicionales: al reutilizar los mismos pesos, se puede anadir etiquetado de hablantes a un pipeline existente solo con los prompts de `prompts.json` y el codigo actualizado.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Samsung Galaxy Z Fold8 Ultra (SM-F976N), Android 16, Termux, solo CPU:
+Rendimiento medido en Samsung Galaxy Z Fold8 Ultra (SM-F976N), Android 16, Termux, solo CPU:
 
-| Prueba | Audio | Tiempo total (incluye carga) | RTF | Pico RSS |
-|---|---|---|---|---|
-| Modo normal, clase en coreano | 30 s | 45,8 s | no disponible | ~2,8 GB |
-| Modo normal, mismo clip repetido | 120 s | 164,8 s | no disponible | ~2,8 GB |
-| Modo normal (rango medido) | 30 s | 39,8–51,0 s | 1,33–1,70 | ~2,4–2,8 GiB |
-| `--diarize`, un hablante | 60 s | 111,8 s | 1,86 | 1,88 GiB |
-| `--diarize`, 2 hablantes, 4 cambios | 120 s | 354,8 s | 2,96 | 2,40 GiB |
+| Prueba | Audio | Tiempo de reloj (incluye carga del modelo) | RSS pico |
+|---|---|---|---|
+| Clase en coreano | 30 s | 45,8 s | ~2,8 GB |
+| Mismo clip repetido | 120 s | 164,8 s | ~2,8 GB |
+| `--diarize` 60 s (un hablante) | 60 s | 111,8 s | 1,88 GiB |
+| `--diarize` 120 s, 2 hablantes (4 cambios 0→1→0→1→0) | 120 s | 354,8 s | 2,40 GiB |
+| Modo normal 30 s | 30 s | 39,8–51,0 s | ~2,4–2,8 GiB |
 
-El rendimiento global en modo normal es de aproximadamente 0,65–0,76× tiempo real. En calidad, el autor reporta coreano fluido con errores ocasionales (una palabra corrupta y una duplicada en unos 200 caracteres) y ausencia de puntuación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni WER/CER) en la información disponible.
+Throughput aproximado de 0,65–0,76× tiempo real en modo normal (una grabacion de 10 minutos tarda ~13–15 minutos). RTF de 1,86 en diarizacion de 60 s y 2,96 en diarizacion de 120 s con dos hablantes.
+
+Calidad: en el clip de clase de 30 s la transcripcion es coreano fluido con errores ocasionales (una palabra corrupta y una duplicada en ~200 caracteres) y sin puntuacion. En la variante NPU QNN HTP v81 se reporta CER 0,00 % en real30/c16 y RTF 0,54–0,61 con el decodificador v4c.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: pico de RSS de aproximadamente 2,4–2,8 GiB en modo normal y 1,88–2,40 GiB en diarización; el paquete completo ocupa 1,3 GB en disco.
-- Hardware validado: smartphone arm64 (Samsung Galaxy Z Fold8 Ultra) con Termux y solo CPU; `decoder.so` está compilado para Android aarch64.
-- GPU: no se documenta uso de GPU; el runtime es nativo sobre CPU. Para otros targets hay que recompilar con `build_decoder.sh` (requiere `cmake` y `clang++`) o `rebuild_so.sh`.
-- Cabe en hardware de consumo: sí, en teléfonos Android arm64 con al menos ~3 GB de RAM libre; no se documenta compatibilidad con GPU de consumo tipo RTX 4090.
-- Opciones de despliegue: Termux con `ffmpeg`, Python 3.13, `torch` y `numpy` (y `transformers` solo para la ruta de respaldo); runtime propio basado en llama.cpp. No se documenta soporte de vLLM, Ollama ni TGI.
-- Latencia y throughput: 0,65–0,76× tiempo real en modo normal; RTF de 1,86 en diarización de un hablante y 2,96 en dos hablantes.
+- VRAM/RAM estimada: ~2,4–2,8 GB de RSS pico en modo normal en CPU; 1,88 GiB en diarizacion de 60 s y 2,40 GiB en diarizacion de 120 s con dos hablantes.
+- GPU recomendadas: no disponible para GPU; el empaquetado esta orientado a CPU aarch64 (Android/Termux) y a NPU Qualcomm Hexagon HTP v81 (Snapdragon 8 Elite Gen 5) mediante el repositorio QNN enlazado.
+- Cabe en GPU de consumo: no disponible; el diseno es on-device en movil.
+- Opciones de despliegue: Termux en Android arm64 con `ffmpeg`, Python 3.13, `torch`, `numpy` y (solo para la ruta de respaldo) `transformers`; libreria nativa `decoder.so` basada en llama.cpp; scripts `kanana-asr`, `asr.py` y `mobile.py`; recompilacion con `build_decoder.sh` (requiere `cmake` y `clang++`).
+- Latencia y throughput: 0,65–0,76× tiempo real en modo normal; RTF 1,33–1,70 en modo normal de 30 s; RTF 1,86–2,96 en diarizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kanana-2-o ASR GGUF (este paquete) | 1,46 B (base) | 32K | ASR coreano on-device + diarización | Kanana Open License | Hugging Face (repo de 1,3 GB) |
-| kakaocorp/kanana-2-o-1.3b (base) | 1,46 B | no disponible | Modelo multimodal completo (incluye visión) | Kanana Open License | Hugging Face |
-| Whisper (variantes de OpenAI) | no disponible en la información | no disponible | ASR multilingüe | MIT (según versiones) | no disponible en la información |
-| Alternativas ASR coreanas on-device | no disponible | no disponible | ASR | no disponible | no disponible |
+| Kanana-2-o ASR GGUF (este) | 1.455.663.936 | 32K (decodificador) | Coreano | Kanana Open License | Hugging Face, empaquetado Android/Termux |
+| kakaocorp/kanana-2-o-1.3b (base) | ~1,3B (segun el nombre) | No disponible | Coreano | Kanana Open License | Hugging Face |
+| JunhoKang/kanana-2-o-1.3b-asr-qnn-htp-v81 | No disponible | No disponible | Coreano | No disponible | Hugging Face, app Android para NPU HTP v81 |
 
-No se dispone de datos de benchmarks comparativos con otros modelos ASR en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos ASR en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano en transcripción (`--lang ko`); el prompt de diarización admite coreano e inglés, pero no se documenta ASR en otros idiomas.
-- La salida no incluye puntuación y puede contener errores puntuales (palabras corruptas o duplicadas).
-- En diarización, una interjección breve de otro hablante puede fusionarse con la línea del hablante principal.
-- En grabaciones más largas que la ventana (120 s por defecto), los identificadores `speaker_N` solo son consistentes dentro de cada bloque, aunque los timestamps se mantienen continuos.
-- El codificador de visión del modelo base no está incluido, por lo que no hay capacidades visuales en este paquete.
-- La licencia Kanana Open License es no estándar; el uso comercial requiere revisar sus términos, ya que el modelo está marcado como `license: other`.
-- El rendimiento está medido en un dispositivo concreto (Galaxy Z Fold8 Ultra) y solo CPU; en hardware inferior el RTF puede degradarse.
-- `decoder.so` está compilado para Android aarch64; otros targets requieren recompilación manual.
-- No se documentan sesgos específicos ni tasas de alucinación medidas en la información disponible.
+- Solo soporta coreano (`--lang ko` es la unica opcion disponible actualmente).
+- La transcripcion no incluye puntuacion y presenta errores ocasionales (palabras corruptas o duplicadas).
+- En diarizacion, una interjeccion corta de otro hablante puede fusionarse en la linea del hablante principal.
+- En diarizacion, las grabaciones mas largas que la ventana (120 s por defecto) se dividen en fragmentos: las marcas temporales son continuas, pero los identificadores `speaker_N` solo son consistentes dentro de cada fragmento.
+- La limpieza de artefactos en diarizacion es conservadora y puede eliminar lineas; se listan en stderr y se puede desactivar con `--no-dedupe`.
+- La licencia Kanana Open License no es una licencia open source estandar; es necesario revisar sus terminos antes de uso comercial.
+- `decoder.so` es una compilacion para Android aarch64; para otras plataformas hay que recompilar con `build_decoder.sh`.
+- El rendimiento medido corresponde a un dispositivo concreto (Galaxy Z Fold8 Ultra); en otros telefonos la latencia y el consumo de memoria pueden variar.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-gguf
+- Repositorio Hugging Face: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-gguf
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
-- Revisión del modelo base citada: `5112669c1f031c13c2e648c23fdaaa6e33ad88e3`
-- llama.cpp (runtime subyacente): https://github.com/ggml-org/llama.cpp
-- Termux: https://termux.dev
-- No se han encontrado en la información disponible papers, blogs ni demos adicionales.
+- Variante NPU Qualcomm HTP v81: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-qnn-htp-v81

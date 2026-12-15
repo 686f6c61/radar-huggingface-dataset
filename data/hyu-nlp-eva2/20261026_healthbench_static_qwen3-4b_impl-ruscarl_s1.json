@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "HYU-NLP-EVA2/20261026_static-grpo-per-item_lr1e-6_healthbench4500_qwen3-4b_s1_0to280",
+  "renamed_at": "2026-12-15T04:35:49.930Z",
   "benchmarks": [],
   "sources": []
 }

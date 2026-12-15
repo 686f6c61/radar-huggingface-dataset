@@ -2,101 +2,95 @@
 
 ## Resumen
 
-PWM-F encoder (India v2.0) es un codificador de series temporales espacio-temporales desarrollado por ParadoxAI Lab (Aditya Kumar, Anupam Singh) dentro de la familia PWM-W de su Paradox World Model. El modelo resuelve una tarea concreta de prediccion meteorologica: codificar observaciones de estaciones meteorologicas de la India para su uso en modelos de pronostico posteriores. Con 10.538.577 parametros, es un modelo deliberadamente pequeno, orientado a la eficiencia mas que a la escala.
+PWM-F encoder (India v2.0) es un codificador meteorológico de 10,5 millones de parámetros desarrollado por ParadoxAI Lab dentro de su serie Paradox World Model (modelo 32 de 56 publicados, número de serie 35). Está diseñado para la tarea de predicción de series temporales espacio-temporales, concretamente para el pronóstico de variables meteorológicas sobre la geografía de la India.
 
-La version 2.0 se entrena sobre datos del NOAA Integrated Surface Database (ISD), cubriendo 187 estaciones indias entre enero de 2015 y noviembre de 2024. La model card registra un error absoluto medio (MAE) en conjunto de validacion de 0,862 grados Celsius en temperatura, 4,80 %RH en humedad relativa y 0,578 m/s en velocidad del viento. Pese a estos resultados, el autor indica explicitamente que el modelo "not adopted" (no adoptado) para el pipeline CPCB, al no superar la validacion interna (0,4620 frente a 0,4597 del modelo de referencia).
+El modelo se ha entrenado con datos del NOAA Integrated Surface Database (ISD) procedentes de 187 estaciones indias, cubriendo el periodo comprendido entre enero de 2015 y noviembre de 2024. Su propósito es servir como codificador base (encoder) para un pipeline de pronóstico meteorológico de mayor envergadura, y se publica con licencia Apache 2.0 en formato de checkpoint PyTorch.
 
-Se trata, por tanto, de un artefacto de investigacion publicado como parte de una serie abierta (modelo 32 de 56 de la serie Paradox World Model), con licencia Apache-2.0. Su relevancia es limitada para produccion, pero resulta interesante como referencia reproducible de codificadores ligeros para datos meteorologicos regionales.
+A pesar de su reducido tamaño, el modelo reporta errores medios absolutos (MAE) en validación de 0,862 °C en temperatura, 4,80 %HR en humedad relativa y 0,578 m/s en velocidad del viento. El autor indica explícitamente que el modelo no fue adoptado para el sistema CPCB (validación 0,4620 frente a 0,4597), por lo que debe considerarse una versión de investigación y no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de series temporales (detalles en repositorio GitHub; no disponibles en la ficha) |
+| Arquitectura | No disponible (codificador para series temporales; el código de arquitectura está en el repositorio de GitHub del autor) |
 | Parametros totales | 10.538.577 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch) |
-| Idiomas soportados | no disponible (modelo no linguistico; opera sobre variables meteorologicas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.pt` (PyTorch state dict dentro de un checkpoint con metadatos) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo numérico de series temporales, no lingüístico) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoint PyTorch (`.pt`, 42.332.123 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de identificarla como codificador de la familia PWM-W y remitir al repositorio de GitHub para el codigo de la version. El checkpoint almacena la configuracion de entrenamiento en la clave `ck['cfg']` y los pesos en `ck['weights']`. El modelo se entrena como pre-entrenamiento a escala de 10 millones de parametros, segun indica la seccion "What changed in this version" (pre-training at 10M).
+La model card no detalla la arquitectura interna del codificador: se limita a indicar que es un "weather encoder" de 10 millones de parámetros y que el código de arquitectura correspondiente a esta versión se encuentra en el repositorio de GitHub del proyecto (rama `india-v2.0`). La configuración de entrenamiento se almacena dentro del propio checkpoint bajo la clave `ck['cfg']`. No se especifica si se trata de un transformer, un SSM, una red convolucional o una arquitectura híbrida.
 
-Los datos de entrenamiento son observaciones de 187 estaciones meteorologicas de la India procedentes del NOAA ISD, con cobertura temporal de enero de 2015 a noviembre de 2024. El entrenamiento se ejecuto en Kaggle (experimento `pwm-v20`) el 9 de noviembre de 2026 y se publico el 17 de noviembre de 2026. No se especifica el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste fino como RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada. Los datos de entrenamiento no se distribuyen, aunque sus fuentes y terminos se documentan en `DATA_SOURCES.md` del repositorio.
+El entrenamiento se realizó el 9 de noviembre de 2026 en un entorno de Kaggle denominado `pwm-v20`, y el modelo se publicó el 17 de noviembre de 2026. Los datos de entrenamiento provienen del NOAA ISD, con 187 estaciones indias y un rango temporal de 2015-01 a 2024-11; los datos brutos no se distribuyen con el modelo, aunque sus fuentes y términos se documentan en `DATA_SOURCES.md` del repositorio. El cambio principal respecto a la versión anterior es el preentrenamiento a escala de 10 millones de parámetros. No se menciona el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Codificacion de observaciones meteorologicas de estaciones indias (temperatura, humedad relativa y velocidad del viento como variables evaluadas).
-- Modelado espacio-temporal sobre 187 estaciones con cobertura de casi diez anos.
-- Extraccion de representaciones (encoder) reutilizables por cabeceras o modelos de pronostico posteriores.
-- Inferencia en PyTorch puro mediante `torch.load` del checkpoint publicado.
-- No soporta tool calling, function calling ni comportamiento agentico (no es un modelo generativo de lenguaje).
-- No dispone de capacidades multilingues, de vision, audio ni de modo de razonamiento extendido.
-- No hay evidencia publicada de capacidades adicionales mas alla de la codificacion y el pronostico meteorologico regional.
+- Codificación de series temporales meteorológicas espacio-temporales sobre estaciones de la India.
+- Pronóstico de variables atmosféricas: temperatura (MAE 0,862 °C), humedad relativa (MAE 4,80 %HR) y velocidad del viento (MAE 0,578 m/s) en validación.
+- Preentrenamiento como codificador base (encoder) reutilizable para tareas posteriores de pronóstico.
+- Extracción de representaciones latentes mediante el state dict (`ck["weights"]`) para integrarse en pipelines propios.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes.
+- No se documentan capacidades multilingües (el modelo no procesa lenguaje natural).
 
 ## Casos de uso
 
-- Pre-entrenamiento de pronosticos meteorologicos regionales en la India: el encoder puede servir como inicializacion para modelos posteriores que predigan temperatura, humedad o viento a corto plazo sobre las 187 estaciones cubiertas, aprovechando que ya ha visto casi una decada de observaciones.
-- Investigacion en modelado espacio-temporal: util como baseline reproducible de 10M de parametros en estudios academicos sobre interpolacion y prediccion de variables climaticas en redes de estaciones dispersas.
-- Prototipado rapido en entornos con recursos limitados: sus 10,5M de parametros permiten cargar y ejecutar el modelo en CPU o en GPU de consumo, lo que facilita experimentos sin infraestructura dedicada.
-- Benchmark de referencia frente a modelos meteorologicos operativos: el autor documenta explicitamente el resultado de validacion (0,4620 frente a 0,4597) como criterio de no adopcion, lo que permite usar el modelo como termino de comparacion en evaluaciones de codificadores alternativos.
-- Docencia y divulgacion: ejemplo concreto y pequeno de pipeline completo (descarga, carga de checkpoint con metadatos, inspeccion de resultados registrados) para ensenar flujos de trabajo de Hugging Face con modelos no linguisticos.
-- Reproducibilidad de experimentos: el checkpoint incluye `ck['results']` con todos los resultados registrados y los logs de ejecucion, lo que facilita auditorias y replicaciones del experimento `pwm-v20`.
+- Pronóstico meteorológico regional en la India: el codificador puede alimentar un cabezal de predicción para estimar temperatura, humedad y viento en las 187 estaciones cubiertas, aprovechando el preentrenamiento sobre diez años de observaciones del NOAA ISD.
+- Investigación en modelos del mundo (world models): sirve como componente de codificación en arquitecturas más amplias de Paradox World Model, donde se necesita un encoder compacto de 10M parámetros que represente el estado atmosférico.
+- Fine-tuning para estaciones o variables específicas: al tratarse de un checkpoint PyTorch ligero (42 MB) con configuración embebida, es viable reentrenar el encoder sobre subconjuntos regionales o añadir cabezales para nuevas variables.
+- Prototipado en entornos con recursos limitados: su tamaño reducido permite experimentar en CPU o en una única GPU de consumo, lo que facilita la validación de pipelines de forecasting antes de escalar a modelos mayores.
+- Integración en sistemas de monitorización medioambiental: los pronósticos de humedad y viento pueden alimentar alertas tempranas o análisis de dispersión de contaminantes en el contexto indio.
+- Reproducción de experimentos académicos: el checkpoint incluye metadatos (`ck["meta"]`), resultados (`ck["results"]`) y logs de ejecución, lo que facilita la trazabilidad y la reproducción de los experimentos registrados por el autor.
+- Comparación de baselines en series temporales: puede emplearse como referencia de 10M parámetros frente a modelos meteorológicos de mayor escala en estudios comparativos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor registrado |
+| Metrica | Valor en validacion |
 |---|---|
-| MAE temperatura (held-out) | 0,862 °C |
-| MAE humedad relativa (held-out) | 4,80 %RH |
-| MAE velocidad del viento (held-out) | 0,578 m/s |
-| Validacion interna (CPCB) | 0,4620 |
-| Referencia de validacion (CPCB) | 0,4597 |
+| MAE temperatura | 0,862 °C |
+| MAE humedad relativa | 4,80 %HR |
+| MAE velocidad del viento | 0,578 m/s |
+| Validacion CPCB (modelo) | 0,4620 |
+| Validacion CPCB (referencia) | 0,4597 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes de series temporales) en la informacion disponible. Los unicos datos de rendimiento son los MAE y la comparacion de validacion interna documentados por el autor.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica que el modelo no fue adoptado para CPCB porque su valor de validación (0,4620) es ligeramente inferior al de referencia (0,4597).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa, dado que el checkpoint ocupa 42.332.123 bytes (unos 40 MB) y el modelo tiene 10,5M de parametros.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100. Tambien es viable en CPU.
-- Si cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual e incluso en hardware integrado.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`) segun el ejemplo de la model card; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja; con 10,5M parámetros en precisión completa (FP32) el checkpoint ocupa aproximadamente 42 MB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo e incluso en CPU.
+- GPU recomendadas: no se requieren GPU de gama alta; cualquier GPU con al menos 1-2 GB de VRAM es suficiente (RTX 3060, RTX 4090, A100, H100, etc.).
+- Cabe en GPU de consumo: sí, en prácticamente cualquier modelo actual e incluso en hardware integrado.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` + `hf_hub_download`), según el ejemplo de la model card. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
-|---|---|---|---|---|---|
-| PWM-F encoder v2.0 (este) | 10,5M | no disponible | Codificacion meteorologica India | Apache-2.0 | No adoptado para CPCB |
-| PWM-W v1.0 (#33, mismo autor) | no disponible | no disponible | Modelo meteorologico (familia PWM-W) | no disponible en esta ficha | Version anterior de la serie |
-| PWM-F encoder v2.1 (#36, mismo autor) | no disponible | no disponible | Codificacion meteorologica (run v2.1) | no disponible en esta ficha | Version posterior de la serie |
-
-No se dispone de datos suficientes para comparar con codificadores meteorologicos de terceros (por ejemplo, modelos operativos de agencias meteorologicas) en parametros, contexto o rendimiento; esta comparacion no esta disponible en la informacion proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (codificadores meteorológicos espacio-temporales de ~10M parámetros). El autor referencia dos modelos adyacentes de su propia serie: el anterior (#33 PWM-W v1.0) y el siguiente (#36 PWM-F encoder v2.1), pero no se aportan sus especificaciones para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El propio autor marca el modelo como "not adopted": no supera la validacion interna frente a la referencia (0,4620 frente a 0,4597), por lo que no esta recomendado como componente de produccion.
-- Cobertura geografica restringida a la India y a 187 estaciones del NOAA ISD; no hay evidencia de generalizacion fuera de esa region ni de esa red.
-- Ventana temporal limitada a enero de 2015 - noviembre de 2024; el comportamiento fuera de ese rango no esta validado.
-- Solo se publican metricas para tres variables (temperatura, humedad relativa, viento); el rendimiento en otras variables meteorologicas no esta disponible.
-- Riesgo de sesgo por la distribucion no uniforme de las estaciones y por posibles huecos o errores en los datos originales del NOAA ISD.
-- Riesgo de alucinacion en sentido estricto no aplica (no es un modelo generativo de lenguaje), pero si existe riesgo de predicciones fisicamente implausibles fuera del dominio de entrenamiento.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, pero el modelo se distribuye sin garantias y los datos de entrenamiento no se incluyen.
-- La arquitectura no esta descrita en la model card; para reproducirla es necesario consultar el repositorio de GitHub, lo que anade dependencia externa.
-- El repositorio de Hugging Face registra 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB, lo que sugiere una publicacion muy reciente y sin validacion por parte de la comunidad.
+- El propio autor marca el estado del modelo como "not adopted": no fue seleccionado para el sistema CPCB al obtener una validación ligeramente peor que la referencia (0,4620 frente a 0,4597).
+- Cobertura geográfica restringida a la India (187 estaciones del NOAA ISD); no hay garantía de generalización fuera de ese ámbito.
+- Cobertura temporal limitada al periodo 2015-01 a 2024-11; el rendimiento fuera de ese rango no está documentado.
+- La arquitectura no se describe en la model card; para reproducir o modificar el modelo es necesario consultar el repositorio de GitHub del autor.
+- Los datos de entrenamiento no se distribuyen con el modelo; solo se documentan sus fuentes y términos.
+- No se documentan sesgos, riesgos de alucinación ni comportamiento en dominios distintos al meteorológico, pero al ser un modelo numérico de series temporales no aplican las categorías habituales de sesgo lingüístico.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni mantenimiento documentado.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- No se especifican requisitos de preprocesado de entrada ni formato exacto de las series temporales; debe consultarse el código del repositorio.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/paradoxailab/pwm-f-encoder-v2.0)
-- [Repositorio GitHub de Paradox World Model](https://github.com/paradoxailab/paradox-world-model)
-- [README de la rama india-v2.0](https://github.com/paradoxailab/paradox-world-model/blob/india-v2.0/README.md)
-- [Indice de la serie de modelos](https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md)
-- [Fuentes de datos (DATA_SOURCES.md)](https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md)
-- [CITACION (CITATION.cff)](https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff)
-- [Modelo anterior: PWM-W v1.0](https://huggingface.co/paradoxailab/pwm-w-v1.0-wmo)
-- [Modelo siguiente: PWM-F encoder v2.1](https://huggingface.co/paradoxailab/pwm-f-encoder-v2.1)
-- [Todos los modelos de la serie](https://huggingface.co/paradoxailab/paradox-world-model-series)
-- [Sitio web de ParadoxAI Lab](https://paradoxailab.com)
+- Hugging Face: https://huggingface.co/paradoxailab/pwm-f-encoder-v2.0
+- Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
+- README de la rama india-v2.0: https://github.com/paradoxailab/paradox-world-model/blob/india-v2.0/README.md
+- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
+- Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Modelo anterior (#33 PWM-W v1.0): https://huggingface.co/PARADOXAIlabs/pwm-w-v1.0-wmo
+- Modelo siguiente (#36 PWM-F encoder v2.1): https://huggingface.co/PARADOXAIlabs/pwm-f-encoder-v2.1
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Sitio del autor: https://paradoxailab.com

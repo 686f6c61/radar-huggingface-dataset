@@ -2,92 +2,96 @@
 
 ## Resumen
 
-PWM-Dyn v0.7 METR-LA es un modelo de predicción de series temporales espacio-temporales desarrollado por ParadoxAI Lab dentro de su serie Paradox World Model. Se trata del modelo número 17 de 56 publicados (la serie cubre los números 01 a 59) y está especializado en una tarea muy concreta: predecir los próximos 12 pasos de tráfico en la red de sensores de la autopista de Los Ángeles (METR-LA, 207 detectores de bucle), incluyendo escenarios con caídas reales de sensores.
+PWM-Dyn v0.7 (variante METR-LA) es un modelo de predicción de series temporales espacio-temporales desarrollado por ParadoxAI Lab, integrado en su serie Paradox World Model (modelo 17 de 56 publicados). Su tarea concreta es predecir los siguientes 12 pasos de tráfico en la red de detectores de bucle de las autopistas de Los Ángeles (METR-LA, 207 sensores), con especial énfasis en escenarios de caída o avería de sensores.
 
-El modelo es extremadamente compacto: 321.828 parámetros, lo que lo sitúa en la categoría de modelos ligeros diseñados para despliegue en entornos con recursos limitados. No es un modelo de lenguaje ni un transformer generativo de propósito general, sino un modelo dinámico especializado en forecasting espacio-temporal, empaquetado como un checkpoint de PyTorch (`.pt`) con pesos, configuración y metadatos de resultados embebidos.
-
-Su relevancia radica en el enfoque en robustez ante fallos de sensores (outages), un problema práctico habitual en redes de tráfico reales. Según la model card, la versión v0.7 introduce entrenamiento con outages reales y reduce el error entre un 11 % y un 22 % frente a v0.6 en cinco redes, con un coste de solo un 0,4–1,8 % en el escenario limpio.
+El modelo es extremadamente compacto: 321.828 parámetros, lo que lo sitúa en la categoría de modelos ligeros entrenables y desplegables en CPU. Se distribuye como un único checkpoint PyTorch de 1,3 MB bajo licencia Apache-2.0. Su relevancia radica en el enfoque de robustez ante outages: la versión v0.7 incorpora entrenamiento específico con caídas reales de sensores, reduciendo el error en escenarios reales de avería entre un 11 % y un 22 % respecto a v0.6, con un coste de solo 0,4–1,8 % en condiciones limpias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo dinámico espacio-temporal; código en repositorio GitHub) |
+| Arquitectura | no disponible (modelo de forecasting espacio-temporal; código en repositorio GitHub del autor) |
 | Parametros totales | 321.828 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (horizonte de predicción: 12 pasos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no aplica (serie temporal numérica) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch checkpoint (`.pt`, `torch.save` con claves `meta`, `weights`, `results`, `cfg`) |
+| Formato de pesos | PyTorch checkpoint (.pt, state dict) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de describirla como un modelo dinámico de la familia PWM-Dyn orientado a forecasting espacio-temporal. El código de arquitectura está disponible en el repositorio GitHub del proyecto y la configuración exacta de entrenamiento se almacena dentro del propio checkpoint en la clave `ck['cfg']`. El modelo opera sobre la red METR-LA, compuesta por 207 sensores de bucle en las autopistas de Los Ángeles, y su tarea es predecir los 12 pasos siguientes.
+La model card no detalla la arquitectura interna más allá de indicar que es un modelo de forecasting espacio-temporal para tráfico y que el código de arquitectura reside en el repositorio GitHub del autor. El checkpoint incluye la configuración de entrenamiento en `ck['cfg']` y un diccionario `ck['meta']` con nombre, tarea, datos, parámetros, resultado y run de origen. Dado el tamaño (321.828 parámetros), se trata de un modelo muy ligero, probablemente basado en capas convolucionales o recurrentes sobre el grafo de sensores, aunque la arquitectura exacta no está disponible en la información proporcionada.
 
-El entrenamiento se realizó el 4 de noviembre de 2026 mediante un notebook de Kaggle (versión 365414722, commit b0f6a08). La innovación principal de esta versión es la incorporación de entrenamiento con outages reales junto con una base de fallback, lo que mejora la robustez ante la pérdida de sensores. Los datos de entrenamiento no se distribuyen con el modelo; sus fuentes y términos se documentan en `DATA_SOURCES.md`. No se especifica el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio).
+Los datos de entrenamiento son METR-LA (207 sensores de bucle en autopistas de Los Ángeles). El entrenamiento se realizó el 2026-11-04 en un notebook de Kaggle (versión 365414722, commit b0f6a08). La innovación de la versión v0.7 es la inclusión de un "fallback base" y entrenamiento con outages reales, lo que mejora la robustez ante sensores caídos. No se especifica el número de tokens ni si hubo RLHF/DPO (no aplica en este tipo de modelo). Los datos de entrenamiento no se incluyen; sus fuentes y términos están en DATA_SOURCES.md del repositorio.
 
 ## Capacidades
 
-- Predicción de los próximos 12 pasos temporales de tráfico sobre la red METR-LA (207 sensores).
-- Forecasting espacio-temporal multivariante con dependencias entre sensores.
-- Robustez ante caídas de sensores (sensor outages), incluyendo escenarios reales del Track G de ParadoxBench-1.2.
-- Modo ensemble: el archivo publicado corresponde a la semilla 200 de un ensemble de 3 semillas.
-- Empaquetado autocontenido: el checkpoint incluye metadatos, pesos, configuración y registros de resultados.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Predicción de los siguientes 12 pasos de tráfico en la red METR-LA (207 sensores).
+- Forecasting espacio-temporal sobre grafos de sensores.
+- Robustez ante caídas o averías de sensores (outages reales), con entrenamiento específico para ello.
+- Evaluación en ParadoxBench-1.2, con métrica MAE en condiciones limpias y en Track G (outages reales).
+- No soporta generación de texto, código, visión, audio ni tool calling: es un modelo numérico de series temporales.
+- No dispone de capacidades multilingües ni de agentes.
 
 ## Casos de uso
 
-- Predicción de tráfico en tiempo real en autopistas: el modelo genera los 12 pasos siguientes a partir del estado actual de los 207 sensores de METR-LA, adecuado para sistemas de gestión de tráfico y paneles de control.
-- Tolerancia a fallos de sensores: al estar entrenado con outages reales, puede mantener predicciones útiles cuando parte de los detectores dejan de reportar, reduciendo la necesidad de imputación manual.
-- Enrutamiento y estimación de tiempos de llegada: las predicciones a corto plazo alimentan motores de rutas que ajustan ETA según la evolución prevista del tráfico.
-- Investigación en modelos mundo: sirve como componente dinámico dentro de la serie Paradox World Model para experimentos de simulación y planificación.
-- Benchmarking reproducible: al incluir configuración y resultados en el propio archivo, permite reproducir y comparar contra ParadoxBench-1.2.
-- Despliegue en entornos edge: con 321.828 parámetros y un archivo de 1,3 MB, cabe en dispositivos con recursos muy limitados (Raspberry Pi, microcontroladores con PyTorch, CPUs sin GPU).
-- Detección de anomalías en la red viaria: desviaciones entre predicción y observación pueden señalar incidentes o fallos de sensor.
+- Predicción de tráfico en autopistas con sensores averiados: el modelo está entrenado específicamente para mantener precisión cuando algunos de los 207 sensores de METR-LA dejan de reportar, reduciendo el MAE en outages reales un 11–22 % frente a la versión anterior.
+- Sistemas de gestión de tráfico en tiempo real: integrado en un pipeline que recibe lecturas de los sensores cada 5 minutos y emite predicciones a 12 pasos (aproximadamente 1 hora) para alimentar paneles de control y sistemas de señalización.
+- Detección temprana de congestión: al predecir los próximos 12 pasos, permite activar alertas antes de que se forme un atasco, con un modelo de 1,3 MB desplegable en el edge.
+- Planificación de rutas dinámica: los servicios de navegación pueden consultar las predicciones para recalcular rutas evitando tramos con congestión prevista.
+- Investigación en forecasting espacio-temporal: el checkpoint incluye `results` con todos los resultados registrados y logs del run, útil como baseline reproducible en ParadoxBench-1.2.
+- Simulación de escenarios de fallo de infraestructura: permite evaluar cómo se degrada la predicción bajo distintos patrones de outage, gracias al entrenamiento específico con caídas reales.
+- Despliegue en entornos con recursos limitados: con 321.828 parámetros y 1,3 MB de pesos, cabe en CPU y en dispositivos edge sin GPU.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Metrica | Resultado |
 |---|---|---|
-| ParadoxBench-1.2 (test, limpio) | MAE | 2.918 |
-| ParadoxBench-1.2 (Track G, outages reales) | MAE | 3.147 |
+| ParadoxBench-1.2 test (clean) | MAE | 2.918 |
+| ParadoxBench-1.2 Track G (outages reales) | MAE | 3.147 |
 
-Resultados reportados con un ensemble de 3 semillas; el archivo publicado corresponde a la semilla 200. No se han publicado en la información disponible resultados comparativos con otros modelos externos (MMLU, HumanEval, GSM8K no aplican a este dominio).
+Los resultados corresponden a un ensemble de 3 semillas; el archivo publicado es la semilla 200. La model card indica que v0.7 mejora el error en outages reales entre un 11 % y un 22 % frente a v0.6 en cinco redes, con un coste de 0,4–1,8 % en condiciones limpias. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 1.322.226 bytes (1,3 MB) y el modelo tiene 321.828 parámetros.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no requiere A100, H100 ni RTX 4090. Una GPU integrada o incluso CPU es suficiente.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, GTX 1650, etc.) y en dispositivos edge.
-- Opciones de despliegue: PyTorch nativo (`torch.load` con `weights_only=False`), exportación a TorchScript u ONNX no documentada pero viable por el tamaño; vLLM, llama.cpp, Ollama y TGI no aplican (no es un modelo de lenguaje).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en CPU.
+- VRAM estimada para inferencia: inferior a 100 MB (321.828 parámetros, checkpoint de 1,3 MB); cabe holgadamente en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (RTX 3060, RTX 4090) o incluso CPU es suficiente.
+- Cabe en consumer GPU: sí, en cualquier GPU consumer e incluso en CPU y dispositivos edge.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` + `hf_hub_download`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de forecasting espacio-temporal (por ejemplo, STGCN, Graph WaveNet, DCRNN o MTGNN), ni datos de rendimiento de alternativas en ParadoxBench-1.2. La única comparación interna es con PWM-Dyn v0.6, que según la model card empeora entre un 11 % y un 22 % en error con outages reales en cinco redes.
+| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PWM-Dyn v0.7 METR-LA | 321.828 | 12 pasos | MAE 2.918 clean / 3.147 outages | Apache-2.0 | Hugging Face |
+| PWM-Dyn v0.7 PEMSD7 (modelo #16) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| PWM-Dyn v0.7 PEMS-BAY (modelo #18) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+
+Las alternativas de la misma serie (PEMSD7, PEMS-BAY) están referenciadas en la model card como modelos previo y siguiente de la serie, pero no se dispone de sus especificaciones ni resultados en la información proporcionada. No se han identificado otros modelos comparables externos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: solo predice tráfico en la red METR-LA; no es transferible sin reentrenamiento a otras ciudades o dominios.
-- Horizonte limitado a 12 pasos; no se especifica la resolución temporal (posiblemente 5 minutos por paso, pero no confirmado en la información).
-- Sin datos de sesgo publicados; al operar sobre sensores físicos, puede heredar sesgos de cobertura de la red (zonas con menos detectores).
-- Riesgo de degradación fuera de distribución si cambia la topología de sensores o las condiciones de tráfico respecto al periodo de entrenamiento.
-- Los datos de entrenamiento no se distribuyen; la reproducibilidad completa depende de las fuentes externas documentadas en `DATA_SOURCES.md`.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda citar según `CITATION.cff`.
-- El archivo requiere `weights_only=False` en `torch.load`, lo que implica confiar en el origen del checkpoint (riesgo de deserialización).
-- Sin métricas de calibración, intervalos de confianza ni evaluación de drift temporal en la información disponible.
+- Modelo específico para METR-LA (207 sensores de autopistas de Los Ángeles); no es transferible sin reentrenamiento a otras redes o dominios.
+- Horizonte de predicción limitado a 12 pasos; no se especifica la resolución temporal exacta en la información disponible.
+- El error en outages reales (MAE 3.147) es un 7,8 % superior al de condiciones limpias (MAE 2.918), por lo que la degradación persiste aunque se haya reducido.
+- Los resultados publicados corresponden a un ensemble de 3 semillas; el archivo individual (semilla 200) puede tener un rendimiento ligeramente distinto al reportado.
+- No se incluyen los datos de entrenamiento; las fuentes y términos están en DATA_SOURCES.md del repositorio.
+- Licencia Apache-2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar los términos de los datos de METR-LA en DATA_SOURCES.md.
+- No dispone de benchmarks externos publicados fuera de ParadoxBench-1.2, lo que limita la comparación con modelos de terceros.
+- Al ser un modelo numérico de series temporales, no aplican sesgos lingüísticos ni riesgo de alucinación en el sentido habitual; el riesgo principal es el error de predicción bajo distribuciones de tráfico no vistas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/paradoxailab/pwm-dyn-v0.7-metr-la
 - Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
 - Resultados: https://github.com/paradoxailab/paradox-world-model/blob/main/RESULTS.md
-- README v0.7: https://github.com/paradoxailab/paradox-world-model/blob/main/v0.7-realworld/README.md
+- README v0.7 realworld: https://github.com/paradoxailab/paradox-world-model/blob/main/v0.7-realworld/README.md
 - Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
 - Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Modelo anterior (#16): https://huggingface.co/paradoxailab/pwm-dyn-v0.7-pems07
-- Modelo siguiente (#18): https://huggingface.co/paradoxailab/pwm-dyn-v0.7-pems-bay
-- Todos los modelos: https://huggingface.co/paradoxailab/paradox-world-model-series
+- Modelo anterior (#16 PEMSD7): https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.7-pems07
+- Modelo siguiente (#18 PEMS-BAY): https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.7-pems-bay
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
 - Sitio del autor: https://paradoxailab.com

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Starling-LM-7B-beta-GGUF",
+  "slug": "mradermacher-starling-lm-7b-beta-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Starling-LM-7B-beta-GGUF",
+  "created_at": "2024-12-22T10:03:08.000Z",
+  "updated_at": "2026-12-15T01:00:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "reward model",
+    "RLHF",
+    "RLAIF",
+    "en",
+    "dataset:berkeley-nest/Nectar",
+    "base_model:Nexusflow/Starling-LM-7B-beta",
+    "base_model:quantized:Nexusflow/Starling-LM-7B-beta",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 384,
+  "trending_score": 0,
+  "parameters": 7241748480,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929980288,
+  "storage_human": "63.9 GB",
+  "context_length": 8192,
+  "base_model": "Nexusflow/Starling-LM-7B-beta",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

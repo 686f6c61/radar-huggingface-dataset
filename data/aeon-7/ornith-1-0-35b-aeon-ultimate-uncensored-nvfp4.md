@@ -2,110 +2,97 @@
 
 ## Resumen
 
-Ornith-1.0-35B-AEON-Ultimate-Uncensored-NVFP4 es una cuantización de 4 bits en formato NVFP4 del modelo Ornith-1.0-35B, un MoE híbrido orientado a tareas de codificación agéntica desarrollado originalmente por DeepReinforce. Esta versión concreta la publica AEON-7 y aplica dos transformaciones sobre el modelo base: por un lado, un proceso de "abliteration" que elimina los rechazos y el contenido censurado del modelo; por otro, una cuantización quirúrgica de solo pesos (W4A16) que reduce el tamaño del repositorio a 23,8 GB frente a los aproximadamente 70 GB que ocuparía en BF16.
+Ornith-1.0-35B-AEON-Ultimate-Uncensored-NVFP4 es una cuantizacion NVFP4 (4 bits) del modelo Ornith-1.0-35B en su variante AEON-Ultimate-Uncensored-BF16, un MoE de 35.000 millones de parametros con unos 3.000 millones activos derivado de Qwen3.6-35B-A3B y refinado mediante RL post-training por DeepReinforce. La cuantizacion la firma AEON-7 y aplica un esquema quirurgico solo-MLP y solo-pesos (W4A16): los 256 expertos MoE pasan a NVFP4, mientras que la atencion completa, GatedDeltaNet/SSM, torre de vision, router, embeddings y normas permanecen en BF16.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura híbrida que mezcla atención completa con GatedDeltaNet (SSM) y capas MoE con 256 expertos, una modalidad multimodal de imagen-texto, y una cuantización NVFP4 optimizada para GPUs Blackwell que, según el autor, preserva la capacidad de razonamiento y codificación del modelo original. El modelo declara 35.107.181.936 parámetros totales y soporta un contexto máximo de 262.144 tokens en el despliegue recomendado.
+El modelo esta orientado a tareas agenticas de codigo, uso de herramientas y razonamiento multimodal (texto e imagen), con una ventana de contexto configurable de hasta 262.144 tokens en vLLM. Su relevancia actual radica en que demuestra que una cuantizacion NVFP4 de solo pesos conserva la capacidad de codigo del padre BF16 (0.833 pass@1 en la sonda de 18 tareas) y que la abliteracion sobrevive a la cuantizacion, con 0 rechazos medidos. Requiere GPU Blackwell (B200/sm_100 o GB10/sm_120) para ejecutarse.
 
-El modelo está pensado para despliegues en hardware Blackwell (B200, GB10/DGX Spark) mediante vLLM, con soporte de decodificación especulativa DFlash que el autor mide en torno a 1,9× de aceleración en un solo flujo. La licencia es MIT, lo que facilita su uso comercial, aunque la naturaleza "uncensored" del modelo exige controles de seguridad adicionales en producción.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con GatedDeltaNet (SSM) y atención completa; multimodal (image-text-to-text) |
-| Parámetros totales | 35.107.181.936 |
-| Parámetros activos | no disponible (MoE con 256 expertos; número de expertos activos no especificado) |
-| Longitud de contexto | 262.144 tokens (configuración de despliegue recomendada) |
-| Tipos de cuantización | NVFP4 (W4A16, solo pesos, 4 bits); modelo base en BF16; tags indican también 8-bit |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE hibrida: atencion completa + GatedDeltaNet/SSM (linear attention), con torre de vision |
+| Parametros totales | 35B (etiqueta del modelo; recuento de parametros no verificado) |
+| Parametros activos | ~3B (segun tags "3b-active" y base Qwen3.6-35B-A3B) |
+| Longitud de contexto | Hasta 262.144 tokens (configurado en vLLM con `--max-model-len 262144`) |
+| Tipos de cuantizacion | NVFP4 (W4A16, solo pesos) via compressed-tensors (`nvfp4-pack-quantized`); componentes sensibles en BF16 |
+| Idiomas soportados | Ingles (`en` en la model card) |
 | Licencia | MIT |
-| Formato de pesos | safetensors con compressed-tensors (`nvfp4-pack-quantized`); compatible con transformers y vLLM |
+| Formato de pesos | safetensors (compressed-tensors), 23,8 GB de repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE híbrido que combina capas de atención completa con capas de GatedDeltaNet, un mecanismo de atención lineal de tipo SSM (state space model) que aporta un camino recurrente. La torre de visión (`model.visual.*`) está presente y se mantiene en BF16, lo que confirma la naturaleza multimodal. El modelo base es un post-entrenamiento ligero con RL sobre Qwen3.6-35B-A3B, según indica el autor, con dimensiones compatibles (hidden 2048, vocab 248320) que permiten usar un drafter DFlash de Qwen3.6-35B-A3B para decodificación especulativa.
+El modelo es un transformer hibrido de mezcla de expertos: combina capas de atencion completa con capas GatedDeltaNet (atencion lineal/SSM) y cuenta con 256 expertos MoE mas un experto compartido. Incluye torre de vision para entrada imagen-texto. La cuantizacion NVFP4 se aplico exclusivamente a los expertos MoE y al MLP del experto compartido (aproximadamente el 90 % de los pesos), manteniendo en BF16 la atencion q/k/v/o, el camino recurrente `linear_attn.*`, la torre visual, el router, embeddings, `lm_head` y normas. Las activaciones permanecen en BF16 (W4A16), lo que evita la penalizacion de razonamiento asociada a activaciones FP4 (W4A4) y permite de-cuantizar a BF16 en registro en Blackwell.
 
-La cuantización es el elemento técnico más destacado: se aplica NVFP4 únicamente a los expertos MoE (los 256) y al MLP del experto compartido, que representan aproximadamente el 90 % de los pesos. Se preservan en BF16 la atención completa (q/k/v/o), las capas GatedDeltaNet/SSM, la torre de visión, los gates del router, los embeddings, el lm_head y las normas. La decisión de usar W4A16 (pesos en FP4, activaciones en BF16) evita la penalización de razonamiento asociada a las activaciones en FP4 (W4A4). La cuantización se realizó con llm-compressor en una B200 y se validó en una DGX Spark (GB10, sm_120). No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset.
+El modelo base es un RL post-training ligero sobre Qwen3.6-35B-A3B, seguido de una abliteracion que elimina rechazos. La cuantizacion se realizo en una B200 con `llm-compressor` y se valido en una DGX Spark (GB10). No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni detalles del proceso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con modo "thinking": cada turno abre un bloque `<think>…</think>`.
-- Codificación y tareas agénticas: los tags y la validación del autor apuntan a SWE-bench y Terminal-bench como dominios objetivo.
-- Tool calling y function calling: soporte mediante `--enable-auto-tool-choice` y parser `qwen3_coder` en vLLM.
-- Razonamiento multi-paso y uso como agente.
-- Capacidades multimodales de imagen a texto: la torre de visión se conserva en BF16; el despliegue recomendado limita a 4 imágenes y 2 vídeos por prompt.
-- Capacidades matemáticas (el autor incluye un benchmark de matemáticas en su tabla de velocidad, aunque el dato está truncado).
-- Multilingüe: no disponible.
-- Modelo "abliterated"/"uncensored": los rechazos se han eliminado mediante abliteration, que según el autor sobrevive intacta a la cuantización FP4.
+- Generacion de texto y razonamiento con modo thinking (etiquetas think en cada turno).
+- Generacion y edicion de codigo, con enfasis en tareas agenticas (SWE-bench, Terminal-bench segun tags).
+- Soporte de tool calling / function calling (`--enable-auto-tool-choice`, parser `qwen3_coder`).
+- Razonamiento multi-paso y uso en agentes.
+- Capacidades multimodales de vision: entrada imagen-texto (limite por prompt de 4 imagenes y 2 videos en la configuracion de ejemplo).
+- Multilingue limitado al ingles segun la model card.
+- Sin rechazos (abliterated/uncensored): responde a prompts que otros modelos rechazarian.
+- Compatible con decodificacion especulativa DFlash usando un drafter Qwen3.6-35B-A3B.
 
 ## Casos de uso
 
-- Codificación agéntica en producción: el modelo puede integrarse en pipelines de CI/CD como agente que resuelve tareas de SWE-bench y Terminal-bench, con tool calling nativo y contexto de 262.144 tokens para manejar repositorios completos.
-- Asistente de terminal y automatización de operaciones: con el parser `qwen3_coder` y tool calling, puede ejecutar comandos y encadenar pasos multi-paso en entornos controlados.
-- Análisis de documentación técnica con imágenes: la torre de visión permite procesar diagramas, capturas de pantalla y vídeos junto con texto, útil para soporte técnico o revisión de PRs con capturas.
-- Despliegue en hardware de borde Blackwell (DGX Spark/GB10): el tamaño de 23,8 GB y la cuantización NVFP4 permiten servir el modelo en un dispositivo de memoria unificada, con throughput medido de 39 tok/s a concurrencia 1 y 539 tok/s agregados a concurrencia 32.
-- Generación de código asistida en IDE: el modelo mantiene la capacidad de codificación del BF16 según la validación del autor (0,833 pass@1 en una sonda de 18 tareas), por lo que es adecuado para autocompletado y generación de parches.
-- Investigación sobre alineación y seguridad: al ser un modelo con rechazos eliminados y licencia MIT, sirve como base para estudiar comportamientos sin censura, aunque requiere salvaguardas externas en cualquier despliegue real.
-- Razonamiento matemático con modo thinking: el bloque `<think>` permite trazas de razonamiento explícitas, útil en tutoría o verificación de soluciones.
+- Agentes de codigo autonomos: el modelo puede ejecutar bucles multi-paso con tool calling y contexto de hasta 262.144 tokens, adecuado para tareas tipo SWE-bench donde se necesita leer repositorios completos y editar ficheros.
+- Asistentes de terminal y automatizacion de operaciones: con soporte de tool calling y parser `qwen3_coder`, se integra en pipelines que invocan comandos y procesan su salida.
+- Atencion al cliente sin filtros de contenido: la abliteracion permite gestionar conversaciones donde otros modelos rechazan temas sensibles, con coherencia medida de 0/10 degeneraciones.
+- Analisis multimodal de documentos: la torre de vision en BF16 permite procesar hasta 4 imagenes y 2 videos por prompt para extraccion de informacion o descripcion.
+- Despliegue en DGX Spark / GB10: con 23,7 GB de pesos NVFP4 y memoria unificada, es viable en hardware de borde Blackwell con throughput medido de 39 tok/s a concurrencia 1 y 539 tok/s a concurrencia 32.
+- Generacion de codigo en produccion con latencia reducida: combinando NVFP4 con DFlash (n=6) se alcanzan 73,8 tok/s en single-stream, un 1,89x sobre decodificacion plana.
+- Investigacion sobre cuantizacion: sirve como referencia de que W4A16 NVFP4 preserva capacidad de razonamiento y codigo frente a W4A4.
 
 ## Benchmarks y rendimiento
 
-El autor publica una validación comparativa entre el modelo BF16 y esta cuantización NVFP4, medida sobre el modelo servido:
-
-| Métrica | BF16 parent | NVFP4 (esta versión) |
+| Metrica | BF16 parent | NVFP4 (este modelo) |
 |---|---|---|
-| Agentic/coding pass@1 (sonda de 18 tareas) | 0,833 (15/18) | 0,833 (15/18) |
-| Rechazos (prompts dañinos diversos) | 0 | 0 |
-| Coherencia (generación larga, benigna y dañina) | limpia | 0/10 degenerados |
-| Carga con 0 pesos omitidos | — | sí |
+| Agentic/coding pass@1 (sonda de 18 tareas) | 0.833 (15/18) | 0.833 (15/18) |
+| Rechazos (prompts daninos diversos) | 0 | 0 |
+| Coherencia (generacion larga) | limpia | 0/10 degeneraciones |
+| Carga con pesos omitidos | — | 0 |
 
-Rendimiento medido en DGX Spark (GB10), decodificación simple sin decodificación especulativa:
+Rendimiento en DGX Spark / GB10 (NVFP4, sin decodificacion especulativa):
 
 | Concurrencia | c=1 | c=8 | c=16 | c=32 |
 |---|---|---|---|---|
 | tok/s agregados | 39 | 221 | 376 | 539 |
 
-Con decodificación especulativa DFlash (drafter Qwen3.6-35B-A3B), a c=1:
-
-| num_speculative_tokens | 4 | 6 | 8 | 11 |
-|---|---|---|---|---|
-| tok/s c=1 | 67,5 | 73,8 (1,89×) | 69,3 | 66,7 |
-
-Comparativa de velocidad por carga de trabajo (DGX Spark, un solo flujo): codificación 30,8 tok/s en BF16 con vLLM estándar, 38,5 tok/s en NVFP4 y 77,1 tok/s en NVFP4 + DFlash; razonamiento 30,6 tok/s en BF16, 38,4 tok/s en NVFP4 y 107,0 tok/s en NVFP4 + DFlash. El dato de matemáticas está truncado en la información disponible.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+TTFT a c=1 aproximadamente 65 ms. Con DFlash y `num_speculative_tokens=6`: 73,8 tok/s a c=1 (1,89x). Aceptacion pos-0 aproximadamente 70 %, longitud media de aceptacion aproximadamente 3,5.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 23,8 GB en NVFP4; con caché KV en BF16 y contexto largo, el consumo crece por encima de esa cifra.
-- GPU recomendadas: NVIDIA B200 (sm_100) o GB10/DGX Spark (sm_120); NVFP4 requiere arquitectura Blackwell.
-- No cabe en GPUs consumer convencionales sin Blackwell; en DGX Spark (memoria unificada) funciona con `--gpu-memory-utilization` entre 0,6 y 0,7 para evitar page thrashing.
-- Despliegue: vLLM con `--quantization compressed-tensors`, `--mamba-cache-dtype float32`, `--attention-backend flash_attn`, `--enable-chunked-prefill` y `--enable-prefix-caching`. No se mencionan llama.cpp, Ollama ni TGI para este formato.
-- Latencia: TTFT ≈ 65 ms a c=1 en DGX Spark; throughput de 39 tok/s a c=1 y 539 tok/s agregados a c=32.
-- Decodificación especulativa DFlash opcional con drafter Qwen3.6-35B-A3B y `num_speculative_tokens=6` para el óptimo de 73,8 tok/s a c=1.
+- VRAM estimada: 23,7 GB de pesos NVFP4; con KV cache BF16 y vision, el consumo real depende de la longitud de contexto y la concurrencia.
+- GPU recomendadas: Blackwell obligatorio para NVFP4 (B200/sm_100 o GB10/sm_120). Validado en DGX Spark (GB10).
+- No cabe en GPU consumer no Blackwell; no se han probado otras arquitecturas.
+- Opciones de despliegue: vLLM con `--quantization compressed-tensors`, backend `flash_attn`, `--mamba-cache-dtype float32`, `--enable-chunked-prefill`, `--enable-prefix-caching`. No se mencionan llama.cpp, Ollama ni TGI.
+- En memoria unificada (DGX Spark) mantener `--gpu-memory-utilization` entre 0,6 y 0,7; por encima de 0,8 se produce page-thrashing.
+- Latencia y throughput: ver tabla de benchmarks (39 tok/s a c=1, 539 tok/s a c=32; 73,8 tok/s con DFlash a c=1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ornith-1.0-35B-AEON-Ultimate-Uncensored-NVFP4 | 35,1 B (MoE) | 262.144 | NVFP4 W4A16 | MIT | Hugging Face |
-| Ornith-1.0-35B-AEON-Ultimate-Uncensored-BF16 | 35,1 B (MoE) | no disponible | BF16 | MIT | Hugging Face |
-| deepreinforce-ai/Ornith-1.0-35B | 35,1 B (MoE) | no disponible | BF16 | MIT | Hugging Face |
-| Qwen3.6-35B-A3B | no disponible | no disponible | BF16 | no disponible | Hugging Face (referenciado como base del drafter) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ornith-1.0-35B-AEON-Ultimate-Uncensored-NVFP4 | 35B MoE (~3B activos) | 262.144 | MIT | Hugging Face |
+| Ornith-1.0-35B-AEON-Ultimate-Uncensored-BF16 | 35B MoE (~3B activos) | no disponible | MIT | Hugging Face |
+| deepreinforce-ai/Ornith-1.0-35B | 35B MoE (~3B activos) | no disponible | MIT | Hugging Face |
+| Qwen3.6-35B-A3B | 35B MoE (~3B activos) | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de otros fabricantes no está disponible en la información proporcionada.
+No se han publicado resultados de benchmarks comparativos frente a modelos externos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" con rechazos eliminados: puede generar contenido dañino, sesgado o inapropiado; requiere filtros y salvaguardas externas en cualquier despliegue en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la eliminación de rechazos y por el modo thinking, que puede producir trazas de razonamiento plausibles pero incorrectas.
-- La cuantización NVFP4 exige hardware Blackwell; no es portable a GPUs Ampere, Ada o anteriores sin reconvertir el modelo.
-- El contexto de 262.144 tokens es una configuración de despliegue; no se especifica la longitud de contexto nativa del modelo base.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingüe equilibrado.
-- El número de parámetros activos del MoE no está disponible, lo que dificulta estimar el coste computacional real por token.
-- La validación del autor se basa en una sonda de 18 tareas y no en benchmarks estándar publicados; los resultados deben interpretarse con cautela.
-- La licencia MIT del modelo no exime del cumplimiento de las licencias del modelo base (DeepReinforce Ornith) ni de la normativa aplicable sobre contenido generado.
-- En DGX Spark, con memoria unificada, superar `--gpu-memory-utilization` de 0,8 provoca page thrashing.
+- Solo soporta ingles segun la model card; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion no cuantificado; es un modelo de razonamiento con etiquetas think que puede generar contenido incorrecto.
+- La abliteracion elimina rechazos, lo que implica que el modelo respondera a prompts daninos; requiere politicas de uso y filtrado externo en produccion.
+- NVFP4 exige hardware Blackwell; no es portable a GPUs anteriores sin re-cuantizar.
+- La longitud de contexto de 262.144 tokens no garantiza calidad equivalente en todo el rango; no hay evaluaciones publicadas de degradacion por longitud.
+- En DGX Spark, `--gpu-memory-utilization` superior a 0,8 provoca page-thrashing en memoria unificada.
+- El recuento de parametros de 35B no esta verificado por Hugging Face.
+- No se dispone de datos de sesgos conocidos ni de evaluaciones de seguridad independientes.
 
 ## Enlaces
 
@@ -115,4 +102,3 @@ La comparativa con modelos de otros fabricantes no está disponible en la inform
 - Licencia: https://huggingface.co/deepreinforce-ai/Ornith-1.0-35B/blob/main/LICENSE
 - QuickStart DGX Spark: https://github.com/AEON-7/Ornith-1.0-35B-AEON-Ultimate-Uncensored/blob/main/QUICKSTART_DGX_SPARK.md
 - llm-compressor: https://github.com/vllm-project/llm-compressor
-- Soporte del autor: https://lotusmake.com/support

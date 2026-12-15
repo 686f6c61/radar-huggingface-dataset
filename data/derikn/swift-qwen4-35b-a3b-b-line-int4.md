@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Swift Qwen4-35B-A3B B-Line int4 es una cuantización no oficial en 4 bits del modelo Swift Qwen4-35B-A3B de UkisAI, publicada por el usuario derikn. El modelo base es una variante afinada de Qwen4-35B-A3B, un transformer de arquitectura MoE (mixture of experts) con atención híbrida que combina mecanismos de atención estándar con proyecciones Gated DeltaNet, y que incorpora una torre de visión para tareas image-text-to-text. El resultado es un checkpoint orientado a inferencia en hardware Intel Arc Pro B70 (Battlemage), empaquetado en el formato propietario de B-Line.
+Swift-Qwen4-35B-A3B-B-Line-int4 es una cuantizacion no oficial en 4 bits (int4, grupo 128, simetrica) del modelo Swift-Qwen4-35B-A3B de UkisAI, realizada por derikn y empaquetada en el formato propio de B-Line para tarjetas Intel Arc Pro B70. El modelo base es un transformer MoE derivado de Qwen4-35B-A3B de Qwen (Alibaba Cloud), con 40 capas y 256 expertos enrutados por capa, y esta orientado a tareas de image-text-to-text. Esta cuantizacion combina los expertos enrutados calibrados con AutoRound procedentes del bake de nxtlvltech con un tronco (attention, Gated DeltaNet, shared expert, router, normas, lm_head y torre de vision) mantenido en BF16.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de cuantización RTN (round-to-nearest) sin datos de calibración sobre un MoE de gran tamaño, con expertos enrutados a int4 con grupo de 128 y simétrico, y una tabla de embeddings por capa (engram) en int8 con escala fp32. Por otro, ilustra un ecosistema de inferencia alternativo al habitual: los pesos no cargan en transformers, vLLM, SGLang ni llama.cpp, sino únicamente en el motor B-Line, un fork de Xenithium.
-
-El repositorio ocupa unos 44,5 GB e incluye 40 ficheros de expertos, 8 de engram, 2 de tronco, tokenizer, chat template, processor y config. El autor declara que el modelo carga en una sola Arc Pro B70 de 32 GB con los 10.240 expertos enrutados residentes en la tarjeta y contexto de 256K, aunque no publica métricas de velocidad ni de precisión.
+La relevancia de esta ficha radica en que es un ejemplo de despliegue de un MoE de gran tamano en una unica GPU de consumo profesional (Arc Pro B70 de 32 GB), con los 10.240 expertos enrutados residentes en la tarjeta y contexto de 256K. No obstante, el formato preempaquetado de B-Line impide cargarlo en transformers, vLLM, SGLang o llama.cpp, lo que limita su uso a ese runtime concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (atención estándar + Gated DeltaNet) y torre de visión |
-| Parametros totales | 35B (según denominación del modelo base) |
-| Parametros activos | 3B (según denominación A3B del modelo base) |
-| Longitud de contexto | 256K (probado por el autor de la cuantización; contextos superiores no testeados) |
-| Tipos de cuantizacion | Expertos enrutados int4 g128 simétrico RTN; engram int8 por fila con escala fp32; resto en BF16 con conversión a int8 por fila en carga |
+| Arquitectura | Transformer MoE con atencion y Gated DeltaNet, 40 capas, 256 expertos enrutados por capa, shared expert, router y torre de vision |
+| Parametros totales | 35B (segun el nombre del modelo; no se detalla desglose) |
+| Parametros activos | A3B (aproximadamente 3B activos, segun el nombre del modelo) |
+| Longitud de contexto | 256K (verificado en una Arc Pro B70 con B-Line rc9) |
+| Tipos de cuantizacion | int4 grupo 128 simetrica (expertos enrutados, AutoRound calibrado); int8 por fila (matrices densas del tronco y tabla Engram); BF16 (attention, Gated DeltaNet, shared expert, router, normas, lm_head, torre de vision) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Formato pre-empaquetado propio de B-Line (no safetensors estándar, no GGUF) |
+| Formato de pesos | Formato preempaquetado de B-Line (no compatible con safetensors estandar, GGUF, vLLM, SGLang, llama.cpp ni transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 35B parámetros totales con 3B activos por token, distribuido en 40 capas con 256 expertos enrutados por capa (10.240 expertos en total). La arquitectura combina bloques de atención con proyecciones Gated DeltaNet, un experto compartido, router, normas y lm_head, además de una torre de visión que habilita el pipeline image-text-to-text. UkisAI afinó el modelo base Qwen4-35B-A3B de Qwen (Alibaba Cloud) y lo optimizó para el nivel de razonamiento más alto, con un modo de pensamiento que se activa mediante el parámetro `reasoning_effort: "xhigh"`.
-
-La cuantización de derikn se realizó con el script de bake estándar de B-Line release `bline-rc9` (commit `a7e4885`), ejecutado en CPU dentro del contenedor de B-Line con 8 hilos. Los expertos enrutados se cuantizaron a int4 con grupo de 128, simétrico y round-to-nearest, sin datos de calibración. La tabla engram se dejó en int8 por fila con escala fp32. El resto de componentes (atención, proyecciones Gated DeltaNet, experto compartido, router, normas, lm_head y torre de visión) se mantuvieron en BF16 sin cambios, y B-Line convierte las matrices densas grandes a int8 por fila en el momento de la carga. El `config.json` es el de UkisAI más un bloque `quantization_config` con `"xenithium_bake": "rtn"`; el Hub lo interpreta como AutoRound por el campo `quant_method`, pero el autor aclara que estos expertos no se ajustaron con AutoRound. Frente al bake de nxtlvltech, que usa expertos calibrados en GPU, este es RTN puro porque la herramienta de calibración de aquel no es pública.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas y 256 expertos enrutados por capa, mas un shared expert y un router. Swift, la variante de UkisAI, mantiene los expertos enrutados, el router y el shared expert identicos byte a byte al modelo base; solo difieren las proyecciones de atencion y la cabeza MTP (multi-token prediction). Incluye tambien una Gated DeltaNet y una tabla Engram (embedding por capa). La cuantizacion de derikn copia los expertos int4 calibrados con AutoRound (grupo 128, simetrico) del bake de nxtlvltech para Qwen4-35B-A3B-B-Line-int4, aprovechando que son identicos en Swift, y reconstruye el tronco desde el BF16 de UkisAI con el script de bake de B-Line `bline-rc9` (commit `a7e4885`), ejecutado en CPU. La tabla Engram se guarda en int8 por fila con escala fp32. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable en tres niveles (low, high, xhigh), siendo xhigh el recomendado por UkisAI.
-- Procesamiento image-text-to-text gracias a la torre de visión incluida en BF16.
-- Razonamiento multi-paso y agentes, heredado del modelo base Qwen4-35B-A3B.
-- Decodificación especulativa mediante el drafter DFlash2 de RadixArk, que acelera la generación.
-- Contexto largo de hasta 256K tokens en una sola tarjeta Arc Pro B70.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con niveles de esfuerzo de pensamiento (`reasoning_effort` bajo, alto y xhigh; UkisAI lo entreno y probo para el nivel xhigh).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con torre de vision en BF16.
+- Soporte de tool calling / function calling, verificado por el autor de la cuantizacion.
+- Decodificacion especulativa mediante el drafter DFlash2 de RadixArk (Qwen4-35B-A3B-Dflash2), no incluido en el repo.
+- Capacidad multilingue: no disponible (no se detallan idiomas).
+- Cabeza MTP (multi-token prediction) integrada en el modelo base.
 
 ## Casos de uso
 
-- Inferencia local en hardware Intel Arc: despliegue de un MoE de 35B en una única Arc Pro B70 de 32 GB, sin necesidad de GPUs NVIDIA, usando el motor B-Line y los pesos pre-empaquetados de este repositorio.
-- Procesamiento de documentos largos con visión: análisis de PDFs escaneados, informes o capturas combinando la torre de visión con la ventana de 256K para extraer y razonar sobre contenido extenso en una sola pasada.
-- Asistentes de razonamiento profundo: activación de `reasoning_effort: "xhigh"` para tareas de análisis, planificación o resolución de problemas complejos donde se prioriza la calidad frente a la latencia.
-- Generación aumentada por recuperación (RAG) sobre corpus grandes: los 256K tokens de contexto permiten inyectar muchos fragmentos recuperados sin truncar, útil en bases de conocimiento técnico o legal.
-- Evaluación de cuantizaciones RTN: este checkpoint sirve como referencia para medir la degradación de un MoE int4 g128 sin calibración frente a bakes calibrados como el de nxtlvltech.
-- Desarrollo y pruebas de pipelines con decodificación especulativa: integración del drafter DFlash2 para validar el rendimiento de la generación especulativa en el motor B-Line.
-- Prototipado de agentes multi-paso en entornos Intel: uso del modelo como cerebro de agentes que requieren contexto largo y razonamiento encadenado, siempre que se acepte la dependencia del motor B-Line.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite mantener historiales largos y documentacion de soporte en la misma ventana.
+- Generacion de codigo en produccion: con soporte de tool calling, puede integrarse en pipelines de CI/CD para generar parches, ejecutar funciones externas y razonar en varios pasos sobre el resultado.
+- Agentes autonomos multi-paso: los niveles de pensamiento (high, xhigh) y la cabeza MTP con decodificacion especulativa lo hacen adecuado para tareas de planificacion y ejecucion encadenada.
+- Analisis de documentos e imagenes: al ser image-text-to-text, puede extraer informacion de capturas, diagramas o formularios junto con texto de referencia en un unico contexto.
+- Asistencia de investigacion con contexto largo: la ventana de 256K permite cargar papers, informes o bases de codigo extensas y hacer preguntas sobre ellas sin trocear.
+- Despliegue en estaciones de trabajo con GPU Intel Arc Pro B70: es el escenario para el que se diseno esta cuantizacion, con los 10.240 expertos residentes en 32 GB y un unico proceso de inferencia.
+- Prototipado de aplicaciones de vision-lenguaje en entornos con presupuesto de VRAM reducido: la cuantizacion int4 reduce el peso a aproximadamente 44,5 GB en disco (61,3 GB de repo con archivos auxiliares) frente al BF16 del modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no publica cifras de velocidad ni de precisión porque sus pruebas se ejecutan en una máquina privada no reproducible por terceros. Tampoco se han testeado con este bake el servicio tensor-parallel en dos tarjetas, la entrada de visión ni contextos superiores a 256K.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor de la cuantizacion indica explicitamente que no publica cifras de velocidad ni de precision porque sus pruebas se ejecutaron en una maquina privada no reproducible por terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 32 GB para cargar el modelo completo en una Arc Pro B70 con los 10.240 expertos residentes; el repositorio ocupa 44,5 GB en disco.
-- GPU recomendadas: Intel Arc Pro B70 (Battlemage), única tarjeta validada por el autor. El servicio en dos tarjetas con tensor parallel no fue probado con este bake.
-- GPU de consumo: no disponible; el formato B-Line y el motor asociado están orientados a Arc Pro B70, no se documenta compatibilidad con GPUs de consumo.
-- Opciones de despliegue: exclusivamente el motor B-Line (fork de Xenithium de nxtlvltech), release `bline-rc9`, con los scripts `scripts/b70/build.sh` y `scripts/b70/serve-1card.sh`. No carga en transformers, vLLM, SGLang ni llama.cpp; para esos entornos deben usarse las releases BF16 o FP8 de UkisAI.
-- Latencia y throughput: no disponibles; el autor no publica métricas.
-- Almacenamiento adicional: los packs de expertos para dos tarjetas (`native/`, 16 GB) no están incluidos y B-Line los genera en carga; pueden preconstruirse con `build/xenithium-bake pack-native`.
+- VRAM estimada para inferencia: el autor verifica carga en una unica Intel Arc Pro B70 de 32 GB con los 10.240 expertos enrutados residentes en la tarjeta y contexto de 256K. El repo ocupa 61,3 GB en disco; el contenido del modelo son unos 44,5 GB.
+- GPU recomendadas: Intel Arc Pro B70 (Battlemage) con B-Line rc9. No se ha probado el serving en paralelo tensor-parallel de dos tarjetas con este bake.
+- Cabe en GPU de consumo: si, en Arc Pro B70 de 32 GB. No hay datos para GPU NVIDIA de consumo.
+- Opciones de despliegue: exclusivamente B-Line (`scripts/b70/serve-1card.sh`), con el drafter DFlash2 de RadixArk. No carga en transformers, vLLM, SGLang ni llama.cpp; para esos runtimes el autor remite a las releases BF16 o FP8 de UkisAI.
+- Latencia y throughput estimados: no disponibles (el autor no publica cifras).
+- Paquetes nativos de dos tarjetas (`native/`, 16 GB) no incluidos; se generan al cargar o con `build/xenithium-bake pack-native`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Motor de inferencia |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| derikn/Swift-Qwen4-35B-A3B-B-Line-int4 | 35B totales / 3B activos | 256K | int4 g128 RTN + int8 engram | Apache-2.0 | B-Line (Xenithium) |
-| nxtlvltech/Qwen4-35B-A3B-B-Line-int4 | 35B totales / 3B activos | no disponible | int4 con expertos calibrados en GPU | Apache-2.0 | B-Line (Xenithium) |
-| ukisai/Swift-Qwen4-35B-A3B (BF16/FP8) | 35B totales / 3B activos | no disponible | BF16 / FP8 | Apache-2.0 | transformers, vLLM, SGLang, llama.cpp |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | BF16 original | Apache-2.0 | transformers, vLLM, SGLang, llama.cpp |
+| derikn/Swift-Qwen4-35B-A3B-B-Line-int4 | 35B totales, ~3B activos | 256K | B-Line preempaquetado (int4 expertos, int8/BF16 tronco) | Apache-2.0 | Hugging Face, 60 descargas |
+| ukisai/Swift-Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | BF16 / FP8, transformers y runtimes estandar | Apache-2.0 | Hugging Face |
+| nxtlvltech/Qwen4-35B-A3B-B-Line-int4 | 35B totales, ~3B activos | no disponible | B-Line preempaquetado | Apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | BF16, runtimes estandar | Apache-2.0 | Hugging Face |
 
-La diferencia principal frente al bake de nxtlvltech es el método de cuantización: calibración en GPU frente a RTN puro, lo que previsiblemente favorece al primero en precisión, aunque no hay cifras públicas que lo confirmen. Frente a las releases de UkisAI, la ventaja es el menor espacio en disco y la posibilidad de ejecución en una Arc Pro B70, a costa de perder portabilidad a los motores estándar.
+La diferencia clave frente a UkisAI y Qwen es el formato: esta cuantizacion solo es ejecutable con B-Line, mientras que las versiones originales funcionan en transformers, vLLM o SGLang. Frente al bake de nxtlvltech, comparte los expertos int4 calibrados pero sustituye el tronco por el de Swift en BF16/int8.
 
 ## Limitaciones y advertencias
 
-- Cuantización RTN sin calibración: la calidad de los expertos enrutados puede degradarse frente a bakes calibrados; el autor lo reconoce y no aporta métricas de precisión.
-- Formato no portable: los pesos no cargan en transformers, vLLM, SGLang ni llama.cpp; solo funcionan con el motor B-Line, lo que limita su integración en infraestructuras estándar.
-- Dependencia de hardware específico: validado únicamente en una Intel Arc Pro B70; no hay pruebas de servicio multi-tarjeta ni de otras GPUs.
-- Contexto superior a 256K no testeado con este bake.
-- Entrada de visión no testeada con esta cuantización, aunque la torre se mantiene en BF16.
-- El drafter DFlash2 no está incluido en el repositorio y debe descargarse por separado desde la página de RadixArk.
-- Los packs `native/` para dos tarjetas no están incluidos y deben generarse en carga o preconstruirse, lo que añade tiempo de arranque.
-- El Hub interpreta el bloque `quantization_config` como AutoRound por el campo `quant_method`, lo que puede inducir a error sobre el método real de cuantización.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no disponible en la información proporcionada; es un riesgo inherente a los modelos de lenguaje que debe evaluarse en producción.
-- Licencia Apache-2.0, permisiva para uso comercial, pero el modelo base es de Qwen (Copyright 2026 Alibaba Cloud) y la variante Swift es de UkisAI; conviene revisar el `LICENSE` y el `NOTICE` incluidos.
-- El autor no está afiliado ni respaldado por UkisAI, Qwen ni los autores de B-Line.
+- No es un modelo oficial: es una cuantizacion no afiliada ni respaldada por UkisAI, Qwen ni los autores de B-Line.
+- Incompatible con transformers, vLLM, SGLang y llama.cpp; solo funciona con B-Line rc9, lo que restringe portabilidad y mantenimiento.
+- El autor no publica cifras de velocidad ni de precision; no hay evidencia reproducible de rendimiento.
+- No se han probado con este bake el serving tensor-parallel a dos tarjetas, la entrada de vision ni contextos superiores a 256K.
+- Riesgo de alucinacion y sesgos: no disponible (no se documentan en la informacion proporcionada).
+- Idiomas soportados: no disponible.
+- La decodificacion especulativa requiere descargar el drafter DFlash2 por separado desde RadixArk.
+- Licencia Apache-2.0 permite uso comercial, pero los archivos `LICENSE` y `NOTICE` deben conservarse y respetarse las atribuciones a UkisAI, Qwen, nxtlvltech, Niluthon y RadixArk.
+- El checkpoint base es la revision de UkisAI del 11 de diciembre de 2026; hasta el 12 de diciembre el repo contenia expertos round-to-nearest, aun accesibles en el historial de commits.
+- UkisAI recomienda usar `reasoning_effort: "xhigh"` y los parametros de muestreo temperature 1.0, top_p 0.95, top_k 20, presence_penalty 0.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/derikn/Swift-Qwen4-35B-A3B-B-Line-int4
-- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Bake de referencia de nxtlvltech: https://huggingface.co/nxtlvltech/Qwen4-35B-A3B-B-Line-int4
-- Motor B-Line: https://github.com/nxtlvlyt/b-line
-- Drafter DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Hugging Face: https://huggingface.co/derikn/Swift-Qwen4-35B-A3B-B-Line-int4
+- Modelo base (Swift): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Bake de referencia con expertos calibrados: https://huggingface.co/nxtlvltech/Qwen4-35B-A3B-B-Line-int4
+- Repositorio B-Line: https://github.com/nxtlvlyt/b-line
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

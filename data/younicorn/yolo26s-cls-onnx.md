@@ -2,83 +2,87 @@
 
 ## Resumen
 
-yolo26s-cls-ONNX es una conversión a formato ONNX del modelo de clasificación de imágenes yolo26s-cls, publicado por el usuario Younicorn en Hugging Face. Se trata de una variante de la familia YOLO de Ultralytics orientada a la tarea de clasificación (no a detección), exportada a grafos ONNX en dos precisiones distintas: fp16 y una cuantización propia denominada "Youni Dynamic" (yd-q8xf16). El repositorio empaqueta todos los grafos en una única ubicación con la convención `onnx/{componente}_{precisión}.onnx`, con pesos externos en ficheros `*.onnx_data` adyacentes.
+Younicorn/yolo26s-cls-ONNX es un repositorio de grafos ONNX derivados del modelo de clasificación de imágenes YOLO26s-cls de Ultralytics, publicado por el usuario Younicorn. No es un modelo de lenguaje ni un modelo de nueva creación: se trata de una conversión a formato ONNX del checkpoint oficial `yolo26s-cls.pt`, ofreciendo dos precisiones (fp16 y fp32) en un único repositorio con pesos externos.
 
-El interés del artefacto reside en su portabilidad: cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente, sin depender del framework original de entrenamiento. El modelo base procede del repositorio de assets de Ultralytics y hereda su licencia AGPL-3.0. No se especifican parámetros, longitud de contexto ni idiomas, ya que es un modelo de visión y no de lenguaje.
+El problema que resuelve es el de disponer del modelo de clasificación YOLO26s en un formato portable (ONNX) cargable directamente desde cualquier runtime compatible: Python, C++, C#, transformers.js, WebGPU, WASM, etc. El repositorio agrupa todas las precisiones bajo la convención `onnx/{component}_{precision}.onnx`, con los datos de pesos externos en archivos `*.onnx_data` adyacentes.
 
-La información disponible es escasa: el repositorio no registra descargas ni interacciones, no indica el pipeline de Hugging Face y la model card se limita a describir las precisiones publicadas y sus métricas de fidelidad y velocidad medidas en una RTX 4070 Ti. Los grafos float32 de referencia, según el autor, no se publican.
+Es relevante para desarrolladores que necesitan desplegar clasificación de imágenes en entornos sin PyTorch, con opciones de cuantización fp16 (14 MB) y fp32 (27 MB) y métricas de fidelidad y rendimiento medidas por el autor. No se proporcionan datos de arquitectura interna, parámetros ni longitud de contexto, ya que no es un modelo de secuencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | red neuronal convolucional de clasificación de imágenes (familia YOLO de Ultralytics, variante cls); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (float16 en pesos y cómputo) y yd-q8xf16 (Youni Dynamic, 9,0 bits de media, cómputo float16) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | no disponible (modelo de clasificación de imágenes YOLO26s-cls convertido a ONNX) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo de visión) |
+| Tipos de cuantización | fp16, fp32 |
+| Idiomas soportados | no disponible (no aplica: modelo de visión) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); no se publican los grafos float32 de referencia |
+| Formato de pesos | ONNX con pesos externos `*.onnx_data` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base yolo26s-cls más allá de su pertenencia a la familia YOLO de Ultralytics en su variante de clasificación. La model card no detalla el número de capas, el tipo de bloques convolucionales ni el esquema de atención, y tampoco documenta el dataset de entrenamiento, el número de tokens o imágenes procesadas, ni si hubo etapas de ajuste fino supervisado adicionales.
+El repositorio no documenta la arquitectura interna del modelo base YOLO26s-cls ni su proceso de entrenamiento: no se indica número de parámetros, capas, datos de entrenamiento, tokens de imagen ni técnicas de regularización. Lo único que se describe es el proceso de conversión a ONNX y las dos precisiones publicadas:
 
-La innovación documentada es de naturaleza de despliegue, no de entrenamiento. El autor publica dos precisiones: fp16, con pesos y cómputo en float16, y yd-q8xf16, una cuantización dinámica propia ("Youni Dynamic") que promedia 9,0 bits y mantiene el cómputo en float16. Según la model card, las variantes que perdían calidad fueron descartadas y no se listan. La calidad se expresa como fidelidad al grafo float32: similitud coseno de las salidas respecto al grafo de referencia sobre entradas reales, con 1 indicando identidad total.
+- `fp16`: pesos y cómputo en float16, tamaño de 14 MB.
+- `fp32`: pesos y cómputo en float32, tamaño de 27 MB, referencia de fidelidad.
+
+El autor indica que las variantes que perdían calidad o no aportaban nada fueron eliminadas, y que el grafo float32 se publica como referencia a partir del cual se construyen las demás. Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29.
 
 ## Capacidades
 
-- Clasificación de imágenes: el modelo está diseñado para asignar una categoría a una imagen de entrada, evaluado sobre el dataset coco-cls según la model card.
-- Ejecución multiplataforma mediante ONNX Runtime: los grafos pueden cargarse desde Python, C++, C#, transformers.js y otros entornos compatibles.
-- Inferencia en GPU y WebGPU para la precisión fp16; la precisión yd-q8xf16 añade soporte de CPU y wasm (WebGPU solo cuando no hay operaciones MatMul a 8 bits).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, por tratarse de un modelo de visión.
-- No se documentan modos especiales como thinking mode, visión-lenguaje, audio u otras modalidades.
+- Clasificación de imágenes: el modelo base es YOLO26s-cls, orientado a clasificación de imagen completa.
+- Ejecución en múltiples runtimes ONNX: Python, C++, C#, transformers.js, WebGPU y WASM.
+- Inferencia en GPU (CUDA) y CPU.
+- Dos precisiones seleccionables según el compromiso calidad/rendimiento/memoria.
+- No se documentan capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso, visión generativa, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Clasificación de imágenes en producción con ONNX Runtime: el grafo fp16 puede integrarse en servicios de inferencia en GPU con un consumo de VRAM de 280 MB, adecuado para despliegues con muchos procesos concurrentes sobre la misma tarjeta.
-- Etiquetado automático de grandes lotes de imágenes: con 167,1 items/s en la precisión yd-q8xf16 sobre una RTX 4070 Ti, el modelo permite procesar volúmenes elevados por unidad de tiempo en tareas de clasificación por lotes.
-- Inferencia en el navegador: la precisión yd-q8xf16 declara soporte wasm, lo que permite ejecutar la clasificación en cliente sin backend, útil en aplicaciones web que necesitan preprocesar o filtrar imágenes localmente.
-- Despliegue en CPU sin GPU dedicada: la variante cuantizada está pensada para CPU, lo que facilita su uso en entornos de borde o servidores sin acelerador, con un coste de calidad medido como fidelidad del 98,50 % respecto a float32.
-- Integración en pipelines de C++ o C#: al ser ONNX estándar, el modelo puede incrustarse en aplicaciones de escritorio o sistemas embebidos que ya usan ONNX Runtime, sin necesidad de portar el framework de Ultralytics.
-- Prototipado rápido de clasificadores de imágenes: al publicarse todos los grafos en un único repositorio con convención de nombres clara, un equipo puede comparar fp16 frente a la cuantización dinámica con el mismo código de carga y elegir el equilibrio entre velocidad y fidelidad.
+- Clasificación de imágenes en producción sin dependencia de PyTorch: cargar el grafo ONNX fp16 (14 MB) en un servicio C++ o C# con ONNX Runtime para clasificar imágenes en tiempo real, aprovechando el rendimiento medido de 167,4 imágenes/s en GPU.
+- Despliegue en navegador: usar la variante fp16 con WebGPU o WASM para clasificación de imágenes en cliente, sin backend, gracias a la compatibilidad declarada con transformers.js y WebGPU.
+- Servicios de moderación de contenido por categoría: integrar el modelo en un pipeline de clasificación previa para etiquetar imágenes entrantes antes de un filtro más costoso.
+- Clasificación en dispositivos de borde con CPU: emplear fp16 en CPU (compatible según la tabla) cuando no hay GPU disponible, con un consumo de memoria del proceso de 267 MB en carga ligera.
+- Prototipado rápido en Python: cargar el grafo fp32 (27 MB) como referencia de fidelidad para validar resultados antes de pasar a fp16 en producción.
+- Integración en pipelines de visión existentes: sustituir el checkpoint `.pt` por el grafo ONNX en un sistema que ya use ONNX Runtime para otros modelos, unificando el runtime de inferencia.
+- Evaluación comparativa de precisión: usar el par fp16/fp32 para medir la pérdida de fidelidad (99,50 % de similitud coseno en fp16 respecto a float32 en coco-cls) y decidir la precisión adecuada.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son mediciones de fidelidad, velocidad y VRAM sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, evaluadas sobre el dataset coco-cls:
+Datos proporcionados por el autor, medidos en NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Calidad (fidelidad a float32) | Velocidad | VRAM |
+| Precisión | Tamaño | Ejecuta en | Calidad | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 14 MB | GPU, WebGPU | 99,50 % | 48,3 items/s | 280 MB |
-| yd-q8xf16 | 9 MB | GPU, CPU, wasm | 98,50 % | 167,1 items/s | 273 MB |
+| fp16 | 14 MB | GPU, CPU, WebGPU, WASM | visión coco-cls: fidelidad 99,50 % | 167,4 imágenes/s (GPU) | 267 MB |
+| fp32 | 27 MB | GPU, CPU, WebGPU, WASM | fidelidad a float32: referencia | 162,0 imágenes/s (GPU) | 303 MB |
 
-No se han publicado resultados de benchmarks estándar (exactitud top-1, top-5 u otras métricas de clasificación) en la información disponible.
+La fidelidad se define como la similitud coseno de las salidas respecto al grafo float32 sobre entradas reales (1 = idéntico). La memoria corresponde al proceso en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime consumen más. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque no aplican a un modelo de clasificación de imágenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 280 MB en fp16 y 273 MB en yd-q8xf16, según las mediciones del autor sobre una RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU con soporte CUDA y suficiente VRAM para los grafos; el autor mide sobre una RTX 4070 Ti (12 GB), pero el consumo real es inferior a 0,3 GB, por lo que tarjetas de gama baja también deberían poder ejecutarlo.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el reducido consumo de VRAM declarado.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js; la variante yd-q8xf16 añade CPU y wasm. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
-- Latencia y throughput estimados: 48,3 items/s en fp16 y 167,1 items/s en yd-q8xf16 sobre la RTX 4070 Ti, según la model card.
+- VRAM estimada: no se publica VRAM específica; la memoria del proceso en carga ligera es de 267 MB (fp16) y 303 MB (fp32).
+- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB); no se especifican otras GPU recomendadas.
+- Cabe en GPU de consumo: sí, con 267-303 MB de memoria de proceso en carga ligera, es apto para GPU de consumo e incluso CPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, WASM. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput: 167,4 imágenes/s en GPU para fp16 y 162,0 imágenes/s en GPU para fp32; no se proporcionan cifras de latencia ni de rendimiento en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparaciones con otras variantes de YOLO de clasificación, con MobileNet, EfficientNet ni con otros clasificadores de imágenes. Los datos de fidelidad y velocidad solo son comparables internamente entre las dos precisiones publicadas en este mismo repositorio.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificación de imágenes YOLO en ONNX) con datos que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 impone obligaciones copyleft fuertes: el uso comercial en servicios en red puede requerir la publicación del código fuente derivado; conviene revisar las implicaciones antes de integrarlo en producción.
-- El repositorio no registra descargas ni interacciones y la fecha de creación indicada es 2026-12-12, lo que no permite validar su madurez ni su mantenimiento.
-- No se publican los grafos float32 de referencia, por lo que la fidelidad declarada no es verificable de forma independiente a partir del repositorio.
-- Las métricas de calidad son de fidelidad al grafo float32, no de exactitud de clasificación sobre coco-cls; no se informa de top-1 ni top-5.
-- La cuantización yd-q8xf16 tiene soporte WebGPU limitado: solo cuando no hay operaciones MatMul a 8 bits, según la model card.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas, ya que no es un modelo de lenguaje; para un clasificador de imágenes, los sesgos dependerían del dataset de entrenamiento del modelo base, que no se detalla.
-- El pipeline de Hugging Face no está declarado, lo que puede dificultar la carga automática con las utilidades estándar de la librería transformers.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere analizar el cumplimiento de la licencia.
+- No se documentan sesgos del modelo base ni riesgos de alucinación (no es un modelo generativo).
+- No se especifican limitaciones de idioma ni de contexto (no aplican).
+- No se publican datos de arquitectura, parámetros ni dataset de entrenamiento del modelo base.
+- Las métricas de velocidad y memoria son mediciones del autor en un hardware concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y pueden variar en otros entornos.
+- La memoria reportada es en carga ligera; batches mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- El tamaño del repositorio figura como 0.0 GB en los metadatos, lo que puede reflejar un cálculo incompleto de los pesos externos.
+- No se indica el pipeline de la tarea en los metadatos de Hugging Face.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Younicorn/yolo26s-cls-ONNX
-- Pesos originales del modelo base: https://github.com/ultralytics/assets/releases/latest/download/yolo26s-cls.pt
-- Repositorio de assets de Ultralytics (origen del modelo y de la licencia): https://github.com/ultralytics/assets/releases/latest
+- Hugging Face: https://huggingface.co/Younicorn/yolo26s-cls-ONNX
+- Checkpoint base (Ultralytics): https://github.com/ultralytics/assets/releases/latest/download/yolo26s-cls.pt

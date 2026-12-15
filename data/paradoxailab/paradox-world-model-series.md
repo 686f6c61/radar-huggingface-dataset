@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Paradox World Model Series es una coleccion de 56 modelos de series temporales espaciales publicados por ParadoxAI Lab bajo licencia Apache 2.0. No se trata de un unico modelo fundacional, sino de un catalogo de modelos especializados en prediccion de fenomenos fisicos sobre redes de sensores: flujo de trafico, calidad del aire y variables meteorologicas. Cada entrada de la serie dispone de su propio repositorio con pesos, datos de entrenamiento, resultados registrados y checksum SHA-256.
+Paradox World Model Series es un repositorio agregador publicado por ParadoxAI Lab que recopila 56 modelos de la serie Paradox World Model (numerados del #01 al #59), con un tamano total de 508,6 MB. No es un unico modelo, sino un catalogo de modelos especializados en prediccion de series temporales espacio-temporales: trafico (PWM-Dyn), calidad del aire y meteorologia (PWM-W), codificadores meteorologicos (PWM-F) y modelos Atlas.
 
-El tamano de los modelos es muy reducido: el rango va desde los 316.900 parametros de PWM-Dyn v0.6 (pems08) hasta los 10.538.577 parametros del encoder PWM-F v2.0. Las familias principales son PWM-Dyn (prediccion de trafico en los conjuntos PeMS y METR-LA), PWM-W (prediccion meteorologica y de calidad del aire en estaciones de India y Delhi) y Atlas (prediccion de PM2.5 en estaciones de Delhi).
+Los modelos son extremadamente pequenos (entre 316.900 y 2.385.504 parametros en la mayoria de casos, con una excepcion de 10,5 millones de parametros para el encoder PWM-F), lo que los situa en la categoria de modelos ligeros para tareas de prediccion especificas, no de modelos de lenguaje generativos. Cada modelo tiene su propio repositorio con pesos, datos de entrenamiento, resultados registrados y checksum SHA-256.
 
-La relevancia de esta serie reside en su enfoque de modelado ligero y reproducible para prevision espacio-temporal sobre grafos de sensores, con variantes que abordan explicitamente escenarios de degradacion como caidas de sensores (PWM-Dyn v0.7) y modelos hibridos que corrigen predicciones de modelos fundacionales de series temporales como Chronos-2 y TimesFM 2.5 (PWM-W Delhi v0.2).
+Su relevancia radica en la especializacion: cubren tareas concretas como predecir los siguientes 12 pasos de flujo de trafico en distintos sensores (PEMS08, PEMS04, PEMS03, PEMS07, METR-LA, PEMS-BAY), los siguientes 24 h de contaminantes (PM2.5, PM10, NO2, ozono) en estaciones de Delhi, o los siguientes 24 h de temperatura, humedad y viento en estaciones meteorologicas. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelos de prevision espacio-temporal sobre grafos de sensores; detalles no publicados en la informacion disponible) |
-| Parametros totales | entre 316.900 y 10.538.577 segun modelo de la serie |
-| Parametros activos | no aplica (no se describe arquitectura MoE) |
+| Arquitectura | no disponible (modelos de prediccion de series temporales; no se especifica si transformer, SSM u otra) |
+| Parametros totales | Rango de 316.900 a 2.385.504 en la mayoria; 10.538.577 en PWM-F encoder |
+| Parametros activos | no disponible (no se indica que sean MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelos numericos de series temporales, no de lenguaje natural) |
+| Idiomas soportados | no disponible (tareas numericas de series temporales, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (la model card menciona pesos y checksum SHA-256 por repositorio, sin especificar formato) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de los modelos. Por la descripcion de tareas y el reducido numero de parametros, se trata de modelos de prevision espacio-temporal sobre grafos de estaciones de sensores, no de transformers de lenguaje. La familia PWM-Dyn predice los siguientes 12 pasos de flujo de trafico sobre los conjuntos PeMS (pems03, pems04, pems07, pems08) y METR-LA, con variantes especificas por conjunto y versiones que anaden robustez ante caidas de sensores (v0.7).
+La model card no describe la arquitectura interna de los modelos. Se trata de una serie de modelos de prediccion de series temporales espacio-temporales, con familias diferenciadas: PWM-Dyn (trafico), PWM-W (calidad del aire y meteorologia), PWM-F (encoder meteorologico) y Atlas (calidad del aire en Delhi). Los tamanos de parametros (cientos de miles a unos pocos millones) son coherentes con arquitecturas ligeras especializadas, pero no se especifica si son transformers, redes recurrentes, modelos de grafos espacio-temporales o hibridos.
 
-La familia PWM-W aborda la prediccion a 24 horas de variables meteorologicas (temperatura, humedad, viento) y contaminantes (PM2.5, PM10, NO2, ozono) en estaciones de India y Delhi, con ejecuciones sobre estandares CPCB, WMO y METAR. La version PWM-W Delhi v0.2 es un modelo hibrido que corrige las predicciones de Chronos-2 y TimesFM 2.5 usando el grafo de estaciones. La familia Atlas se centra en la prediccion de PM2.5 a 24 horas en estaciones de Delhi. El encoder PWM-F v2.0 (10,5 M de parametros) fue preentrenado sobre datos de toda India, aunque figura como "not adopted". No se especifican en la informacion disponible el volumen de tokens, la composicion exacta de los datasets ni si se emplearon tecnicas de RLHF o DPO (no aplicables en este dominio).
+El entrenamiento se realizo sobre conjuntos de datos especificos por tarea: sensores de trafico PEMS y METR-LA, estaciones de calidad del aire de Delhi, estaciones meteorologicas CPCB, WMO y METAR, y datos de precipitacion IMD. Algunos modelos son hibridos: PWM-W Delhi v0.2 corrige predicciones de Chronos-2 y TimesFM 2.5 mediante el grafo de estaciones. No se indica el numero de tokens ni si hubo RLHF o DPO (no aplica a este tipo de modelos). Cada repositorio individual incluye los datos de entrenamiento y un checksum SHA-256.
 
 ## Capacidades
 
-- Prediccion de flujo de trafico a 12 pasos sobre redes de sensores PeMS y METR-LA.
-- Prediccion de flujo de trafico bajo condiciones de caida de sensores (familia PWM-Dyn v0.7).
-- Prediccion a 24 horas de temperatura, humedad y viento en estaciones meteorologicas.
-- Prediccion a 24 horas de contaminantes atmosfericos: PM2.5, PM10, NO2 y ozono.
-- Correccion hibrida de predicciones de modelos fundacionales de series temporales (Chronos-2, TimesFM 2.5) mediante el grafo de estaciones.
-- Prevision en tiempo real para estaciones de India (PWM-W v0.9 live).
-- Codificacion de representaciones meteorologicas a escala nacional (encoder PWM-F v2.0, 10,5 M de parametros).
+- Prediccion de los siguientes 12 pasos de flujo de trafico en redes de sensores (PEMS08, PEMS04, PEMS03, PEMS07, METR-LA, PEMS-BAY).
+- Prediccion de trafico bajo condiciones de fallo de sensores (version v0.7).
+- Prediccion de los siguientes 24 h de PM2.5, PM10, NO2 y ozono en estaciones de Delhi.
+- Prediccion de los siguientes 24 h de temperatura, humedad y viento en estaciones meteorologicas.
+- Prediccion de los siguientes dias de precipitacion en rejilla (IMD central India y west coast).
+- Modelo hibrido que corrige predicciones de Chronos-2 y TimesFM 2.5 usando un grafo de estaciones.
+- Encoder meteorologico de 10,5 M de parametros preentrenado sobre toda India.
+- Prediccion en tiempo real de 24 h para estaciones indias (PWM-W v0.9 live).
 - No se documentan capacidades de generacion de texto, codigo, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Gestion de trafico urbano: PWM-Dyn v0.6 y v0.7 predicen los proximos 12 pasos de flujo en corredores monitorizados por PeMS, utiles para ajustar semaforos y planes de carril antes de que se produzcan congestiones.
-- Tolerancia a fallos de sensores: PWM-Dyn v0.7 esta disenado para mantener predicciones de trafico cuando parte de los sensores de la red dejan de reportar, apropiado para centros de control con infraestructura degradada.
-- Prediccion de calidad del aire en Delhi: Atlas-Delhi v1.0 y v1.1 generan previsiones a 24 horas de PM2.5 por estacion, utiles para emitir avisos sanitarios y activar protocolos de reduccion de trafico.
-- Correccion de modelos fundacionales de series temporales: PWM-W Delhi v0.2 se usa como capa de correccion sobre Chronos-2 y TimesFM 2.5, aprovechando el grafo de estaciones para mejorar la precision en entornos urbanos densos.
-- Operacion meteorologica en India: PWM-W v0.9 live proporciona previsiones a 24 horas en tiempo real para estaciones indias, integrable en paneles de monitorizacion y sistemas de alerta temprana.
-- Investigacion reproducible en prevision espacio-temporal: cada repositorio incluye pesos, datos de entrenamiento, resultados y checksum SHA-256, lo que facilita la replicacion de experimentos y la comparacion de variantes de la serie.
-- Preentrenamiento de representaciones meteorologicas: el encoder PWM-F v2.0, con 10,5 M de parametros, puede servir como extractor de caracteristicas para tareas posteriores sobre datos de India, aunque su estado figura como "not adopted".
+- Gestion de trafico urbano: los modelos PWM-Dyn predicen los siguientes 12 pasos de flujo en redes de sensores PEMS y METR-LA, utiles para sistemas de semaforos adaptativos y paneles de informacion vial.
+- Prediccion de trafico con sensores averiados: la version v0.7 esta entrenada especificamente para predecir bajo fallos de sensores, lo que permite mantener predicciones operativas cuando parte de la red de sensores no reporta.
+- Monitorizacion de calidad del aire en Delhi: PWM-W Delhi predice 24 h de PM2.5, PM10, NO2 y ozono en estaciones concretas, adecuado para alertas sanitarias y sistemas de aviso a la poblacion.
+- Prediccion meteorologica a corto plazo: PWM-W Weather predice 24 h de temperatura, humedad y viento en estaciones, util para agricultura, aviacion ligera y planificacion de energia renovable.
+- Correccion de predicciones base: el modelo hibrido PWM-W Delhi v0.2 corrige salidas de Chronos-2 y TimesFM 2.5 mediante el grafo de estaciones, util como capa de post-procesado sobre modelos de prediccion genericos.
+- Prediccion de precipitacion en rejilla: los modelos IMD predicen los siguientes dias de lluvia en rejilla para India central y costa oeste, aplicable a gestion de recursos hidricos y alertas de inundaciones.
+- Encoder meteorologico para aprendizaje por transferencia: PWM-F, con 10,5 M de parametros preentrenado sobre toda India, sirve como base para tareas meteorologicas derivadas.
+- Prediccion en tiempo real: PWM-W v0.9 live ofrece predicciones de 24 h en tiempo real para estaciones indias, adecuado para paneles operativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que cada modelo tiene resultados registrados en su repositorio, pero no se incluyen cifras en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que cada modelo tiene "resultados registrados" en su repositorio individual, pero no se proporcionan cifras concretas (MAE, RMSE, MAPE, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los modelos de la serie tienen entre 316.900 y 10.538.577 parametros, por lo que la inferencia cabe holgadamente en CPU y en cualquier GPU consumer.
-- VRAM estimada: inferior a 1 GB en todos los casos, incluso en precision completa; las variantes mas pequenas ocupan pocos megabytes.
-- GPU recomendadas: no se requiere GPU dedicada; una RTX 4090 o incluso una GPU integrada es mas que suficiente. Para lotes grandes o despliegue en red de sensores, una GPU de datacenter como A100 o H100 solo aportaria ventaja en paralelismo masivo.
-- Cabe en cualquier GPU consumer, incluida una GTX 1650 o inferior.
-- Opciones de despliegue: no se especifican en la informacion disponible; dado el tamano, la inferencia puede ejecutarse directamente en Python o integrarse en servicios ligeros.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en todos los casos; los modelos de hasta 2,4 M de parametros ocupan unos pocos MB en punto flotante de 32 bits, y el encoder de 10,5 M de parametros ocupa aproximadamente 42 MB en FP32.
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente. No se documentan requisitos especificos.
+- Cabe en cualquier GPU consumer y tambien en CPU y dispositivos embebidos.
+- Opciones de despliegue: no se especifican en la informacion disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; estos modelos no son modelos de lenguaje).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PWM-Dyn v0.6 (pems08) | 316.900 | no disponible | Trafico, 12 pasos | Apache 2.0 | Hugging Face |
-| PWM-W Weather v0.4 | 2.385.504 | no disponible | Meteo, 24 h | Apache 2.0 | Hugging Face |
-| Atlas-Delhi v1.1 | no disponible | no disponible | PM2.5, 24 h | Apache 2.0 | Hugging Face |
-| Chronos-2 | no disponible | no disponible | Series temporales generales | no disponible | no disponible |
-| TimesFM 2.5 | no disponible | no disponible | Series temporales generales | no disponible | no disponible |
+| PWM-Dyn (trafico) | 316.900 a 408.356 | Prediccion de trafico 12 pasos | no disponible | Apache 2.0 | Hugging Face |
+| PWM-W (meteorologia/aire) | 884.204 a 2.385.504 | Prediccion 24 h de contaminantes y meteorologia | no disponible | Apache 2.0 | Hugging Face |
+| PWM-F encoder | 10.538.577 | Encoder meteorologico India | no disponible | Apache 2.0 | Hugging Face |
+| Chronos-2 | no disponible | Prediccion de series temporales generica | no disponible | no disponible | mencionado como base corregida |
+| TimesFM 2.5 | no disponible | Prediccion de series temporales generica | no disponible | no disponible | mencionado como base corregida |
 
-Los modelos Chronos-2 y TimesFM 2.5 se mencionan en la model card como base del modelo hibrido PWM-W Delhi v0.2, pero no se dispone de sus especificaciones en la informacion proporcionada. No se conocen otros modelos comparables de prevision espacio-temporal sobre grafos de sensores con los que contrastar en detalle.
+No se dispone de datos de rendimiento de Chronos-2 ni TimesFM 2.5 en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La serie no es un modelo unico: cada repositorio corresponde a una tarea, region y conjunto de datos especificos; no es posible usar un solo modelo para todas las tareas.
-- Los modelos estan especializados en dominios concretos (trafico en PeMS/METR-LA, meteorologia y calidad del aire en India) y no generalizan a otras regiones o variables sin reentrenamiento.
-- Varias entradas de la serie figuran como "not recorded", "not adopted" o "see branch"/"see paper", lo que indica que su validacion o resultados no estan consolidados.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto en la informacion disponible; al tratarse de modelos numericos de prediccion, el riesgo principal es el error de prevision y la extrapolacion fuera de la distribucion de entrenamiento.
-- No se especifican limitaciones de licencia para uso comercial mas alla de la licencia Apache 2.0, que permite uso comercial con atribucion.
-- La fecha de creacion del repositorio (2026-11-18) y el hecho de que no tenga descargas ni likes sugieren que la serie es muy reciente y carece de validacion independiente.
-- No se dispone de informacion sobre calibracion, intervalos de incertidumbre ni protocolos de evaluacion, lo que dificulta su adopcion en produccion sin una validacion propia.
+- Los modelos estan especializados en dominios concretos (trafico, calidad del aire, meteorologia) y regiones especificas (India, redes PEMS y METR-LA); no son modelos de proposito general.
+- No se documentan sesgos conocidos ni evaluaciones de robustez fuera de los conjuntos de entrenamiento.
+- Riesgo de alucinacion no aplica en el sentido de modelos generativos, pero si existe riesgo de predicciones poco fiables fuera de la distribucion de los datos de entrenamiento.
+- No se especifican limitaciones de contexto ni de idioma porque no son modelos de texto.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos de los datos de entrenamiento subyacentes (PEMS, IMD, CPCB, WMO, METAR) en cada repositorio individual.
+- Varios modelos aparecen con estado "not recorded", "not adopted" o "see branch"/"see paper", lo que indica que su validacion o resultados no estan completamente documentados en la model card agregadora.
+- La model card no proporciona detalles de arquitectura, cuantizacion ni formato de pesos, lo que dificulta la reproducibilidad sin consultar cada repositorio individual.
 
 ## Enlaces
 
-- Repositorio principal en Hugging Face: https://huggingface.co/paradoxailab/paradox-world-model-series
+- Repositorio agregador en Hugging Face: https://huggingface.co/paradoxailab/paradox-world-model-series
 - Codigo fuente y registros: https://github.com/paradoxailab/paradox-world-model
-- PWM-Dyn v0.4 (pems08): https://huggingface.co/paradoxailab/pwm-dyn-v0.4-pems08
-- PWM-Dyn v0.6 (pems08): https://huggingface.co/paradoxailab/pwm-dyn-v0.6-pems08
-- PWM-Dyn v0.7 (pems08): https://huggingface.co/paradoxailab/pwm-dyn-v0.7-pems08
-- PWM-W Delhi v0.2: https://huggingface.co/paradoxailab/pwm-w-delhi-v0.2
-- PWM-W Weather v0.4 (cpcb): https://huggingface.co/paradoxailab/pwm-w-weather-v0.4-cpcb
-- PWM-W v0.9 live: https://huggingface.co/paradoxailab/pwm-w-live-v0.9
-- PWM-F encoder v2.0: https://huggingface.co/paradoxailab/pwm-f-encoder-v2.0
-- Atlas-Delhi v1.0: https://huggingface.co/paradoxailab/atlas-delhi-v1.0
-- Atlas-Delhi v1.1: https://huggingface.co/paradoxailab/atlas-delhi-v1.1
+- PWM-Dyn v0.4 PEMS08: https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.4-pems08
+- PWM-Dyn v0.7 PEMS08: https://huggingface.co/PARADOXAIlabs/pwm-dyn-v0.7-pems08
+- PWM-W Delhi v0.1: https://huggingface.co/PARADOXAIlabs/pwm-w-delhi-v0.1
+- PWM-W Delhi v0.2: https://huggingface.co/PARADOXAIlabs/pwm-w-delhi-v0.2
+- PWM-W Weather v0.4 CPCB: https://huggingface.co/PARADOXAIlabs/pwm-w-weather-v0.4-cpcb
+- PWM-W v0.9 live: https://huggingface.co/PARADOXAIlabs/pwm-w-live-v0.9
+- PWM-F encoder v2.0: https://huggingface.co/PARADOXAIlabs/pwm-f-encoder-v2.0
+- Atlas-Delhi v1.0: https://huggingface.co/PARADOXAIlabs/atlas-delhi-v1.0

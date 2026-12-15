@@ -2,104 +2,106 @@
 
 ## Resumen
 
-WeMM-Embedding-Omni-5B-GGUF es la versión cuantizada en formato GGUF del modelo de embeddings omnicanal WeMM-Embedding-Omni-5B, desarrollado por el equipo de visión de WeChat en Tencent. El modelo proyecta texto, imágenes, documentos visuales, audio y vídeo a un espacio vectorial compartido, lo que permite tareas de recuperación y búsqueda cruzada entre modalidades, incluyendo la codificación conjunta de un vídeo con su pista de audio.
+WeMM-Embedding-Omni-5B-GGUF es la version cuantizada en formato GGUF del modelo de embeddings omnimodales WeMM-Embedding-Omni-5B, desarrollado por el WeChat Vision Team de Tencent. El modelo proyecta texto, imagenes, documentos visuales, audio y video en un espacio vectorial compartido, lo que permite tareas de recuperacion y similitud entre modalidades heterogeneas, incluyendo la codificacion conjunta de video con su pista de audio.
 
-Esta variante GGUF está pensada para ejecución local mediante llama.cpp y el runtime propio de WeMM, con pesos del backbone de lenguaje cuantizados en tres niveles (Q4_K_M, Q6_K y Q8_0), mientras que el codificador visual y el codificador de audio Whisper se mantienen en ficheros separados (`mmproj.gguf` y `audio.gguf`). El modelo base declara 5B de parámetros, si bien el repositorio safetensors asociado contiene 1.072.483.848 parámetros, una discrepancia que conviene verificar antes de planificar el despliegue.
+Esta variante GGUF esta pensada para ejecucion local mediante llama.cpp y el runtime propio de WeMM, con tres niveles de cuantizacion (Q4_K_M, Q6_K y Q8_0) que reducen el peso del backbone de lenguaje a entre 4,90 y 5,87 GiB. El modelo emplea un backbone denso Qwen3.5 con 2560 dimensiones de embedding y soporte de dimensiones Matryoshka (64, 128, 256, 512, 1024 y 2560), lo que permite truncar los vectores para indexacion a gran escala.
 
-La relevancia actual del modelo reside en su carácter omnicanal: cubre las 190 tareas de MMEB-v3 (imagen, vídeo, documento visual, audio, texto y agente) con una puntuación global de 63,8 en su checkpoint BF16, y ofrece dimensiones Matryoshka (64, 128, 256, 512, 1024 y 2560) que permiten ajustar el coste del índice vectorial. La licencia Apache 2.0 facilita su adopción comercial.
+Su relevancia actual radica en que ofrece una alternativa abierta (licencia Apache 2.0) para pipelines de busqueda multimodal y RAG que necesitan una unica representacion vectorial para texto, imagen, audio y video, con opciones de despliegue en hardware de consumo gracias a la cuantizacion GGUF.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con backbone de lenguaje Qwen3.5, codificador visual y codificador de audio Whisper con Q-Former |
-| Parámetros totales | 5B según la model card; 1.072.483.848 según los safetensors del repo |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M, Q6_K (por defecto), Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Backbone de lenguaje denso Qwen3.5 con torre de vision y codificador de audio Whisper con Q-Former; embedding multimodal |
+| Parametros totales | 1.072.483.848 (pesos completos segun metadatos del Hub); el modelo base se denomina 5B |
+| Parametros activos | No aplica (arquitectura densa) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (GGUF); versiones BF16 y FP8 en el modelo base |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (lenguaje, visión y audio) y safetensors (frontend) |
+| Formato de pesos | GGUF (language-Q4_K_M.gguf, language-Q6_K.gguf, language-Q8_0.gguf) mas mmproj.gguf, audio.gguf y frontend.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone de lenguaje denso (etiquetado internamente como `qwen3_5`) con un codificador visual y un codificador de audio Whisper acompañado de un Q-Former. Cada embedding se obtiene del estado oculto de la última capa, normalizado en L2, correspondiente a un token dedicado `` que por defecto se sitúa al final de la secuencia de entrada. El embedding completo tiene 2560 dimensiones y admite truncamiento Matryoshka a 64, 128, 256, 512 y 1024 dimensiones, lo que permite elegir un compromiso entre precisión y coste de almacenamiento en el índice.
+WeMM-Embedding-Omni-5B combina un backbone de lenguaje denso Qwen3.5 con un codificador visual y un codificador de audio Whisper equipado con Q-Former. Cada embedding se obtiene del estado oculto de la ultima capa, normalizado en L2, correspondiente a un token dedicado `` que por defecto se situa al final de la secuencia de entrada. El vector resultante tiene 2560 dimensiones y admite truncamiento Matryoshka a 64, 128, 256, 512 o 1024 dimensiones.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La información disponible se limita a la evaluación sobre MMEB-v3 y a la referencia al informe técnico (arXiv:2612.15097) para los protocolos completos. La variante GGUF mantiene el frontend en Python (`frontend.safetensors`) y delega la inferencia de medios al runtime nativo `wemm-native-embed`, que requiere FFmpeg para la decodificación de audio y vídeo.
+El modelo procesa entradas que intercalan multiples modalidades y puede codificar video junto con su banda sonora. La version GGUF mantiene el backbone de lenguaje cuantizado en llama.cpp, mientras que la configuracion de vision, el codificador visual y el codificador de audio Whisper con su Q-Former se cargan desde archivos Python incluidos en el repositorio. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings multimodales para texto, imágenes, documentos visuales, audio y vídeo en un espacio vectorial compartido.
-- Codificación conjunta de vídeo con su banda sonora mediante la opción `--use-audio-in-video`.
+- Generacion de embeddings multimodales en un espacio vectorial compartido para texto, imagen, documento visual, audio y video.
+- Codificacion conjunta de video con su pista de audio mediante la opcion `--use-audio-in-video`.
 - Procesamiento de entradas que intercalan varias modalidades en una misma secuencia.
-- Recuperación y ranking por similitud coseno entre consultas y candidatos de distinta modalidad.
-- Dimensiones Matryoshka (64, 128, 256, 512, 1024, 2560) seleccionables por consulta e índice.
-- Soporte de tareas de agente dentro del conjunto de evaluación MMEB-v3 (47 tareas).
-- No es un modelo generativo: la pipeline declarada es `feature-extraction`, por lo que no produce texto libre ni soporta tool calling.
+- Dimensiones Matryoshka seleccionables (64, 128, 256, 512, 1024, 2560) para equilibrar coste de almacenamiento y calidad de recuperacion.
+- Ranking de candidatos por similitud coseno entre query e indice.
+- Inferencia mediante runtime Python hibrido (`runtime.gguf.infer`) y runner nativo C++ (`wemm-native-embed`).
+- Soporte de decodificacion de medios mediante FFmpeg.
+- No se documentan capacidades de generacion de texto, tool calling ni razonamiento agentico: el pipeline declarado es `feature-extraction`.
 
 ## Casos de uso
 
-- Búsqueda multimodal en catálogos audiovisuales: indexar fotogramas, pistas de audio y transcripciones en un único espacio vectorial para recuperar clips por consulta textual o por fragmento de audio, aprovechando la codificación conjunta de vídeo y sonido.
-- Recuperación de documentos visuales: digitalizar facturas, informes escaneados o diapositivas y permitir búsquedas semánticas sobre su contenido visual con la puntuación de 82,2 obtenida en la categoría de documento visual de MMEB-v3.
-- Moderación de contenido audiovisual: comparar fragmentos de vídeo y audio contra un conjunto de referencia de contenido prohibido mediante similitud coseno, con umbrales calibrados sobre embeddings de 256 dimensiones para reducir el coste de almacenamiento.
-- Sistemas de recomendación cross-modal: generar embeddings de ítems (imagen, vídeo, audio) y de perfiles de usuario en el mismo espacio para recuperación por vecinos más cercanos en motores como FAISS o Qdrant.
-- Búsqueda por voz en archivos multimedia: usar el codificador Whisper para indexar audio y consultar posteriormente con texto o con otro clip de audio, útil en archivística y gestión documental.
-- Deduplicación y clustering de material audiovisual: agrupar vídeos similares por embeddings truncados a 64 o 128 dimensiones, reduciendo el coste de comparación en grandes volúmenes.
-- Evaluación de agentes y pipelines RAG: emplear las 47 tareas de agente de MMEB-v3 como referencia para medir la calidad de recuperación en flujos multi-paso.
+- Busqueda multimodal en catálogos de producto: indexar imagenes y descripciones textuales en el mismo espacio vectorial para recuperar productos por consulta en lenguaje natural o por imagen de referencia, usando una dimension Matryoshka reducida (por ejemplo 512) para acelerar la busqueda.
+- RAG sobre documentos visuales: generar embeddings de PDF con tablas, graficos y texto para recuperacion aumentada en asistentes documentales, aprovechando la puntuacion de 82,2 en la categoria de documentos visuales de MMEB-v3.
+- Recuperacion de fragmentos de video y audio: indexar videos con su banda sonora y recuperar clips relevantes a partir de consultas textuales o de audio, gracias al codificador Whisper con Q-Former y a la codificacion conjunta video-audio.
+- Moderacion y deduplicacion de contenido multimedia: comparar imagenes, audio y video por similitud coseno para detectar duplicados o contenido proximo en plataformas con grandes volumenes de medios.
+- Sistemas de recomendacion multimodal: representar articulos, clips y consultas de usuario en un unico espacio vectorial para calcular vecinos mas cercanos en tiempo real.
+- Busqueda por voz en archivos de audio: transcribir implicitamente mediante el codificador de audio y recuperar segmentos relacionados sin necesidad de un pipeline ASR separado.
+- Evaluacion de similitud entre modalidades en investigacion: usar el modelo como extractor de caracteristicas en experimentos de retrieval multimodal con las dimensiones Matryoshka como variable de control.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre MMEB-v3 con checkpoints BF16 (la puntuación global promedia las 190 tareas). El número entre paréntesis indica tareas por categoría.
+Resultados en MMEB-v3 con checkpoints BF16 (la puntuacion global es la media de 190 tareas). La figura y la tabla proceden de la model card del autor:
 
-| Checkpoint | Global | Imagen (37) | Vídeo (18) | Doc. visual (24) | Audio (11) | Texto (53) | Agente (47) |
+| Checkpoint BF16 | Overall | Image (37) | Video (18) | Visual document (24) | Audio (11) | Text (53) | Agent (47) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 0.9B | 58,1 | 73,0 | 66,5 | 78,5 | 49,9 | 45,6 | 48,8 |
-| 3B | 61,8 | 78,2 | 70,8 | 80,8 | 54,3 | 49,2 | 51,7 |
-| **5B** | **63,8** | **79,4** | **72,8** | **82,2** | **56,6** | **52,5** | **52,9** |
-| 9B | 64,7 | 81,1 | 74,5 | 82,9 | 57,0 | 52,9 | 54,1 |
-| 35B-A3B | 65,4 | 80,8 | 75,1 | 82,7 | 54,1 | 54,8 | 55,2 |
+| 0.9B | 58.1 | 73.0 | 66.5 | 78.5 | 49.9 | 45.6 | 48.8 |
+| 3B | 61.8 | 78.2 | 70.8 | 80.8 | 54.3 | 49.2 | 51.7 |
+| **5B** | **63.8** | **79.4** | **72.8** | **82.2** | **56.6** | **52.5** | **52.9** |
+| 9B | 64.7 | 81.1 | 74.5 | 82.9 | 57.0 | 52.9 | 54.1 |
+| 35B-A3B | 65.4 | 80.8 | 75.1 | 82.7 | 54.1 | 54.8 | 55.2 |
 
-No se han publicado en la información disponible resultados de benchmarks para las versiones cuantizadas GGUF; las cifras corresponden a los checkpoints BF16.
+No se han publicado resultados de benchmarks especificos para la version GGUF cuantizada en la informacion disponible; los datos anteriores corresponden a los checkpoints BF16 del modelo base.
 
 ## Requisitos de hardware
 
-- Tamaño de los pesos de lenguaje: 4,90 GiB (Q4_K_M), 5,36 GiB (Q6_K) y 5,87 GiB (Q8_0), más `mmproj.gguf` y `audio.gguf` para visión y audio.
-- El repositorio completo ocupa 23,0 GB, por lo que conviene descargar solo los ficheros necesarios con `--include`.
-- VRAM estimada: no disponible de forma explícita; a los pesos de lenguaje hay que sumar la memoria del codificador visual y del codificador Whisper con su Q-Former.
-- GPU recomendadas: no disponibles en la información proporcionada. La compilación documentada usa `-DGGML_CUDA=OFF`, lo que sugiere que el runtime oficial puede ejecutarse en CPU; para aceleración por GPU habría que recompilar con soporte CUDA.
-- Despliegue: runtime propio de WeMM (`runtime.gguf.infer` con el worker `wemm-gguf-embed`, o el ejecutable nativo `wemm-native-embed`), construido sobre una revisión fijada de llama.cpp. Requiere FFmpeg, CMake, compilador C++17 y builds compatibles de PyTorch, TorchVision y TorchAudio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el backbone de lenguaje cuantizado: entre 4,90 GiB (Q4_K_M) y 5,87 GiB (Q8_0), segun el archivo de lenguaje descargado.
+- A esos pesos hay que sumar el codificador visual (`mmproj.gguf`), el codificador de audio (`audio.gguf`) y el frontend (`frontend.safetensors`), cuyo tamano individual no se detalla en la informacion disponible; el repositorio completo ocupa 23,0 GB.
+- GPU recomendadas: no se especifican modelos concretos en la informacion proporcionada; por el tamano de los pesos, el backbone cuantizado cabe en GPUs de consumo con 8 GB o mas de VRAM, aunque el margen depende de los modulos de vision y audio.
+- Cabe en GPU de consumo: si, al menos el backbone de lenguaje en Q4_K_M o Q6_K; la viabilidad completa con vision y audio no esta confirmada por falta de datos de tamano de esos modulos.
+- Opciones de despliegue: llama.cpp (compilacion con el flag `GGML_CUDA` para GPU), runtime Python hibrido `runtime.gguf.infer` con el worker `wemm-gguf-embed`, y runner nativo C++ `wemm-native-embed` para audio y video. Requiere FFmpeg para decodificacion de medios.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMEB-v3 global | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMEB-v3 Overall | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeMM-Embedding-Omni-5B | 5B | no disponible | 63,8 | Apache 2.0 | BF16, FP8, GGUF |
-| WeMM-Embedding-Omni-9B | 9B | no disponible | 64,7 | Apache 2.0 | BF16 (según colección) |
-| WeMM-Embedding-Omni-35B-A3B | 35B totales / A3B activos | no disponible | 65,4 | Apache 2.0 | BF16 (según colección) |
-| WeMM-Embedding-Omni-0.9B | 0.9B | no disponible | 58,1 | Apache 2.0 | BF16 (según colección) |
+| WeMM-Embedding-Omni-5B (BF16) | 5B (denominacion del autor) | No disponible | 63.8 | Apache 2.0 | Hugging Face |
+| WeMM-Embedding-Omni-5B-GGUF | 1.072.483.848 (pesos en metadatos) | No disponible | No disponible para GGUF | Apache 2.0 | Hugging Face |
+| WeMM-Embedding-Omni-3B | 3B | No disponible | 61.8 | Apache 2.0 | Hugging Face |
+| WeMM-Embedding-Omni-9B | 9B | No disponible | 64.7 | Apache 2.0 | Hugging Face |
+| WeMM-Embedding-Omni-35B-A3B | 35B (MoE, 3B activos) | No disponible | 65.4 | Apache 2.0 | Hugging Face |
 
-La información disponible no incluye modelos de otros desarrolladores para comparar; las alternativas documentadas pertenecen a la misma familia WeMM-Embedding-Omni.
+La comparativa se limita a la propia familia WeMM-Embedding-Omni, ya que en la informacion proporcionada no se incluyen modelos de terceros comparables.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre los 5B declarados en la model card y los 1.072.483.848 parámetros de los safetensors del repo; conviene verificar el tamaño real antes de dimensionar infraestructura.
-- El modelo es exclusivamente de extracción de características: no genera texto, no soporta tool calling ni razonamiento multi-paso como tal.
-- No se especifican los idiomas soportados, lo que impide garantizar calidad multilingüe sin evaluación propia.
-- No se detalla la longitud de contexto máxima, un dato crítico para indexar documentos largos o vídeos extensos.
-- Los benchmarks publicados corresponden a BF16; el impacto de la cuantización GGUF en la calidad de los embeddings no está documentado.
-- El despliegue exige un runtime propio (WeMM) y una revisión fijada de llama.cpp, lo que añade complejidad frente a soluciones estándar de llama.cpp u Ollama.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos en recuperación por similitud coseno; se recomienda calibrar umbrales por dominio.
-- Aunque la licencia es Apache 2.0, conviene revisar el informe técnico y el repositorio para condiciones adicionales sobre los codificadores de terceros (Whisper, backbone Qwen).
-- Sesgos conocidos: no documentados en la información disponible.
+- La model card no documenta sesgos conocidos ni evaluaciones de robustez fuera de MMEB-v3.
+- Riesgo de alucinacion: al ser un modelo de embeddings no genera texto, pero la calidad de recuperacion depende de la similitud coseno y puede degradarse en dominios alejados de los datos de entrenamiento.
+- No se especifican los idiomas soportados; la cobertura multilingue no esta confirmada.
+- La longitud de contexto no esta documentada, lo que limita el diseno de pipelines con entradas largas (video o audio extensos).
+- Los resultados de benchmarks publicados corresponden a checkpoints BF16; no hay datos de degradacion por cuantizacion en Q4_K_M, Q6_K o Q8_0.
+- La ejecucion requiere el runtime propietario de WeMM (`runtime.gguf.infer`, `wemm-gguf-embed`, `wemm-native-embed`) y archivos Python adicionales, por lo que no es un GGUF estandar que funcione directamente en Ollama o llama.cpp sin ese runtime.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos de los componentes de terceros (Qwen3.5, Whisper) incluidos en el repositorio.
+- El repositorio completo ocupa 23,0 GB, muy por encima del tamano de un unico archivo de lenguaje cuantizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tencent/WeMM-Embedding-Omni-5B-GGUF
-- Modelo base BF16: https://huggingface.co/tencent/WeMM-Embedding-Omni-5B
-- Versión FP8: https://huggingface.co/tencent/WeMM-Embedding-Omni-5B-FP8
-- Colección WeMM-Embedding: https://huggingface.co/collections/tencent/wemm-embedding
-- Informe técnico: https://arxiv.org/abs/2612.15097
-- Referencia adicional citada en los tags: https://arxiv.org/abs/2608.24053
+- Hugging Face (GGUF): https://huggingface.co/tencent/WeMM-Embedding-Omni-5B-GGUF
+- Hugging Face (BF16): https://huggingface.co/tencent/WeMM-Embedding-Omni-5B
+- Hugging Face (FP8): https://huggingface.co/tencent/WeMM-Embedding-Omni-5B-FP8
+- Coleccion en Hugging Face: https://huggingface.co/collections/tencent/wemm-embedding
+- Coleccion en ModelScope: https://www.modelscope.cn/collections/WeChat-Vision/WeMM-Embedding
+- Informe tecnico (arXiv 2612.15097): https://arxiv.org/abs/2612.15097
+- Referencia adicional (arXiv 2608.24053): https://arxiv.org/abs/2608.24053
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Embedding
 - llama.cpp: https://github.com/ggml-org/llama.cpp

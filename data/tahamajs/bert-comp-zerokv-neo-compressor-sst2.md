@@ -2,116 +2,113 @@
 
 ## Resumen
 
-`bert-comp-zerokv-neo-compressor-sst2` es un checkpoint de BERT-Base (`google-bert/bert-base-uncased`) afinado para clasificación de sentimiento en GLUE SST-2 y posteriormente procesado con el motor de compresión `ZeroKVNeoCompressor` de la librería NeuralOps, desarrollada por tahamajs. El modelo se presenta como un ejemplo del "Compressed & LoRA-Healed Model Zoo" de NeuralOps, una iniciativa que empaqueta variantes comprimidas de modelos estándar con telemetría de compresión reproducible.
+`bert-comp-zerokv-neo-compressor-sst2` es un checkpoint experimental de clasificación de sentimiento en inglés, derivado de `google-bert/bert-base-uncased` (109.483.778 parámetros, 12 capas, dimensión oculta 768) y ajustado sobre GLUE SST-2. Lo publica el autor `tahamajs` dentro del proyecto NeuralOps, una librería de compresión de modelos que incluye un "compressor zoo" con técnicas de poda y recuperación mediante LoRA.
 
-La propuesta técnica es interesante como demostración de infraestructura: el compresor ZeroKV-Neo aplica poda de pesos por norma L2 preservando "attention sinks" y "heavy hitters" del KV cache, y el pipeline evalúa varios rangos (`k=256, 128, 64, 32`) con un mecanismo opcional de "LoRA healing" (adaptadores de rango 8, 50 pasos, lr=2e-4) cuando la compresión degrada la precisión más de 2 puntos. Sin embargo, en este checkpoint concreto el ratio de compresión físico es 1.00x (0 % de reducción de parámetros) y la precisión en SST-2 cae al 49,08 % frente al 91,63 % del profesor, lo que sitúa al modelo en el nivel del azar para una tarea binaria.
+El interés del repositorio no es su rendimiento, sino su valor como resultado negativo documentado. El compresor `zerokv_neo_compressor` (familia `kv_cache`) aplica poda no estructurada por norma L2 preservando "attention sinks" y "heavy hitters", pero en este caso el ratio de compresión físico es 1,00x (0,0 % de reducción de parámetros) y la precisión en la validación de GLUE SST-2 cae del 91,63 % del modelo profesor al 49,08 %, prácticamente el azar en una tarea binaria. El autor lo conserva explícitamente como checkpoint de diagnóstico.
 
-El modelo es relevante no por su calidad predictiva, sino como artefacto de referencia para estudiar pipelines de compresión, telemetría de evaluación multi-rango y el formato de empaquetado de NeuralOps. No es un modelo recomendable para uso en producción de clasificación de sentimiento.
+Es relevante ahora porque documenta un fallo reproducible de una técnica de compresión aplicada a un transformer encoder pequeño, con telemetría completa por rango (`k=256, 128, 64, 32`) y artefactos de configuración, lo que permite a investigadores en eficiencia de modelos auditar el comportamiento del compresor antes de adoptarlo en pipelines reales. No debe usarse en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT-Base), 12 capas, dimensión oculta 768 |
+| Arquitectura | BERT-base (transformer encoder, 12 capas, dimensión oculta 768) con compresor `zerokv_neo_compressor` |
 | Parametros totales | 109.483.778 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (heredado de bert-base-uncased; no se explicita en la model card) |
-| Tipos de cuantizacion | no disponible (solo se distribuye `pytorch_model.bin` en fp32) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base BERT-base-uncased admite hasta 512 tokens) |
+| Tipos de cuantizacion | No disponible; el repositorio distribuye pesos en `pytorch_model.bin` sin cuantización declarada |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`pytorch_model.bin`), requiere reconstrucción con NeuralOps |
-| Compresor | `zerokv_neo_compressor` (`ZeroKVNeoCompressor`, familia `kv_cache`) |
-| Rango de compresión (`k`) | 32 (checkpoint serializado) |
-| Ratio de compresión físico | 1.00x (0,0 % de parámetros eliminados) |
-| LoRA healing aplicado | False |
-| Tamaño del repo | 0,5 GB |
-| Pesos serializados | 451,9 MB |
-| Tarea | Clasificación de texto (SST-2, 2 etiquetas) |
-| Librería | `neuralops` |
+| Formato de pesos | PyTorch (`pytorch_model.bin`), más `config.json`, `compression_summary.json` y assets del tokenizador de `bert-base-uncased` |
+| Tamano del repo | 0,5 GB |
+| Libreria | `neuralops` |
+| Pipeline | `text-classification` |
+| Rank de compresion (`k`) | 32 (checkpoint serializado) |
+| Ratio de compresion fisico | 1,00x (0,0 % de reducción) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es BERT-Base uncased: un transformer encoder de 12 capas, 768 dimensiones ocultas y 109,48 M de parámetros, preentrenado por Google y afinado aquí sobre GLUE SST-2 (clasificación binaria de sentimiento). Sobre ese checkpoint, NeuralOps aplica el compresor `ZeroKVNeoCompressor`, que según la model card realiza poda de pesos guiada por norma L2 preservando attention sinks y heavy hitters del KV cache. En este checkpoint concreto, sin embargo, el resultado físico es 1.00x de compresión (0 % de reducción), por lo que el artefacto empaquetado tiene el mismo número de parámetros que el modelo base.
+El modelo parte de `google-bert/bert-base-uncased`, un transformer encoder de 12 capas y 768 dimensiones de ocultación con 109.483.778 parámetros, ajustado para clasificación de secuencias con dos etiquetas (sentimiento negativo/positivo) sobre GLUE SST-2. Sobre ese modelo se aplica el compresor `zerokv_neo_compressor`, registrado en `COMPRESSOR_REGISTRY` y perteneciente a la familia `kv_cache` de NeuralOps, cuya descripción declarada es "poda de pesos por norma L2 preservando attention sinks y heavy hitters".
 
-El pipeline de NeuralOps evalúa cuatro rangos (`k=256, 128, 64, 32`) sobre el split de validación de SST-2 (872 muestras) en una RTX 3090 de 24 GB. Cuando la compresión zero-shot degrada la precisión más de 2 puntos con una reducción superior a 1.10x, se activa un "LoRA healing" con adaptadores de rango 8, 50 pasos y lr=2e-4 en un presupuesto de 45 segundos. En este modelo, `LoRA Recovery Applied: False` y los cuatro rangos arrojan idéntico resultado (49,08 %), lo que sugiere que la compresión no está alterando efectivamente la topología del modelo o que el checkpoint serializado no refleja una poda real. No se detallan en la información disponible los datos de preentrenamiento, el número de tokens de afinamiento ni si hubo RLHF/DPO.
+La evaluación se realizó físicamente en una NVIDIA GeForce RTX 3090 (24 GB) sobre el split de validación de GLUE SST-2 (872 muestras), con cuatro rangos (`k=256, 128, 64, 32`). Según la model card, cuando la compresión zero-shot degrada la precisión más de 2,0 puntos con una reducción superior a 1,10x, NeuralOps aplica un "LoRA healing" dirigido con `r=8`, 50 pasos, `lr=2e-4` y un presupuesto de 45 segundos. En este checkpoint el healing no se aplicó (`LoRA Recovery Applied: False`) y los cuatro rangos producen el mismo resultado: 109.483.778 parámetros y 49,08 % de precisión. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO (en una tarea de clasificación de sentimiento no sería esperable).
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (positivo/negativo) sobre texto en inglés, específicamente en el dominio de reseñas de películas de SST-2.
-- Inferencia estándar de BERT-Base para secuencias de hasta 512 tokens (heredado del modelo base).
-- Reconstrucción programática mediante la API de NeuralOps (`compress_model` + `load_state_dict`) o mediante `load_surgeried_model` del Hub de NeuralOps.
-- Telemetría de compresión consultable vía `compression_summary.json` (ratios, precisión por rango, estado de LoRA healing).
-- No soporta tool calling, function calling, agentes, multi-step reasoning, visión, audio ni modo thinking.
-- Capacidades multilingües: no, solo inglés (vocabulario `bert-base-uncased`).
-- No es un modelo generativo: no produce texto libre, solo logits de clasificación.
+- Clasificación de texto binaria (sentimiento positivo/negativo) en inglés, con la interfaz estándar de `BertForSequenceClassification`.
+- Codificación de secuencias mediante el tokenizador `bert-base-uncased` (vocabulario estándar de BERT en minúsculas).
+- No dispone de generación de texto, razonamiento multi-paso, matemáticas ni código: es un encoder de clasificación, no un modelo generativo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés.
+- No tiene modo "thinking", visión ni audio.
+- Su utilidad real es de diagnóstico: sirve como referencia de fallo de compresión, no como clasificador funcional.
 
 ## Casos de uso
 
-- Estudio de pipelines de compresión: sirve como artefacto de referencia para reproducir el flujo de `ZeroKVNeoCompressor` y comparar la telemetría multi-rango (`k=256/128/64/32`) con otros checkpoints del zoo de NeuralOps.
-- Docencia e investigación sobre model compression: útil para ilustrar cómo una compresión mal calibrada (ratio 1.00x) puede degradar la precisión hasta el nivel del azar, y para discutir cuándo el "LoRA healing" debería activarse.
-- Pruebas de integración de la librería NeuralOps: el checkpoint permite validar la API `load_surgeried_model`, la reconstrucción de topología y la carga de state dicts con `strict=False` en entornos de CI.
-- Referencia negativa en evaluaciones: como baseline de "modelo comprimido que no funciona", útil para calibrar métricas de paridad frente al profesor (91,63 %) en benchmarks internos.
-- Reproducción de experimentos: el `compression_summary.json` permite auditar la metodología del autor y contrastarla con implementaciones propias del compresor.
-- No se recomienda su uso para clasificación de sentimiento real en producción, atención al cliente, moderación de contenido ni análisis de opiniones, dado el 49,08 % de accuracy (nivel de azar en una tarea binaria).
+- Auditoría de técnicas de compresión: usar este checkpoint como caso de control negativo para verificar que un pipeline de compresión detecta y reporta correctamente una caída de precisión de 42,55 puntos frente al profesor (91,63 % → 49,08 %).
+- Validación de infraestructura NeuralOps: comprobar que `compress_model` con `zerokv_neo_compressor` y `rank=32` reconstruye la topología y carga el `state_dict` con `strict=False` sin errores, antes de aplicar el compresor a modelos mayores.
+- Reproducción de experimentos: el archivo `compression_summary.json` contiene telemetría legible por máquina de los rangos `[256, 128, 64, 32]`, útil para replicar la tabla Pareto en una RTX 3090 y comparar con otras técnicas del compressor zoo.
+- Desarrollo de mecanismos de "LoRA healing": servir de base para probar si un LoRA de recuperación con `r=8`, 50 pasos y `lr=2e-4` consigue restaurar parte de los 42,55 puntos perdidos, ya que en este checkpoint el healing no se aplicó.
+- Estudio de la poda L2 con preservación de attention sinks: analizar por qué el compresor no reduce parámetros (ratio 1,00x) y por qué la poda no estructurada colapsa la precisión en un encoder de 109 M de parámetros.
+- Docencia y divulgación sobre eficiencia de modelos: ilustrar con un ejemplo concreto y reproducible que un ratio de compresión nominal no garantiza preservación de capacidad, y que la evaluación zero-shot debe acompañarse de métricas de paridad frente al profesor.
+- Integración en tests de regresión de CI: incluir este checkpoint en una suite que verifique que cambios futuros en `zerokv_neo_compressor` no empeoran el comportamiento diagnóstico documentado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y en la model card (no verificados, `verified: false`):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| GLUE SST-2 (validation, 872 muestras) | Accuracy | 49,08 % |
-| GLUE SST-2 (teacher baseline, bert-base-uncased) | Accuracy | 91,63 % |
-| Paridad frente al profesor | Delta | -42,55 % |
+| Metrica | Dataset | Split | Valor |
+|---|---|---|---|
+| GLUE SST-2 Validation Accuracy | nyu-mll/glue (config `sst2`) | validation | 49,08 % |
 
-Evaluación multi-rango declarada por el autor:
+Comparación interna por rango de compresión, según la model card (evaluación física en RTX 3090, 872 muestras):
 
-| Rank (`k`) | Ratio fisico | Parametros comprimidos | Zero-shot Acc | Healed Acc | Paridad vs teacher |
+| Rank (`k`) | Ratio fisico | Parametros comprimidos (reduccion) | Zero-Shot Acc | Healed Acc | Paridad vs profesor (91,63 %) |
 |:---:|:---:|---:|---:|---:|---:|
-| 256 | 1.00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
-| 128 | 1.00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
-| 64 | 1.00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
-| 32 (checkpoint) | 1.00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
+| 256 | 1,00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
+| 128 | 1,00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
+| 64 | 1,00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
+| 32 (checkpoint publicado) | 1,00x | 109.483.778 (-0,0 %) | 49,08 % | 49,08 % | -42,55 % |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el modelo no es generativo y esas métricas no aplican.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,45 GB en fp32 (451,9 MB de pesos) más activaciones y overhead de PyTorch; en la práctica cabe en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor reporta evaluación en NVIDIA GeForce RTX 3090 (24 GB), aunque es sobredimensionada para este modelo.
-- Cabe en GPU consumer: sí, en GTX 1650, RTX 3050, RTX 4060, RTX 4090, etc.
-- Despliegue: la carga requiere la librería `neuralops` para reconstruir la topología comprimida antes de aplicar el state dict; no es compatible directamente con `transformers`, vLLM, llama.cpp, Ollama ni TGI sin ese paso previo.
-- Latencia y throughput: no disponibles en la información proporcionada. Para un BERT-Base de 109 M de parámetros en fp32 se espera un throughput de cientos a miles de secuencias por segundo en GPU moderna, pero no se aportan medidas.
+- VRAM estimada para inferencia: el repo ocupa 0,5 GB y el modelo tiene 109.483.778 parámetros; en FP32 son aproximadamente 0,44 GB de pesos, más activaciones y overhead del runtime. Cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el autor evaluó la compresión en una NVIDIA GeForce RTX 3090 (24 GB), pero esa cifra corresponde al proceso de compresión, no a la inferencia.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs de portátil con 4 GB o más.
+- Opciones de despliegue: inferencia con PyTorch y `transformers` (`AutoTokenizer` + `BertForSequenceClassification`), cargando el `state_dict` tras reconstruir la topología con `neuralops.core.compression_pipeline.compress_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SST-2 Acc | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GLUE SST-2 (val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/bert-comp-zerokv-neo-compressor-sst2` | 109,48 M | 512 | 49,08 % | MIT | Hugging Face + `neuralops` |
-| `google-bert/bert-base-uncased` (teacher, afinado SST-2) | 109,48 M | 512 | 91,63 % (declarado) | Apache 2.0 | Hugging Face + `transformers` |
-| `textattack/bert-base-uncased-SST-2` (referencia comunitaria) | 109,48 M | 512 | ~92 % (no verificado en esta ficha) | Apache 2.0 | Hugging Face + `transformers` |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66,96 M | 512 | ~91 % (no verificado en esta ficha) | Apache 2.0 | Hugging Face + `transformers` |
+| `tahamajs/bert-comp-zerokv-neo-compressor-sst2` | 109.483.778 | No disponible | 49,08 % | MIT | Hugging Face, 51 descargas |
+| `google-bert/bert-base-uncased` (profesor, fine-tuned SST-2) | 109.483.778 | 512 tokens | 91,63 % (referencia del autor) | Apache 2.0 | Hugging Face |
+| `google-bert/bert-base-uncased` (base sin fine-tuning) | 109.483.778 | 512 tokens | No disponible | Apache 2.0 | Hugging Face |
 
-La comparativa deja claro que el checkpoint comprimido no es competitivo en precisión frente a cualquier BERT afinado estándar: pierde más de 42 puntos de accuracy respecto al profesor y no ofrece ninguna ventaja de tamaño (ratio 1.00x). Su interés es exclusivamente metodológico.
+La comparativa se limita al modelo base y a su versión fine-tuned usada como profesor, que son las referencias que aparecen en la información proporcionada. No se dispone de datos de otros modelos de clasificación de sentimiento comparables en este contexto.
 
 ## Limitaciones y advertencias
 
-- Precisión al nivel del azar (49,08 % en una tarea binaria), lo que invalida su uso práctico para clasificación de sentimiento.
-- El checkpoint declara compresión 1.00x (0 % de reducción de parámetros), por lo que no aporta ningún ahorro de memoria ni de cómputo frente al modelo base.
-- Requiere la librería `neuralops` para reconstruir la topología antes de cargar el state dict; no es plug-and-play con `transformers` estándar.
-- Solo inglés; el tokenizador es `bert-base-uncased` y no cubre otros idiomas.
-- Riesgo de alucinación no aplica (no es generativo), pero sí de predicciones erróneas sistemáticas dado el bajo accuracy.
-- Sesgos heredados de BERT-Base uncased y del corpus SST-2 (reseñas de películas en inglés, dominio estrecho).
-- Licencia MIT para el artefacto, pero el modelo base `google-bert/bert-base-uncased` está bajo Apache 2.0; conviene revisar la compatibilidad en uso comercial.
-- No se han publicado resultados verificados (`verified: false` en el model-index); los números provienen únicamente del autor.
-- El repositorio tiene 94 descargas y 0 likes, lo que sugiere escasa validación por parte de la comunidad.
-- No usar como sustituto de un clasificador afinado en producción; si se necesita SST-2, usar directamente `bert-base-uncased` afinado o `distilbert-base-uncased-finetuned-sst-2-english`.
+- Resultado negativo documentado: la precisión en GLUE SST-2 (49,08 %) está al nivel del azar en una tarea binaria, frente al 91,63 % del profesor. El propio autor lo etiqueta como "Negative Result / Diagnostic" y lo conserva como checkpoint de fallo empírico.
+- No apto para producción: no debe desplegarse como clasificador de sentimiento real; sus predicciones no son fiables.
+- Ratio de compresión nulo: el compresor no reduce parámetros (1,00x, 0,0 % de ahorro) y aun así destruye la precisión, lo que indica que la poda L2 no estructurada con preservación de attention sinks no funciona en este régimen.
+- El "LoRA healing" no se aplicó en este checkpoint (`LoRA Recovery Applied: False`), por lo que no hay evidencia de recuperación en los rangos evaluados.
+- Sesgos: al derivar de `bert-base-uncased` y entrenarse sobre GLUE SST-2, hereda los sesgos del corpus y de las reseñas de películas del dataset; no se documentan análisis de sesgo en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido generativo (es un clasificador), pero sí hay riesgo de predicciones erróneas sistemáticas dado el colapso de precisión.
+- Limitación de idioma: solo inglés (`en`).
+- Limitación de contexto: no se especifica en la información disponible; el modelo base admite 512 tokens.
+- Restricción de licencia: MIT, que permite uso comercial, pero el estado del modelo desaconseja cualquier uso más allá del diagnóstico.
+- Caveat técnico: la carga requiere reconstruir primero la topología con `compress_model` y después cargar el `state_dict` con `strict=False`; no es un checkpoint estándar de `transformers` y no funcionará con un `from_pretrained` directo.
+- El identificador del repositorio en el ejemplo de código de la model card (`Hooshaai/bert-comp-zerokv-neo-compressor-sst2`) no coincide con el ID del repositorio (`tahamajs/bert-comp-zerokv-neo-compressor-sst2`), lo que puede provocar errores al copiar el snippet.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-comp-zerokv-neo-compressor-sst2
+- Repositorio en Hugging Face: https://huggingface.co/tahamajs/bert-comp-zerokv-neo-compressor-sst2
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
+- Librería NeuralOps: https://github.com/tahamajs/NeuralOps
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Implementación del compresor: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/kv_cache/zerokv_neo_compressor.py
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue

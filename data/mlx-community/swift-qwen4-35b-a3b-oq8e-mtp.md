@@ -2,85 +2,81 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-oQ8e-mtp es una cuantización de precisión mixta del modelo Qwen4-35B-A3B, publicada por el colectivo mlx-community para su uso con el framework MLX de Apple. El checkpoint conserva la arquitectura original del modelo base (transformer con mezcla de expertos, MoE, según el tag `qwen4_moe`) y añade dos componentes diferenciados: una cabeza de predicción multi-token (MTP) y una tabla de embeddings N-gram de gran tamaño. El resultado es un checkpoint de 56.823 millones de parámetros lógicos que ocupa 62,1 GB en disco.
+Swift-Qwen4-35B-A3B-oQ8e-mtp es una cuantización de precisión mixta del modelo Qwen4-35B-A3B, realizada por el equipo mlx-community mediante la herramienta oQ de oMLX (v0.8.6rc2). El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35.038B parámetros lógicos en el modelo de lenguaje y aproximadamente 3B parámetros activos por token, según indica el sufijo A3B. Esta versión emplea una cuantización mixta con un promedio efectivo de 8.588 bits por peso (excluyendo la tabla de embeddings N-gram) o 8.736 bits por peso para el checkpoint completo.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso poco habitual de cuantización mixta: el proceso oQ de oMLX asigna distintos formatos de almacenamiento a distintas partes del modelo, con un promedio efectivo de 8,736 bits por peso en el checkpoint completo. Por otro, la tabla de embeddings N-gram concentra 20.480 millones de parámetros (el 36% del total lógico) en un formato affine de 8 bits con grupo 32, lo que condiciona tanto el tamaño final como el rendimiento de la inferencia.
+La relevancia de esta ficha radica en que se trata de una distribución optimizada para el framework MLX de Apple, lo que permite ejecutar un modelo MoE de gran tamaño en hardware Apple Silicon con cuantización de 8 bits. El checkpoint incluye componentes adicionales más allá del modelo de lenguaje: una tabla de embeddings N-gram de 20.480B parámetros lógicos (36% del total), un módulo de visión de 0.447B parámetros y una cabeza MTP (multi-token prediction) de 0.859B parámetros. El repositorio ocupa 73.2 GB en disco y acumula 3.100 descargas.
 
-El modelo está pensado para ejecutarse en hardware Apple Silicon mediante MLX. No se dispone de información sobre licencia, idiomas soportados ni pipeline de uso, por lo que las secciones correspondientes se marcan como no disponibles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), tag `qwen4_moe`; incluye cabeza MTP y embeddings N-gram |
-| Parametros totales | 56.823.261.843 (56,823B) |
-| Parametros activos | 35B según el nombre del modelo (dato no verificado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantización mixta oQ: affine 8-bit grupo 128, affine 8-bit grupo 64, BF16, N-gram affine 8-bit grupo 32; promedio efectivo 8,736 bits/peso |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer MoE (qwen4_moe) con módulo de visión y cabeza MTP |
+| Parámetros totales | 56.823B lógicos (35.038B LM + 20.480B embeddings N-gram + 0.447B visión + 0.859B MTP) |
+| Parámetros activos | No disponible (el sufijo A3B sugiere ~3B, sin verificar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Afín 8-bit grupo 128, afín 8-bit grupo 64, BF16, N-gram afín 8-bit grupo 32; promedio 8.736 bits/peso |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (librería mlx) |
-| Tamano del repo | 62,1 GB (57,792 GiB de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de un modelo Qwen4 de 35B con arquitectura MoE (tag `qwen4_moe`) y añade una cabeza MTP de 0,859B de parámetros lógicos, almacenada en 0,912 GB. La cabeza MTP permite predicción multi-token, una técnica de decodificación especulativa que puede acelerar la generación al proponer varios tokens por paso. También incorpora un módulo de visión de 0,447B de parámetros (0,893 GB), lo que indica capacidades multimodales de entrada de imagen.
+El modelo base sigue una arquitectura transformer de tipo mixture-of-experts (etiqueta `qwen4_moe`), con 35.038B parámetros lógicos en el modelo de lenguaje. La cuantización se ha realizado con oQ de oMLX v0.8.6rc2 en precisión mixta: 60.779% de los pesos lógicos (34.537B) usan cuantización afín de 8 bits con grupo 64 (8.50 bits/peso efectivos), 36.042% (20.480B) corresponden a la tabla de embeddings N-gram en afín 8-bit grupo 32 (9.00 bits/peso), 2.351% (1.336B) usan afín 8-bit grupo 128 (8.25 bits/peso) y 0.827% (0.470B) se mantienen en BF16 (16.00 bits/peso).
 
-La parte más singular es la tabla de embeddings N-gram: 20.480 millones de parámetros lógicos almacenados en 21,458 GiB con formato affine de 8 bits y grupo 32, lo que supone el 36% del total de parámetros. El modelo de lenguaje en sentido estricto ocupa 35.038B de parámetros lógicos en 37,208 GB. La cuantización se realizó con oQ (oMLX v0.8.6rc1), que distribuye precisión de forma no uniforme: el 60,8% de los pesos usa affine 8-bit con grupo 64, el 36% corresponde a la tabla N-gram, y solo el 0,83% se mantiene en BF16. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO.
+El checkpoint incorpora una cabeza MTP (multi-token prediction) de 0.859B parámetros, que habilita decodificación especulativa o predicción de múltiples tokens por paso, y un módulo de visión de 0.447B parámetros que dota al modelo de capacidades multimodales. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento de imágenes mediante el módulo de visión de 0,447B de parámetros.
-- Predicción multi-token a través de la cabeza MTP, orientada a acelerar la decodificación.
-- Uso de embeddings N-gram de gran tamaño, presumiblemente para mejorar la cobertura léxica o el recall en dominios específicos.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento en el modelo de lenguaje base.
+- Capacidades de visión gracias al módulo de visión integrado (0.447B parámetros).
+- Predicción multi-token (MTP) para acelerar la inferencia mediante decodificación especulativa.
+- Ejecución nativa en el framework MLX de Apple.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato MLX y la cuantización de 8 bits permiten ejecutar el modelo en equipos Mac con memoria unificada amplia, sin necesidad de GPU dedicada.
-- Investigación sobre cuantización mixta: la distribución de bits por componente (afine grupo 64, grupo 128, N-gram grupo 32, BF16) sirve como caso de estudio para analizar el impacto de la precisión selectiva en calidad y velocidad.
-- Evaluación de decodificación especulativa: la cabeza MTP permite medir la ganancia de throughput de la predicción multi-token frente a la decodificación autoregresiva clásica.
-- Prototipado multimodal: el módulo de visión de 0,447B permite experimentar con tareas imagen-texto en local antes de escalar a infraestructura mayor.
-- Análisis de embeddings N-gram: los 20.480 millones de parámetros de la tabla N-gram permiten estudiar el efecto de representaciones léxicas de gran tamaño en tareas de recuperación o generación aumentada.
-- Desarrollo de pipelines MLX: sirve como referencia para integraciones con `mlx-lm` y herramientas del ecosistema Apple en flujos de experimentación.
+- Inferencia local en Apple Silicon: el formato MLX y la cuantización de 8 bits permiten ejecutar un MoE de 35B parámetros en equipos con memoria unificada de Apple, sin necesidad de GPUs dedicadas.
+- Procesamiento de documentos con imágenes: el módulo de visión permite extraer información de capturas, diagramas o documentos escaneados combinando entrada visual y texto.
+- Aceleración de inferencia mediante MTP: la cabeza de predicción multi-token puede reducir la latencia en generación autoregresiva al proponer varios tokens por paso.
+- Prototipado de aplicaciones de razonamiento: el modelo MoE ofrece capacidad de razonamiento con un coste computacional reducido por token al activar solo una fracción de los parámetros.
+- Investigación sobre cuantización mixta: el checkpoint sirve como referencia para estudiar el impacto de distintas precisiones por componente (8-bit grupo 64, grupo 32, BF16) en calidad y tamaño.
+- Despliegue en entornos con memoria limitada: la distribución de bits permite ajustar el uso de memoria según el componente, manteniendo los embeddings N-gram en 9 bits/peso y el LM en 8.50 bits/peso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: al menos 62,1 GB para cargar el checkpoint completo en 8 bits; se recomienda margen adicional para el contexto y los buffers de inferencia.
-- GPU recomendadas: hardware Apple Silicon con memoria unificada suficiente (familias M2 Ultra, M3 Max y superiores con 64 GB o más). No está pensado para GPUs NVIDIA ni AMD.
-- Cabe en GPU de consumo: no en el sentido habitual; requiere un Mac con memoria unificada de 64 GB o superior. No es viable en RTX 4090 (24 GB) ni en GPUs con menos de 60 GB.
-- Opciones de despliegue: MLX (librería `mlx`), `mlx-lm` y herramientas compatibles con el formato MLX. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria estimada: el checkpoint completo ocupa 57.792 GiB (62.053 GB) en almacenamiento; la inferencia requiere cargar al menos el modelo de lenguaje (34.652 GiB) más los componentes activos.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada suficiente (el formato MLX está orientado a chips M-series); no se especifican GPUs NVIDIA.
+- Cabe en consumer GPU: no disponible; el tamaño del checkpoint (57.792 GiB) excede la VRAM de GPUs de consumo habituales.
+- Opciones de despliegue: MLX (librería nativa del checkpoint); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-oQ8e-mtp | 56,823B lógicos (35B activos según nombre) | no disponible | no disponible | safetensors MLX | Hugging Face (mlx-community) |
-| Qwen4-35B-A3B (modelo base) | 35B (MoE) | no disponible | no disponible | safetensors | no disponible en la información |
-| Otras cuantizaciones MLX del mismo base | variable | no disponible | no disponible | safetensors MLX | no disponible en la información |
+| Swift-Qwen4-35B-A3B-oQ8e-mtp | 56.823B lógicos (35.038B LM) | No disponible | No disponible | safetensors (MLX) | Hugging Face, 3.100 descargas |
+| Qwen4-35B-A3B (base) | 35B LM | No disponible | No disponible | No disponible | No disponible en la información |
+| Alternativas MoE de ~35B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparación cuantitativa fiable.
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en la información disponible; no debe asumirse uso comercial permitido sin verificarlo en el repositorio original.
-- El tamaño del checkpoint (62,1 GB) limita su despliegue a equipos con memoria unificada amplia; no es apto para GPUs de consumo convencionales.
-- La cuantización mixta a 8 bits puede introducir degradación en tareas sensibles a la precisión, especialmente en la tabla N-gram con grupo 32.
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas del modelo base.
-- El uso de la cabeza MTP requiere soporte específico en el runtime; sin él, el componente queda inactivo y se desperdicia memoria.
-- El modelo está ligado al ecosistema MLX; no hay evidencia de compatibilidad con otros runtimes.
-- El repositorio registra 0 descargas en el momento de la consulta, por lo que no existe validación comunitaria del comportamiento en producción.
+- Licencia no especificada: no se puede confirmar si el uso comercial está permitido.
+- Idiomas soportados no documentados: no se puede garantizar cobertura multilingüe.
+- Longitud de contexto no disponible: limita la planificación de aplicaciones con contexto largo.
+- Formato MLX: la inferencia está restringida al ecosistema Apple; no hay conversión documentada a GGUF ni a otros formatos.
+- Tamaño del checkpoint (57.792 GiB): requiere hardware con memoria unificada elevada; no cabe en GPUs de consumo estándar.
+- Parámetros activos sin verificar: el sufijo A3B sugiere ~3B activos, pero no está confirmado en la model card.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada.
+- Versión re-cuantizada: la model card advierte de que se re-cuantizó con oMLX v0.8.6rc2 y recomienda volver a descargar copias anteriores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ8e-mtp
-- Repositorio de oQ (oMLX): https://github.com/jundot/omlx
+- Repositorio oMLX/oQ: https://github.com/jundot/omlx

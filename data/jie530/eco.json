@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "jie530/eco",
+  "slug": "jie530-eco",
+  "author": "jie530",
+  "url": "https://huggingface.co/jie530/eco",
+  "created_at": "2026-12-15T02:06:41.000Z",
+  "updated_at": "2026-12-15T02:18:01.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3958652412,
+  "storage_human": "4.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

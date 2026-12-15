@@ -2,97 +2,99 @@
 
 ## Resumen
 
-`Hooshaai/qwen-2.5-0.5b-alibi-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decoder por el operador `ALiBiAttention` (Attention with Linear Biases) de la librería NeuralOps, manteniendo 6 capas con la atención GQA softmax nativa de Qwen2 como anclas de recuperación contextual. Sobre esa topología híbrida 3:1 se aplicó una destilación de conocimiento en dos etapas sobre WikiText-2. El autor es Hooshaai, dentro del proyecto NeuralOps Attention Surgery Zoo.
+`Hooshaai/qwen-2.5-0.5b-alibi-wikitext2` es un checkpoint derivado de `Qwen/Qwen2.5-0.5B` en el que se ha realizado una "cirugía de atención": 18 de las 24 capas del decoder han sido sustituidas por el operador `ALiBiAttention` de la librería NeuralOps, manteniendo las 6 capas restantes (índices 3, 7, 11, 15, 19 y 23) con la atención GQA original de Qwen2 como anclas de recuperación contextual. Tras el transplante, el modelo fue sometido a una destilación de conocimiento en dos etapas sobre WikiText-2 para recuperar la perplejidad perdida.
 
-El interés del modelo no es su calidad como generador de texto, sino su valor como artefacto de investigación: demuestra empíricamente cuánto se degrada un transformer pequeño al reemplazar atención softmax por atención lineal con sesgos ALiBi (la perplejidad salta de 15,38 a más de 1,3 millones en zero-shot) y cuánto de ese daño se recupera mediante destilación de representaciones ocultas (hasta 95,07 de perplejidad final). Es, por tanto, una referencia útil para quien investigue atención subcuadrática, cirugía de atención o destilación de representaciones.
+El interés de este checkpoint es fundamentalmente experimental: sirve como banco de pruebas reproducible para evaluar si un esquema híbrido 3:1 de atención subcuadrática (ALiBi) puede sustituir a la atención softmax completa en un modelo causal compacto de 0,5B parámetros sin colapsar el rendimiento. El autor reporta una perplejidad post-destilación de 95,07 en WikiText-2 frente a los 15,38 del modelo profesor, lo que evidencia una brecha sustancial pero también la viabilidad parcial del enfoque.
 
-El modelo tiene 535.364.224 parámetros reales según safetensors, arquitectura Qwen2 de 24 capas con dimensión oculta 896, 14 cabezas de consulta y 2 de clave/valor (GQA), y licencia MIT. Está pensado exclusivamente para inglés y su uso previsto es la experimentación, no producción.
+No es un modelo pensado para producción conversacional: es un artefacto de investigación sobre arquitecturas de atención y destilación, publicado bajo licencia MIT y con la librería `neuralops` como dependencia de ejecución.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Qwen2 con topología híbrida: 18/24 capas con `ALiBiAttention` (NeuralOps) y 6/24 capas con GQA softmax nativa de Qwen2 |
-| Parámetros totales | 535.364.224 (según safetensors); el autor cita 494M para el modelo base |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B soporta 32.768 tokens; el entrenamiento de destilación se hizo a longitud de secuencia 512) |
-| Tipos de cuantización | no disponible (pesos publicados en FP16 completo, 1021,18 MB, más un adaptador) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer causal (Qwen2) con topología híbrida 3:1: 18/24 capas con `ALiBiAttention`, 6/24 capas con GQA softmax nativa |
+| Parametros totales | 535.364.224 (metadatos del Hub); 494M según la model card para el modelo base |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens; la evaluación se realizó a longitud 512) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16 completo, 1021,18 MB, más adaptador) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16 completo + adaptador) |
+| Formato de pesos | Safetensors (FP16 completo + adaptador); librería `neuralops` |
 
 ## Arquitectura y entrenamiento
 
-La base es el decoder Qwen2 de 24 bloques, dimensión oculta D=896, 14 cabezas de consulta y 2 de clave/valor con GQA, dimensión por cabeza 64. La cirugía `hybrid_3_1` reemplaza la atención en los índices de capa `[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22]` por `ALiBiAttention` envuelta en `QwenAttentionAdapter`, y preserva la GQA softmax original en `[3, 7, 11, 15, 19, 23]`. Cada capa transplantada hereda los tensores preentrenados `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única `o_proj` sin duplicación. ALiBi aplica un sesgo aditivo por cabeza `bias[h,i,j] = -slope_h * (i - j)` en modo causal, sin embeddings posicionales; el adaptador gestiona RoPE con theta = 1.000.000.
+El modelo parte de `Qwen/Qwen2.5-0.5B` (24 capas, dimensión oculta 896, 14 cabezas de consulta y 2 cabezas KV con GQA, dimensión por cabeza 64). La cirugía sustituye 18 bloques de atención por `ALiBiAttention`, que introduce sesgos aditivos lineales por cabeza (`bias[h,i,j] = -slope_h * (i-j)` en modo causal) en lugar de embeddings posicionales rotatorios, lo que en teoría favorece la extrapolación de longitud. Las 6 capas restantes conservan la atención GQA softmax preentrenada para mantener el enrutamiento contextual global. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 para evitar proyecciones sin inicializar.
 
-El entrenamiento consistió en destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), ejecutada en una RTX 3090 de 24 GB con caché offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). Etapa 1 (30 % del presupuesto, 116 pasos): solo se entrenan módulos de atención y layer norms, con embeddings, MLPs y `lm_head` congelados, AdamW a lr=2.0e-4, weight decay 0.01, clipping 1.0, AMP FP16 con pesos maestros FP32, minimizando MSE por capa más 0.25·(1 − coseno). Etapa 2 (70 %, 267 pasos): destilación extremo a extremo de todas las 24 capas con pérdida MSE + 0.50·(1 − coseno) a lr=6.0e-5. El despacho de kernels es de tres niveles (CUDA / Triton / PyTorch).
+El entrenamiento consistió en una destilación de representaciones ocultas en dos etapas ejecutada en una NVIDIA GeForce RTX 3090 (24 GB) con caché offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). La etapa 1 (30% del presupuesto, 116 pasos) congeló embeddings, MLPs y `lm_head`, entrenando solo módulos de atención y layer norms con AdamW (`lr=2.0e-4`, `weight_decay=0.01`, clipping 1.0) y pérdida `MSE + 0.25 * (1 - coseno)`. La etapa 2 (70% del presupuesto, 267 pasos) aplicó destilación end-to-end con `lr=6.0e-5` y peso de coseno 0,50. El dataset de destilación fue WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`).
 
 ## Capacidades
 
-- Generación de texto causal autorregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
-- Atención con GQA funcional en las 6 capas ancla y sesgos ALiBi en las 18 capas transplantadas, con soporte de despacho CUDA/Triton/PyTorch.
-- Capacidad teórica de extrapolación de longitud propia de ALiBi (sin embeddings posicionales en las capas transplantadas), aunque no validada en la información disponible.
-- Conversacional y text-generation según el pipeline declarado.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio, thinking mode ni matemáticas avanzadas.
-- Multilingüismo: solo inglés declarado.
+- Generación de texto causal autorregresiva en inglés.
+- Soporte de atención con GQA en las capas ancla y de sesgos lineales ALiBi en las capas transplantadas.
+- Dispatch de kernels en tres niveles: CUDA, Triton y PyTorch.
+- Compatibilidad con el ecosistema `neuralops` para cargar el checkpoint y el adaptador asociado.
+- Capacidad conversacional declarada en los tags del Hub, aunque no se documenta un ajuste específico de instrucciones.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigación en atención subcuadrática: banco de pruebas reproducible para medir el impacto de sustituir softmax por ALiBi en un decoder pequeño, con línea base (15,38 PPL) y resultado post-cirugía (95,07 PPL) ya publicados.
-- Estudio de destilación de representaciones: la telemetría de las dos etapas (116 y 267 pasos, pérdidas MSE+coseno) sirve como referencia para diseñar protocolos de recuperación tras cirugía de atención.
-- Validación de la librería NeuralOps: ejemplo funcional del registro `ATTENTION_REGISTRY`, del `QwenAttentionAdapter` y del despacho de kernels en tres niveles.
-- Experimentos de ablación de topología híbrida: comparar la proporción 3:1 (18/24) frente a otras ratios para estudiar el equilibrio entre eficiencia lineal y recuperación de induction heads.
-- Docencia y divulgación: caso concreto y con números reales del coste de una intervención arquitectónica agresiva en un modelo de 0,5B.
-- Pruebas de integración de formatos: verificar carga de safetensors FP16 más adaptador en pipelines de evaluación de perplejidad sobre WikiText-2.
-- Reproducción de perplejidad: benchmark rápido (secuencia 512, batch 8, grad_accum 4) en hardware de consumo para validar entornos de evaluación.
+- Investigación sobre atención subcuadrática: el checkpoint permite reproducir y comparar el impacto de sustituir atención softmax por ALiBi en un modelo causal de 0,5B, usando WikiText-2 como referencia reproducible.
+- Estudio de destilación de representaciones: sirve como caso de estudio de recuperación de perplejidad tras una cirugía agresiva de capas (de 1.347.292 a 95,07), útil para diseñar protocolos de destilación en dos etapas.
+- Benchmark de extrapolación de longitud: al eliminar RoPE en 18 capas y usar sesgos lineales, es adecuado para experimentos controlados sobre generalización a secuencias más largas que las de entrenamiento.
+- Validación de la librería NeuralOps: permite probar el dispatch CUDA/Triton/PyTorch y el adaptador `QwenAttentionAdapter` en un entorno real.
+- Docencia y divulgación técnica: ejemplo concreto y medible de cómo una modificación arquitectónica afecta a la perplejidad y cómo la destilación mitiga el daño.
+- Línea base negativa en comparativas: útil como referencia de "modelo con atención lineal mal destilado" frente a variantes con perplejidades más cercanas al profesor.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Notas |
-|---|---:|---|
-| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | GQA softmax causal, referencia |
-| Perplejidad del estudiante zero-shot tras cirugía | 1.347.292,33 | Inmediatamente tras transplantar 18/24 capas |
-| Perplejidad del estudiante tras destilación (WikiText-2, validación) | 95,07 | Métrica declarada por el autor, no verificada |
-| Delta absoluto de perplejidad | −1.347.197,26 | Cambio logrado por destilación |
-| Reducción relativa de perplejidad | 99,99 % | Recuperación desde el pico post-cirugía |
+Datos declarados por el autor en el `model-index` y la model card (no verificados):
 
-Medición sobre `wikitext-2-raw-v1` validation, longitud de secuencia 512, batch_size 8, grad_accum 4, en NVIDIA GeForce RTX 3090 24 GB. El valor de perplejidad post-destilación figura como `verified: false` en el model-index. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor | Notas |
+|---|---|---|
+| Perplejidad WikiText-2 (validación), profesor `Qwen/Qwen2.5-0.5B` | 15,38 | Referencia GQA softmax |
+| Perplejidad WikiText-2, estudiante zero-shot tras cirugía | 1.347.292,33 | Inmediatamente tras transplantar 18/24 capas |
+| Perplejidad WikiText-2, estudiante post-destilación | 95,07 | Tras destilación en dos etapas |
+| Delta absoluto de perplejidad | -1.347.197,26 | Cambio logrado por destilación |
+| Reducción relativa de perplejidad | 99,99% | Recuperación desde el pico post-cirugía |
+
+Evaluación realizada a longitud de secuencia 512, `batch_size=8`, `grad_accum=4`, en NVIDIA GeForce RTX 3090 24 GB. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: en torno a 1,1 GB solo para pesos (1021,18 MB reportados), más overhead de activaciones y caché KV; cómodo en cualquier GPU con 4 GB o más.
-- Cabe en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con suficiente memoria compartida para FP16; en cuantización de 8 bits o 4 bits (no publicada) cabría en menos de 1 GB.
-- GPU de referencia del entrenamiento: NVIDIA GeForce RTX 3090 24 GB; el profesor no consumió VRAM gracias a la caché offline de representaciones.
-- Despliegue: la librería declarada es `neuralops`, con despacho CUDA/Triton/PyTorch. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al tratarse de una arquitectura con operadores personalizados, la carga en esos motores requeriría portar `ALiBiAttention` y el `QwenAttentionAdapter`.
+- VRAM estimada para inferencia en FP16: aproximadamente 1,1 GB de pesos más overhead de activaciones y KV cache (el repo ocupa 1,3 GB).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16; el autor usó una RTX 3090 (24 GB) para el entrenamiento de destilación.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; también en GPUs integradas con suficiente memoria compartida para cuantizaciones de 4 bits (no se publican pesos cuantizados).
+- Opciones de despliegue: la librería `neuralops` es la vía principal; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el operador ALiBi personalizado requiere el dispatch de NeuralOps.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/qwen-2.5-0.5b-alibi-wikitext2` | 535M | no disponible | 95,07 (post-KD) | MIT | Hugging Face |
-| `Qwen/Qwen2.5-0.5B` (profesor) | ~494M | 32.768 | 15,38 | Apache 2.0 (según modelo base) | Hugging Face |
-| `Qwen/Qwen2.5-1.5B` | ~1.500M | 32.768 | no disponible | Apache 2.0 | Hugging Face |
-| `meta-llama/Llama-3.2-1B` | ~1.200M | 128.000 | no disponible | Llama 3.2 Community License | Hugging Face |
+| `Hooshaai/qwen-2.5-0.5b-alibi-wikitext2` | 535M | No disponible (evaluado a 512) | 95,07 (post-KD) | MIT | Hugging Face, librería `neuralops` |
+| `Qwen/Qwen2.5-0.5B` (profesor) | 494M | 32.768 | 15,38 | Apache 2.0 | Hugging Face, transformers |
+| `Qwen/Qwen2.5-0.5B-Instruct` | 494M | 32.768 | No disponible en la información | Apache 2.0 | Hugging Face, transformers |
 
-La comparación relevante es contra su propio profesor: el checkpoint destilado multiplica por más de 6 la perplejidad del original (95,07 frente a 15,38) a cambio de una topología de atención mayoritariamente lineal. No hay datos públicos de perplejidad para los modelos alternativos en la información disponible.
+La comparativa directa con el profesor es la más relevante: el checkpoint destilado multiplica por más de seis la perplejidad del original, lo que refleja el coste de sustituir 18 capas de atención softmax por ALiBi en un modelo de este tamaño. Frente a la variante Instruct no hay datos comparables publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Calidad degradada de forma sustancial: la perplejidad post-destilación (95,07) sigue siendo más de seis veces la del profesor (15,38); no es un sustituto funcional del Qwen2.5-0.5B original.
-- El valor de perplejidad está marcado como no verificado (`verified: false`) en el model-index.
-- Solo inglés declarado; no se documenta comportamiento multilingüe.
-- Entrenado y evaluado únicamente sobre WikiText-2 a longitud de secuencia 512; el comportamiento en contextos largos o dominios distintos no está validado.
-- Arquitectura con operadores personalizados (`ALiBiAttention`, `QwenAttentionAdapter`) que probablemente no carga en motores de inferencia estándar (vLLM, llama.cpp, TGI) sin trabajo de portabilidad.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un modelo de 0,5B destilado sobre un corpus enciclopédico, cabe esperar conocimiento factual limitado.
-- Uso comercial: la licencia MIT del checkpoint lo permite, pero conviene verificar la licencia del modelo base Qwen2.5-0.5B y las condiciones del proyecto NeuralOps.
-- No apto para producción sin evaluación propia; su propósito es la investigación en atención y destilación.
+- Brecha de rendimiento muy significativa frente al modelo base: perplejidad 95,07 frente a 15,38, lo que lo hace inadecuado para tareas generativas de calidad en producción.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- La longitud de contexto efectiva no está documentada; la evaluación se limita a 512 tokens y no se han publicado pruebas de extrapolación con ALiBi.
+- Dependencia de la librería `neuralops` y del adaptador `QwenAttentionAdapter`: no es un checkpoint estándar de `transformers` y puede requerir código específico para cargarse.
+- Riesgo de alucinación elevado por la degradación de la perplejidad.
+- Sesgos: no se documentan análisis de sesgo; al derivar de Qwen2.5-0.5B y entrenarse solo en WikiText-2, es probable que herede sesgos del corpus y del profesor.
+- La licencia MIT del repo se remite a un enlace externo en GitHub (`tahamajs/NeuralOps`); conviene verificar los términos exactos antes de uso comercial.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el `model-index`.
+- No se proporcionan pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos con poca VRAM.
+- El modelo no está ajustado para instrucciones ni para tool calling; su uso esperado es experimental.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-alibi-wikitext2
+- Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-alibi-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Implementación ALiBiAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/modern/alibi.py
+- Implementación ALiBi en NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/modern/alibi.py
+- Licencia MIT: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

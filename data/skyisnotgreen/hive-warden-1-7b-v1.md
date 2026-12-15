@@ -2,121 +2,116 @@
 
 ## Resumen
 
-Hive Warden 1.7B es un adaptador LoRA sobre el modelo base LiquidAI/LFM3-1.7B-Base, desarrollado por SkyIsNotGreen. No se trata de un modelo de propósito general, sino de un componente especializado dentro de un sistema multi-rol denominado Hive Warden: un único adaptador que empaqueta ocho roles operativos (controller, planner, mechanics, RAG, placement, critic, dispatcher y agency) para tareas de planificación y orquestación estructurada.
+Hive Warden 1.7B v1 es un ajuste fino (LoRA) del modelo base LiquidAI/LFM3-1.7B-Base, desarrollado por el usuario SkyIsNotGreen, que actúa como checkpoint unificado de ocho roles ("asientos") dentro del plano de control local denominado Hive. Los ocho roles son controller, planner, mechanics, RAG, placement, critic, dispatcher y agency, todos ellos orientados a tareas estructuradas de planificación, validación, extracción y asignación de recursos, no a conversación general.
 
-El modelo resuelve el problema de coordinar múltiples roles de agente con un solo conjunto de pesos de 1.700 millones de parámetros, en lugar de mantener cinco especialistas separados. Según la model card, supera al roster de cinco especialistas en la suite de evaluación agregada (0,958 frente a 0,948 con guardián) y mejora sustancialmente al LFM3 base (0,719).
+El modelo se entrenó con SFT supervisado (TRL) y LoRA de rango 16 sobre 8.260 filas validadas por checkers deterministas, y se distribuye en BF16 y GGUF Q8_0 (el Q4_K_M se midió pero no se subió). Su relevancia radica en que un único adaptador de 1.7B iguala o supera a cinco especialistas v1 separados (368/384 con guard frente a 364/384), lo que simplifica el despliegue de un sistema multi-rol en hardware modesto. El modelo está pensado para ser servido por el propio framework Hive y no se recomienda como chatbot generalista.
 
-Es relevante por su enfoque en eficiencia: un adaptador de 1,7B con cuantizaciones que caben en 1,02-3,22 GiB, pensado para despliegue local con llama.cpp y con un guardián determinista externo que valida las salidas del rol controller. La arquitectura subyacente es la del LFM3 base de LiquidAI; el adaptador añade r=16 sobre ella.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base LiquidAI/LFM3-1.7B-Base) con adaptador LoRA |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (configurado en el ejemplo de llama-server; max length de entrenamiento 512) |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (esta última medida pero no incluida en el repo) |
+| Arquitectura | Transformer LFM3 (modelo base LiquidAI/LFM3-1.7B-Base) con adaptador LoRA |
+| Parámetros totales | clase 1.7B (según el nombre del checkpoint; no se detalla el recuento exacto) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | BF16 y GGUF Q8_0 (Q4_K_M medido pero no publicado) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (license: other) |
-| Formato de pesos | safetensors (adaptador), GGUF (bf16 y Q8_0) |
+| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | safetensors (adaptador LoRA en `adapter/`) y GGUF (`gguf/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B-Base y aplica un adaptador LoRA con r=16, alpha=32 y dropout de 0,05, entrenado durante 2 épocas con batch 4 × grad-accum 4, learning rate 1e-4, longitud máxima de 512 y 1.034 pasos. El entrenamiento completo duró 21,5 minutos con un pico de 16,95 GiB de memoria. Los datos consisten en 8.260 filas sintéticas validadas por checker, distribuidas por rol: controller 1.700, planner 1.700, placement 1.200, dispatcher 1.100, critic 1.000, mechanics 600, RAG 600 y agency 360. Los prompts de la suite de evaluación held-out quedaron excluidos.
+El modelo parte de LiquidAI/LFM3-1.7B-Base y se ajusta mediante TRL SFT con LoRA (r=16, alpha=32, dropout 0.05). El conjunto de datos consta de 8.260 filas validadas por checkers deterministas, repartidas por rol: controller 1.700, planner 1.700, placement 1.200, dispatcher 1.100, critic 1.000, mechanics 600, RAG 600 y agency 360. Los prompts de la suite de evaluación held-out se excluyeron explícitamente del entrenamiento.
 
-Los cuatro roles extra (judge, router, face, risk) no forman parte de este adaptador: se entrenaron en un adaptador separado de 1.380 filas (2 épocas, 2,5 minutos) publicado como Hive Warden Extra 1.7B. La model card indica que añadir esos roles a este adaptador perjudicó las tareas de seat en el experimento v3. El componente más destacable no está en los pesos: el controller guard es un harness determinista externo que valida el plan generado contra las restricciones estructurales de la tarea (duraciones, capacidades, dependencias, release times, deadlines, makespan, skills, solapamiento de workers) y, si es inválido, vuelve a preguntar con el hallazgo y una checklist compacta hasta tres intentos, puntuando con el checker oficial de la tarea.
+El entrenamiento se realizó durante 2 épocas (1.034 pasos), con batch 4 × grad-accum 4, learning rate 1e-4 y longitud máxima 512, usando la plantilla de chat de LFM3 con `enable_thinking=false` y pérdida solo sobre las respuestas del asistente. Se ejecutó en una única tarjeta AMD de 20 GB con ROCm 7.2 en bf16, con un pico de VRAM de 16,95 GiB y una sola semilla. La innovación destacable no es arquitectónica sino de sistema: el asiento controller está "gated" por un verificador determinista (controller guard) que valida el plan propuesto, de modo que el modelo propone y un checker decide.
 
 ## Capacidades
 
-- Generación de texto estructurado en JSON para ocho roles operativos diferenciados por system prompt.
-- Planificación de tareas (planner) y asignación de recursos (placement, dispatcher).
-- Lectura aumentada con pasajes (RAG) restringida al texto proporcionado.
-- Mecánica de tareas y verificación de propuestas (mechanics, critic con respuesta sí/no).
-- Razonamiento multi-paso orientado a agentes dentro de un pipeline orquestado.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Sin visión, sin generación ni reparación de juegos (según la model card, el rol game-medic es solo un plan).
-- Modo thinking: no disponible; el ejemplo de despliegue usa `--reasoning off`.
+- Generación de texto estructurado en JSON para tareas de control y planificación.
+- Ocho roles especializados en un único adaptador: controller, planner, mechanics, RAG, placement, critic, dispatcher y agency.
+- Asignación de trabajos a workers bajo restricciones de capacidad y validación de planes propuestos (controller).
+- Planificación de migraciones, rollbacks, releases, ruta crítica y bin packing (planner).
+- Aritmética de facturas y totales de línea, matemática de fechas y extracción estructurada (mechanics).
+- Respuesta extractiva sobre un pasaje proporcionado, con conteos y diferencias (RAG).
+- Ajuste de modelos y contextos a GPUs/VRAM (placement).
+- Validación binaria (sí/no) de asignaciones, horarios u órdenes (critic).
+- Asignación de jobs, planificación con dependencias, triaje por prioridad y validación de despacho (dispatcher).
+- Selección y ordenación de herramientas para un trabajo (agency).
+- Soporte de tool calling / function calling: no se menciona explícitamente en la información disponible.
+- Modo thinking: la plantilla de chat se usa con `enable_thinking=false`.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Orquestación de agentes en pipelines multi-rol: un único servidor llama.cpp sirve los ocho roles cambiando el system prompt, lo que simplifica el despliegue frente a mantener cinco especialistas separados.
-- Planificación de proyectos con restricciones: el rol planner genera planes JSON que el controller guard valida contra dependencias, deadlines y capacidades antes de aceptarlos.
-- Asignación de recursos y despacho: los roles placement y dispatcher distribuyen tareas entre workers respetando skills y solapamientos, útil en sistemas de scheduling internos.
-- Respuestas ancladas a documentación: el rol RAG lee únicamente el pasaje proporcionado, adecuado para asistentes sobre bases documentales cerradas donde la fidelidad al contexto es crítica.
-- Verificación automática de propuestas: el rol critic responde sí/no sobre una propuesta dada, integrable como paso de control de calidad en pipelines de generación.
-- Despliegue en hardware modesto: con Q8_0 (1,80 GiB) o BF16 (3,22 GiB) cabe en GPUs de consumo y permite servir el sistema completo en local con llama-server.
-- Prototipado de sistemas de agentes con presupuesto reducido: el adaptador permite experimentar con arquitecturas multi-rol sin entrenar especialistas desde cero.
+- Control de plano local (controller): el modelo recibe un conjunto de jobs y capacidades de workers y devuelve un plan JSON; el controller guard determinista valida el plan antes de ejecutarlo, lo que reduce errores de asignación en orquestadores locales.
+- Planificación de releases y rollbacks (planner): genera planes de migración con dependencias y ruta crítica en formato JSON, adecuado para pipelines internos donde se requiere estructura fija y no texto libre.
+- Extracción estructurada de facturas (mechanics): calcula totales de línea, aplica matemática de fechas y devuelve campos extraídos en JSON; su evaluación de 40/40 en este rol lo hace fiable para tareas contables acotadas.
+- Respuesta sobre documentos (RAG): dado un pasaje y una pregunta, responde usando solo el pasaje proporcionado y calcula conteos y diferencias; útil en asistentes documentales con contexto inyectado.
+- Planificación de despliegue de modelos (placement): asigna modelos y longitudes de contexto a GPUs y presupuestos de VRAM, con 43/46 en la suite held-out de placement.
+- Validación de horarios y asignaciones (critic): emite respuestas binarias sí/no para validar planes, órdenes o asignaciones generadas por otros componentes del sistema.
+- Despacho y triaje de trabajos (dispatcher): asigna jobs, ordena por prioridad y valida despachos con dependencias, con 39/40 en su suite.
+- Selección de herramientas (agency): elige y ordena las herramientas necesarias para un trabajo dado, con 40/43 en la suite de agency.
 
 ## Benchmarks y rendimiento
 
-Resultados de la suite de evaluación por rol (cinco especialistas frente a LFM3 base, Warden raw y Warden + guard):
+Evaluación en suites held-out por asiento, decodificación greedy, BF16 y GGUF Q8_0:
 
-| Rol | Cinco especialistas | LFM3 base | Warden raw | Warden + guard |
-|---|---:|---:|---:|---:|
-| controller | 59/60 (0.983) | 32/60 (0.533) | 51/60 (0.850) | 59/60 (0.983) |
-| planner | 67/77 (0.870) | 37/77 (0.480) | 70/77 (0.909) | 70/77 (0.909) |
-| mechanics | 39/40 (0.975) | 35/40 (0.875) | 40/40 (1.000) | 40/40 (1.000) |
-| RAG | 40/40 (1.000) | 39/40 (0.975) | 40/40 (1.000) | 40/40 (1.000) |
-| placement | 44/46 (0.957) | 36/46 (0.783) | 43/46 (0.935) | 43/46 (0.935) |
-| critic | 35/38 (0.921) | 37/38 (0.974) | 37/38 (0.974) | 37/38 (0.974) |
-| dispatcher | 38/40 (0.950) | 23/40 (0.575) | 39/40 (0.975) | 39/40 (0.975) |
-| agency | 42/43 (0.977) | 37/43 (0.861) | 40/43 (0.930) | 40/43 (0.930) |
-| overall | 364/384 (0.948) | 276/384 (0.719) | 360/384 (0.938) | 368/384 (0.958) |
+| Asiento | Raw | + guard | n |
+|---|---:|---:|---:|
+| controller | 51/60 (0.850) | 59/60 (0.983) | 60 |
+| planner | 70/77 (0.909) | 70/77 (0.909) | 77 |
+| mechanics | 40/40 (1.000) | 40/40 (1.000) | 40 |
+| RAG | 40/40 (1.000) | 40/40 (1.000) | 40 |
+| placement | 43/46 (0.935) | 43/46 (0.935) | 46 |
+| critic | 37/38 (0.974) | 37/38 (0.974) | 38 |
+| dispatcher | 39/40 (0.975) | 39/40 (0.975) | 40 |
+| agency | 40/43 (0.930) | 40/43 (0.930) | 43 |
+| **Total** | **360/384 (0.938)** | **368/384 (0.958)** | **384** |
 
-Resultados del tier extra (adaptador separado):
-
-| Rol | BF16 / Q8_0 | Q4_K_M |
-|---|---:|---:|
-| judge | 0.905 | 0.905 |
-| router | 1.000 | 0.800 |
-| face | 1.000 | 1.000 |
-| risk | 1.000 | 1.000 |
-| overall | 33/35 (0.943) | 31/35 (0.886) |
-
-Resultados combinados por cuantización:
-
-| Tier | Tamano por tier | Ambos | Seat raw | Seat + guard | Extra | Combinado |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 | 3.22 GiB | 6.44 GiB | 360/384 | 368/384 (0.958) | 33/35 | 401/419 (0.957) |
-| Q8_0 | 1.80 GiB | 3.60 GiB | 360/384 | 368/384 (0.958) | 33/35 | 401/419 (0.957) |
-| Q4_K_M | 1.02 GiB | 2.04 GiB | 355/384 | 361/384 (0.940) | 31/35 | 392/419 (0.936) |
-
-La model card señala que el run BF16 en Hugging Face obtiene controller 52/60 raw y 60/60 con guardián, mientras que los GGUF desplegados en BF16/Q8 dan 51/60 raw y 59/60 con guardián; la diferencia es un schedule difícil (`229` en BF16, `221` en Q8).
+Datos adicionales: el roster v1 de cinco especialistas puntúa 364/384; el controller en BF16 de HF obtiene 52/60 (60/60 con guard); los GGUF BF16/Q8 desplegados obtienen 51/60 (59/60 con guard); BF16 y Q8_0 son idénticos; Q4_K_M se midió en 361/384 (0.940) pero no se publicó. No hay benchmarks estándar tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: BF16 3,22 GiB; Q8_0 1,80 GiB; Q4_K_M 1,02 GiB por tier. El sistema completo (seat + extra) requiere 6,44 GiB en BF16 o 3,60 GiB en Q8_0.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16 en solitario; para el sistema completo en BF16 se recomienda 8 GB o más. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, con Q8_0 o Q4_K_M en tarjetas de 4-8 GB; el entrenamiento requirió un pico de 16,95 GiB.
-- Opciones de despliegue: llama.cpp mediante llama-server con flags `-ngl 999 -c 8192 -np 2 --jinja --reasoning off --no-webui`; el adaptador safetensors es compatible con transformers.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: el entrenamiento consumió 16,95 GiB de pico en BF16 sobre una tarjeta AMD de 20 GB; para inferencia en BF16 se espera un rango similar (no se publica cifra exacta de inferencia).
+- GPU recomendadas: cualquier GPU con al menos ~20 GB para BF16; para GGUF Q8_0 se puede reducir el requisito, aunque no se proporciona cifra concreta.
+- Cabe en GPU de consumo: no se confirma; el pico de entrenamiento de 16,95 GiB sugiere que en BF16 no cabe en GPUs de 16 GB, pero en Q8_0 o Q4_K_M podría caber en GPUs de 24 GB (RTX 3090/4090) sin dato verificado.
+- Opciones de despliegue: el modelo está pensado para ser servido por el framework Hive (https://github.com/sky-is-green/hive); se distribuye en safetensors (compatible con transformers) y GGUF (compatible con llama.cpp y derivados).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en su suite | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hive Warden 1.7B | 1.728.801.600 | 8192 (configurado) | Multi-rol sobre LFM3 base | LFM Open License v1.0 | Hugging Face (GGUF + adaptador) |
-| LiquidAI/LFM3-1.7B-Base | ~1,7B | no disponible | Modelo base generalista | LFM Open License v1.0 | Hugging Face |
-| Hive Warden Extra 1.7B | no disponible | no disponible | Cuatro roles extra (judge, router, face, risk) | LFM Open License v1.0 | Hugging Face |
+| Hive Warden 1.7B v1 | clase 1.7B | no disponible | 368/384 (0.958) con guard | lfm1.0 | Hugging Face (950 descargas) |
+| Hive Assessor 1.7B v2 | clase 1.7B | no disponible | no disponible | no disponible | Hugging Face (compañero, roles judge/router/face/risk) |
+| Hive Conductor 1.7B v1 | clase 1.7B | no disponible | no disponible | no disponible | Hugging Face (controller + planner) |
+| Roster v1 de cinco especialistas | clase 1.7B | no disponible | 364/384 | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de comparación con modelos generalistas de la misma categoría (por ejemplo, otros 1.7B) porque las suites de evaluación son específicas del sistema Hive y no son comparables con benchmarks estándar.
 
 ## Limitaciones y advertencias
 
-- El controller raw obtiene 51-52/60; el resultado de 59-60/60 corresponde a modelo más guardián. No debe citarse como capacidad del modelo en bruto.
-- El adaptador de seat cubre ocho roles; los cuatro roles extra requieren un segundo adaptador. Añadirlos a este adaptador degradó las tareas de seat en el experimento v3.
-- Entrenamiento con una sola semilla y datos sintéticos; una única ejecución por rol.
-- Las suites extra son pequeñas: judge 21 ejemplos, router 10, face 2, risk 2, lo que limita la fiabilidad estadística de esos resultados.
-- Sin visión y sin generación ni reparación de juegos; el rol game-medic es solo un plan.
-- El guardián es un componente del harness, no parte de los pesos: el rendimiento depende de su implementación externa.
-- Licencia LFM Open License v1.0: revisar las condiciones para uso comercial antes de desplegar en producción.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada.
+- No es un modelo de chat generalista; su uso previsto es exclusivamente el de los ocho asientos del plano de control Hive.
+- No cubre los roles judge, router, face ni risk; para esos roles debe usarse Hive Assessor 1.7B.
+- No sustituye al checker ni al controller guard deterministas; el modelo propone y el guard decide.
+- No está probado en instancias arbitrarias de scheduling o planificación; los resultados son sobre suites held-out acotadas.
+- El rendimiento del asiento controller sin guard cae a 51/60 (0.850), por lo que el guard es imprescindible en producción.
+- Riesgo de alucinación en tareas fuera de dominio: no se han publicado evaluaciones de robustez fuera de las suites de cada asiento.
+- Idiomas soportados no disponibles; no hay garantía de comportamiento multilingüe.
+- Licencia lfm1.0 (license: other): deben revisarse las restricciones de uso comercial en el enlace de licencia del modelo base antes de desplegar en producción.
+- Entrenado con una sola semilla y con 8.260 filas; la varianza entre ejecuciones no está caracterizada.
+- El Q4_K_M, aunque medido (361/384), no está publicado; quien necesite cuantizaciones más agresivas deberá generarlas por su cuenta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SkyIsNotGreen/hive-warden-1.7b-v1
-- Tier extra: https://huggingface.co/SkyIsNotGreen/hive-warden-extra-1.7b-v1
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B-Base/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base/blob/main/LICENSE
+- Framework Hive: https://github.com/sky-is-green/hive
+- Harness de evaluación de roles: https://github.com/sky-is-green/hive/tree/main/experiments/roles
+- Hive Assessor 1.7B: https://huggingface.co/SkyIsNotGreen/hive-assessor-1.7b-v1
+- Hive Conductor 1.7B: https://huggingface.co/SkyIsNotGreen/hive-conductor-1.7b-v1
+- Hive Reader 1.7B: https://huggingface.co/SkyIsNotGreen/hive-reader-1.7b-v1
+- Hive Auditor 1.7B: https://huggingface.co/SkyIsNotGreen/hive-auditor-1.7b-v1
+- Hive Dispatcher 1.7B: https://huggingface.co/SkyIsNotGreen/hive-dispatcher-1.7b-v1
+- Hive Tool Manager 1.7B: https://huggingface.co/SkyIsNotGreen/hive-tool-manager-1.7b-v1

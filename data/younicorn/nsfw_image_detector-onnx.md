@@ -2,97 +2,95 @@
 
 ## Resumen
 
-`Younicorn/nsfw_image_detector-ONNX` es una redistribución en formato ONNX de un clasificador de imágenes para detección de contenido NSFW (not safe for work), derivado del modelo base `doppeltilde/nsfw_image_detector-ONNX`. El autor, Younicorn, publica en un único repositorio varias precisiones del grafo ONNX (fp16, fp8, q4, q8f16 y una variante propia denominada "Youni Dynamic" o yd-q4mf16), de modo que cualquier programa compatible con ONNX Runtime puede cargarlas directamente desde Python, C++, C# o transformers.js.
+`Younicorn/nsfw_image_detector-ONNX` es un repositorio de grafos ONNX cuantizados derivados del modelo base `doppeltilde/nsfw_image_detector-ONNX`, un clasificador de imagenes para deteccion de contenido NSFW (not safe for work) basado en arquitectura ViT (Vision Transformer). El autor, Younicorn, publica en un unico repositorio cuatro variantes de precision (`fp16`, `fp8`, `q4` y `yd-q4mf16`) con pesos externos adyacentes en formato `*.onnx_data`, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente.
 
-El modelo se enmarca en la categoría de clasificación de imágenes basada en arquitectura ViT (Vision Transformer), según las etiquetas del repositorio. Su función es la moderación automática de contenido visual: dado un lote de imágenes, devuelve una predicción de si la imagen es apta o no para audiencias generales. El repositorio tiene un tamaño de 0,5 GB e incluye los pesos externos en ficheros `*.onnx_data` junto a cada grafo.
+El modelo resuelve la moderacion automatica de imagenes en entornos con restricciones de memoria o latencia, ofreciendo variantes desde 173 MB en `fp16` hasta 52 MB en `q4`, con una fidelidad declarada frente al grafo float32 de referencia entre el 83,33 % y el 84,50 % en la metrica de moderacion nsfw-coco. Su relevancia actual radica en que permite desplegar moderacion visual en GPU de consumo, CPU y WebGPU/WASM sin depender de un servicio externo.
 
-La relevancia de esta publicación es práctica: ofrece el mismo detector en múltiples compromisos de tamaño, velocidad y precisión, medidos sobre una RTX 4070 Ti con ONNX Runtime 1.29, lo que facilita desplegarlo tanto en servidor con GPU como en CPU o WebAssembly. No obstante, la información pública es escasa: no se detallan parámetros, contexto (no aplica, es visión), idiomas ni datos de entrenamiento.
+El repositorio tiene 0,6 GB de tamano total, 46 descargas y 0 likes en el momento de la consulta. La model card no proporciona datos de arquitectura detallada, parametros totales ni longitud de contexto; se limita a documentar las precisiones, tamanos, velocidades y consumo de memoria medidos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT), según etiquetas del repositorio |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | fp16, fp8 (E4M3, W8A8), q4 (4 bits, cómputo float32), q8f16 (8 bits, cómputo float16), yd-q4mf16 (4,85 bits de media, cómputo float16) |
-| Idiomas soportados | no disponible (modelo de clasificación visual) |
-| Licencia | other, "base-model-licence", remite a la licencia de `doppeltilde/nsfw_image_detector-ONNX` |
+| Arquitectura | ViT (Vision Transformer), segun el tag `vit` del repositorio |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de clasificacion de imagen, no de texto) |
+| Tipos de cuantizacion | `fp16`, `fp8` (E4M3, W8A8), `q4` (4 bits, computo float32), `yd-q4mf16` (Youni Dynamic, 4,85 bits de media, computo float16) |
+| Idiomas soportados | no disponible (modelo de vision, sin salida textual multilingue documentada) |
+| Licencia | `other` / `base-model-licence` (heredada del modelo base) |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamaño del repositorio | 0,5 GB |
-| Librería | onnx |
-| Modelo base | doppeltilde/nsfw_image_detector-ONNX |
+
+Tabla de precisiones publicada en la model card (mediciones en NVIDIA RTX 4070 Ti 12 GB e Intel i7-8700K, ONNX Runtime 1.29):
+
+| Precision | Tamano | Ejecuta en | Calidad (moderation nsfw-coco, %) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| `fp16` | 173 MB | GPU, CPU, WebGPU, WASM | 84,33 | 43,5 imagenes/s (GPU) | 627 MB |
+| `fp8` | 88 MB | TensorRT, CUDA | 84,50 | 42,0 imagenes/s | 434 MB |
+| `q4` | 52 MB | CPU, WASM | 84,33 | 29,4 imagenes/s | 187 MB |
+| `yd-q4mf16` | 60 MB | GPU, CPU, WASM | 83,33 | 45,5 imagenes/s (GPU) | 445 MB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo es un Vision Transformer (ViT) empleado como clasificador binario o multiclase de contenido NSFW, pero no se detallan el número de capas, dimensión oculta, número de cabezas ni resolución de entrada. Tampoco se especifican los datos de entrenamiento: número de imágenes, composición del dataset, procedencia, ni si hubo ajuste fino con RLHF/DPO (poco habitual en clasificadores de visión).
+El modelo es un clasificador de imagenes basado en Vision Transformer (ViT), segun el tag `vit` del repositorio. El repositorio de Younicorn no entrena un modelo nuevo: publica grafos ONNX derivados del modelo base `doppeltilde/nsfw_image_detector-ONNX`, con pesos externos en archivos `*.onnx_data` junto a cada grafo. Los grafos float32 son la referencia a partir de la cual se construyen las variantes cuantizadas y no se publican.
 
-Lo que sí documenta el autor es el proceso de exportación y cuantificación: los grafos float32 originales son la referencia a partir de la cual se generan las variantes publicadas, y las variantes que perdían calidad fueron descartadas y no listadas. La variante `yd-q4mf16` (Youni Dynamic) aplica una cuantización mixta que promedia 4,85 bits y mantiene cómputo en float16, con la particularidad de que en WebGPU requiere que ningún MatMul quede a 8 bits.
+No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO o tecnicas de ajuste equivalentes. La model card indica que las variantes que perdian calidad o no aportaban ganancia fueron eliminadas y no se listan. La fidelidad de cada precision se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico), y la calidad se evalua con la metrica de moderacion `nsfw-coco`.
 
 ## Capacidades
 
-- Clasificación de imágenes para moderación de contenido NSFW (etiqueta de la tarea: moderation, dataset de evaluación nsfw-coco).
-- Inferencia por lotes: las métricas de velocidad se expresan en elementos por segundo (items/s).
-- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WebAssembly, CUDA y TensorRT según la precisión.
-- Variantes optimizadas para CPU, GPU y wasm, lo que permite desplegar en servidor, escritorio o navegador.
-- No se documentan capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso ni multilingüismo, al tratarse de un clasificador visual.
+- Clasificacion de imagenes para deteccion de contenido NSFW (moderacion de contenido).
+- Inferencia en multiples precisiones: `fp16`, `fp8`, `q4` y `yd-q4mf16`, seleccionables segun el compromiso entre tamano, velocidad y calidad.
+- Ejecucion en GPU (CUDA, TensorRT), CPU, WebGPU y WASM mediante ONNX Runtime.
+- Integracion directa en programas ONNX Runtime en Python, C++, C# y transformers.js.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, vision generativa, audio ni modo thinking.
 
 ## Casos de uso
 
-- Moderación de contenido subido por usuarios: el modelo puede clasificar lotes de imágenes en el momento de la subida y rechazar o marcar contenido NSFW antes de publicarlo; la variante `q4` está pensada para CPU y CUDA, lo que permite ejecutarla en el mismo servidor de aplicaciones sin GPU dedicada.
-- Filtrado previo en pipelines de generación de imágenes: como paso de validación de salidas antes de servirlas al usuario, usando `fp8` en CUDA o TensorRT para minimizar latencia.
-- Moderación en el navegador: la variante `q8f16` está indicada para wasm y GPU, y `yd-q4mf16` para WebGPU cuando ningún MatMul está a 8 bits, lo que permite clasificar imágenes en el cliente sin enviarlas al servidor.
-- Revisión de catálogos y archivos multimedia: procesamiento por lotes de bibliotecas de imágenes con la variante `fp16` (45,8 items/s en la GPU de referencia) para etiquetar y aislar contenido no apto.
-- Integración en aplicaciones .NET o C++: al ser ONNX con pesos externos, se carga directamente desde ONNX Runtime en C# o C++ sin dependencias de Python, útil en sistemas empresariales.
-- Servicios de confianza y seguridad: como componente de un sistema de clasificación de contenido en plataformas de mensajería o foros, eligiendo la precisión según el presupuesto de VRAM (de 2.357 MB en `fp8` a 8.025 MB en `q4`).
+- Moderacion de imagenes subidas por usuarios en una plataforma: el modelo clasifica cada imagen y permite rechazar o marcar contenido NSFW antes de publicarlo, con la variante `fp16` en GPU a 43,5 imagenes/s o `q4` en CPU a 29,4 imagenes/s.
+- Filtrado en el navegador con WebGPU/WASM: la variante `fp16` o `yd-q4mf16` puede ejecutarse en el cliente mediante transformers.js, evitando enviar imagenes a un servidor y reduciendo la exposicion de datos.
+- Moderacion en el borde (edge) con recursos limitados: la variante `q4` ocupa 52 MB y 187 MB de memoria, adecuada para dispositivos con poca RAM o CPU sin GPU.
+- Procesamiento por lotes offline de un corpus de imagenes: con `fp8` en TensorRT o `fp16` en CUDA se alcanzan 42-43,5 imagenes/s en una RTX 4070 Ti, suficiente para revisar grandes volumenes en pipelines de datos.
+- Integracion en servicios C++ o C#: al ser grafos ONNX con pesos externos, se cargan directamente en aplicaciones nativas sin dependencias de Python.
+- Servicio de moderacion como componente de un pipeline de contenido generado por IA: clasificar salidas de modelos generativos antes de mostrarlas al usuario final.
+- Auditoria de datasets: etiquetar automaticamente imagenes NSFW en conjuntos de datos de entrenamiento o evaluacion para depurar corpus.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad sobre el dataset nsfw-coco y medidas de velocidad y VRAM sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA, salvo las variantes solo CPU. La métrica de calidad es el porcentaje de aciertos ("right"), donde mayor es mejor.
+Los unicos datos de rendimiento publicados son los de la tabla de precisiones de la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precisión | Tamaño | Ejecuta en | Calidad (nsfw-coco) | Velocidad | VRAM |
-|---|---|---|---|---|---|
-| fp16 | 173 MB | GPU, WebGPU | 84,33 % | 45,8 items/s | 4.641 MB |
-| fp8 | 88 MB | CUDA, TensorRT | 84,50 % | 44,5 items/s | 2.357 MB |
-| q4 | 52 MB | CPU, CUDA | 84,33 % | 30,2 items/s | 8.025 MB |
-| q8f16 | 94 MB | GPU, wasm | 84,67 % | 45,9 items/s | 5.178 MB |
-| yd-q4mf16 | 60 MB | GPU, CPU, wasm | 83,33 % | 48,0 items/s | 4.355 MB |
+| Precision | Calidad (nsfw-coco, %) | Velocidad | Memoria |
+|---|---|---|---|
+| `fp16` | 84,33 | 43,5 imagenes/s (GPU) | 627 MB |
+| `fp8` | 84,50 | 42,0 imagenes/s | 434 MB |
+| `q4` | 84,33 | 29,4 imagenes/s | 187 MB |
+| `yd-q4mf16` | 83,33 | 45,5 imagenes/s (GPU) | 445 MB |
 
-No se han publicado resultados de benchmarks comparativos con otros detectores NSFW en la información disponible.
+La model card aclara que la velocidad y memoria de `fp8` corresponden a su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 2.357 MB (`fp8`) y 8.025 MB (`q4`) según la tabla del autor; `fp16` requiere 4.641 MB, `q8f16` 5.178 MB y `yd-q4mf16` 4.355 MB.
-- GPU de referencia: NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA.
-- Cabe en GPU de consumo: sí, todas las variantes caben en una RTX 4070 Ti; las de menor VRAM (`fp8`, `yd-q4mf16`) dejarían margen en GPUs de 8 GB.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#; transformers.js; WebGPU; WebAssembly; CUDA; TensorRT (para `fp8`).
-- Latencia y throughput: medidos en items/s sobre la GPU de referencia (de 30,2 a 48,0 items/s); no se publican latencias por elemento ni throughput en CPU.
+- VRAM/memoria estimada para inferencia: entre 187 MB (`q4`) y 627 MB (`fp16`) segun la model card, en carga ligera; un batch mayor o el pool de memoria por defecto de ONNX Runtime consume mas.
+- GPU recomendadas: la model card cita como referencia una NVIDIA RTX 4070 Ti (12 GB); `fp8` requiere TensorRT o CUDA, `fp16` funciona en GPU, CPU, WebGPU y WASM, y `q4` en CPU y WASM.
+- Cabe en GPU de consumo: si, con margen amplio; las variantes `fp16` y `yd-q4mf16` caben en cualquier GPU consumer con WebGPU o CUDA.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT para `fp8`, WebGPU y WASM para ejecucion en navegador o entornos web.
+- Latencia y throughput estimados: 43,5 imagenes/s (`fp16` en GPU), 42,0 imagenes/s (`fp8`), 29,4 imagenes/s (`q4`) y 45,5 imagenes/s (`yd-q4mf16` en GPU), medidos en la RTX 4070 Ti.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros detectores NSFW comparables en la información proporcionada, por lo que la comparativa se limita a las variantes internas del propio repositorio:
-
-| Variante | Tamaño | Calidad (nsfw-coco) | Velocidad | VRAM | Plataformas |
-|---|---|---|---|---|---|
-| fp16 | 173 MB | 84,33 % | 45,8 items/s | 4.641 MB | GPU, WebGPU |
-| fp8 | 88 MB | 84,50 % | 44,5 items/s | 2.357 MB | CUDA, TensorRT |
-| q4 | 52 MB | 84,33 % | 30,2 items/s | 8.025 MB | CPU, CUDA |
-| q8f16 | 94 MB | 84,67 % | 45,9 items/s | 5.178 MB | GPU, wasm |
-| yd-q4mf16 | 60 MB | 83,33 % | 48,0 items/s | 4.355 MB | GPU, CPU, wasm |
+No se dispone de datos de modelos comparables en la informacion proporcionada. La model card no incluye comparativas frente a otros detectores NSFW (como clasificadores ViT o CNN de moderacion) ni frente a otras variantes del modelo base. Los unicos puntos de comparacion internos son las cuatro precisiones del propio repositorio, recogidas en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y remite a la del modelo base (`doppeltilde/nsfw_image_detector-ONNX`); debe revisarse antes de cualquier uso comercial, ya que no se detallan sus términos en esta ficha.
-- El repositorio está marcado como "not-for-all-audiences", lo que condiciona su uso y difusión.
-- No se documentan sesgos conocidos, pero al ser un clasificador de moderación existe riesgo de falsos positivos y negativos, especialmente en imágenes ambiguas o de contextos culturales diversos.
-- La calidad medida es del 83,33 %–84,67 % de aciertos en nsfw-coco, lo que implica un margen de error relevante en producción; conviene combinarlo con revisión humana.
-- No se especifican los datos de entrenamiento ni la resolución de entrada, lo que dificulta evaluar su robustez ante dominios distintos.
-- No se publican los grafos float32 de referencia, solo las variantes cuantizadas.
-- El modelo es exclusivamente de clasificación visual: no genera texto ni soporta tool calling, agentes o multilingüismo.
+- El repositorio esta marcado con `not-for-all-audiences`, por lo que su uso debe limitarse a moderacion y filtrado, no a exhibicion de contenido.
+- La licencia es `other` / `base-model-licence` heredada del modelo base `doppeltilde/nsfw_image_detector-ONNX`; las condiciones exactas de uso comercial no estan detalladas en la informacion disponible y deben consultarse en el enlace de licencia del modelo base.
+- Riesgo de alucinacion y falsos positivos/negativos en la clasificacion: la calidad declarada en `nsfw-coco` es de 84,33 % (`fp16` y `q4`), 84,50 % (`fp8`) y 83,33 % (`yd-q4mf16`), lo que implica un margen de error no despreciable en produccion.
+- La variante `yd-q4mf16` pierde aproximadamente 1 punto de calidad frente a `fp16` (83,33 % frente a 84,33 %).
+- No hay informacion sobre sesgos del modelo, composicion del dataset de entrenamiento ni cobertura de idiomas o culturas.
+- No se documentan parametros totales, arquitectura interna detallada ni contexto, lo que dificulta estimar el comportamiento fuera de la tarea de moderacion.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la medicion de fidelidad coseno desde este repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/nsfw_image_detector-ONNX
+- Repositorio en Hugging Face: https://huggingface.co/Younicorn/nsfw_image_detector-ONNX
 - Modelo base: https://huggingface.co/doppeltilde/nsfw_image_detector-ONNX
-- Licencia del modelo base: https://huggingface.co/doppeltilde/nsfw_image_detector-ONNX
+- Enlace de licencia (modelo base): https://huggingface.co/doppeltilde/nsfw_image_detector-ONNX

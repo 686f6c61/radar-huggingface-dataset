@@ -2,96 +2,98 @@
 
 ## Resumen
 
-ACE Music V1 Flash Hybrid W4A8-INT8 es una cuantización mixta de precisión del modelo de generación musical ACE-Music-V1-Flash, publicada por el usuario NidAll. El objetivo no es otro que reducir el peso del checkpoint de aproximadamente 10 GB en BF16 a 5,24 GB manteniendo la fidelidad de síntesis de audio, aplicando una receta de cuantización distinta a cada componente según su cuello de botella en tiempo de ejecución. El modelo se distribuye como un único archivo safetensors listo para cargar en ComfyUI mediante un nodo `CheckpointLoaderSimple` estándar.
+ACE-Music-V1-Flash-Hybrid-W4A8-INT8 es una cuantizacion mixta de un solo archivo (single-file) del modelo ACE-Music-V1-Flash, orientada a su uso directo en ComfyUI. El modelo base es un sistema de generacion de musica a partir de texto (text-to-music) que combina un backbone de lenguaje autorregresivo (LM) con un Diffusion Transformer (DiT) y un VAE de audio, todo empaquetado en un checkpoint de 5,24 GB en formato safetensors.
 
-La arquitectura subyacente combina un backbone de lenguaje autorregresivo (derivado de Qwen3.5-2B-Base) con un Diffusion Transformer para la síntesis de audio, además de codificadores de texto y de letras y un VAE de audio. La innovación de esta ficha es la estrategia de cuantización híbrida: las 150 capas lineales del LM se empaquetan en W4A8 asimétrico con escalas de grupo en FP8, mientras que las tablas de embeddings y el DiT se mantienen en INT8 con rotación Hadamard (ConvRot-256) para preservar la calidad.
+Lo relevante de esta version es su receta de cuantizacion heterogenea: en lugar de aplicar 4 bits de forma uniforme, cada componente usa la precision que mejor se ajusta a su cuello de botella en tiempo de ejecucion. El backbone LM (150 capas lineales) se cuantiza a W4A8 con escalas FP8 por grupo y codebook Lloyd-Max de 16 entradas, mientras que las tablas de embeddings, el DiT y los codificadores de texto se mantienen en INT8 con ConvRot-256, y el VAE y las capas sensibles conservan su precision original.
 
-Es relevante para quienes quieran ejecutar generación musical en GPUs de consumo o con VRAM limitada, ya que reduce el tráfico de pesos activos del LM de 2,53 GB a 1,35 GB respecto al checkpoint INT8 oficial, y activa kernels GEMV fusionados (`mma_packed`) en ComfyUI. La licencia es comunitaria y específica del modelo base, no estándar.
+El resultado es una reduccion del peso activo del LM de aproximadamente 2,53 GB (checkpoint INT8 oficial) a unos 1,35 GB, lo que facilita la inferencia en GPUs con poca VRAM sin sacrificar la fidelidad de sintesis de audio del DiT. El modelo se distribuye bajo la licencia comunitaria de ACE Music V1 Flash.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: LM autorregresivo (transformer denso, derivado de Qwen3.5-2B-Base) + Diffusion Transformer (DiT) para audio + VAE de audio |
+| Arquitectura | Hibrida: LM autorregresivo + Diffusion Transformer (DiT) + VAE de audio |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A8 asimétrico (`asym_w4a8_int8`, group_size=16, convrot_groupsize=256, escalas FP8/FP32, codebook Lloyd-Max de 16 entradas) para capas LM; INT8 tensorwise con ConvRot-256 para embeddings y DiT; BF16/FP32 para VAE, normas y capas sensibles |
+| Tipos de cuantizacion | W4A8 (asym_w4a8_int8) en el LM; INT8 tensorwise con ConvRot-256 en embeddings, DiT y text encoders; BF16/FP32 en VAE y capas sensibles |
 | Idiomas soportados | no disponible |
-| Licencia | ace-music-v1-flash-community-license (licencia comunitaria del modelo base, enlazada en el repo de ACE-Music) |
-| Formato de pesos | safetensors (diffusion-single-file, checkpoint único de 5,24 GB) |
+| Licencia | ace-music-v1-flash-community-license (other) |
+| Formato de pesos | safetensors (single-file, 5,24 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ACE-Music-V1-Flash combina un LM autorregresivo con un Diffusion Transformer. El LM, derivado de Qwen3.5-2B-Base, tiene 24 capas y 150 proyecciones lineales, y genera la secuencia latente o simbólica que condiciona la difusión. El DiT sintetiza el audio final, apoyado por un VAE de audio, un codificador de prompt y un codificador de letras. Esta ficha no entrena ningún componente: es una cuantización post-entrenamiento aplicada directamente sobre los pesos BF16 oficiales.
+El modelo base ACE-Music-V1-Flash combina tres bloques: un backbone de lenguaje autorregresivo con 24 capas (`lm.layers`, 150 proyecciones lineales) que procesa texto y letras, un Diffusion Transformer que genera el audio, y un VAE de audio que decodifica la salida. La cuantizacion de esta version respeta esa division: el LM se empaqueta en W4A8 (`group_size=16`, `convrot_groupsize=256`, escalas FP8 `s_rel` y FP32 `s_channel`, codebook Lloyd-Max de 16 entradas con refinamiento MSE desde los pesos BF16 originales), mientras que el DiT y los text encoders se toman verbatim del release oficial INT8 ConvRot de Comfy-Org.
 
-La receta de cuantización es el elemento técnico diferencial. Las 150 lineales del LM se cuantizan a W4A8 con escalas de grupo FP8 (`s_rel`) y escala por canal FP32 (`s_channel`), refinadas por error cuadrático medio y con codebook Lloyd-Max de 16 entradas; la reconstrucción media alcanza coseno de 0,99739 y RMSE relativo de 0,07223. Las tablas de embeddings (`lm.embed_tokens`, `lyrics_encoder`, `prompt_encoder`) pasan a INT8 con ConvRot-256 (rotación Hadamard), con coseno superior a 0,99995. El DiT y los codificadores de texto se conservan del release INT8 ConvRot oficial de Comfy-Org, ya que las GEMM de gran M del DiT se ralentizan con W4A8 por el coste de desquantización en vuelo. Las proyecciones hermanas (`in_proj_qkv`+`in_proj_z`, `q/k/v_proj`, `gate/up_proj`) comparten codebook por capa para que `CombinedLinear.prepare()` las fusione y `optimize_for_gemv()` empaquete las 24 capas del LM en layout `mma_packed` en tiempo de ejecución.
+La justificacion tecnica de la receta es que la decodificacion del LM con `M=1` token esta limitada por el ancho de banda de memoria, por lo que empaquetar los pesos a 4 bits reduce a la mitad el trafico activo y activa los kernels GEMV fusionados `mma_packed` de `comfy-kitchen`. En cambio, las GEMM del DiT con `M` grande se degradan con W4A8/W5A8/W6A8 por el coste de descompresion en vuelo, de ahi que se mantenga en INT8. Las proyecciones hermanas (`in_proj_qkv`+`in_proj_z`, `q_proj`+`k_proj`+`v_proj`, `gate_proj`+`up_proj`) comparten codebooks por capa para que `CombinedLinear.prepare()` las fusione al 100 % y `optimize_for_gemv()` empaquete las 24 capas del LM en layout `mma_packed`.
+
+Las metricas de reconstruccion reportadas por el autor son: `cos = 0.99739` y `rel_rmse = 0.07223` en las 150 lineales del LM; `cos = 0.999956` en `lm.embed_tokens`; `cos = 0.999961` en `lyrics_encoder.embed_tokens`; y `cos = 0.999960` en `prompt_encoder.embed_tokens`. No se detallan datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de música a partir de texto (text-to-audio) y de letras, con el pipeline `text-to-audio`.
-- Generación de una partitura ABC intermedia opcional (modo with-ABC) o salto directo a audio (modo no-ABC).
-- Condicionamiento por prompt textual y por letras mediante codificadores dedicados.
-- Síntesis de audio completa vía VAE, preservado en precisión original.
-- Integración nativa en ComfyUI como checkpoint de un solo archivo.
-- Ajuste de velocidad y calidad mediante parámetros de workflow: `use_abc`, `loop_depth` y pasos del `KSampler`.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada en la información disponible.
+- Generacion de musica a partir de texto (text-to-music) y de texto a audio.
+- Generacion con letras: el modelo incluye un `lyrics_encoder` dedicado.
+- Generacion de partitura ABC intermedia (modo con-ABC) o salto de ese paso (modo no-ABC) para una respuesta mas rapida.
+- Control de profundidad de bucle del LM (`loop_depth`, por defecto 2, reducible a 1 para acelerar).
+- Muestreo del DiT con `KSampler` configurable en pasos (10-12 pasos mantienen calidad cercana a 15).
+- Integracion nativa en ComfyUI mediante `CheckpointLoaderSimple` y flujos oficiales de ACE Music V1 Flash.
+- Soporte de cuantizacion mixta con kernels fusionados (`asym_w4a8_int8`, `int8_tensorwise` ConvRot) en `MixedPrecisionOps` de ComfyUI.
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Generación musical en GPUs de consumo: el checkpoint de 5,24 GB y el LM activo de 1,35 GB permiten cargar el modelo en tarjetas de 8-12 GB con `--enable-dynamic-vram`, algo inviable con los 10 GB en BF16.
-- Producción de bandas sonoras para vídeo corto: el modo no-ABC (`use_abc = false`) elimina la generación intermedia de partitura y acelera el turnaround, adecuado para pipelines que necesitan muchos clips cortos.
-- Iteración rápida en estudio: con `KSampler` a 10-12 pasos (frente a 15) se mantiene PSNR superior a 33-36 dB, lo que permite probar variaciones de prompt con latencia reducida.
-- Prototipado de aplicaciones musicales en ComfyUI: al cargarse con `CheckpointLoaderSimple` en cualquier workflow oficial de ACE Music V1 Flash, se integra sin cambios en grafos existentes.
-- Despliegue en entornos con VRAM ajustada y generaciones consecutivas: DynamicVRAM mantiene el LM residente entre generaciones sin spill, útil en servicios que encadenan peticiones.
-- Investigación sobre cuantización mixta: la receta W4A8 LM + INT8 DiT sirve como referencia reproducible para estudiar el equilibrio precisión/velocidad en modelos híbridos LM+DiT.
-- Generación con letras: el codificador de letras en INT8 ConvRot permite condicionar la síntesis por texto cantado con una pérdida de reconstrucción mínima (coseno 0,999961).
+- Generacion de musica de fondo para video y podcast: el checkpoint se carga en ComfyUI y se usa en cualquier flujo oficial de ACE Music V1 Flash, produciendo pistas a partir de prompts de texto con el DiT en INT8 para preservar fidelidad.
+- Prototipado rapido de ideas musicales en GPUs de gama media: el peso activo del LM (~1,35 GB) y el total de 5,24 GB permiten cargar el modelo en tarjetas consumer con 8-12 GB de VRAM usando `--enable-dynamic-vram`.
+- Iteracion creativa acelerada: activando `use_abc = false` y `loop_depth = 1` se reduce el tiempo de respuesta para explorar variaciones de prompt antes de una generacion final con calidad completa.
+- Produccion de bandas sonoras con letra: el `lyrics_encoder` permite condicionar la generacion con letras, util para demos de canciones o jingles.
+- Integracion en pipelines de contenido automatizado: al ser un single-file safetensors con `CheckpointLoaderSimple`, se puede encadenar en flujos de ComfyUI que generen audio y lo pasen a nodos de postprocesado o exportacion.
+- Despliegue en entornos con VRAM limitada: la receta hibrida reduce el trafico de memoria del LM a la mitad respecto al checkpoint INT8 oficial, lo que hace viable la inferencia en GPUs donde el BF16 (~10 GB) no cabria.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir el impacto de W4A8 en el LM frente a INT8 puro, con metricas de reconstruccion publicadas por componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de reconstrucción de la cuantización y de calidad de muestreo:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de reconstruccion de pesos tras la cuantizacion (similitud coseno y RMSE relativo por componente) y PSNR del muestreo del DiT a distintos numeros de pasos (`> 33 dB` a 10 pasos, `> 36 dB` a 12 pasos frente a 15 pasos).
 
 | Metrica | Valor |
 |---|---|
-| Coseno medio LM lineales (W4A8) | 0,99739 |
-| RMSE relativo LM lineales (W4A8) | 0,07223 |
-| Coseno `lm.embed_tokens` (INT8 ConvRot) | 0,999956 |
+| Coseno medio LM (150 lineales) | 0,99739 |
+| RMSE relativo LM | 0,07223 |
+| Coseno `lm.embed_tokens` | 0,999956 |
 | Coseno `lyrics_encoder.embed_tokens` | 0,999961 |
 | Coseno `prompt_encoder.embed_tokens` | 0,999960 |
-| PSNR a 10 pasos de muestreo | > 33 dB |
-| PSNR a 12 pasos de muestreo | > 36 dB |
+| PSNR DiT a 10 pasos | > 33 dB |
+| PSNR DiT a 12 pasos | > 36 dB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 5,24 GB en disco; los pesos activos del LM son 1,35 GB y el DiT más codificadores unos 2,38 GB, por lo que la inferencia completa requiere aproximadamente 6-8 GB de VRAM según el modo y el tamaño de lote.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible. Por el tamaño, cabría en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090; en A100/H100 sobraría VRAM.
-- Cabe en GPU de consumo: sí, con `--enable-dynamic-vram` para GPUs de VRAM baja.
-- Opciones de despliegue: ComfyUI con soporte nativo de `ACE-Music-V1-Flash` y `comfy-kitchen` (`asym_w4a8_int8` e `int8_tensorwise` ConvRot integrados en `MixedPrecisionOps`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles. Se indica cualitativamente que el W4A8 reduce casi a la mitad el tráfico de pesos del LM en decodificación con M=1 y que `loop_depth = 1` ejecuta 24 visitas de capa por token frente a 32.
+- VRAM estimada: el checkpoint completo ocupa 5,24 GB en disco; el peso activo del LM es de ~1,35 GB. Con `--enable-dynamic-vram` el LM permanece residente entre generaciones consecutivas sin spill.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible. Por tamano, el checkpoint cabe en GPUs consumer con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) con margen amplio.
+- Cabe en GPU consumer: si, segun el tamano del checkpoint y el modo de carga dinamica de ComfyUI.
+- Opciones de despliegue: ComfyUI (nativo, con `comfy-kitchen` y `MixedPrecisionOps`); no se documentan otros runtimes (vLLM, llama.cpp, Ollama, TGI) para este checkpoint.
+- Latencia y throughput: no disponibles. El autor indica que `use_abc = false`, `loop_depth = 1` y `steps = 10-12` aceleran la generacion, pero sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Pesos activos LM | Precision | Licencia | Disponibilidad |
+| Modelo | Tamano | Precision | Peso activo LM | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ACE Music V1 Flash Hybrid W4A8-INT8 (esta ficha) | 5,24 GB | ~1,35 GB | W4A8 LM + INT8 DiT/embeddings | Comunitaria ACE Music | Hugging Face (NidAll) |
-| ACE Music V1 Flash oficial INT8 ConvRot (Comfy-Org) | 6,92 GB | ~2,53 GB | INT8 ConvRot uniforme | Comunitaria ACE Music | Hugging Face (Comfy-Org) |
-| ACE Music V1 Flash BF16 upstream | ~10,0 GB | ~3,77 GB | BF16 | Comunitaria ACE Music | Hugging Face (ACE-Music) |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+| ACE-Music-V1-Flash (BF16 upstream) | ~10,0 GB | BF16 | ~3,77 GB | ace-music-v1-flash-community-license | Hugging Face |
+| ACE-Music-V1-Flash INT8 ConvRot (Comfy-Org) | 6,92 GB | INT8 + embeddings BF16 | ~2,53 GB | ace-music-v1-flash-community-license | Hugging Face |
+| Este checkpoint hibrido | 5,24 GB | W4A8 LM + INT8 ConvRot DiT/embeddings | ~1,35 GB | ace-music-v1-flash-community-license | Hugging Face |
+| Otros modelos text-to-music | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia es la `ace-music-v1-flash-community-license`, no una licencia open source estándar; hay que revisar sus términos antes de uso comercial.
-- Es una cuantización post-entrenamiento: introduce pérdida de calidad medible (coseno 0,99739 en las lineales del LM), aunque el autor la califica de mínima.
-- En modo with-ABC con ComfyUI estándar, el slicing de `lm.embed_tokens` dequantiza la porción del embedding durante la proyección de logits ABC, lo que penaliza el rendimiento; el camino totalmente cuantizado solo se garantiza en modo no-ABC y en generación de `plan`.
-- El modelo requiere una revisión reciente de ComfyUI con soporte de `asym_w4a8_int8` e `int8_tensorwise` ConvRot; versiones antiguas no cargarán el checkpoint.
-- No se documentan idiomas soportados, sesgos, tasas de alucinación ni limitaciones de contexto.
-- No se ofrecen datos de latencia ni throughput, por lo que el rendimiento en producción debe medirse empíricamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria adicional.
+- La cuantizacion W4A8 introduce perdida de reconstruccion en el LM (`cos = 0,99739`, `rel_rmse = 0,07223`), mayor que la de los embeddings en INT8; puede afectar a la fidelidad de prompts y letras complejos.
+- En modo con-ABC (`use_abc = true`), el ComfyUI estandar hace slicing de `weight[:STOPS[0]]` sobre `lm.embed_tokens`, lo que provoca descompresion de la porcion del embedding durante la proyeccion de logits ABC salvo que se corte directamente como `QuantizedTensor`. El modo no-ABC y la generacion de `plan` si ejecutan la ruta cuantizada completa en ComfyUI estandar.
+- Requiere una revision reciente de ComfyUI con soporte nativo de ACE-Music-V1-Flash y `comfy-kitchen`; versiones antiguas no cargaran el checkpoint correctamente.
+- La licencia es `ace-music-v1-flash-community-license` (categoria "other"), no una licencia open source estandar; hay que revisar sus terminos antes de uso comercial.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- El modelo base no publica datos de entrenamiento (tokens, composicion del dataset, alineamiento), lo que limita la evaluacion de riesgos de sesgo.
+- La informacion sobre requisitos de hardware y rendimiento es cualitativa; no hay cifras de latencia o throughput verificables.
 
 ## Enlaces
 
-- Hugging Face (esta ficha): https://huggingface.co/NidAll/ACE-Music-V1-Flash-Hybrid-W4A8-INT8
+- Hugging Face (este checkpoint): https://huggingface.co/NidAll/ACE-Music-V1-Flash-Hybrid-W4A8-INT8
 - Modelo base: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
-- Release INT8 ConvRot oficial: https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash
+- Release INT8 ConvRot de Comfy-Org: https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash
 - Licencia: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE

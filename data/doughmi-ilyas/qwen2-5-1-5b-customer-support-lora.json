@@ -59,16 +59,5 @@
       "value": 0.597
     }
   ],
-  "sources": [
-    {
-      "title": "Cómo quitar un Perfil de Negocio de tu Cuenta de Google",
-      "url": "https://support.google.com/business/answer/4669092?hl=es-419",
-      "snippet": "Si marcas tu empresa como cerrada, no desaparecerá de Maps de inmediato. Desaparecerá lentamente de los resultados de la …Read more"
-    },
-    {
-      "title": "Erste Schritte mit Google Maps - iPhone und iPad - Google Maps-Hilfe",
-      "url": "https://support.google.com/maps/answer/144349?hl=de&co=GENIE.Platform%3DiOS",
-      "snippet": "Google Maps-Widgets für iOS hinzufügen und anpassen Wenn Sie Ankunftszeiten und aktuelle Verkehrsinformationen für Ihre …Read more"
-    }
-  ]
+  "sources": []
 }

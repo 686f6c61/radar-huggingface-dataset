@@ -5,7 +5,7 @@
   "author": "BRaia-Startup",
   "url": "https://huggingface.co/BRaia-Startup/BRaia-12B-v8.1",
   "created_at": "2026-12-14T00:18:29.000Z",
-  "updated_at": "2026-12-14T01:49:21.000Z",
+  "updated_at": "2026-12-15T01:14:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 1362,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

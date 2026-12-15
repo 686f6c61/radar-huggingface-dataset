@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "TaiCid88/gemma-2-2b-it-abliterated",
+  "slug": "taicid88-gemma-2-2b-it-abliterated",
+  "author": "TaiCid88",
+  "url": "https://huggingface.co/TaiCid88/gemma-2-2b-it-abliterated",
+  "created_at": "2026-12-14T21:30:10.000Z",
+  "updated_at": "2026-12-14T21:30:10.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gemma2",
+    "en",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2614341888,
+  "parameters_human": "2.61B",
+  "storage_bytes": 5250484002,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

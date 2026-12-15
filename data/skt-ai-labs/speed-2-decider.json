@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "sKT-Ai-Labs/Speed-2-Decider",
+  "slug": "skt-ai-labs-speed-2-decider",
+  "author": "sKT-Ai-Labs",
+  "url": "https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider",
+  "created_at": "2026-12-15T03:35:32.000Z",
+  "updated_at": "2026-12-15T03:39:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "speed2",
+    "text-generation",
+    "decision-model",
+    "moe",
+    "typed-decisions",
+    "custom-architecture",
+    "conversational",
+    "custom_code",
+    "license:apache-2.0",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 880507392,
+  "parameters_human": "880.5M",
+  "storage_bytes": 3542478978,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "A Complete List Of Every Single Netflix Original Series",
+      "url": "https://decider.com/2014/10/20/netflix-original-series/",
+      "snippet": "Oct 20, 2014 · A complete list of every Netflix Original comedy and drama available to stream on the platform right now."
+    }
+  ]
+}

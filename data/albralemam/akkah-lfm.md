@@ -2,90 +2,93 @@
 
 ## Resumen
 
-AKKAH Light («إكة الخفيف») es un ajuste fino completo de LiquidAI/LFM2.5-1.2B-Instruct, desarrollado por el usuario albralemam para la aplicación «إكة» (AKKAH). El modelo responde preguntas sobre el juego saudí de Baloot y sobre la propia aplicación, tanto en árabe saudí como en inglés. Se distribuye como un único archivo GGUF Q4_K_M de 806.395.968 bytes, sin adaptadores, listo para ejecutarse en llama.cpp.
+AKKAH Light («إكة الخفيف») es un ajuste fino completo de LFM2.5-1.2B-Instruct de Liquid AI, desarrollado por el usuario albralemam para la aplicación «إكة» (AKKAH). El modelo está especializado en responder preguntas sobre el juego saudí de Baloot y sobre la propia aplicación, en árabe saudí, inglés o en el idioma de la pregunta. Se distribuye como un único archivo GGUF cuantizado en Q4_K_M, listo para ejecutarse con llama.cpp sin adaptadores adicionales.
 
-El modelo parte de la arquitectura LFM2 de Liquid AI, con 1.304.558.336 parámetros totales y un enfoque de ajuste fino supervisado sobre 45.431 conversaciones en árabe e inglés relacionadas con las reglas del Baloot, las subastas, los proyectos, el juego, la regulación y la aplicación. No se trata de un modelo de propósito general, sino de un asistente vertical especializado en un dominio muy concreto.
+Con 1.304.558.336 parámetros, el modelo parte de una arquitectura compacta de Liquid AI y ha sido entrenado durante 3 épocas sobre 73.699 conversaciones que incluyen el conjunto árabe/inglés con pasajes de búsqueda en tiempo de ejecución, 1.550 preguntas de estilo telefónico y 1.000 filas en cada uno de seis idiomas adicionales. Su relevancia radica en ser un ejemplo de ajuste fino verticalizado sobre un modelo pequeño, con evaluación ciega sobre 598 preguntas reservadas que muestra mejoras notables respecto a la ronda anterior de entrenamiento.
 
-Su relevancia radica en la combinación de un tamaño reducido (1,2B), una cuantización Q4_K_M que cabe en hardware de consumo y un rendimiento declarado por el autor del 71,5% de respuestas completamente correctas en 180 preguntas reservadas, frente al 74,0% de Bonsai 4B, el modelo más potente de la aplicación. La licencia LFM Open License v1.0 permite su uso bajo los términos del modelo base de Liquid AI.
+El modelo está pensado para despliegue ligero en producción dentro de una app conversacional, con un formato de prompt específico de LFM y sin bloque de razonamiento. Su licencia es la LFM Open License v1.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (transformer, modelo base LiquidAI/LFM2.5-1.2B-Instruct) |
+| Arquitectura | Transformer (derivada de LFM2.5-1.2B-Instruct) |
 | Parametros totales | 1.304.558.336 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el autor no documenta otras |
-| Idiomas soportados | ar (árabe saudí), en (inglés) |
-| Licencia | LFM Open License v1.0 (license: other) |
-| Formato de pesos | GGUF (akkah-lfm-1.2b-q4_k_m.gguf) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | ar, en, zh, ja, ko, de, fr, es |
+| Licencia | lfm-open-license-v1.0 (other) |
+| Formato de pesos | GGUF (un solo archivo, sin adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en LFM2.5-1.2B-Instruct de Liquid AI, una arquitectura transformer de 1,3 mil millones de parámetros. Sobre esta base se realizó un ajuste fino completo (full fine-tune) de 3 épocas, calculando la pérdida únicamente sobre los turnos del asistente. El conjunto de entrenamiento consta de 45.431 conversaciones en árabe e inglés centradas en las reglas del Baloot, la subasta, los proyectos, el juego, la regulación y la aplicación, con y sin pasajes de contexto fuente.
+El modelo parte de LiquidAI/LFM2.5-1.2B-Instruct, un transformer de 1,2B parámetros de Liquid AI. El ajuste fino es completo (full fine-tune), no LoRA ni adaptadores, y cubre 3 épocas. La pérdida se calcula únicamente sobre los turnos del asistente. El conjunto de entrenamiento de la ronda 2 consta de 73.699 conversaciones: el conjunto árabe/inglés con los pasajes que la búsqueda propia de la aplicación devuelve en tiempo de ejecución, 1.550 preguntas de estilo telefónico y 1.000 filas en cada uno de seis idiomas adicionales (chino, japonés, coreano, alemán, francés y español).
 
-El prompt utiliza el formato de chat propio de LFM (`<|startoftext|><|im_start|>system ...`) y no incluye bloque de razonamiento ni etiquetas think. El autor recomienda una temperatura de 0,1, top_k de 50 y una penalización de repetición de 1,05. Los pesos se convirtieron posteriormente a GGUF Q4_K_M. No se documentan detalles sobre el dataset de preentrenamiento original, el uso de RLHF o DPO, ni innovaciones técnicas adicionales más allá del ajuste fino supervisado.
+No se documenta el número de tokens de entrenamiento ni si hubo RLHF o DPO. La evaluación se realizó mediante calificación ciega sobre 598 preguntas reservadas, comparando la ronda 2 con la ronda 1: árabe 73 % frente a 71 %, inglés 72 % frente a 68 %, árabe de estilo telefónico 84 % frente a 78 %, y en los seis idiomas restantes 47 % frente a 29 % de acierto y 87 % frente a 18 % de calidad lingüística.
 
 ## Capacidades
 
-- Generación de texto conversacional en árabe saudí e inglés sobre el dominio del Baloot y la aplicación AKKAH.
-- Respuesta a preguntas sobre reglas del juego, subasta, proyectos, juego, regulación y la propia app.
-- Funcionamiento con y sin pasajes de contexto fuente (respuestas basadas en contexto o de memoria).
-- Formato de chat compatible con llama.cpp y endpoints compatibles.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada a los dos idiomas declarados (ar, en).
+- Generación de texto conversacional en árabe saudí, inglés y otros seis idiomas (chino, japonés, coreano, alemán, francés, español).
+- Respuesta a preguntas sobre el juego saudí de Baloot y sobre la aplicación AKKAH.
+- Manejo de conversaciones multi-turno con el formato de chat propio de LFM.
+- Uso de pasajes de búsqueda en tiempo de ejecución como contexto (RAG ligero integrado en el entrenamiento).
+- Soporte de preguntas de estilo telefónico (lenguaje coloquial y conciso).
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento (la model card indica explícitamente que no hay bloque de pensamiento).
+- Capacidades de visión, audio o matemáticas avanzadas: no disponibles.
 
 ## Casos de uso
 
-- Asistente de reglas del Baloot: el modelo responde dudas sobre las normas del juego y la subasta en árabe saudí, aprovechando las 45.431 conversaciones de entrenamiento específicas del dominio.
-- Soporte dentro de la aplicación AKKAH: integrado como chatbot que resuelve preguntas sobre el funcionamiento de la app, los proyectos y la regulación, con respuestas en árabe o inglés según el idioma del usuario.
-- Despliegue en dispositivos de consumo: al ocupar un único GGUF Q4_K_M de unos 806 MB, puede ejecutarse en portátiles y equipos sin GPU dedicada mediante llama.cpp.
-- Atención al cliente de bajo coste: al ser un modelo de 1,2B, permite servir conversaciones multi-turno con requisitos de hardware mínimos y latencia baja en CPU.
-- Respuestas aumentadas con contexto: el entrenamiento incluye conversaciones con pasajes fuente, lo que permite usar el modelo en un pipeline RAG que le pase fragmentos de la documentación del juego o de la app.
-- Prototipado y evaluación de asistentes verticales: sirve como referencia para comparar el rendimiento de un modelo pequeño especializado frente a uno mayor (Bonsai 4B) en una tarea concreta.
+- Asistente de reglas de Baloot dentro de la app AKKAH: el modelo responde dudas sobre reglas, puntuación y variantes del juego en árabe saudí o inglés, aprovechando el ajuste fino específico sobre el dominio.
+- Atención al cliente de la aplicación: gestiona conversaciones multi-turno sobre funcionalidades de la app, con preguntas de estilo telefónico que el modelo ha visto en entrenamiento (84 % de acierto en evaluación ciega).
+- Búsqueda aumentada en producción: el modelo está entrenado para consumir los pasajes que la búsqueda de la app devuelve en tiempo de ejecución, por lo que encaja en un pipeline RAG ligero sin reentrenamiento.
+- Soporte multilingüe para usuarios internacionales: responde en el idioma de la pregunta entre ocho idiomas, con calidad lingüística medida en 87 % en los seis idiomas no árabe/inglés.
+- Despliegue en dispositivos o servidores modestos: al ser un GGUF Q4_K_M de unos 806 MB, puede ejecutarse con llama.cpp en hardware consumer para servir a una base de usuarios pequeña o media.
+- Prototipado rápido de asistentes verticales: sirve como plantilla de ajuste fino completo sobre un modelo base de 1,2B para dominios acotados con presupuesto de cómputo reducido.
+- Evaluación de calidad conversacional en árabe dialectal: útil como referencia para comparar ajustes finos en árabe saudí frente a modelos genéricos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | AKKAH Light (1.2B) | Bonsai 4B (referencia del autor) |
-|---|---|---|
-| Preguntas reservadas evaluadas | 180 | 180 |
-| Respuestas completamente correctas | 71,5% | 74,0% |
-| Calidad de lenguaje | 95% | no disponible |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta evaluación ciega interna sobre 598 preguntas reservadas:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos anteriores proceden de una evaluación ciega realizada por el autor sobre 180 preguntas reservadas.
+| Metrica | Ronda 2 | Ronda 1 |
+|---|---|---|
+| Acierto en arabe | 73 % | 71 % |
+| Acierto en ingles | 72 % | 68 % |
+| Acierto en arabe estilo telefonico | 84 % | 78 % |
+| Acierto en seis idiomas adicionales | 47 % | 29 % |
+| Calidad linguistica en seis idiomas adicionales | 87 % | 18 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 806.395.968 bytes (unos 0,8 GB); con overhead de contexto, se puede ejecutar con aproximadamente 1-2 GB de memoria.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores; también funciona en CPU.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), endpoints compatibles; no se documenta soporte de vLLM, TGI ni Ollama, aunque el formato GGUF es compatible con herramientas basadas en llama.cpp.
+- VRAM estimada para inferencia: en torno a 1 GB con la cuantización Q4_K_M (archivo de 806.395.968 bytes), más overhead de contexto.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o más de VRAM es suficiente; también puede ejecutarse en CPU con llama.cpp.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4090 y similares, así como en equipos integrados con suficiente RAM.
+- Opciones de despliegue: llama.cpp (formato nativo del archivo GGUF), Ollama y otros runners compatibles con GGUF; vLLM y TGI no están confirmados para este formato concreto.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AKKAH Light | 1,2B | no disponible | 71,5% correctas (180 preguntas) | LFM Open License v1.0 | GGUF en Hugging Face |
-| Bonsai 4B | no disponible | no disponible | 74,0% correctas (180 preguntas) | no disponible | modelo interno de la app AKKAH |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1,2B | no disponible | no disponible | LFM Open License v1.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| albralemam/akkah-lfm | 1,30B | no disponible | lfm-open-license-v1.0 | GGUF en Hugging Face |
+| LiquidAI/LFM2.5-1.2B-Instruct | ~1,2B | no disponible | lfm-open-license-v1.0 | Hugging Face (modelo base) |
+| Modelos de ~1B para árabe (genéricos) | ~1B | no disponible | variable | no disponible |
 
-La comparación con otros modelos de propósito general de tamaño similar no está disponible en la información proporcionada.
+El modelo base LFM2.5-1.2B-Instruct es la alternativa directa para uso general; akkah-lfm añade especialización en Baloot y en la app AKKAH a costa de un dominio más acotado. No se dispone de datos comparativos con otros ajustes finos de tamaño similar en árabe saudí.
 
 ## Limitaciones y advertencias
 
-- Modelo vertical: su conocimiento se limita al Baloot y a la aplicación AKKAH; no es adecuado como asistente general.
-- Riesgo de alucinación en preguntas fuera del dominio de entrenamiento o cuando se usa sin pasajes de contexto.
-- Idiomas limitados a árabe saudí e inglés; no se garantiza un comportamiento correcto en otros idiomas.
-- Longitud de contexto no documentada, lo que dificulta planificar conversaciones largas o pipelines RAG con muchos fragmentos.
-- Licencia LFM Open License v1.0: es necesario revisar los términos del modelo base de Liquid AI antes de un uso comercial.
-- Solo se distribuye la cuantización Q4_K_M; no hay versiones en otros formatos ni pesos sin cuantizar.
-- El rendimiento declarado (71,5%) procede de una evaluación del propio autor sobre 180 preguntas, sin validación externa independiente.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, por lo que no cuenta con validación de la comunidad.
+- El modelo está especializado en Baloot y en la app AKKAH; fuera de ese dominio su utilidad es limitada.
+- Riesgo de alucinación en preguntas sobre reglas o funcionalidades no cubiertas en el conjunto de entrenamiento.
+- La evaluación ciega muestra un acierto del 47 % en los seis idiomas adicionales, muy por debajo del árabe y el inglés; el soporte multilingüe es funcional pero poco fiable.
+- La licencia LFM Open License v1.0 impone restricciones que deben revisarse antes de uso comercial; el modelo es una versión modificada de LFM2.5-1.2B-Instruct y requiere mantener el aviso de cambios (NOTICE).
+- No se documenta la longitud de contexto soportada, lo que dificulta planificar conversaciones largas en producción.
+- La cuantización Q4_K_M introduce pérdida de precisión frente a pesos completos; no se han publicado métricas comparativas entre cuantizaciones.
+- El formato de prompt es específico de LFM y no incluye bloque de razonamiento; integrarlo en frameworks que esperan otros formatos requiere adaptación.
+- No hay soporte documentado de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/albralemam/akkah-lfm
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Licencia LFM Open License v1.0: incluida en el repositorio (archivo LICENSE)

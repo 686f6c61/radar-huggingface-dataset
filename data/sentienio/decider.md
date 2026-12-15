@@ -2,111 +2,94 @@
 
 ## Resumen
 
-Decider v0.1 es un cross-encoder en ingles especializado en verificacion de afirmaciones (fact-verification) y deteccion de alucinaciones en respuestas generadas. Lo desarrolla SentienIO y se construye mediante fine-tuning del clasificador RoBERTa de seis capas y 768 dimensiones ocultas `cross-encoder/nli-MiniLM2-L6-H768`. Dado un par evidencia-afirmacion, devuelve tres probabilidades: soportada (entailment), contradicha (contradiction) e insuficiente evidencia (neutral). Es relevante porque ofrece un componente ligero (82,1 millones de parametros, 0,3 GB de repo) para auditar la fidelidad de respuestas de LLM en pipelines RAG.
+Decider es un modelo de clasificación de texto en inglés desarrollado por SentienIO, especializado en inferencia de lenguaje natural (NLI), verificación de hechos y detección de alucinaciones. Se presenta como una herramienta para comprobar si una afirmación está respaldada, contradicha o no tiene evidencia en un texto de referencia proporcionado por el usuario, lo que resulta útil para validar respuestas de chatbots frente a políticas o documentación interna.
 
-El modelo no verifica hechos contra conocimiento externo: solo estima si la afirmacion se sigue del texto de evidencia suministrado. Su ventana combinada es de 256 tokens, incluyendo tokens especiales, y trunca primero la evidencia para preservar la afirmacion. Se distribuye bajo licencia Apache 2.0 con pesos FP32 en safetensors y un umbral de decision por defecto de 0,3873 sobre la probabilidad de soporte.
+El modelo se basa en `cross-encoder/nli-MiniLM2-L6-H768` y ha sido ajustado con 114.455 pares más datos de replay. Cuenta con aproximadamente 82,1 millones de parámetros y una ventana de contexto de 256 tokens que cubre ambas entradas (premisa y afirmación), lo que limita el análisis de pasajes extensos. Se distribuye con licencia Apache 2.0 y pesos en formato safetensors, y puede ejecutarse en CPU.
 
-Aunque el modelo base es un NLI generico, este checkpoint se ha afinado sobre un corpus de 114.455 pares evidencia-afirmacion con objetivos suaves de tres clases, complementado con un pool de replay de 42.660 ejemplos. El checkpoint seleccionado corresponde a la epoca 5.5 (paso de optimizador 56.210).
+Su relevancia actual radica en la creciente necesidad de mecanismos ligeros y deterministas para auditar salidas de modelos generativos, detectar afirmaciones no respaldadas por una fuente y aplicar umbrales configurables (por defecto 0,3873 para la clase entailment) en pipelines de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa de 6 capas, 768 dimensiones ocultas) como cross-encoder de clasificacion |
+| Arquitectura | Transformer encoder (RoBERTa, base MiniLM2-L6-H768) para clasificación de secuencias |
 | Parametros totales | 82.120.707 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens combinados (evidencia + afirmacion, incluyendo tokens especiales) |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (cubre premisa y afirmación) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP32), mas tokenizer, configuracion, thresholds.json y notebook |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se parte del cross-encoder `cross-encoder/nli-MiniLM2-L6-H768`, un RoBERTa de seis capas con 768 dimensiones ocultas configurado como clasificador de tres clases (0 = contradiction, 1 = entailment/supported, 2 = neutral/insufficient evidence). El ajuste fino se realizo sobre 114.455 pares evidencia-afirmacion con objetivos suaves de tres vias. Cada epoca completa mezclo esos pares con 49.052 extracciones de un pool de replay de 42.660 ejemplos (30% de las presentaciones de entrenamiento). El checkpoint elegido es de la epoca 5.5, paso de optimizador 56.210, momento en el que se habian presentado 629.503 ejemplos de tarea y 269.786 de replay, incluyendo repeticiones.
+Decider es un cross-encoder basado en RoBERTa con backbone MiniLM2-L6-H768, configurado como `AutoModelForSequenceClassification` con etiquetas de NLI (incluida `entailment`, referenciada en el ejemplo de uso). Al ser un cross-encoder, procesa conjuntamente la premisa (texto de referencia) y la hipótesis (afirmación a verificar), lo que permite capturar interacciones entre ambas secuencias a costa de no poder precomputar representaciones independientes.
 
-El preprocesado trunca primero la evidencia para conservar la afirmacion; si la afirmacion impide que el par quepa, aplica truncamiento longest-first. Esto implica que evidencia relevante al final de documentos largos puede perderse. El umbral de decision por defecto es 0,3873 sobre la probabilidad de soporte, aunque los benchmarks publicos usan 0,5 para comparabilidad con el leaderboard. El archivo `thresholds.json` contiene el corte global y cortes congelados por caso de uso. No se documenta uso de RLHF/DPO; se trata de un ajuste supervisado con etiquetas suaves.
+El ajuste fino se realizó sobre 114.455 pares de entrenamiento más datos de replay, según indica la model card. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo incluye un archivo `thresholds.json` con un umbral global de 0,3873 para determinar si una afirmación está respaldada, y expone `decision_max_length` en su configuración.
 
 ## Capacidades
 
-- Clasificacion de pares evidencia-afirmacion en tres categorias: soportada, contradicha e insuficiente evidencia.
-- Deteccion de alucinaciones en respuestas generadas por LLM (RAGTruth), tratando el prompt de generacion como evidencia y la respuesta como afirmacion.
-- Verificacion de afirmaciones fundamentadas en texto suministrado (HoVer) con evidencia de multiples articulos.
-- Salida de probabilidades calibradas por clase, apta para umbralizacion configurable.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo de pensamiento.
-- No tiene capacidades de vision, audio ni generacion de texto.
-- Multilingue: no; solo ingles.
+- Clasificación de texto en inglés para inferencia de lenguaje natural (NLI).
+- Verificación de hechos: comprobar si una afirmación está respaldada por un texto de referencia.
+- Detección de alucinaciones: identificar afirmaciones que contradicen o añaden detalles no presentes en la fuente.
+- Distinción entre soporte, contradicción y ausencia de evidencia mediante puntuaciones de probabilidad y umbral configurable.
+- Ejecución en CPU con dependencias estándar (`torch`, `transformers`).
+- Compatible con `text-embeddings-inference` y endpoints compatibles según los tags del Hub.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
 
-- Auditoria de respuestas RAG: dado el contexto recuperado como evidencia y la respuesta generada como afirmacion, el modelo estima la probabilidad de soporte y permite marcar respuestas para revision humana cuando `1 - P(supported) >= 0.5`.
-- Filtro previo a publicacion en asistentes documentales: cada frase de la respuesta se contrasta contra los fragmentos recuperados; las frases con baja probabilidad de soporte se eliminan o se marcan.
-- Control de calidad en pipelines de generacion aumentada: integrado como paso de validacion tras el LLM, con umbral global 0,3873 o umbrales por caso de uso definidos en `thresholds.json`.
-- Verificacion de resumenes y extractos: comprobar que cada afirmacion de un resumen se sigue del documento fuente, usando el documento como evidencia.
-- Deteccion de contradicciones en bases de conocimiento: comparar afirmaciones nuevas contra evidencia existente para identificar pares contradictorios.
-- Moderacion de contenido factual en foros o comentarios: contrastar afirmaciones de usuarios contra articulos de referencia y derivar a revision los casos con evidencia insuficiente.
-- Evaluacion offline de modelos generativos: usar el clasificador como metrica automatica de fidelidad en conjuntos de validacion, dado su bajo coste de inferencia en CPU (8,20 ms de mediana para 26 tokens).
+- Auditoría de respuestas de chatbots: el modelo compara cada afirmación generada por un asistente contra la política o documentación de referencia y marca como no respaldadas aquellas cuya puntuación de entailment cae por debajo de 0,3873, permitiendo filtrar respuestas antes de mostrarlas al usuario.
+- Cumplimiento normativo en atención al cliente: se valida que las respuestas sobre devoluciones, garantías o condiciones contractuales se ajusten literalmente a la política publicada, detectando tanto contradicciones como detalles inventados.
+- Verificación de resúmenes automáticos: dado un documento fuente y un resumen generado, se comprueba afirmación por afirmación si cada una está respaldada, útil en pipelines de generación aumentada por recuperación (RAG).
+- Control de calidad en bases de conocimiento: al ingerir artículos o fichas, se contrastan afirmaciones nuevas contra la versión canónica para detectar discrepancias antes de publicar.
+- Filtrado de salidas en sistemas RAG: tras recuperar fragmentos y generar una respuesta, Decider actúa como capa de verificación que descarta afirmaciones sin evidencia en los fragmentos recuperados.
+- Detección de contradicciones en documentación técnica: comparar afirmaciones de un manual contra la especificación de referencia para señalar inconsistencias en revisiones.
+- Evaluación offline de modelos generativos: medir la tasa de afirmaciones no respaldadas en un conjunto de respuestas generadas frente a una fuente de verdad, como métrica de fidelidad.
 
 ## Benchmarks y rendimiento
 
-| Modelo | HoVer accuracy | RAGTruth hallucination F1 |
-|---|---:|---:|
-| Decider v0.1 | 57,98% | 53,39% |
-| Jev 1.14 | 76,75% | 75,12% |
-| Kev 4B r10 | 59,68% | 67,52% |
-| Laya | 55,75% | 48,82% |
-
-HoVer se evalua sobre el split de desarrollo completo (4.000 afirmaciones) con titulos e introducciones de los articulos anotados en orden de primera mencion. RAGTruth se evalua sobre el split de test completo (2.700 respuestas). Los resultados de Decider provienen de su checkpoint publicado, evaluado en BF16 en GPU, con el scorer del Decision Index fijado: soporte como `P(supported) >= 0.5` en HoVer y alucinacion como `1 - P(supported) >= 0.5` en RAGTruth. Los intervalos bootstrap del 95% por grupo de origen son 56,55-59,37% y 50,39-56,09% respectivamente. Las otras tres filas son puntuaciones publicadas del leaderboard fijado. Decider supera a Laya en ambas tareas y queda por detras de Kev y Jev en ambas. Estas dos tareas cubren solo parte del Decision Index.
-
-Latencia en CPU (Intel Core i9-14900F, Windows, PyTorch 2.14.1, FP32, batch 1, cuatro hilos intra-op y uno inter-op, 20 calentamientos y 100 llamadas cronometradas, incluyendo tokenizacion, inferencia, softmax y decision de umbral):
-
-| Longitud de entrada combinada | Mediana | p95 |
-|---|---:|---:|
-| 26 tokens | 8,20 ms | 13,09 ms |
-| 124 tokens | 26,14 ms | 42,68 ms |
-| 256 tokens | 56,66 ms | 88,97 ms |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un archivo `evaluation.md` con benchmarks, tiempos en CPU y limitaciones, pero los valores concretos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32 (82,1 millones de parametros, ~0,33 GB de pesos); en BF16 aproximadamente 0,16 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo.
-- Cabe en cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: transformers (Python 3.11 o superior, `transformers>=5.24.1,<6` y `torch`), Text Embeddings Inference (el tag `text-embeddings-inference` esta presente) y endpoints compatibles. No se documentan pesos GGUF para llama.cpp u Ollama.
-- Latencia en CPU: mediana de 8,20 ms para 26 tokens y 56,66 ms para 256 tokens (p95 de 88,97 ms) segun la medicion del autor.
-- Throughput en GPU: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~82 millones de parámetros en fp32, el peso ocupa aproximadamente 0,33 GB; en fp16 alrededor de 0,16 GB. La memoria adicional depende del tamaño de lote y de la longitud de secuencia (máximo 256 tokens).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; no requiere GPU de gama alta.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) e incluso en iGPU con memoria suficiente.
+- Ejecución en CPU: soportada explícitamente según la model card ("Try it on CPU"), con dependencias `torch>=2.6,<3` y `transformers>=5.24.1,<6`.
+- Opciones de despliegue: `transformers` (AutoModelForSequenceClassification), `text-embeddings-inference` y endpoints compatibles según los tags del Hub. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card remite a `evaluation.md` para tiempos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HoVer accuracy | RAGTruth F1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Decider v0.1 | 82,1 M | 256 tokens | 57,98% | 53,39% | Apache 2.0 | Hugging Face |
-| Jev 1.14 | no disponible | no disponible | 76,75% | 75,12% | no disponible | leaderboard Decision Index |
-| Kev 4B r10 | 4 B (indicado en el nombre) | no disponible | 59,68% | 67,52% | no disponible | leaderboard Decision Index |
-| Laya | no disponible | no disponible | 55,75% | 48,82% | no disponible | leaderboard Decision Index |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SentienIO/decider | 82,1 M | 256 tokens | NLI, verificación de hechos, detección de alucinaciones (inglés) | Apache 2.0 | Hugging Face |
+| cross-encoder/nli-MiniLM2-L6-H768 | ~82 M (modelo base) | no disponible | NLI genérico | no disponible en la información | Hugging Face |
+| SentienIO/decider-medium | no disponible | no disponible | NLI, verificación de hechos (variante mayor de la misma familia) | no disponible en la información | Hugging Face |
 
-Decider es el unico de los cuatro con licencia Apache 2.0 y pesos publicados verificables en Hugging Face. Kev, con 4.000 millones de parametros, obtiene mejor F1 en RAGTruth (67,52% frente a 53,39%) a costa de un tamano muy superior. Jev 1.14 lidera ambas metricas. Laya queda por debajo de Decider en ambas tareas.
+La comparativa se limita a los modelos referenciados en la información disponible; no se aportan datos de rendimiento comparado entre ellos.
 
 ## Limitaciones y advertencias
 
-- Solo verifica contra la evidencia suministrada; no puede comprobar hechos externos al texto de entrada.
-- Ventana de 256 tokens combinados: la evidencia se trunca primero, por lo que informacion relevante al final de documentos largos puede perderse y producir falsos negativos de soporte.
-- Solo soporta ingles; no hay capacidades multilingues.
-- Riesgo de error en afirmaciones que requieren agregacion de evidencia distribuida o razonamiento numerico.
-- El umbral por defecto (0,3873) difiere del usado en benchmarks (0,5); usar el valor inadecuado altera la tasa de falsos positivos y negativos.
-- El modelo base y los datos de preentrenamiento del upstream son externos; la auditoria de solapamiento del proyecto encontro cero pares exactos o casi identicos en los corpus de tarea y replay, pero la exposicion del preentrenamiento y del teacher permanece desconocida.
-- No apto para generacion de texto, tool calling ni agentes; es exclusivamente un clasificador.
-- En produccion conviene combinarlo con revision humana en los casos de evidencia insuficiente, dado que la clase neutral no distingue entre evidencia irrelevante y evidencia ausente.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos a HoVer y RAGTruth.
+- Ventana de contexto de 256 tokens compartida entre premisa y afirmación: pasajes largos pueden perder evidencia relevante y producir falsos negativos.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Riesgo de clasificación errónea cuando la afirmación requiere inferencia más allá del texto literal o cuando la evidencia está fuera de la ventana.
+- El umbral por defecto (0,3873) es global; puede requerir calibración por dominio para reducir falsos positivos o negativos.
+- Al ser un cross-encoder, no permite precomputar embeddings de la premisa, lo que limita su escalabilidad en comparación con bi-encoders en escenarios de alto volumen.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero deben respetarse las condiciones de la licencia.
+- No se dispone de información sobre sesgos conocidos ni sobre evaluación de robustez frente a entradas adversarias.
+- No es un modelo generativo: no produce texto, solo puntuaciones de clasificación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SentienIO/decider
+- Hugging Face: https://huggingface.co/SentienIO/decider
+- Colección Decider en Hugging Face: https://huggingface.co/collections/SentienIO/decider-6b1ccad65b9fb3c9ec415ce5
+- Repositorio GitHub: https://github.com/sentien-io/decider
+- Licencia: https://github.com/sentien-io/decider/blob/main/LICENSE
+- Demo: https://www.sentien.io/decider
+- Notebook público: https://huggingface.co/SentienIO/decider-small/resolve/main/decider.ipynb?download=true
+- Colab: https://colab.research.google.com/github/sentien-io/decider/blob/main/examples/decider.ipynb
+- Evaluación: https://huggingface.co/SentienIO/decider-small/blob/main/evaluation.md
 - Modelo base: https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768
-- Licencia: https://huggingface.co/SentienIO/decider/blob/v0.1/LICENSE
-- Notebook de ejemplo: https://huggingface.co/SentienIO/decider/resolve/v0.1/decider.ipynb?download=true
-- Google Colab: https://colab.research.google.com/
-- Leaderboard Decision Index (snapshot): https://huggingface.co/spaces/multimodalart/jev-decision-index/blob/ef514b2341041e31d20ac0515271d5b3582b3022/data/index.json
-- Scorer Decision Index: https://github.com/apolinario/decision-index/tree/25c6ec7b6b5f44a216c63c3a700de3a9c6d6699d
-- Split HoVer: https://github.com/hover-nlp/hover/tree/39b84697f196308f398a251a7aea9b82ae0f0562
-- Split RAGTruth: https://github.com/ParticleMedia/RAGTruth/tree/c103204b9ce28d6bbad859304bf30de72b8ed8fe
+- Variante Medium: https://huggingface.co/SentienIO/decider-medium

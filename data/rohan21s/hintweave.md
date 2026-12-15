@@ -2,98 +2,115 @@
 
 ## Resumen
 
-HintWeave es un modelo de recuperación conversacional (conversational retrieval) desarrollado por el usuario rohan21s. Su función es codificar una conversación completa junto con la pregunta final del usuario para recuperar pasajes relevantes de un índice de pasajes ya existente construido con all-MiniLM-L6-v2. Resuelve un problema específico: las consultas en diálogos multi-turno dependen del contexto previo, por lo que una pregunta aislada (por ejemplo, "¿y cuándo se fundó?") no es recuperable sin conocer el tema de los turnos anteriores.
+HintWeave es un codificador de consultas (query encoder) especializado en recuperacion conversacional, desarrollado por el usuario rohan21s. Se trata de un fine-tuning de `sentence-transformers/all-MiniLM-L6-v2` (arquitectura BERT de 6 capas y 384 dimensiones ocultas, 22.713.216 parametros) que transforma una conversacion junto con su pregunta final en un unico vector de 384 dimensiones, pensado para buscar directamente sobre un indice de pasajes ya construido con el MiniLM original sin necesidad de reindexar.
 
-El modelo se construye sobre sentence-transformers/all-MiniLM-L6-v2 como torre de consulta, con el codificador de pasajes congelado durante el entrenamiento. Con 22.713.216 parámetros, es un modelo compacto orientado a eficiencia en CPU y despliegue ligero. La versión v0.1.0 corresponde al experimento V20, semilla 13, y se distribuye con pesos en safetensors y exportaciones ONNX que devuelven estados de token.
+El modelo resuelve el problema de las preguntas de seguimiento ambiguas en busqueda conversacional: por ejemplo, "How do I clear it?" solo cobra sentido si se conoce el turno previo ("The printer has a paper jam."). Con el codificador base, la pregunta aislada obtiene un Recall@10 del 8,55% en TopiOCQA; con HintWeave, el Recall@10 sube al 60,46% en FP32 y al 60,58% en INT8, sin ningun modelo generativo en el bucle.
 
-La relevancia actual reside en que ofrece una alternativa ligera para pipelines de RAG conversacional, con métricas publicadas sobre TopiOCQA (Recall@10 del 55,65% en fp32 y 55,49% en int8 sobre 2.514 turnos de desarrollo) y evaluación en el benchmark MTRAG. La ventana de entrenamiento y evaluación es de 256 tokens.
+Su relevancia actual reside en que ofrece rendimiento comparable a sistemas que emplean reescritores LLM de 7B parametros (como RETPO o LLM4CS) con un modelo de 22,7M de parametros que corre en CPU a unos 10 ms por turno, en formatos ONNX de 90 MB (FP32) o 23 MB (INT8), y con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT) derivado de all-MiniLM-L6-v2, torre de consulta para recuperación |
+| Arquitectura | BERT (6 capas, 384 dimensiones ocultas), fine-tuning de all-MiniLM-L6-v2 |
 | Parametros totales | 22.713.216 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (ventana de entrenamiento y evaluación) |
-| Tipos de cuantizacion | fp32 e int8 (evaluados); exportaciones ONNX |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (ventana del tokenizador; se conserva el texto mas reciente en caso de desbordamiento) |
+| Tipos de cuantizacion | FP32 (ONNX) e INT8 dinamico (ONNX) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PyTorch), ONNX (FP32 e INT8), tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-HintWeave emplea una arquitectura transformer tipo BERT de 6 capas (MiniLM-L6) como torre de consulta. El codificador de pasajes se mantiene congelado y corresponde a all-MiniLM-L6-v2, de modo que el modelo solo aprende a transformar la consulta conversacional en un vector compatible con un índice de pasajes preexistente. Las exportaciones ONNX devuelven estados de token, y el pooling sobre los tokens de la pregunta y la normalización deben implementarse en el código de inferencia; el autor proporciona un ejemplo en CPU en su repositorio.
+HintWeave es un transformer tipo BERT de 6 capas y 384 dimensiones ocultas derivado de `sentence-transformers/all-MiniLM-L6-v2`. La torre de consulta (query tower) parte de MiniLM-L6 y se entrena contra vectores de pasajes congelados generados por el encoder original, utilizando un cross-encoder como profesor sobre negativos duros (hard negatives). El entrenamiento dura cuatro epocas sobre los conjuntos TopiOCQA y MultiDoc2Dial.
 
-El entrenamiento parte de MiniLM-L6 y utiliza vectores de pasajes congelados junto con un profesor reranker. Se realizan tres épocas sobre datos de MultiDoc2Dial (incluyendo ejemplos de seguimiento construidos) y TopiOCQA. El profesor parte de un checkpoint entrenado con MS MARCO. La ventana de trabajo es de 256 tokens. No se especifica el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
+Los pesos publicados promedian dos ejecuciones de entrenamiento, una con learning rate 2e-5 y otra con 2e-4: la tasa mayor gana mas en TopiOCQA y el promedio conserva la mayor parte de esa ganancia mientras se mantiene mas cerca del modelo base en datos no vistos. La parte de pasajes no se modifica, de modo que el indice existente construido con all-MiniLM-L6-v2 sigue siendo valido.
+
+El uso previsto del modelo es codificar la conversacion y la pregunta final en un vector de consulta de 384 dimensiones: se unen los turnos de historial con el separador ` [SEP] `, se anade la pregunta, se hace pooling de los estados ocultos de los tokens de la pregunta y los tokens especiales, y se normaliza L2. La puntuacion frente a los pasajes se realiza por producto escalar contra los vectores del indice MiniLM.
 
 ## Capacidades
 
-- Codificación de consultas conversacionales: combina el historial de la conversación y la pregunta final en un único vector de consulta.
-- Recuperación de pasajes sobre índices existentes de all-MiniLM-L6-v2, sin necesidad de reindexar el corpus.
-- Salida de estados de token vía ONNX, con pooling sobre los tokens de la pregunta implementado en el runtime.
-- Evaluación en fp32 e int8, lo que permite despliegue con cuantización sin pérdida apreciable de recall (55,65% frente a 55,49% en TopiOCQA Recall@10).
-- Soporte de conversaciones multi-turno con ventana de 256 tokens.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio; el modelo es exclusivamente un encoder de recuperación.
+- Generacion de embeddings de consulta conversacional: codifica historial mas pregunta final en un vector de 384 dimensiones.
+- Recuperacion de pasajes (retrieval) sobre indices construidos con all-MiniLM-L6-v2, sin reindexar.
+- Manejo de preguntas de seguimiento ambiguas mediante la incorporacion del contexto conversacional.
+- Busqueda conversacional multi-turno con resolucion de referencias implicitas (pronombres, elipsis) a traves del historial.
+- Inferencia en CPU con latencia aproximada de 10 ms por turno.
+- Ejecucion con ONNX Runtime en precision FP32 o INT8 dinamico.
+- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio: es exclusivamente un encoder de similitud de frases.
 
 ## Casos de uso
 
-- RAG conversacional: el modelo codifica el historial y la pregunta final para recuperar pasajes de un índice MiniLM existente, resolviendo preguntas elípticas como "¿y el año siguiente?" que fallarían con un retriever de consulta aislada.
-- Asistentes de atención al cliente multi-turno: permite mantener un índice de documentación ya construido con all-MiniLM-L6-v2 y añadir recuperación contextual sin reindexar el corpus.
-- Búsqueda documental en bases de conocimiento internas: al reutilizar el codificador de pasajes congelado, se integra en infraestructuras existentes de sentence-transformers.
-- Despliegue en CPU: con 22,7 millones de parámetros y exportaciones ONNX, es adecuado para entornos sin GPU, como servicios edge o contenedores de bajo coste.
-- Evaluación de pipelines de recuperación conversacional: sirve como componente de referencia para comparar estrategias de query rewriting frente a query encoding contextual.
-- Sistemas de preguntas y respuestas sobre transcripciones o diálogos: la ventana de 256 tokens cubre interacciones breves con historial reciente.
-- Prototipado de investigación en recuperación: el modelo es pequeño y entrenable en recursos limitados, útil para experimentos de destilación desde rerankers.
+- Busqueda conversacional en bases de conocimiento corporativas: el modelo permite que un asistente de ayuda interna resuelva preguntas de seguimiento ("y como lo reinicio?") recuperando pasajes relevantes sin reescribir la consulta con un LLM, gracias a que codifica el historial junto con la pregunta en un unico vector de 384 dimensiones.
+- Atencion al cliente automatizada sobre documentacion tecnica: integrado en un pipeline de RAG existente con indice MiniLM, el encoder mejora la recuperacion en conversaciones multi-turno donde el usuario hace referencia a turnos anteriores, con un coste de 10 ms por turno en CPU.
+- Asistentes de soporte en FAQ y help centers: para colecciones de pasajes ya indexadas con all-MiniLM-L6-v2, HintWeave sustituye la codificacion de la consulta aislada por una codificacion consciente del contexto, elevando el Recall@10 del 8,55% al 60,46% en el benchmark TopiOCQA.
+- Sistemas de busqueda en documentacion de producto con recursos limitados: al correr en ONNX INT8 (23 MB) y en CPU, puede desplegarse en entornos sin GPU o en el borde, manteniendo una calidad de recuperacion comparable a reescritores LLM de 7B parametros.
+- Chatbots de soporte tecnico con cambio de tema y retorno a temas anteriores: el modelo mantiene un Recall@10 del 61,16% en cambios de tema y del 60,32% en retornos a temas antiguos (segun los datos de evaluacion del autor), lo que lo hace adecuado para conversaciones largas con digresiones.
+- Pipelines de RAG existentes que quieran mejorar la fase de recuperacion sin cambiar el indice de pasajes: al ser compatible con los vectores de all-MiniLM-L6-v2, solo requiere sustituir el codificador de consultas, sin migracion de datos ni reindexado.
+- Evaluacion y prototipado de sistemas de recuperacion conversacional en investigacion: el modelo sirve como baseline ligero y reproducible (con informes de evaluacion versionados) para experimentos sobre TopiOCQA y MTRAG.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| TopiOCQA (2.514 turnos de desarrollo) | Recall@10, fp32 | 55,65% |
-| TopiOCQA (2.514 turnos de desarrollo) | Recall@10, int8 | 55,49% |
-| MTRAG (held-out, media de 3 semillas) | Variación frente a V17 | -0,35 puntos porcentuales |
+Evaluacion completa sobre TopiOCQA (2.514 turnos oficiales de desarrollo, busqueda sobre 25,7M pasajes de Wikipedia):
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Consulta codificada | Recall@10 FP32 | Recall@10 INT8 | Recall@100 FP32 |
+|---|---:|---:|---:|
+| Solo la pregunta final | 8,55% | 8,47% | 15,35% |
+| Conversacion y pregunta final | 60,46% | 60,58% | 82,62% |
+
+Comparativa con sistemas publicados en TopiOCQA (Recall@10):
+
+| Sistema | Recall@10 |
+|---|---:|
+| HintWeave V27 | 60,5 |
+| AdaQR | 61,3 |
+| ADACQR | 58,4 |
+| QRACDR | 57,1 |
+| RETPO (reescritor 7B) | 49,6 |
+| ConvDR | 43,5 |
+| LLM4CS (reescritura con ChatGPT) | 43,3 |
+
+Notas del autor: los sistemas publicados buscan sobre sus propios indices, por lo que la comparacion es de referencia y no homogenea. En MTRAG (777 tareas, nunca usado en entrenamiento), Recall@10 de 0,472 frente a 0,430 de una reescritura humana de cada pregunta. Respecto a la version v0.2.0 (V21), tres semillas de entrenamiento ganan 4,09 puntos de Recall@10 de media en TopiOCQA completo (+3,78, +4,22, +4,26) y pierden 0,58 puntos de media en MTRAG (-0,29, -1,10, -0,36). Desglose por tipo de turno con historial (FP32): 62,44% en primeros turnos (205), 61,16% en cambios de tema (672) y 60,32% en retornos a temas antiguos (126).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32 (22,7 millones de parámetros, aproximadamente 91 MB de pesos) y en torno a 23 MB en int8.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo no requiere A100 ni H100. Funciona en RTX 4090, RTX 3060 y GPUs integradas.
-- Cabe en cualquier GPU de consumo e incluso en CPU; el autor proporciona un ejemplo de inferencia en CPU.
-- Opciones de despliegue: ONNX Runtime (exportaciones oficiales), sentence-transformers para los pesos safetensors, y cualquier runtime compatible con ONNX. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no requiere GPU; ejecuta en CPU. En GPU, el modelo FP32 ocupa aproximadamente 91 MB de pesos, y la version ONNX INT8 unos 23 MB.
+- GPU recomendadas: no disponible (el modelo esta disenado para CPU; cualquier GPU con ONNX Runtime o PyTorch es suficiente).
+- Cabe en cualquier GPU consumer, e incluso en CPU, gracias a sus 22,7M de parametros y a los formatos ONNX de 90 MB (FP32) y 23 MB (INT8).
+- Opciones de despliegue: ONNX Runtime (formatos FP32 e INT8 incluidos en el repositorio), PyTorch con safetensors, y cualquier libreria compatible con sentence-transformers/transformers para el modelo base.
+- Latencia y throughput estimados: aproximadamente 10 ms por turno en CPU (dato del autor); throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Recall@10 TopiOCQA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HintWeave | 22,7 M | 256 tokens | Recuperación conversacional | apache-2.0 | Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 tokens | Embeddings de frases y pasajes | apache-2.0 | Hugging Face |
-| Modelos de query rewriting generativos (por ejemplo, variantes de T5) | variable | variable | Reescritura de consultas | variable | Hugging Face |
+| HintWeave V27 | 22,7M | Encoder de consulta conversacional (sin LLM) | 60,5 | Apache 2.0 | Hugging Face, ONNX |
+| AdaQR | 7B (por turno) | Reescritura con LLM | 61,3 | no disponible | no disponible |
+| ADACQR | no disponible | Reescritura de consulta | 58,4 | no disponible | no disponible |
+| QRACDR | no disponible | Reescritura de consulta | 57,1 | no disponible | no disponible |
+| RETPO | 7B | Reescritor entrenado con RL | 49,6 | no disponible | no disponible |
+| ConvDR | no disponible | Destilacion de densa recuperacion | 43,5 | no disponible | no disponible |
+| LLM4CS | ChatGPT (API) | Reescritura con LLM | 43,3 | no disponible | no disponible |
 
-La comparación directa con all-MiniLM-L6-v2 es la más pertinente: HintWeave reutiliza su codificador de pasajes y añade codificación contextual de la consulta. Frente a enfoques de query rewriting con modelos generativos, HintWeave evita una etapa de generación y produce directamente el vector de consulta, a costa de limitarse a índices construidos con MiniLM. No se dispone de datos de benchmarks comparativos con otras alternativas en la información proporcionada.
+Los datos de parametros, licencia y disponibilidad de los sistemas comparados no estan disponibles en la informacion proporcionada; solo se dispone de sus resultados de Recall@10 en TopiOCQA. La comparacion no es homogenea segun el propio autor, ya que cada sistema busca sobre su propio indice.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; la transferencia a otros idiomas requiere evaluación según el propio autor.
-- La transferencia a otros codificadores de pasajes distintos de all-MiniLM-L6-v2 requiere evaluación; el modelo está acoplado a ese índice.
-- Ventana de 256 tokens, insuficiente para conversaciones largas o documentos extensos en la consulta.
-- El pooling sobre tokens de la pregunta y la normalización deben implementarse correctamente en el runtime; un error en este paso degrada la recuperación.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero sí de recuperación irrelevante en consultas fuera de dominio.
-- Los datos de entrenamiento incluyen TopiOCQA, cuyas distribuciones tienen licencias dispares (CC0, CC BY 4.0 y CC BY-NC-SA 4.0 según la fuente); MS MARCO porta un aviso de uso exclusivamente investigador. Conviene revisar estos términos antes de un uso comercial, aunque los pesos se publican bajo apache-2.0.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
-- No se documentan sesgos específicos; al derivar de MiniLM, hereda los sesgos de su corpus de entrenamiento original.
+- Compatibilidad de indice: el indice de pasajes debe construirse con el encoder original all-MiniLM-L6-v2 con mean pooling y normalizacion L2; coincidir en la dimension del vector no garantiza compatibilidad.
+- Ventana de contexto limitada: el tokenizador conserva el texto mas reciente dentro de una ventana de 256 tokens, por lo que un turno temprano que identifica el tema puede quedar fuera.
+- Las puntuaciones de similitud coseno ordenan candidatos dentro de una busqueda, pero no son probabilidades de que el pasaje responda a la pregunta.
+- Evaluacion solo en ingles: las conversaciones evaluadas son en ingles; otros idiomas y otros encoders de pasajes requieren su propia evaluacion.
+- Riesgo de alucinacion: no aplica directamente al ser un encoder sin generacion, pero el sistema de recuperacion que lo use puede devolver pasajes irrelevantes si el historial no contiene la informacion de resolucion necesaria.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor advierte que el caso de uso evaluado es la recuperacion conversacional en ingles y que otros escenarios necesitan evaluacion propia.
+- Antes de usar el encoder con una coleccion nueva, debe medirse la calidad de recuperacion en preguntas de seguimiento y cambios de tema representativos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rohan21s/hintweave
-- Ejemplo de inferencia en CPU: https://github.com/ron2111/hintweave/blob/v0.1.0/examples/query.py
-- Modelo base all-MiniLM-L6-v2: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- MultiDoc2Dial: https://multidoc2dial.github.io/
-- TopiOCQA en Zenodo: https://zenodo.org/records/6193037
-- Repositorio de TopiOCQA: https://github.com/McGill-NLP/topiocqa
-- Split de entrenamiento del retriever de TopiOCQA: https://zenodo.org/records/6151011
-- Resultados del retriever DPR para TopiOCQA: https://zenodo.org/records/6153434
-- Aviso de uso de MS MARCO: https://microsoft.github.io/msmarco/Notice.html
-- IBM MTRAG: https://github.com/IBM/mt-rag-benchmark
+- Demo (Space): https://huggingface.co/spaces/rohan21s/hintweave
+- Explicador interactivo: https://rohan21s-hintweave.static.hf.space/explainer.html
+- Repositorio GitHub: https://github.com/ron2111/hintweave
+- Informe de evaluacion versionado (v0.3.0): https://github.com/ron2111/hintweave/blob/v0.3.0/reports/topiocqa-full-v27.json
+- Ejemplo de uso en CPU: https://github.com/ron2111/hintweave/blob/v0.3.0/examples/query.py
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

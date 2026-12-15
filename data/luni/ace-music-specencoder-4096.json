@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Luni/ACE-Music-SpecEncoder-4096",
+  "slug": "luni-ace-music-specencoder-4096",
+  "author": "Luni",
+  "url": "https://huggingface.co/Luni/ACE-Music-SpecEncoder-4096",
+  "created_at": "2026-12-15T01:45:22.000Z",
+  "updated_at": "2026-12-15T01:45:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "acemusic_spec_encoder_4096_v2",
+    "audio",
+    "music",
+    "vae",
+    "encoder",
+    "spectrogram",
+    "48khz",
+    "ace-music",
+    "audio-to-audio",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 47875296,
+  "parameters_human": "47.9M",
+  "storage_bytes": 191515824,
+  "storage_human": "192 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lunii | Conteuses et livres audio pour 0-14 ans",
+      "url": "https://lunii.com/fr-fr",
+      "snippet": "Avec les conteuses Ma 1ère Lunii, Ma Fabrique à Histoires & FLAM, Lunii réveille l'imaginaire et développe la créativité des enfants …"
+    },
+    {
+      "title": "Boutique Officielle | Lunii",
+      "url": "https://lunii.com/fr-fr/boutique",
+      "snippet": "Explorez l'univers de Lunii et découvrez Ma Fabrique à Histoires, FLAM, leurs accessoires et plus de 500 livres audio spécialement …"
+    },
+    {
+      "title": "Lunii : tous les produits de la marque Lunii (Enfant, Jouet ... - Fnac",
+      "url": "https://www.fnac.com/Lunii/m367853/w-4",
+      "snippet": "Retrouvez tous les produits Lunii au meilleur prix à la FNAC. En quelques clics, achetez en ligne ou commandez dans un magasin …"
+    },
+    {
+      "title": "Mon compte – Lunii",
+      "url": "https://support.lunii.com/hc/fr/categories/360000273657-Mon-compte",
+      "snippet": "Mon compte 📜 Retrouvez ici toutes les informations pour créer votre compte et le paramétrer"
+    },
+    {
+      "title": "Lunii - Nature & Découvertes",
+      "url": "https://www.natureetdecouvertes.com/v/lunii",
+      "snippet": "Découvrez tous les produits lunii chez Nature et Découvertes. Livraison offerte dès 49€ d'achats. Retrait gratuit en magasin sous 1h."
+    }
+  ]
+}

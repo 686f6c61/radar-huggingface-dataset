@@ -2,79 +2,81 @@
 
 ## Resumen
 
-DirtyMoss_25step es un modelo de difusion texto-a-imagen derivado de DirtyMossV2, publicado por el usuario Lucifee en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversion a formato GGUF con cuantizacion Q8 calibrada mediante Importance Matrix (iMatrix) a partir de los pesos originales en FP16. El objetivo declarado es la inferencia en dispositivos moviles, en concreto mediante el runner Nightmare, y la preservacion de texturas faciales finas (poros, microporos y detalle de piel).
+DirtyMoss 25step es un modelo de difusion texto-a-imagen (pipeline `text-to-image`) desarrollado por el usuario Lucifee, que publica versiones cuantizadas en GGUF de la serie DirtyMoss (V2 y V3) creadas originalmente por Sateluco. El repositorio no contiene los pesos originales en FP16, sino conversiones a Q8 calibradas con Importance Matrix (iMatrix) y orientadas a inferencia en dispositivos moviles con 16 GB o mas de RAM.
 
-El modelo pertenece a la familia de difusion DiT (Diffusion Transformer) asociada a la arquitectura Z-Image, segun las etiquetas del repositorio, y cuenta con 5.082.308.608 parametros (aproximadamente 5,08 mil millones), lo que se traduce en un repositorio de 5,6 GB. La model card lo presenta como un checkpoint afinado a 25 pasos de muestreo, de ahi el sufijo del nombre.
+El modelo resuelve un problema concreto: llevar un modelo de difusion de tipo DiT (Diffusion Transformer) a hardware movil sin degradar en exceso la calidad de generacion. La calibracion iMatrix ajusta la precision de cuantizacion segun la importancia real de las activaciones durante la inferencia, lo que segun la model card reduce artefactos y mejora la fidelidad facial y las microtexturas de la piel.
 
-Su relevancia es acotada pero concreta: demuestra un flujo de trabajo de cuantizacion consciente de la importancia de pesos orientado a movil, un nicho donde la mayoria de los modelos de difusion de alta calidad no caben por limitaciones de memoria. La licencia es openrail y el autor original de la arquitectura y los pesos se atribuye a Sateluco (DirtyMossV2).
+El checkpoint esta ajustado a 25 pasos de muestreo y se distribuye en un unico archivo GGUF de aproximadamente 5,6 GB, con 5.082.308.608 parametros segun los metadatos del Hub. Su relevancia actual radica en que permite ejecutar generacion de imagenes local en moviles mediante runners compatibles con GGUF, sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer), familia Z-Image, texto-a-imagen |
-| Parametros totales | 5.082.308.608 (aprox. 5,08 mil millones) |
+| Arquitectura | DiT (Diffusion Transformer); arquitectura original de DirtyMoss V2/V3 atribuida a Sateluco |
+| Parametros totales | 5.082.308.608 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, sin contexto de texto autorregresivo) |
-| Tipos de cuantizacion | Q8 (fichero fp16_Q8_imat.gguf); no se listan otras variantes |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (modelo de difusion, no de lenguaje) |
+| Tipos de cuantizacion | Q8 con calibracion iMatrix (GGUF); pesos originales en FP16 |
+| Idiomas soportados | no disponible (no aplica; generacion de imagen) |
 | Licencia | openrail |
-| Formato de pesos | GGUF (unico fichero publicado, Q8 con calibracion iMatrix) |
+| Formato de pesos | GGUF (fp16_Q8_imat) |
+| Pasos de muestreo recomendados | 20-25 (base ajustada a 25 pasos) |
+| Tamano del repositorio | 5,6 GB |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Diffusion Transformer (DiT) para generacion texto-a-imagen, etiquetado en el repositorio como perteneciente a la familia Z-Image. El repositorio no documenta el proceso de entrenamiento original: no se indica el numero de tokens, la composicion del dataset, ni si hubo etapas de RLHF, DPO o fine-tuning por preferencias. La informacion disponible solo cubre el post-procesado de cuantizacion.
+El modelo sigue una arquitectura de difusion de tipo DiT (Diffusion Transformer), segun la referencia de la model card a "GGUF-compatible mobile DiT loaders". No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO; estos datos no estan publicados en la informacion disponible.
 
-La innovacion tecnica destacable de esta publicacion es el uso de Importance Matrix (iMatrix) para la calibracion de la cuantizacion Q8. Este metodo ajusta dinamicamente la precision de cuantizacion segun la importancia real de las activaciones de cada peso durante la inferencia, lo que segun el autor reduce la degradacion de calidad, mejora la estructura facial y disminuye artefactos en hardware movil. El checkpoint base esta ajustado para 25 pasos de muestreo, y se recomienda el muestreador euler/simple (o beta para transiciones de piel mas suaves) con CFG entre 1.0 y 2.0.
+La innovacion tecnica destacable es la cuantizacion con Importance Matrix (iMatrix): un proceso de calibracion que ajusta dinamicamente la precision de cuantizacion en funcion de la importancia de las activaciones de los pesos durante la inferencia. Segun el autor, esto reduce la degradacion de calidad respecto a una cuantizacion Q8 estandar, con estructuras faciales mas limpias, menos artefactos y mayor fidelidad estetica en hardware movil. El checkpoint esta ajustado especificamente para 25 pasos de muestreo.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (text-to-image).
-- Reproduccion de texturas faciales de alta fidelidad: poros, microporos y detalle de piel, segun la model card.
-- Enfasis declarado en fidelidad facial de rostros de Asia Oriental.
-- Inferencia en dispositivos moviles mediante el runner Nightmare o cargadores DiT compatibles con GGUF.
-- Muestreo controlable por pasos (20-25) y por CFG (1.0-2.0).
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento.
+- Generacion de imagenes a partir de texto (text-to-image) mediante difusion.
+- Ajuste fino orientado a retratos y fidelidad facial, con enfasis declarado en rostros de Asia Oriental.
+- Reproduccion de microtexturas de piel, poros y texturas "candid" segun la model card.
+- Inferencia en dispositivo movil con 16 GB o mas de RAM mediante runners GGUF compatibles con DiT (por ejemplo, Nightmare).
+- Control de muestreo mediante samplers (`er_sde`, `euler`) y schedulers (`bong_tangent`, `simple`, `beta`).
+- Guiado por CFG en el rango tipico de 1,0 a 2,0 segun recomendaciones del modelo base.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generacion de retratos en movil: el modelo cabe en dispositivos con 16 GB o mas de RAM en su cuantizacion Q8, lo que permite generar retratos con detalle de piel directamente en el telefono sin depender de la nube.
-- Aplicaciones de retoque y creacion de personajes: la preservacion de microporos y texturas cutaneas lo hace adecuado para flujos de produccion de avatares o personajes donde el realismo de la piel es critico.
-- Prototipado offline: al ejecutarse en local con Nightmare, permite iterar prompts sin conexion ni coste de API, util para diseno de conceptos en campo.
-- Demostraciones de cuantizacion iMatrix: sirve como caso de estudio reproducible de como la calibracion por matriz de importancia afecta a la calidad de un DiT cuantizado a Q8.
-- Generacion de contenido para apps de mensajeria: la ventana de 20-25 pasos y CFG bajo permiten tiempos de generacion contenidos en hardware movil de gama alta.
-- Investigacion sobre despliegue de difusion en el borde: util para comparar la degradacion de calidad entre FP16 y Q8-iMatrix en tareas de sintesis facial.
+- Generacion de retratos en movil sin conexion: el modelo cabe en un telefono con 16 GB de RAM y permite crear retratos fotorrealistas localmente con 20-25 pasos, sin enviar prompts ni imagenes a un servidor externo.
+- Prototipado rapido de personajes para ilustracion: con 25 pasos y CFG bajo (1,0-2,0) se obtienen borradores de alta fidelidad facial utiles para iterar sobre diseno de personajes antes de pasar a un modelo mayor.
+- Aplicaciones de privacidad por diseno: al ejecutarse en el dispositivo, es adecuado para apps que generan avatares o retratos sin salida de datos a la nube, cumpliendo requisitos de tratamiento local de datos personales.
+- Demos educativas de difusion en movil: permite mostrar en un telefono como funciona un DiT cuantizado con iMatrix y comparar visualmente Q8 calibrado frente a cuantizaciones sin calibrar.
+- Generacion de imagenes de referencia para diseno de producto o moda: las microtexturas de piel y la consistencia anatomica declaradas lo hacen util para tableros de referencia esteticos en movilidad.
+- Integracion en pipelines de arte generativo offline: mediante runners GGUF compatibles con DiT se puede encadenar la generacion con postprocesado local en flujos de trabajo sin dependencia de API.
+- Evaluacion de tecnicas de cuantizacion: el repositorio sirve como caso practico para estudiar el impacto de iMatrix en la calidad percibida de un modelo de difusion Q8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la model card indica dispositivos moviles con 16 GB o mas de RAM para el fichero Q8; el repositorio ocupa 5,6 GB, por lo que la huella en memoria durante la inferencia sera superior a esa cifra.
-- GPU de escritorio: no se especifican modelos recomendados (A100, H100, RTX 4090) en la informacion disponible.
-- GPU de consumo: no confirmado; el enfoque declarado es movil, no escritorio.
-- Opciones de despliegue: runner Nightmare o cargadores DiT compatibles con GGUF para movil. No se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a difusion).
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: el autor indica que las versiones Q8 estan pensadas para dispositivos moviles con 16 GB o mas de RAM; el archivo GGUF ocupa aproximadamente 5,6 GB, por lo que se necesita margen adicional para activaciones y buffers de inferencia.
+- GPU recomendadas: no se especifican GPU de escritorio; el objetivo declarado es hardware movil con 16 GB+ de RAM.
+- Compatibilidad con GPU de consumo: no hay datos publicados sobre ejecucion en RTX 4090, RTX 3090 u otras; al ser un GGUF de 5,6 GB deberia caber en GPUs de consumo con 8 GB o mas de VRAM, pero no esta verificado en la informacion disponible.
+- Opciones de despliegue: runner Nightmare u otros loaders GGUF compatibles con DiT en movil. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen).
+- Latencia y throughput: no disponibles. El modelo esta ajustado a 20-25 pasos de muestreo, lo que acota el coste computacional por imagen, pero no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma familia ni datos de rendimiento que permitan una comparacion rigurosa.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa de la misma categoria (modelos de difusion texto-a-imagen cuantizados para inferencia local), podrian citarse familias como Stable Diffusion en formato GGUF, pero no se han encontrado en la informacion disponible datos que permitan comparar parametros, contexto, rendimiento o licencia de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo se publica una variante Q8; no hay versiones Q4, Q5 ni FP16 en el repositorio, lo que limita el despliegue en dispositivos con menos de 16 GB de RAM.
-- El modelo esta especializado en rostros y texturas de piel; no se documenta su comportamiento en otros dominios (paisajes, objetos, texto en imagen).
-- No hay informacion sobre sesgos demograficos, etnicos o de genero; el enfasis declarado en rostros de Asia Oriental sugiere un posible sesgo de dominio en el dataset original.
-- Riesgo de alucinacion visual y artefactos propios de la cuantizacion Q8, mitigado pero no eliminado por iMatrix.
-- La licencia openrail impone condiciones; debe revisarse el texto completo antes de uso comercial.
-- El autor del repositorio no es el creador original de los pesos (Sateluco / DirtyMossV2); la trazabilidad del entrenamiento original no esta documentada aqui.
-- No se especifican idiomas soportados para los prompts.
-- La fecha de creacion indicada (2026-12-11) es posterior a la actual; conviene verificar la vigencia del repositorio.
+- Sesgos conocidos: la model card enfatiza la fidelidad facial de rostros de Asia Oriental, lo que sugiere un sesgo de entrenamiento hacia ese grupo demografico; no se documentan evaluaciones de sesgo.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomias incorrectas, artefactos y detalles inconsistentes, especialmente en cuantizacion Q8 frente a FP16.
+- Limitaciones de idioma: no aplica en sentido estricto, pero no se documenta el soporte multilingue de los prompts.
+- Restricciones de licencia: licencia openrail, que impone condiciones de uso (incluidas restricciones sobre usos prohibidos y requisitos de atribucion); debe revisarse el texto completo antes de uso comercial.
+- Atribucion: los pesos originales se atribuyen a Sateluco (DirtyMoss V2/V3); este repositorio solo empaqueta y cuantiza, por lo que las condiciones del modelo base pueden anadirse a las de openrail.
+- Caveat de produccion: no hay benchmarks publicados, por lo que la calidad real frente a FP16 no esta cuantificada; el ajuste a 25 pasos implica que usar menos pasos puede degradar la salida.
+- Compatibilidad limitada: requiere runners GGUF especificos para DiT en movil (Nightmare u otros); el soporte en herramientas de escritorio no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lucifee/DirtyMoss_25step
-- Modelo original (DirtyMossV2, credito a Sateluco): no disponible en la informacion proporcionada
-- Runner Nightmare: no disponible en la informacion proporcionada
-- Paper o blog de iMatrix: no disponible en la informacion proporcionada
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

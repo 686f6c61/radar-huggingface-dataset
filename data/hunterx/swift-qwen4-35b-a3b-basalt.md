@@ -2,85 +2,92 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Basalt es una conversión no oficial del modelo ukisai/Swift-Qwen4-35B-A3B a un paquete `.basalt`, el formato propietario del motor de inferencia Basalt. Lo publica el usuario Hunterx y no modifica los pesos del modelo original más allá del cambio de formato y la cuantización. Todo el crédito del modelo base corresponde a ukisai y al equipo de Qwen.
+Swift-Qwen4-35B-A3B-Basalt es una conversion no oficial del modelo Swift-Qwen4-35B-A3B (de ukisai) a un unico fichero de pesos en formato `.basalt`, pensado para el motor de inferencia Basalt. El modelo base es un transformer MoE de Qwen4 con 35.000 millones de parametros totales y 3.000 millones activos por token, con capacidad multimodal de entrada imagen-texto y decodificacion especulativa integrada mediante un drafter Dflash2.
 
-El modelo de partida es un Qwen4 de 35B parámetros totales con arquitectura MoE (3B activos, a juzgar por el sufijo A3B) e incluye un codificador de visión, según se deduce de la presencia del vision encoder en el paquete. La conversión emplea cuantización NVFP4 para los expertos, int8 para las capas densas y la cabeza, y fp8 para el módulo de atención, además de incorporar un drafter integrado para decodificación especulativa.
+El repositorio solo cambia el formato de fichero: empaqueta los expertos en NVFP4, las capas densas y la cabeza en int8, incluye el encoder de vision y anade un drafter para decodificacion especulativa. La conversion se hizo con Basalt v0.7.2 a partir de los pesos BF16 originales, saltando el paso de calibracion de estadisticas de expertos, por lo que las escalas de los expertos son ajustes por minimos cuadrados y no calibradas.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de cuantización para un motor concreto, sin model card técnica propia del modelo base, sin benchmarks publicados y sin datos de idiomas. Es útil para quien ya use Basalt y quiera ejecutar un Qwen4 MoE de 35B en una GPU de consumo, pero no aporta información sobre el entrenamiento o las capacidades intrínsecas del modelo original.
+Es relevante porque permite ejecutar un MoE de 35B en una sola GPU de consumo (RTX 5090 de 32 GB) con velocidades de decodificacion muy altas (550-950 tok/s), algo que con pesos BF16 seria inviable en ese hardware.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo Qwen4 (sufijo A3B indica 3B parámetros activos); incluye vision encoder |
-| Parametros totales | 35B (según nombre del modelo) |
-| Parametros activos | 3B (según nombre del modelo) |
-| Longitud de contexto | no disponible (se menciona una prueba con prompt de 250K tokens, sin confirmar contexto máximo) |
-| Tipos de cuantizacion | Expertos NVFP4, capas densas int8, cabeza int8, atención fp8; empaquetado `.basalt` de 34,4 GB |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) |
+| Parametros totales | 35B (segun nombre del modelo) |
+| Parametros activos | 3B (segun nombre del modelo) |
+| Longitud de contexto | No disponible (se menciona una prompt de 250K tokens en pruebas) |
+| Tipos de cuantizacion | NVFP4 (expertos), int8 (capas densas y cabeza), fp8 (hc) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (un único archivo `Swift-Qwen4-35B-A3B-NVFP4.basalt`) |
+| Formato de pesos | `.basalt` (unico fichero, 34,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe el entrenamiento del modelo base. Se sabe que el modelo original (ukisai/Swift-Qwen4-35B-A3B) es un Qwen4 con mezcla de expertos de 35B totales y 3B activos, e incluye un codificador de visión. No se detallan tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+El modelo base es un transformer Mixture-of-Experts de Qwen4 con 35B parametros totales y 3B activos, con pipeline multimodal `image-text-to-text` (encoder de vision incluido en el pack). No se proporcionan detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
-La conversión a Basalt se realizó con la versión v0.7.2 de `convert.py`, partiendo de la revisión 18f70199 de los pesos Swift en BF16 y siguiendo la receta Qwen4 de Basalt en los pasos 2 a 5, con las opciones `--ple-q iq4_nl`, `--dense-i8 only`, `--head-i8 --hc-fp8 --drafter` y `--one-copy`. El paso 1 (estadísticas de expertos) se omitió, por lo que el paquete es "uncalibrated": las escalas de los expertos son ajustes por mínimos cuadrados. Según la documentación de Basalt, esto produce una calidad ligeramente inferior a un paquete calibrado (KLD ~0,104 frente a ~0,097; acuerdo top-1 del 91,4% frente al 91,9% en Qwen4 base). El paquete incluye un drafter para decodificación especulativa: RadixArk/Qwen4-35B-A3B-Dflash2 (Apache-2.0).
+La innovacion tecnica principal de esta conversion es el empaquetado para Basalt: expertos en NVFP4, capas densas y cabeza en int8, y un drafter incorporado (RadixArk/Qwen4-35B-A3B-Dflash2, Apache-2.0) para decodificacion especulativa. La conversion se realizo con Basalt v0.7.2 `convert.py` sobre la revision 18f70199 de los pesos BF16 de Swift, siguiendo la receta de Qwen4 de Basalt. El paso de calibracion de estadisticas de expertos se omitio: segun la documentacion de Basalt, esto produce una calidad ligeramente inferior a un pack calibrado (KLD ~0,104 frente a ~0,097; acuerdo top-1 del 91,4 % frente al 91,9 %).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades heredadas del modelo base Qwen4, sin detalles publicados en esta conversión.
-- Procesamiento de visión: el paquete incluye el vision encoder, por lo que se espera soporte de entrada de imágenes.
-- Decodificación especulativa: drafter integrado (Dflash2) para acelerar la generación.
-- Tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido: no disponible.
+- Generacion de texto y razonamiento (modelo base Qwen4).
+- Capacidad multimodal image-text-to-text: procesa imagenes junto con texto.
+- Decodificacion especulativa integrada mediante drafter Dflash2, que acelera la generacion.
+- Soporte de contextos muy largos (se reporta lectura de una prompt de 250K tokens en menos de 10 s).
+- Capacidades de codigo y matematicas: no confirmadas explicitamente en la informacion disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: con 34,4 GB en NVFP4, el paquete está pensado para ejecutarse en una sola RTX 5090 (32 GB) según las pruebas del autor, lo que permite desplegar un MoE de 35B en hardware de gama alta de escritorio.
-- Procesamiento de documentos largos: el autor reporta la lectura de un prompt de 250K tokens en menos de 10 segundos, adecuado para resumir o consultar corpus extensos en una sola pasada.
-- Generación de alto throughput: con 550–950 tok/s en decodificación, encaja en escenarios de generación masiva por lotes donde la latencia por token importa.
-- Transcripción y análisis de imágenes: al incluir vision encoder, puede emplearse en pipelines que combinen texto e imagen, como extracción de datos de capturas o análisis de documentos escaneados.
-- Prototipado con Basalt: útil para equipos que ya usan el motor Basalt y quieren evaluar un Qwen4 MoE sin convertir los pesos ellos mismos.
-- Experimentación con decodificación especulativa: sirve como banco de pruebas del drafter Dflash2 integrado en un paquete listo para servir con `basalt serve`.
+- Inferencia local en GPU de consumo: el pack de 34,4 GB cabe en una RTX 5090 de 32 GB (con cuantizacion NVFP4/int8) y ofrece 550-950 tok/s, lo que permite usar un MoE de 35B en estaciones de trabajo sin GPUs de datacenter.
+- Analisis de documentos e imagenes: el pipeline image-text-to-text con encoder de vision incluido permite extraer informacion de capturas, diagramas o documentos escaneados junto con texto en una sola pasada.
+- Procesamiento de prompts muy largos: la capacidad de leer una prompt de 250K tokens en menos de 10 s lo hace adecuado para resumen y analisis de repositorios de codigo, libros o expedientes extensos.
+- Servicio de chat de baja latencia: la decodificacion especulativa con el drafter Dflash2 integrado reduce la latencia por token frente a decodificacion autoregresiva estandar.
+- Despliegue en entornos con restricciones de licencia: la licencia Apache-2.0 permite uso comercial sin restricciones copyleft, adecuado para productos derivados.
+- Investigacion en cuantizacion: el pack sirve como referencia para comparar packs calibrados frente a no calibrados (KLD ~0,104 vs ~0,097) en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es empírico y del autor: en una RTX 5090 (32 GB), ~550–950 tok/s en decodificación y lectura de un prompt de 250K tokens en menos de 10 segundos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Unicos datos de rendimiento reportados: en una RTX 5090 (32 GB), ~550-950 tok/s en decodificacion y lectura de una prompt de 250K tokens en menos de 10 s. Ajustes de muestreo probados: temperatura 0,1, top-k 20, top-p 0,95 (Swift recomienda temperatura 1,0, top-k 20, top-p 0,95).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~34,4 GB solo para los pesos; se necesita margen adicional para KV cache y activaciones, por lo que 32 GB es el mínimo práctico reportado por el autor con una RTX 5090.
-- GPU recomendadas: RTX 5090 (32 GB) validada por el autor; GPUs profesionales con 40–80 GB (A100 40/80 GB, H100) dan más holgura para contextos largos.
-- GPU de consumo: cabe en RTX 5090; en GPUs de 24 GB (RTX 4090, 3090) no cabe el paquete completo sin offloading.
-- Despliegue: exclusivamente mediante el motor Basalt (`basalt serve --model Swift-Qwen4-35B-A3B-NVFP4.basalt`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Parámetros de muestreo probados: temperature 0.1, top-k 20, top-p 0.95; el modelo original recomienda temperature 1.0, top-k 20, top-p 0.95.
-- Latencia y throughput: ~550–950 tok/s de decodificación en RTX 5090 según el autor.
+- VRAM estimada: el fichero ocupa 34,4 GB; en una RTX 5090 de 32 GB se ha probado con exito (el pack NVFP4/int8 comprime lo suficiente, aunque el margen es ajustado).
+- GPU recomendadas: RTX 5090 (32 GB) verificada; GPUs con 32 GB o mas de VRAM en general; no se reportan pruebas en A100, H100 u otras.
+- Cabe en GPU de consumo: si, en RTX 5090 (32 GB) segun las pruebas del autor.
+- Opciones de despliegue: motor Basalt (`basalt serve --model Swift-Qwen4-35B-A3B-NVFP4.basalt`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: ~550-950 tok/s de decodificacion en RTX 5090; lectura de prompt de 250K tokens en menos de 10 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | no disponible | `.basalt` NVFP4 | Apache-2.0 | Conversión no oficial, solo motor Basalt |
-| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | safetensors BF16 | no disponible | Modelo base del que deriva esta conversión |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | Apache-2.0 | Drafter de decodificación especulativa incluido en el paquete |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Basalt (este) | 35B totales / 3B activos | No disponible (250K tokens probados) | Apache-2.0 | HF, formato .basalt |
+| ukisai/Swift-Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Apache-2.0 | HF, pesos BF16 |
+| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | No disponible | No disponible | Apache-2.0 | HF |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks para comparar rendimiento entre estas variantes. La diferencia principal entre este pack y el modelo base es el formato (`.basalt` frente a safetensors BF16) y la cuantizacion (NVFP4/int8 frente a BF16), que reduce el tamano a 34,4 GB y habilita la ejecucion en una RTX 5090.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no la respalda ukisai ni el equipo de Qwen; los posibles fallos de calidad son atribuibles al proceso de conversión.
-- Paquete sin calibrar: al omitir el paso de estadísticas de expertos, la calidad es ligeramente inferior a la de un paquete calibrado (KLD ~0,104 frente a ~0,097; top-1 91,4% frente a 91,9%).
-- Dependencia de un motor concreto: solo funciona con Basalt, lo que limita la portabilidad y ata el despliegue a ese ecosistema.
-- Sin datos de benchmarks, idiomas ni evaluación de sesgos: no hay evidencia publicada para validar calidad, multilingüismo o alucinación.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluaciones específicas en esta conversión.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y del drafter por separado.
-- Reproducibilidad: el autor advierte de un problema en el repositorio Swift (shard 11 dividido en dos archivos) que obliga a fusionarlos antes de reconvertir.
+- Conversion no calibrada: el paso de estadisticas de expertos se omitio, con KLD ~0,104 frente a ~0,097 de un pack calibrado y acuerdo top-1 del 91,4 % frente al 91,9 %; hay una perdida de calidad medible.
+- Conversion no oficial: el autor del repo solo cambia el formato; todo el credito del modelo es de ukisai y el equipo de Qwen.
+- Formato propietario: `.basalt` solo es compatible con el motor Basalt; no se puede cargar directamente en vLLM, llama.cpp, Ollama o TGI.
+- Dependencia de un drafter externo: la decodificacion especulativa usa RadixArk/Qwen4-35B-A3B-Dflash2, con su propia licencia Apache-2.0.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud maxima de contexto oficial.
+- Restricciones de licencia: Apache-2.0, permite uso comercial; no se identifican restricciones adicionales.
+- Caveat de conversion: el repositorio Swift original divide el shard 11 en dos ficheros (`model-00011-of-00033.safetensors` y `model-00011-weights.safetensors`) que deben fusionarse antes de reconvertir, porque el conversor de Basalt solo lee shards con el patron `model-NNNNN-of-NNNNN`.
+- Uso en produccion: el modelo tiene 46 descargas y 0 likes en el momento de la ficha; no hay evidencia de validacion comunitaria extensa.
 
 ## Enlaces
 
-- [Hugging Face: Hunterx/Swift-Qwen4-35B-A3B-Basalt](https://huggingface.co/Hunterx/Swift-Qwen4-35B-A3B-Basalt)
-- [Modelo base: ukisai/Swift-Qwen4-35B-A3B](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B)
-- [Drafter: RadixArk/Qwen4-35B-A3B-Dflash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)
-- [Motor de inferencia Basalt](https://github.com/jesdga95/basalt)
+- Repositorio Hugging Face: https://huggingface.co/Hunterx/Swift-Qwen4-35B-A3B-Basalt
+- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Drafter de decodificacion especulativa: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor de inferencia Basalt: https://github.com/jesdga95/basalt

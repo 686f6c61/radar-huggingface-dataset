@@ -2,108 +2,115 @@
 
 ## Resumen
 
-SWE-at-Scale-SFT es un ajuste fino supervisado (SFT) completo del modelo base Qwen3.5-9B, desarrollado por el equipo SWE-at-Scale, orientado especificamente a la resolucion automatica de incidencias de software (coding agents). El modelo parte de los 9.409.813.744 parametros del Qwen3.5-9B original y se entrena sobre 2.723 trayectorias de reparacion exitosa extraidas del dataset SWE-at-Scale, procedentes de 69 repositorios, con un conjunto de validacion de 295 trayectorias de ocho repositorios disjuntos.
+SWE-at-Scale-SFT es un ajuste fino completo (full SFT) del modelo Qwen/Qwen3.5-9B, desarrollado por el equipo SWE-at-Scale, orientado a la reparación automática de errores en repositorios de software reales. El modelo se entrena sobre 2.723 trayectorias de reparación exitosas extraídas del dataset SWE-at-Scale-Trajectories, procedentes de 69 repositorios, con 295 trayectorias de validación de ocho repositorios disjuntos.
 
-La relevancia de este modelo radica en que demuestra que un ajuste fino cuidadoso sobre trayectorias verificadas de agentes puede elevar de forma sustancial el rendimiento en SWE-bench Verified sin aumentar el tamano del modelo: pasa de 216/500 instancias resueltas (43,2 %) en el modelo base a 285/500 (57,0 %) en el checkpoint final, un incremento neto de 69 instancias. El checkpoint por defecto es el epoch 3 (checkpoint 129), aunque el epoch 2 (checkpoint 86) presenta la menor perdida de validacion.
+Con 9.409.813.744 parámetros y una arquitectura multimodal image-text-to-text basada en Qwen3.5, el modelo está especializado en tareas de agente de código (coding agent) y evaluación en SWE-bench Verified. Su relevancia radica en que mejora el rendimiento del modelo base en SWE-bench Verified de un 43,2% a un 57,0% Pass@1, lo que lo convierte en una opción concreta para pipelines de resolución automática de incidencias en producción.
 
-El modelo conserva la modalidad image-text-to-text del Qwen3.5-9B subyacente (con encoder visual y aligner congelados durante el entrenamiento) y esta pensado para su uso dentro de pipelines de agentes de codigo como mini-swe-agent, con soporte de etiquetas think y herramientas Bash nativas en paralelo. Se distribuye en formato safetensors con licencia no especificada en la informacion disponible.
+El modelo se publica en formato safetensors bajo la librería transformers, con la revisión por defecto correspondiente al checkpoint 129 (época 3). El repositorio ocupa 55,9 GB e incluye el codificador visual congelado durante el entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B); plantilla qwen3_5 con soporte de etiquetas think |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | 262.144 tokens (configuracion de evaluacion) |
-| Tipos de cuantizacion | no disponible (entrenado y evaluado en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal image-text-to-text (base Qwen3.5-9B, con codificador visual congelado) |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en BF16 safetensors) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Pipeline | image-text-to-text |
+| Tamaño del repositorio | 55,9 GB |
+| Librería | transformers |
+| Dataset de entrenamiento | SWE-at-Scale/SWE-at-Scale-Trajectories |
+| Revisión por defecto | checkpoint-129 (época 3) |
+| Revisiones alternativas | checkpoint-86 (época 2, rama `checkpoint-86`), checkpoint-43 (época 1, rama `checkpoint-43`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo (full SFT) del Qwen3.5-9B, un transformer multimodal image-text-to-text. El entrenamiento se realizo con ms-swift 4.4.2, FSDP2, precision BF16, atencion SDPA y kernels Liger, manteniendo congelados el encoder visual y el aligner. La plantilla qwen3_5 preserva el modo de razonamiento (etiquetas think) y emplea una funcion de perdida default+ignore_empty_think. Se uso AdamW con LR pico de 1e-5, warmup del 5 %, decaimiento coseno, betas (0,9; 0,95), weight decay 0,1 y clipping de gradiente en 1. El entrenamiento duro tres epochs (129 actualizaciones) con ocho GPUs, ocho pasos de acumulacion y una trayectoria por GPU, resultando en un batch global de 64.
+El modelo parte de Qwen3.5-9B, un transformer multimodal de 9.409.813.744 parámetros con codificador visual. Durante el ajuste fino se congelaron el codificador visual y el aligner, de modo que el entrenamiento se concentró en el modelo de lenguaje. El entrenamiento se realizó con ms-swift 4.4.2, FSDP2, precisión BF16, atención SDPA y kernels Liger. La plantilla qwen3_5 conserva el modo de razonamiento (etiquetas think) y aplica una función de pérdida default+ignore_empty_think.
 
-Los datos de entrenamiento son 2.723 trayectorias de reparacion exitosa del dataset SWE-at-Scale (69 repositorios), con 295 trayectorias de validacion de ocho repositorios disjuntos. Las perdidas de validacion al final de cada epoch fueron 0,8059572 (epoch 1, checkpoint 43), 0,79119843 (epoch 2, checkpoint 86) y 0,7963717 (epoch 3, checkpoint 129). El checkpoint por defecto es el 129; el checkpoint 86 (epoch 2) se conserva por tener la menor perdida held-out. No se menciona RLHF ni DPO en la informacion disponible.
+El conjunto de entrenamiento contiene 2.723 trayectorias de reparación de software, de las cuales 2.720 únicas contribuyeron al checkpoint 129 tras tres épocas. Las trayectorias provienen de 69 repositorios, con una distribución por dominio que incluye devops_infra (17,02%), devtools_test (15,44%), database_storage (14,74%), security_auth (12,43%) y web_backend (10,99%), entre otros. El 91,40% de las trayectorias están etiquetadas como bug-fix, y el 74,78% de las correcciones etiquetadas corresponden a logic_error. El entrenamiento se ejecutó en ocho GPUs con ocho pasos de acumulación y una trayectoria por GPU, lo que da un batch global de 64. Se usó AdamW con LR máxima de 1e-5, warmup del 5%, decaimiento coseno, betas (0,9, 0,95), weight decay de 0,1 y clipping de gradiente en 1. Tres épocas completan 129 actualizaciones.
 
 ## Capacidades
 
-- Reparacion automatica de incidencias de software: resolucion de bugs reales sobre repositorios, con generacion de parches validados contra tests ocultos.
-- Razonamiento multi-paso con etiquetas think: el modelo preserva el modo de razonamiento del Qwen3.5-9B durante el ajuste.
-- Uso de herramientas (tool calling): soporte de herramientas Bash nativas en paralelo y parseo qwen3_coder de llamadas a herramientas.
-- Comportamiento de agente: disenado para integrarse en frameworks de agentes como mini-swe-agent, con hasta 250 pasos por instancia.
-- Capacidades multimodales: al derivar de un modelo image-text-to-text, conserva el encoder visual (aunque congelado durante el SFT).
-- Generacion de codigo y comprension de repositorios: entrenado sobre trayectorias reales de reparacion en Python y otros dominios (web backend, data science, herramientas de desarrollo).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento en el contexto de tareas de ingeniería de software.
+- Reparación automática de errores en repositorios reales, con trayectorias de múltiples pasos (multi-step reasoning) orientadas a agentes de código.
+- Soporte de modo de razonamiento mediante etiquetas think, preservado por la plantilla qwen3_5.
+- Capacidad multimodal image-text-to-text heredada del modelo base Qwen3.5-9B, aunque el codificador visual permaneció congelado durante el SFT.
+- Integración con el ecosistema transformers y endpoints compatibles.
+- Capacidad de trabajar con trayectorias de reparación etiquetadas por dominio de repositorio y tipo de error (logic_error, type_mismatch, exception_handling, improper_validation, etc.).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Reparacion automatica de bugs en produccion: el modelo puede recibir un repositorio en un commit concreto y una descripcion de incidencia, y generar un parche que se valida contra la suite de tests. Su entrenamiento sobre 2.723 trayectorias verificadas lo hace adecuado para tareas de bug fixing realistas.
-- Agente de codigo en CI/CD: integrado en pipelines que detectan fallos de tests y lanzan al agente para proponer parches, usando el soporte de herramientas Bash y el razonamiento multi-paso con hasta 250 pasos.
-- Asistencia a desarrolladores en mantenimiento de repositorios: dado el contexto de 262.144 tokens, puede analizar ficheros y dependencias extensas de un repositorio para localizar la causa raiz de un fallo.
-- Automatizacion de tareas de data science y computacion cientifica: el modelo muestra mejoras notables en dominios como SymPy y Matplotlib (64,2 % en epoch 2 frente a 44,4 % del base), por lo que encaja en reparacion de notebooks y scripts cientificos.
-- Generacion de parches para documentacion y conocimiento: con una tasa del 61,4 % en epoch 3 en tareas de documentacion, puede emplearse para corregir y actualizar documentacion tecnica vinculada a codigo.
-- Evaluacion y benchmarking de agentes: sirve como modelo de referencia para comparar estrategias de prompting, andamiaje de agentes y recuperacion de contexto en SWE-bench Verified.
-- Reparacion de errores de logica y validacion: los mayores incrementos se dan en errores de logica (+59 instancias) e validacion incorrecta (+4), lo que lo hace util en revisiones automatizadas de PRs.
+- Reparación automática de incidencias en repositorios de backend web: el modelo puede recibir una descripción de bug junto con el contexto del repositorio y generar un parche, aprovechando que el 56,0% de las instancias de SWE-bench Verified en el dominio web backend se resuelven correctamente.
+- Automatización de correcciones de errores lógicos en pipelines de CI/CD: dado que el 74,78% de las trayectorias de bug-fix etiquetadas son logic_error, el modelo está especialmente ajustado para detectar y corregir este tipo de fallos antes de que lleguen a producción.
+- Asistente de desarrollo integrado en el IDE: el modelo puede gestionar conversaciones multi-turno sobre un repositorio y proponer parches iterativos, apoyándose en el modo de razonamiento con etiquetas think para descomponer el problema.
+- Resolución de tareas de data science y computación científica: con un 57,8% de resolución en el dominio data science/scientific computing de SWE-bench Verified, es adecuado para corregir notebooks y scripts de análisis con dependencias complejas.
+- Mantenimiento de documentación y bases de conocimiento técnicas: el modelo alcanza un 61,4% en el dominio documentation/knowledge, por lo que puede emplearse para corregir ejemplos de código y referencias en documentación.
+- Corrección de errores en herramientas de desarrollo y testing: con un 48,3% en developer tools/testing, el modelo puede integrarse en flujos de reparación de suites de tests y utilidades de línea de comandos.
+- Evaluación comparativa de agentes de código: al publicarse checkpoints intermedios (43, 86 y 129), el modelo sirve como referencia para estudiar el efecto del número de épocas en tareas de reparación.
 
 ## Benchmarks y rendimiento
 
-Resultados en SWE-bench Verified (500 instancias), con mini-swe-agent 2.4.6, vLLM 0.24.0, BF16, contexto 262.144, salida maxima 32.768 y 250 pasos de agente:
+Resultados en SWE-bench Verified (500 instancias):
 
-| Modelo | Resueltas / total | Pass@1 | Neto vs base |
+| Modelo | Resueltas / total | Pass@1 | Diferencia neta vs Base |
 |---|---:|---:|---:|
-| Qwen3.5-9B Base | 216 / 500 | 43,2 % | — |
-| SWE-at-Scale SFT (epoch 2, checkpoint 86) | 270 / 500 | 54,0 % | +54 |
-| SWE-at-Scale SFT (epoch 3, checkpoint 129, por defecto) | 285 / 500 | 57,0 % | +69 |
+| Qwen3.5-9B Base | 216 / 500 | 43,2% | — |
+| SWE-at-Scale SFT (época 2, checkpoint-86) | 270 / 500 | 54,0% | +54 |
+| SWE-at-Scale SFT (época 3, checkpoint-129, por defecto) | 285 / 500 | 57,0% | +69 |
 
-Desglose por dominio (epoch 3 frente a base):
+Desglose por dominio en SWE-bench Verified:
 
-| Categoria | Instancias | Base | Epoch 2 | Epoch 3 |
-|---|---:|---:|---:|---:|
-| Web backend | 232 | 103 (44,4 %) | 115 (49,6 %) | 130 (56,0 %) |
-| Data science / scientific computing | 187 | 83 (44,4 %) | 120 (64,2 %) | 108 (57,8 %) |
-| Documentation / knowledge | 44 | 15 (34,1 %) | 19 (43,2 %) | 27 (61,4 %) |
-| Developer tools / testing | 29 | 10 (34,5 %) | 15 (51,7 %) | 14 (48,3 %) |
-| Language / runtime | 8 | 5 (62,5 %) | 1 (12,5 %) | 6 (75,0 %) |
+| Categoría | Instancias | Base | Época 2 (86) | Época 3 (129) | E2 vs Base | E3 vs Base | E3 vs E2 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Web backend | 232 | 103 (44,4%) | 115 (49,6%) | 130 (56,0%) | +12 | +27 | +15 |
+| Data science / scientific computing | 187 | 83 (44,4%) | 120 (64,2%) | 108 (57,8%) | +37 | +25 | -12 |
+| Documentation / knowledge | 44 | 15 (34,1%) | 19 (43,2%) | 27 (61,4%) | +4 | +12 | +8 |
+| Developer tools / testing | 29 | 10 (34,5%) | 15 (51,7%) | 14 (48,3%) | +5 | +4 | -1 |
+| Language / runtime | 8 | 5 (62,5%) | 1 (12,5%) | 6 (75,0%) | -4 | +1 | +5 |
 
-Desglose por tipo de error (epoch 3 frente a base): errores de logica 213/368 (57,9 %, +59), type mismatch 26/43 (60,5 %, +3), state corruption 20/34 (58,8 %, +7), lifecycle/serialization 12/26 (46,2 %, +0), exception handling 5/15 (33,3 %, -2), validacion incorrecta 8/12 (66,7 %, +4), null reference 3/4 (75,0 %, +0), XSS injection 2/3 (66,7 %, +0), off-by-one 0/3 (0,0 %, -1), race condition 0/1 (0,0 %), resource leak 0/1 (0,0 %).
+Pérdidas de validación al final de cada época: época 1 (checkpoint 43) 0,8059572; época 2 (checkpoint 86) 0,79119843; época 3 (checkpoint 129) 0,7963717. El checkpoint 86 presenta la menor pérdida de validación entre los checkpoints de época, aunque el checkpoint 129 obtiene el mejor Pass@1 en SWE-bench Verified.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 19-20 GB solo para pesos (9,4 mil millones de parametros a 2 bytes), mas cache KV para contexto largo; con 262.144 tokens de contexto el consumo de cache KV es elevado y requiere GPUs de gran memoria.
-- GPU recomendadas: A100 80GB (configuracion usada en la evaluacion, una GPU por servidor con seis workers), H100 80GB para mayor throughput.
-- GPU de consumo: en BF16 no cabe en GPUs de 24 GB (RTX 4090) sin cuantizacion; con cuantizacion a 8 bits o 4 bits podria caber en RTX 4090/3090, aunque la informacion no proporciona cuantizaciones oficiales.
-- Opciones de despliegue: vLLM 0.24.0 (usado en la evaluacion, con TP1), transformers; no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la evaluacion usa un timeout de peticion de 7 dias y 250 pasos por instancia, sin limite de tiempo de inferencia por instancia.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 9.409.813.744 parámetros en BF16, la inferencia requiere aproximadamente 18,8 GB solo para los pesos, más el estado de activaciones y caché KV.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño de modelo, cabría esperar GPU de gama alta con al menos 24 GB de VRAM en BF16, o GPUs profesionales tipo A100/H100 para despliegue en producción.
+- Cabe en GPU de consumo: no disponible de forma confirmada; con cuantización a 8 bits o 4 bits podría caber en GPUs de consumo con 16-24 GB, pero no se han publicado datos al respecto.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SWE-bench Verified | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| SWE-at-Scale-SFT (epoch 3) | 9,4 B | 262.144 | 57,0 % | no disponible | Hugging Face |
-| Qwen3.5-9B Base | 9,4 B | no disponible | 43,2 % | no disponible | Hugging Face |
-| SWE-at-Scale-SFT (epoch 2) | 9,4 B | 262.144 | 54,0 % | no disponible | Hugging Face (tag checkpoint-86) |
+| Modelo | Parámetros | Contexto | SWE-bench Verified Pass@1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-9B Base | 9.409.813.744 | No disponible | 43,2% | No disponible | Hugging Face (Qwen/Qwen3.5-9B) |
+| SWE-at-Scale-SFT (checkpoint 129) | 9.409.813.744 | No disponible | 57,0% | No disponible | Hugging Face (SWE-at-Scale/SWE-at-Scale-SFT) |
+| SWE-at-Scale-SFT (checkpoint 86) | 9.409.813.744 | No disponible | 54,0% | No disponible | Rama `checkpoint-86` del mismo repositorio |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica licencia, por lo que el uso comercial no esta garantizado y debe consultarse con el autor.
-- Idiomas no especificados: se desconoce el soporte multilingue real; el entrenamiento se centra en trayectorias de codigo en ingles presumiblemente.
-- Sobreajuste parcial: el epoch 3 mejora el global pero empeora en data science (57,8 % frente a 64,2 % del epoch 2) y en developer tools (48,3 % frente a 51,7 %), lo que sugiere que el checkpoint 86 puede ser preferible para esos dominios.
-- Grupos pequenos con alta varianza: categorias como language/runtime (8 instancias), race condition (1) o resource leak (1) tienen N muy reducido y sus porcentajes no son fiables.
-- Riesgo de alucinacion: como modelo generativo de codigo, puede producir parches plausibles pero incorrectos; requiere validacion contra tests.
-- Dependencia del andamiaje: los resultados se obtuvieron con mini-swe-agent 2.4.6 y una configuracion concreta de muestreo (temperatura 0,6, top_p 0,95, top_k 20); otros frameworks pueden dar resultados distintos.
-- Requisitos de contexto elevados: la ventana de 262.144 tokens y la salida maxima de 32.768 implican un coste de memoria y computo considerable en produccion.
-- El encoder visual esta congelado, por lo que las capacidades multimodales no se han reforzado durante el SFT.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es necesario consultar al autor antes de desplegarlo en producción.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento multilingüe fuera del inglés.
+- Longitud de contexto no disponible: no se puede planificar el uso en repositorios con contextos extensos sin verificar el límite real.
+- Sesgos conocidos: el entrenamiento se concentra en un 91,40% de trayectorias bug-fix y en dominios como devops_infra, devtools_test y database_storage; el rendimiento en dominios poco representados (media_graphics 1,36%, cms_ecommerce 1,03%, docs_knowledge 0,88%) puede ser inferior.
+- Riesgo de alucinación: como todo modelo de lenguaje, puede generar parches plausibles pero incorrectos; se recomienda validación con tests antes de aplicar cambios.
+- El checkpoint 129 empeora respecto al 86 en el dominio data science/scientific computing (-12 instancias) y en developer tools/testing (-1 instancia), por lo que la elección de checkpoint debe alinearse con el dominio de uso.
+- El codificador visual permaneció congelado durante el SFT, por lo que las capacidades de visión no se han optimizado para tareas de reparación de código.
+- El modelo está entrenado específicamente para reparación de bugs; su uso en tareas de generación de código desde cero o refactorización no está validado en la información disponible.
+- El repositorio ocupa 55,9 GB, lo que implica requisitos de almacenamiento y descarga considerables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SWE-at-Scale/SWE-at-Scale-SFT
-- Dataset de trayectorias: https://huggingface.co/datasets/SWE-at-Scale/SWE-at-Scale
-- Dataset de trayectorias usado en el entrenamiento: https://huggingface.co/datasets/SWE-at-Scale/SWE-at-Scale-Trajectories
+- Dataset SWE-at-Scale: https://huggingface.co/datasets/SWE-at-Scale/SWE-at-Scale
+- Dataset de trayectorias (revisión 33e05543): https://huggingface.co/datasets/SWE-at-Scale/SWE-at-Scale-Trajectories/tree/33e05543a6956794adb8761f01364913d924cdd9
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Resumen de evaluacion: evaluation_artifacts/verified500-checkpoint129-20261209/summary.json (en el repositorio)
-- Resultados completos: evaluation_artifacts/verified500-checkpoint129-20261209/results.jsonl (en el repositorio)
-- Predicciones: evaluation_artifacts/verified500-checkpoint129-20261209/predictions.jsonl (en el repositorio)
+- Logo del proyecto: https://huggingface.co/SWE-at-Scale/SWE-at-Scale-SFT/resolve/main/assets/SWE-at-Scale_logo.png

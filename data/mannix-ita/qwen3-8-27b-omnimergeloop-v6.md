@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-27B-OmnimergeLoop-v6 es una variante experimental del modelo Qwen3.8-27B-Omnimerge-v6 (27.781 millones de parámetros) publicada por el desarrollador independiente ManniX-ITA. La modificación consiste en un adaptador de bucle de profundidad recurrente (recurrent-depth loop adapter) de 62,8 millones de parámetros que hace que las capas 24 a 39 se ejecuten T veces (por defecto T=3, lo que equivale a 96 capas efectivas), mientras los pesos base permanecen congelados e inalterados. Con T=1 el modelo es exactamente Omnimerge-v6.
+Qwen3.8-27B-OmnimergeLoop-v6 es un modelo derivado de Qwen3.8-27B-Omnimerge-v6 (a su vez un merge de la familia Qwen3.5 de 27B) al que se le ha añadido un adaptador de bucle de profundidad recurrente (recurrent-depth loop adapter). Lo publica el usuario ManniX-ITA en Hugging Face bajo licencia Apache 2.0. El modelo resuelve un problema concreto: aumentar la profundidad efectiva de la red sin reentrenar los pesos base, que permanecen congelados y sin cambios respecto a Omnimerge-v6.
 
-La arquitectura del adaptador sigue el diseño loopedqwen (gated-workspace, con mezcladores de rango 128, LoRA r16 para enrutamiento y salida, y una coda LoRA sobre 12 capas), complementado con LoopCD-Hidden. La versión del 11 de diciembre de 2026 reintrena el adaptador desde cero sobre el propio tráfico on-policy de Omnimerge-v6, corrigiendo el problema de la primera release, cuyo adaptador (entrenado sobre Qwen3.8-27B estándar) degradaba la verosimilitud de las respuestas del modelo.
+La innovación principal es que las capas 24 a 39 se ejecutan T veces (por defecto T=3, lo que equivale a 96 capas efectivas) a través de un adaptador con compuertas de 62,8 millones de parámetros, siguiendo la arquitectura loopedqwen. Con T=1 el modelo es exactamente Omnimerge-v6. La versión actual (11 de diciembre de 2026) reentrena el adaptador desde cero sobre el propio tráfico del modelo base, corrigiendo el primer lanzamiento, cuyo adaptador zero-shot degradaba la salida del modelo.
 
-El interés de esta ficha reside en que documenta un caso de estudio de aumento de profundidad efectiva mediante bucles recurrentes sobre un modelo denso de 27B, con métricas de validación held-out (NLL en nats/token) y soporte para GGUF, MTP y despliegue en consumer GPU. La licencia del modelo base es Apache 2.0; el adaptador de bucle se distribuye bajo licencia MIT del proyecto upstream.
+El modelo está pensado para sesiones agénticas largas y generación de código, donde el bucle aporta mejoras de NLL en todos los tramos de contexto (hasta más de 8k tokens). Se distribuye en safetensors (bf16) y en GGUF cuantizado con el adaptador separado, ejecutable en el motor opencoti-llamafile.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Qwen3.5 con adaptador de bucle de profundidad recurrente (looped-transformer, gated-workspace) |
-| Parametros totales | 27.781.427.952 (27,78B) |
-| Parametros activos | No aplica (modelo denso); adaptador de bucle: 62,8M |
-| Longitud de contexto | No disponible en la informacion proporcionada (evaluado a 16k en validacion) |
-| Tipos de cuantizacion | GGUF (Q4_K_M disponible; otros niveles en el repo GGUF); bf16 en safetensors |
+| Arquitectura | Transformer con bucle de profundidad recurrente (looped-transformer, recurrent-depth); capas 24..39 repetidas T veces |
+| Parametros totales | 27B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; las evaluaciones se realizan a 16k tokens |
+| Tipos de cuantizacion | bf16 (safetensors); GGUF Q4_K_M y otros tiers en el repositorio GGUF; adaptador en F32 GGUF |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (modelo base); MIT (adaptador de bucle) |
-| Formato de pesos | safetensors (bf16), GGUF, adaptador en safetensors y GGUF |
+| Licencia | Apache 2.0 (adaptador de bucle bajo licencia MIT del proyecto upstream) |
+| Formato de pesos | safetensors (bf16) y GGUF; adaptador en safetensors (251 MB) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27,78B parámetros derivado de Qwen3.8-27B-Omnimerge-v6, que a su vez es un merge del linaje Qwen3.5. Sobre ese modelo congelado se aplica un adaptador de bucle que repite el bloque de capas 24 a 39 un número configurable de veces (T de 1 a 8, por defecto 3). El adaptador tiene 62,8M parámetros e implementa un espacio de trabajo con compuertas (gated_workspace), mezcladores y entrada de rango 128, LoRA r16 para enrutamiento y salida, y una coda LoRA sobre 12 capas. Incluye LoopCD-Hidden con omega 0,15 por defecto para T≥3 y referencia `prev` o `first`.
+El modelo parte de Omnimerge-v6, cuyos pesos se mantienen congelados y son byte-idénticos a los del repositorio base. Sobre ellos se aplica un adaptador de bucle de 62,8 millones de parámetros con arquitectura gated-workspace (loop config v2 de loopedqwen): núcleo en capas 24..40, rank 128 en mixer/entry, LoRA r16 en routing y salida, y LoRA coda en 12 capas. El bucle ejecuta las capas 24..39 T veces con LoopCD-Hidden (referencia `prev` por defecto, omega 0,15 con T≥3). Con T=1 la salida es bit-idéntica al modelo base.
 
-El entrenamiento del adaptador reintrenado se hizo con inicialización a cero en dos fases (primero las compuertas del bucle con el LoRA congelado, después el LoRA activo), 360 pasos a contexto de 16k sobre un corpus on-policy generado por el propio Omnimerge-v6, en una RTX PRO 6000 durante aproximadamente 4,3 horas. La validación se realizó sobre 154 ventanas de evaluación a 16k, con 607.880 tokens puntuados del propio output del modelo (nunca vistos en entrenamiento). El adaptador anterior (v3.1 `ckpt_200`) se entrenó sobre Qwen3.8-27B estándar y se distribuye como referencia zero-shot. El motor de inferencia con soporte de bucle es opencoti-llamafile (c14 r23 o superior), y el entrenador es el port a PyTorch de omk-model-optimizer.
+El adaptador actual se entrenó desde cero con inicialización a cero en dos fases (primero las compuertas del bucle con el LoRA congelado, después el LoRA activo), 360 pasos a 16k de contexto sobre el corpus on-policy de Omnimerge-v6, en una RTX PRO 6000 durante unas 4,3 horas. El entrenador es el port en PyTorch de omk-model-optimizer. El adaptador anterior (upstream v3.1, entrenado sobre Qwen3.8-27B stock) se conserva como `ckpt_200.safetensors` y se comporta peor en este modelo (NLL de 0,46340 frente a 0,45352 en T=1). El modelo conserva además el soporte de MTP (NextN head) para decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con profundidad efectiva ampliada: el bucle sobre las capas 24-39 añade capacidad de computo recurrente sin aumentar los pesos base.
-- Generacion de codigo en sesiones agénticas largas, validado manualmente por el autor en sesiones de coding agéntico.
-- Soporte de tool calling y function calling heredado del modelo base Qwen3.8-27B-Omnimerge-v6.
-- Razonamiento multi-paso y flujos agénticos de contexto largo, con mejora de NLL sostenida hasta 8k+ tokens.
-- Decodificacion especulativa mediante la cabeza NextN (MTP) del modelo base, con aceptacion de borrador de aproximadamente el 60 % a T=3.
-- Capacidades multimodales (vision) disponibles en las etiquetas xOllama `vision-Q4_K_M`, que incluyen proyector de imagen.
-- Capacidades multilingues: no disponibles en la informacion proporcionada (heredadas del modelo base, sin detallar).
-- Modo de bucle configurable en tiempo de inferencia (`--loop-passes` de 1 a 8), permitiendo degradar a Omnimerge-v6 puro con T=1 de forma bit-identica.
+- Generación de texto y razonamiento con esfuerzo de razonamiento configurable (la plantilla de chat incrustada pasa a esforzar por defecto a nivel medio desde el 12 de diciembre de 2026).
+- Generación de código, con pruebas manuales en sesiones agénticas largas de programación.
+- Capacidades de visión mediante proyector de imagen (tags `vision-Q4_K_M` en xOllama).
+- Soporte de MTP: el motor auto-redacta desde la propia cabeza NextN (aceptación de borrador de ~60 % con T=3).
+- Bucle de profundidad recurrente configurable (T de 1 a 8) que mejora la NLL en todos los tramos de contexto evaluados.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling y function calling: no documentados explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Sesiones de programacion agentica prolongadas: el adaptador reintrenado mejora la NLL en todas las profundidades de contexto (ganancia de +0,0131 en 0-4k y +0,0071 en 8k+ a T=2), lo que se traduce en respuestas mas coherentes en conversaciones de decenas de turnos con tool calling.
-- Asistentes de codigo con contexto largo: el modelo mantiene la calidad hasta mas de 8k tokens, adecuado para refactorizaciones sobre repositorios medianos con ventanas de contexto extendidas.
-- Despliegue en consumer GPU: la cuantizacion Q4_K_M del repo GGUF permite ejecutar el modelo en GPUs de consumo con el motor opencoti-llamafile y `-ngl 99`, manteniendo el bucle activo.
-- Prototipado de investigacion sobre profundidad recurrente: el adaptador es un fichero separado de 251 MB que se puede activar o desactivar, lo que facilita experimentos A/B sobre el mismo modelo base sin recargar pesos.
-- Pipelines de generacion con decodificacion especulativa: la cabeza MTP integrada permite auto-borrador con aproximadamente 60 % de aceptacion a T=3, reduciendo latencia en entornos con vLLM o el motor llamafile.
-- Evaluacion comparativa de tecnicas de bucle: el repositorio de assets incluye scripts, checkpoints, logs y evaluaciones, util para reproducir el entrenamiento del adaptador en una sola GPU profesional (RTX PRO 6000, ~4,3 h).
-- Integracion en entornos Ollama modificados: las etiquetas xollama (0.40.21-xollama.3 o superior) permiten lanzar el modelo con el adaptador ya empaquetado, tanto en variante texto como vision.
+- Sesiones agénticas de programación de contexto largo: el adaptador retrenado mejora la NLL en todos los tramos (0–4k: +0,01310; 4–8k: +0,01050; 8k+: +0,00711), precisamente donde viven las sesiones agénticas, y se probó manualmente en sesiones largas de código.
+- Inferencia con GGUF en local: el modelo base cuantizado Q4_K_M más el adaptador F32 se ejecuta en el motor opencoti-llamafile con `--loop-passes 3`, lo que permite desplegar el bucle en hardware de consumo.
+- Despliegue con Ollama extendido: los tags de xOllama (0.40.21-xollama.3 o superior) incluyen cuantización y adaptador retrenado en un solo comando, en variantes de texto y visión.
+- Ajuste de profundidad efectiva por presupuesto de cómputo: T=1 devuelve el modelo base bit-idéntico, T=2 y T=3 mejoran la NLL (0,44485 y 0,44462 frente a 0,45352), permitiendo elegir el equilibrio entre latencia y calidad.
+- Decodificación especulativa con MTP: la aceptación de borrador de ~60 % con T=3 acelera la generación en el motor opencoti-llamafile.
+- Evaluación e investigación de arquitecturas recurrentes: el repositorio de assets incluye scripts, checkpoints, logs y evaluaciones, y el formato de adaptador es compatible (sin probar) con los plugins de vLLM y mlx-serve upstream.
+- Atención al cliente o asistentes multi-turno: el bucle mantiene ganancias en tramos de 8k+, aunque la longitud máxima de contexto no está documentada.
 
 ## Benchmarks y rendimiento
 
-Validacion held-out a 16k de contexto, 154 ventanas, 607.880 tokens on-policy. NLL en nats/token; ganancia = T=1 menos T=k (positivo es mejor).
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son de NLL en validación held-out (154 ventanas a 16k, 607.880 tokens del propio output de Omnimerge-v6):
 
-| Adaptador | T=1 (v6 plano) | T=2 (ganancia) | T=3 (ganancia) | 0-4k T=2 | 4-8k T=2 | 8k+ T=2 |
+| Adaptador | T=1 | T=2 (ganancia) | T=3 (ganancia) | 0–4k T=2 | 4–8k T=2 | 8k+ T=2 |
 |---|---|---|---|---|---|---|
-| Upstream v3.1 `ckpt_200` zero-shot (primera release) | 0,45352 | 0,46340 (-0,00988) | 0,46292 (-0,00940) | -0,00797 | -0,00968 | -0,01039 |
-| Reentrenado sobre Omnimerge-v6 (esta release) | 0,45352 | 0,44485 (+0,00867) | 0,44462 (+0,00890) | +0,01310 | +0,01050 | +0,00711 |
+| Upstream v3.1 `ckpt_200`, zero-shot | 0,45352 | 0,46340 (−0,00988) | 0,46292 (−0,00940) | −0,00797 | −0,00968 | −0,01039 |
+| Retrenado sobre Omnimerge-v6 (esta versión) | 0,45352 | 0,44485 (+0,00867) | 0,44462 (+0,00890) | +0,01310 | +0,01050 | +0,00711 |
 
-El adaptador zero-shot degradaba el modelo en su propio output, especialmente mas alla de 4k tokens; el reintrenado mejora en todas las profundidades, con mayor ganancia al inicio del contexto y menor en 8k+. T=3 es marginalmente mejor que T=2. La tabla de benchmarks del modelo base con el adaptador zero-shot no se ha vuelto a ejecutar con el adaptador reintrenado.
+La tabla de benchmarks del modelo base se midió con el adaptador zero-shot y no se ha repetido con el retrenado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo pesa 56,1 GB en bf16. En Q4_K_M se reduce aproximadamente a 16-18 GB, mas el KV cache (que a T=3 es aproximadamente 1,5x el del modelo base).
-- GPU recomendadas: RTX PRO 6000 (usada para el entrenamiento del adaptador); para inferencia en bf16 se requiere A100 80GB, H100 o similar.
-- Consumer GPU: si, con cuantizacion Q4_K_M y suficiente VRAM (orientativamente 24 GB en adelante, segun contexto y T); el motor soporta `-ngl 99` para descarga completa en GPU.
-- Opciones de despliegue: opencoti-llamafile (c14 r23 o superior; r29 o superior para cache KVarN cuantizada con bucle), xOllama 0.40.21-xollama.3 o superior, y plugins vLLM/mlx-serve en formato upstream (no probados con estos pesos). Ollama estandar no puede ejecutar el adaptador.
-- Latencia y throughput: no disponibles; se documenta aceptacion de borrador MTP de aproximadamente 60 % a T=3 y KV cache de aproximadamente 1,5x.
+- VRAM estimada: no disponible de forma explícita; el repositorio pesa 56,1 GB (bf16). La caché KV a T=3 es ~1,5 veces la del modelo base.
+- GPU recomendadas: no disponibles; el entrenamiento del adaptador se realizó en una RTX PRO 6000.
+- GPU de consumo: no confirmado; el despliegue en GGUF Q4_K_M con el motor opencoti-llamafile está pensado para ejecución local, pero no se especifican modelos de GPU concretos.
+- Opciones de despliegue: opencoti-llamafile (c14 r23 o superior; r29 o superior para caché KVarN cuantizada con bucle), xOllama (0.40.21-xollama.3 o superior) y Ollama stock solo con Modelfile + ADAPTER. Los plugins de vLLM y mlx-serve upstream cargan el formato del adaptador, pero no se ha probado con estos pesos.
+- Latencia y throughput: no disponibles; se conoce una aceptación de borrador MTP de ~60 % con T=3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Bucle / profundidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-OmnimergeLoop-v6 | 27,78B (+62,8M adaptador) | No disponible (evaluado a 16k) | Si, T configurable 1-8 | Apache 2.0 (base) / MIT (adaptador) | Hugging Face, GGUF, xOllama |
-| Qwen3.8-27B-Omnimerge-v6 | 27,78B | No disponible | No | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B (stock) | 27,78B (aproximado) | No disponible | No | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-OmnimergeLoop-v6 | 27B (no verificado) + adaptador 62,8M | No disponible (eval a 16k) | NLL 0,44462 con T=3 | Apache 2.0 (+ MIT adaptador) | HF, GGUF, xOllama |
+| Qwen3.8-27B-Omnimerge-v6 (base) | 27B | No disponible | NLL 0,45352 (T=1) | Apache 2.0 | HF |
+| Qwen3.8-27B stock (referencia del adaptador v3.1) | 27B | No disponible | No disponible | No disponible | HF (upstream) |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoria en la informacion proporcionada. La comparacion principal es frente a su modelo base: con T=1 el resultado es bit-identico a Omnimerge-v6, y con T=2/T=3 la NLL mejora en 0,0087-0,0089 nats/token de media.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de un autor independiente, con 53 descargas y 0 likes en el momento de la consulta; no cuenta con validacion de la comunidad.
-- Los plugins vLLM y mlx-serve en formato upstream no se han probado con estos pesos; el soporte real esta limitado al motor opencoti-llamafile y a xOllama.
-- El adaptador de bucle aumenta el KV cache en aproximadamente 1,5x a T=3, lo que encarece el despliegue en contextos largos.
-- La tabla de benchmarks del modelo base se midio con el adaptador zero-shot y no se ha reejecutado con el reintrenado; los datos disponibles son solo de NLL, no de tareas estandar (MMLU, HumanEval, GSM8K).
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos; se heredan del modelo base Qwen3.8-27B-Omnimerge-v6, no documentados aqui.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero el adaptador se acoge a MIT del proyecto upstream; conviene revisar ambas antes de produccion.
-- El adaptador zero-shot anterior degrada el modelo en sesiones agenticas largas mas alla de 4k tokens; no debe usarse en produccion.
-- La configuracion del bucle (T, omega, referencia LoopCD) afecta al comportamiento y requiere ajuste; T=1 es la unica configuracion bit-identica al modelo base.
+- El adaptador zero-shot del primer lanzamiento degradaba la salida del modelo base y provocaba bucles en sesiones agénticas largas; el adaptador retrenado corrige esto, pero el antiguo sigue disponible y puede seleccionarse por error.
+- La ganancia del bucle es mayor al principio del contexto y menor pasado 8k; T=3 solo mejora marginalmente a T=2.
+- La tabla de benchmarks del modelo base se midió con el adaptador zero-shot y no se ha re-ejecutado con el retrenado.
+- El soporte de vLLM y mlx-serve para el adaptador safetensors no está probado con estos pesos; Ollama stock no puede ejecutar el bucle.
+- La longitud máxima de contexto no está documentada; las evaluaciones son a 16k.
+- Los idiomas soportados no están documentados.
+- El recuento de parámetros (27B) no está verificado; no se debe inferir VRAM a partir de él.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el adaptador de bucle se rige por la licencia MIT del proyecto upstream; verificar condiciones antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-OmnimergeLoop-v6
-- Modelo base Omnimerge-v6: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-Omnimerge-v6
-- Repositorio GGUF: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-OmnimergeLoop-v6-MTP-GGUF
-- Dataset de assets (scripts, checkpoints, logs, evaluaciones): https://huggingface.co/datasets/ManniX-ITA/Qwen3.8-27B-OmnimergeLoop-v6-assets
-- Motor opencoti-llamafile: https://huggingface.co/ManniX-ITA/opencoti-llamafile
-- Etiquetas xOllama: https://ollama.com/mannix/omnimergeloop-v6
-- Arquitectura loopedqwen (upstream): https://github.com/jasontitus/loopedqwen
+- Hugging Face: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-OmnimergeLoop-v6
+- Modelo base: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-Omnimerge-v6
+- GGUF: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-OmnimergeLoop-v6-MTP-GGUF
+- Assets (scripts, checkpoints, logs, evals): https://huggingface.co/datasets/ManniX-ITA/Qwen3.8-27B-OmnimergeLoop-v6-assets
+- Arquitectura loopedqwen: https://github.com/jasontitus/loopedqwen
 - Entrenador omk-model-optimizer: https://github.com/mann1x/omk-model-optimizer
+- Motor opencoti-llamafile: https://huggingface.co/ManniX-ITA/opencoti-llamafile
+- xOllama: https://ollama.com/mannix/omnimergeloop-v6

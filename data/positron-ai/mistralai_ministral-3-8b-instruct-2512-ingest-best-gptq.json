@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Positron AI, Inc. - Hugging Face",
-      "url": "https://huggingface.co/positron-ai/models",
-      "snippet": "... -granite_granite-3.3-8b-instruct-hf-best-gptq. Text Generation • 8B • Updated 22 days ago • 76 · positron-ai/mistralai_Ministral-3-3B-Instruct-2512-ingest-best- ..."
-    }
-  ]
+  "sources": []
 }

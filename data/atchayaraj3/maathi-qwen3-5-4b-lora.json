@@ -5,7 +5,7 @@
   "author": "AtchayaRaj3",
   "url": "https://huggingface.co/AtchayaRaj3/maathi-qwen3.5-4b-lora",
   "created_at": "2026-12-11T18:29:56.000Z",
-  "updated_at": "2026-12-13T20:40:22.000Z",
+  "updated_at": "2026-12-14T13:10:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

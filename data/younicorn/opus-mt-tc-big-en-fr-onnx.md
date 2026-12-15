@@ -2,96 +2,96 @@
 
 ## Resumen
 
-`Younicorn/opus-mt-tc-big-en-fr-ONNX` es una distribucion en formato ONNX del modelo de traduccion automatica `Helsinki-NLP/opus-mt-tc-big-en-fr`, desarrollado originalmente por el grupo Language Technology de la Universidad de Helsinki dentro del proyecto OPUS. El modelo resuelve la tarea de traduccion de ingles a frances y se publica aqui como una coleccion de grafos ONNX en multiples precisiones (fp16, fp8, int16, int8, mxfp4, q4f16, q8 y una variante propietaria `yd-q4sf16`) con el objetivo de facilitar el despliegue en entornos heterogeneos: GPU, CPU, NPU, WebGPU, WebAssembly y TensorRT.
+`Younicorn/opus-mt-tc-big-en-fr-ONNX` es una coleccion de grafos ONNX derivados del modelo de traduccion automatica `Helsinki-NLP/opus-mt-tc-big-en-fr`, un sistema neuronal de traduccion ingles-frances basado en la arquitectura Marian (transformer encoder-decoder). El autor, Younicorn, publica en un unico repositorio multiples precisiones de cuantizacion (fp16, fp8, int16, int8, mxfp4, q4f16, q8 y una variante propietaria `yd-q4sf16`) para que cualquier runtime compatible con ONNX Runtime pueda cargarlas directamente en Python, C++, C# o transformers.js.
 
-La relevancia de esta publicacion es practica mas que cientifica: no introduce una arquitectura nueva, sino que empaqueta un modelo Marian ya entrenado en grafos ONNX listos para ejecutarse con ONNX Runtime en Python, C++, C# o transformers.js. El repositorio ocupa 7,0 GB porque contiene todas las precisiones juntas, pero cada grafo individual pesa entre 554 MB y 1.500 MB, lo que permite elegir el compromiso entre calidad, velocidad y memoria.
+El modelo resuelve la traduccion de texto de ingles a frances con un enfoque de traduccion neuronal de secuencia a secuencia. Su relevancia practica radica en que ofrece alternativas de despliegue muy ligeras (desde 343 MB en `q8` hasta 1.041 MB en `int8`/`int16`) con fidelidad medida frente al grafo float32 de referencia y calidad BLEU/CHRF evaluada sobre el conjunto wmt-en-fr, lo que permite ejecutar traduccion de calidad en CPU, GPU consumer, WebGPU o incluso entornos WASM/NPU sin necesidad de infraestructura de servidor dedicada.
 
-El autor del empaquetado es el usuario `Younicorn`, que no modifica los pesos originales ni el entrenamiento, sino que exporta y cuantiza el modelo base. La licencia resultante es cc-by-4.0, heredada del modelo de Helsinki-NLP.
+El repositorio ocupa 7,0 GB en total porque incluye todas las precisiones y los pesos externos (`*.onnx_data`) asociados a cada grafo. La licencia es CC-BY-4.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo Marian (modelo base Helsinki-NLP/opus-mt-tc-big-en-fr) |
+| Arquitectura | Marian (transformer encoder-decoder) exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), int8 estatico (W8A8), mxfp4 (bloques de 32), q4f16, q8 dinamico, yd-q4sf16 (4,5 bits de media, computo fp16) |
-| Idiomas soportados | ingles y frances (par de traduccion en-fr) |
-| Licencia | cc-by-4.0 |
+| Tipos de cuantizacion | fp16, fp8 (FP8 E4M3 W8A8), int16 (A16W8), int8 (W8A8), mxfp4 (4-bit float, bloques de 32), q4f16 (4-bit pesos, compute fp16), q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media, compute fp16) |
+| Idiomas soportados | ingles y frances (direccion en->fr) |
+| Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer encoder-decoder de la familia Marian, la arquitectura empleada por Helsinki-NLP para sus modelos OPUS-MT. La variante `tc-big` corresponde a un tamano mayor dentro de esa familia y esta entrenada especificamente para el par ingles-frances. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o DPO; estos detalles corresponden a la model card original de Helsinki-NLP, no incluida aqui.
+El modelo subyacente, `Helsinki-NLP/opus-mt-tc-big-en-fr`, pertenece a la familia OPUS-MT de Helsinki-NLP, que utiliza la arquitectura Marian: un transformer encoder-decoder entrenado para traduccion automatica neuronal. La variante `tc-big` corresponde a un modelo de mayor capacidad dentro de la coleccion OPUS-MT. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La aportacion tecnica de esta publicacion es la exportacion a ONNX en ocho precisiones distintas, cada una pensada para un hardware objetivo: `fp16` para GPU y WebGPU, `fp8` para CUDA y TensorRT, `int16` e `int8` para NPU y CPU, `mxfp4` para GPUs con soporte FP4, `q4f16` para GPU y WebGPU, `q8` para CPU y `yd-q4sf16` (Youni Dynamic, 4,5 bits de media con computo fp16) para GPU, CPU y wasm. Segun el autor, las variantes que perdian calidad fueron descartadas y no se listan; los grafos float32 de referencia no se publican.
+La innovacion tecnica de esta publicacion concreta no reside en el entrenamiento sino en la exportacion y cuantizacion: se generan grafos ONNX con pesos externos para cada precision, y se reporta la fidelidad (similitud coseno de las salidas frente al grafo float32 de referencia) y la calidad de traduccion (CHRF sobre wmt-en-fr) de cada variante. Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas y no se listan. Los grafos float32 de referencia no se publican.
 
 ## Capacidades
 
 - Traduccion automatica de texto de ingles a frances.
-- Ejecucion en ONNX Runtime desde Python, C++, C# y transformers.js.
-- Despliegue en GPU (CUDA, WebGPU), CPU, NPU, WebAssembly y TensorRT segun la precision elegida.
-- Inferencia en precisiones de 4, 8 y 16 bits con calidad medida frente al grafo float32.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
+- Ejecucion en multiples backends via ONNX Runtime: GPU con CUDA, CPU, WebGPU, WASM, TensorRT, NPU y WebNN segun la precision.
+- Carga directa desde Python, C++, C# y transformers.js.
+- Variantes optimizadas para distintos compromisos de tamano, velocidad y fidelidad.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Traduccion por lotes de documentacion tecnica: el grafo `q8` o `int8` puede ejecutarse en CPU para traducir grandes volumenes de texto ingles a frances sin GPU, con una fidelidad al float32 de 0,929 en el caso de `int8`.
-- Traduccion en el navegador: la variante `fp16` o `q4f16` con WebGPU permite ofrecer traduccion en cliente mediante transformers.js, sin enviar el texto a un servidor.
-- Servicio de traduccion de baja latencia en GPU: `fp16` alcanza 47,8 items/s en una RTX 4070 Ti con 1.922 MB de VRAM, adecuado para APIs de traduccion en tiempo real.
-- Despliegue en dispositivos de borde con NPU: las variantes `int16` e `int8` estan pensadas para NPUs, lo que permite integrar traduccion en hardware de bajo consumo.
-- Pipeline de localizacion de software: el modelo puede insertarse en un flujo CI/CD que traduzca cadenas de recursos del ingles al frances antes de empaquetar la aplicacion.
-- Prototipado rapido en C# o C++: al ser grafos ONNX estandar, se cargan directamente desde aplicaciones de escritorio sin dependencias de Python.
-- Traduccion de contenido editorial con requisitos de calidad: la variante `fp16` obtiene chrf 63,93 en wmt-en-fr, la mas alta de las precisiones publicadas, adecuada cuando prima la calidad sobre el coste.
+- Traduccion de contenido web en el navegador: con la precision `q4f16` (352 MB) o `fp16` (683 MB) ejecutable en WebGPU/WASM, se puede traducir texto en cliente sin enviar datos a un servidor, reduciendo latencia y mejorando la privacidad.
+- Traduccion por lotes en servidor con CPU: la variante `q8` (343 MB, 13,1 runs/s en CPU i7-8700K) permite procesar volumenes de documentos en infraestructura sin GPU manteniendo CHRF 63,61.
+- Traduccion de baja latencia en GPU consumer: `fp16` alcanza 36,8 runs/s en una RTX 4070 Ti con 959 MB de memoria, adecuada para pipelines interactivos de traduccion en tiempo real.
+- Despliegue en dispositivos edge o NPU: las variantes `int16` e `int8` estan pensadas para NPU, WebNN y WASM, lo que permite integrar traduccion en aplicaciones de escritorio o moviles con aceleracion dedicada.
+- Integracion en aplicaciones .NET o C++: al ser grafos ONNX con pesos externos, se pueden cargar desde C# o C++ sin dependencias de Python, util en software de escritorio o sistemas embebidos.
+- Traduccion en entornos con memoria muy restringida: `mxfp4` (345 MB) y `q8` (343 MB) ofrecen el menor consumo de memoria (363 MB en proceso para `q8`), aptos para contenedores ligeros o funciones serverless.
+- Evaluacion y comparacion de tecnicas de cuantizacion: el repositorio publica fidelidad y CHRF por precision, lo que sirve como referencia para estudiar el impacto de cuantizacion en modelos de traduccion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las metricas de calidad y velocidad por precision, medidas en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA salvo en las precisiones solo para CPU. La metrica de traduccion es chrf sobre wmt-en-fr (mayor es mejor); la fidelidad es la similitud coseno frente al grafo float32 (1 = identico).
+Datos publicados en la model card (medidos en una NVIDIA RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29):
 
-| Precision | Tamano | Calidad | Velocidad | VRAM |
-|---|---|---|---|---|
-| fp16 | 1.500 MB | chrf 63,93 | 47,8 items/s | 1.922 MB |
-| fp8 | 554 MB | fidelidad 0,997 | no disponible | no disponible |
-| int16 | 1.041 MB | fidelidad 1,000 | no disponible | no disponible |
-| int8 | 1.041 MB | fidelidad 0,929 | no disponible | no disponible |
-| mxfp4 | 725 MB | chrf 63,75 | no disponible | no disponible |
-| q4f16 | 742 MB | chrf 63,20 | 41,1 items/s | 1.592 MB |
-| q8 | 753 MB | chrf 63,61 | no disponible | no disponible |
-| yd-q4sf16 | 618 MB | chrf 63,85 | 42,0 items/s | 1.471 MB |
+| Precision | Tamano | Ejecuta en | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 683 MB | GPU, CPU, WebGPU, WASM | wmt-en-fr CHRF 63,93 | 36,8 runs/s (GPU) | 959 MB |
+| fp8 | 554 MB | TensorRT, CUDA | fidelidad a float32: 0,997 | no disponible | no disponible |
+| int16 | 1.041 MB | NPU, CPU, WebNN, WASM | fidelidad a float32: 1,000 | no disponible | no disponible |
+| int8 | 1.041 MB | NPU, TensorRT, CPU, WebNN, WASM | fidelidad a float32: 0,929 | 9,6 runs/s | 1.125 MB |
+| mxfp4 | 345 MB | TensorRT, CPU | wmt-en-fr CHRF 63,75 | no disponible | no disponible |
+| q4f16 | 352 MB | GPU, CPU, WebGPU, WASM | wmt-en-fr CHRF 63,20 | 34,9 runs/s (GPU) | 805 MB |
+| q8 | 343 MB | CPU, WASM | wmt-en-fr CHRF 63,61 | 13,1 runs/s | 363 MB |
+| yd-q4sf16 | 363 MB | GPU, CPU, WASM | wmt-en-fr CHRF 63,85 | 35,6 runs/s (GPU) | 665 MB |
 
-No se han publicado resultados de benchmarks estandar (BLEU, MMLU, HumanEval, GSM8K) en la informacion disponible.
+Notas de medicion segun la model card: la fidelidad es la similitud coseno frente al grafo float32 en entradas reales (1 = identico); la memoria es la del proceso en carga ligera; el tamano es lo que carga un programa (decoder fusionado o su par dividido, no ambos); una celda vacia indica que no se midio en esas condiciones. Un "run" es una llamada de todos los componentes sobre entradas grabadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1.471 MB (`yd-q4sf16`) y 1.922 MB (`fp16`) en las precisiones medidas en GPU; el resto de variantes no reporta consumo.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para `fp16`; las mediciones se hicieron en una RTX 4070 Ti. `fp8` requiere hardware con soporte FP8 (CUDA o TensorRT) y `mxfp4` requiere GPUs con soporte FP4.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna con 2 GB o mas de VRAM; las variantes de 4 bits rondan los 1,5 GB.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, WebGPU, WebAssembly, TensorRT y NPUs para `int16`/`int8`.
-- Latencia y throughput: 47,8 items/s con `fp16`, 42,0 items/s con `yd-q4sf16` y 41,1 items/s con `q4f16` en la RTX 4070 Ti; el resto de precisiones no reporta velocidad.
+- VRAM estimada: entre 363 MB (q8 en proceso) y 1.125 MB (int8); fp16 requiere 959 MB en proceso y q4f16 805 MB.
+- GPU recomendadas: cualquier GPU con CUDA para fp16/fp8/q4f16/yd-q4sf16; TensorRT para fp8, int8 y mxfp4. La medicion de referencia se hizo en una RTX 4070 Ti de 12 GB.
+- Cabe en GPU consumer: si, con amplio margen; incluso en GPUs de gama baja por debajo de 2 GB de VRAM dedicada.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), TensorRT, WebGPU, WASM, WebNN y NPU.
+- Latencia y throughput: 36,8 runs/s en GPU con fp16, 35,6 con yd-q4sf16, 34,9 con q4f16 y 13,1 runs/s en CPU con q8 (i7-8700K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad en-fr | Licencia | Formato |
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/opus-mt-tc-big-en-fr-ONNX | no disponible | no disponible | chrf 63,93 (fp16, wmt-en-fr) | cc-by-4.0 | ONNX multi-precision |
-| Helsinki-NLP/opus-mt-tc-big-en-fr | no disponible | no disponible | no disponible en esta ficha | cc-by-4.0 | safetensors / PyTorch |
-| Helsinki-NLP/opus-mt-en-fr | no disponible | no disponible | no disponible en esta ficha | cc-by-4.0 | safetensors / PyTorch |
+| Younicorn/opus-mt-tc-big-en-fr-ONNX | no disponible | no disponible | CHRF 63,2-63,93 segun precision | CC-BY-4.0 | ONNX en HF |
+| Helsinki-NLP/opus-mt-tc-big-en-fr | no disponible | no disponible | referencia float32 | CC-BY-4.0 | PyTorch en HF |
+| Otros modelos de traduccion en->fr | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con alternativas de otros proyectos (por ejemplo, NLLB de Meta o M2M-100) no puede completarse con los datos disponibles, ya que no se han proporcionado sus metricas en esta informacion.
+La comparativa directa con otros modelos de traduccion en->fr no esta documentada en la informacion proporcionada. El unico punto de comparacion disponible es el modelo base `Helsinki-NLP/opus-mt-tc-big-en-fr`, del que este repositorio es una exportacion cuantizada a ONNX.
 
 ## Limitaciones y advertencias
 
-- Solo traduce de ingles a frances; no es un modelo multilingue general.
-- No se documentan sesgos especificos, pero al heredar el entrenamiento de OPUS-MT puede reflejar los sesgos presentes en los corpus paralelos utilizados.
-- Riesgo de alucinacion y de traducciones infieles en textos muy especializados, dominios poco representados o frases ambiguas.
-- La fidelidad de `int8` frente al float32 es 0,929, la mas baja de las precisiones publicadas; para produccion con requisitos estrictos de calidad conviene usar `fp16`, `int16` o `yd-q4sf16`.
-- La licencia cc-by-4.0 permite uso comercial con atribucion; es obligatorio citar al autor original.
-- El repositorio completo pesa 7,0 GB por incluir todas las precisiones; en produccion conviene descargar solo el grafo necesario.
-- No se dispone de informacion sobre la longitud maxima de secuencia soportada ni sobre el rendimiento en textos largos.
-- El modelo no soporta tool calling, agentes ni modalidades distintas del texto.
+- Solo soporta la direccion de traduccion ingles a frances; no es un modelo multilingue general.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos, pero al ser un modelo de traduccion neuronal puede producir traducciones inexactas o inventar contenido en entradas ambiguas o fuera de dominio.
+- La longitud de contexto no esta documentada; las entradas muy largas pueden requerir segmentacion.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario cumplir los terminos de atribucion del modelo base Helsinki-NLP.
+- Las variantes cuantizadas pierden fidelidad frente al float32: int8 baja a 0,929 de similitud coseno, aunque la calidad CHRF en wmt-en-fr se mantiene por encima de 63 en las variantes medidas.
+- Los grafos float32 de referencia no se publican, por lo que no se puede reproducir la comparacion de fidelidad desde el repositorio.
+- El rendimiento reportado se midio en un hardware concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29); en otras configuraciones puede variar.
+- El repositorio pesa 7,0 GB por incluir todas las precisiones; descargar solo la variante necesaria requiere filtrar los archivos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Younicorn/opus-mt-tc-big-en-fr-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Younicorn/opus-mt-tc-big-en-fr-ONNX
 - Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-fr

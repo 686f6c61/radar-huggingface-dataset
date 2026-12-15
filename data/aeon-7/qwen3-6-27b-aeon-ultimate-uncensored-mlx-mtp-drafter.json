@@ -5,10 +5,10 @@
   "author": "AEON-7",
   "url": "https://huggingface.co/AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-MLX-MTP-Drafter",
   "created_at": "2026-06-23T07:04:33.000Z",
-  "updated_at": "2026-11-13T04:45:18.000Z",
-  "license": "other",
+  "updated_at": "2026-12-14T20:36:30.000Z",
+  "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "mlx",
   "languages": [
     "en"
@@ -32,14 +32,15 @@
     "on-device",
     "aeon",
     "aeon-7",
+    "text-generation",
     "en",
     "base_model:AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16",
     "base_model:quantized:AEON-7/Qwen3.6-27B-AEON-Ultimate-Uncensored-BF16",
-    "license:other",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 634,
+  "downloads_30d": 570,
   "trending_score": 0,
   "parameters": 424699392,
   "parameters_human": "424.7M",
@@ -60,5 +61,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Aeon | a world of ideas",
+      "url": "https://aeon.co/",
+      "snippet": "Aeon is a magazine of ideas and culture. We publish in-depth essays from the world’s most incisive and ambitious thinkers, and a …"
+    },
+    {
+      "title": "Aeon Athletics",
+      "url": "https://aeonathletics.com/",
+      "snippet": "ELEVATE PUSH UP SHORTS BRAS & TOPS ABOUT AEON Find out about our story and community."
+    },
+    {
+      "title": "Essays — Latest | Aeon",
+      "url": "https://aeon.co/essays",
+      "snippet": "The latest and most popular Essays from Aeon. Longform articles on philosophy, psychology, science, society, history and the arts, …"
+    },
+    {
+      "title": "Aeon (webzine) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Aeon_(webzine)",
+      "snippet": "Aeon contient de longs essais, des courts métrages « Ideas » et de courts documentaires sous la bannière d'« Aeon Video ». Il …"
+    }
+  ]
 }

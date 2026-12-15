@@ -2,50 +2,47 @@
 
 ## Resumen
 
-bvx-whisper-small-vietlyrics es un modelo publicado en Hugging Face por el usuario Phuc2 bajo licencia Apache 2.0. Por su identificador, se trata de un ajuste fino (fine-tuning) del modelo Whisper Small de OpenAI, orientado a la transcripcion de letras de canciones en vietnamita. Whisper Small es un modelo de reconocimiento automatico del habla (ASR) de tipo encoder-decoder transformer, con aproximadamente 244 millones de parametros y una ventana de audio de 30 segundos por inferencia.
+`Phuc2/bvx-whisper-small-vietlyrics` es una conversion de formatos del modelo de reconocimiento automatico del habla (ASR) `kelvinbksoh/whisper-small-vietnamese-lyrics-transcription`, desarrollado originalmente por Soh, Cheng y Nguyen y especializado en la transcripcion de letras de canciones en vietnamita. El modelo se basa en la arquitectura Whisper Small de OpenAI, con aproximadamente 244 millones de parametros, y hereda su ventana de contexto de audio de 30 segundos y su capacidad multilingue, aunque el ajuste fino se ha orientado al vietnamita y al dominio musical.
 
-La relevancia de este modelo radica en su especializacion: los modelos Whisper genericos rinden de forma irregular en audio musical, donde la voz aparece mezclada con instrumentacion, reverberacion y variaciones de tono. Un ajuste fino sobre un dominio concreto como las letras de canciones vietnamitas puede mejorar la transcripcion en ese escenario especifico, aunque a costa de perder generalidad frente al modelo base.
-
-La informacion publica disponible es muy limitada: la model card no incluye descripcion, datos de entrenamiento, resultados de evaluacion ni ejemplos de uso, y el repositorio no registra descargas ni interacciones. Cualquier afirmacion sobre su calidad o su comportamiento real debe tratarse con cautela hasta que exista documentacion o evaluacion independiente.
+La relevancia de esta publicacion no reside en una mejora de pesos, sino en la disponibilidad de artefactos listos para inferencia en dispositivo: pesos exportados a ONNX con cuantizacion dinamica QUInt8 y a GGML en formato Q5_1, pensados para ejecutarse con Transformers.js (en navegador o Node.js) y con whisper.cpp (Windows y Android). Esto permite desplegar transcripcion de letras en vietnamita sin GPU y sin conexion, algo poco habitual en modelos ASR ajustados a un dominio tan especifico. El repositorio ocupa aproximadamente 0,5 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small, segun el identificador del modelo; no confirmado en la model card) |
-| Parametros totales | Aproximadamente 244 millones (heredados de Whisper Small; no confirmado en la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por inferencia (propia de Whisper; no confirmado en la model card) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Vietnamita (inferido del identificador "vietlyrics"); no confirmado en la model card |
+| Arquitectura | Whisper Small (transformer encoder-decoder con atencion cruzada) |
+| Parametros totales | aproximadamente 244 millones (heredados de Whisper Small; no se indica cifra exacta en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 30 segundos de audio por ventana (ventana estandar de Whisper; no se indica otra cifra) |
+| Tipos de cuantizacion | ONNX QUInt8 (cuantizacion dinamica de MatMul y Gather); GGML Q5_1 |
+| Idiomas soportados | vietnamita (etiqueta `vi` en la model card; no se detallan otros idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Formato de pesos | ONNX (`encoder_model_quantized.onnx`, `decoder_model_merged_quantized.onnx`), GGML (`ggml-whisper-small-vietlyrics-q5_1.bin`), tokenizer JSON |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por el identificador del repositorio, cabe inferir que se trata de un ajuste fino de Whisper Small, un transformer encoder-decoder con 12 capas en el encoder y 12 en el decoder, atencion multi-cabeza y una representacion de audio basada en espectrogramas Mel de 80 canales. Whisper procesa audio en fragmentos de 30 segundos y genera texto de forma autorregresiva, con tokens especiales para deteccion de idioma y marcas de tiempo.
+El modelo subyacente es Whisper Small, un transformer encoder-decoder disenado para reconocimiento automatico del habla que procesa espectrogramas Mel de 30 segundos y genera tokens de texto de forma autorregresiva, con atencion cruzada entre el encoder de audio y el decoder de texto. El ajuste fino original de `kelvinbksoh/whisper-small-vietnamese-lyrics-transcription` especializa el modelo en transcripcion de letras de canciones en vietnamita, un dominio con caracteristicas acusticas particulares (musica de fondo, voz cantada, reverberacion) que difiere del habla conversacional estandar.
 
-Tampoco hay datos sobre el corpus de entrenamiento: se desconoce el numero de horas de audio utilizadas, la procedencia de las grabaciones, si se aplicaron tecnicas de aumento de datos o si hubo etapas de ajuste supervisado adicionales. No consta informacion sobre evaluacion con metricas como WER (word error rate) ni sobre el proceso de seleccion de checkpoints.
+Esta publicacion concreta no realiza ningun reentrenamiento: segun la model card, se exportaron los pesos PyTorch originales (commit `a8dd6a34bc2fe69b1f3658919c4750297cf2b0f5`) a ONNX con salidas de atencion cruzada del decoder y cuantizacion dinamica QUInt8, se genero un `tokenizer.json` rapido para inferencia offline en BVX Studio con Transformers.js, y se convirtieron los mismos pesos a GGML Q5_1 para whisper.cpp en Windows y Android. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens utilizados ni si hubo tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) sobre audio en vietnamita, presumiblemente centrado en fragmentos musicales con letra cantada.
-- Transcripcion de audio de hasta 30 segundos por inferencia, con posibilidad de segmentacion para audios mas largos.
-- Generacion de marcas de tiempo a nivel de segmento, capacidad nativa de la familia Whisper.
-- Deteccion de idioma integrada en el modelo base (pendiente de verificar si se conserva tras el ajuste fino).
-- No consta soporte de tool calling, function calling ni capacidades de agente.
-- No consta soporte multimodal mas alla del audio de entrada y texto de salida.
-- No consta modo de razonamiento explicito ni capacidades especiales adicionales.
+- Reconocimiento automatico del habla en vietnamita, con especializacion en transcripcion de letras de canciones.
+- Generacion de transcripciones con puntuacion y segmentacion temporal (capacidades estandar de Whisper, no confirmadas explicitamente en la model card).
+- Inferencia offline en dispositivo mediante Transformers.js (ONNX) y whisper.cpp (GGML).
+- Ejecucion en navegador y en plataformas de escritorio y movil (Windows y Android mencionados para whisper.cpp).
+- Soporte multilingue teorico heredado de Whisper Small, aunque el ajuste fino y las etiquetas del repositorio se centran en vietnamita.
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripcion de canciones vietnamitas para catalogos musicales: el modelo puede generar la letra en texto a partir de grabaciones, lo que facilitaria la indexacion y busqueda por contenido en plataformas de streaming o archivos musicales.
-- Generacion de subtitulos para videoclips y karaoke: a partir del audio de una cancion se pueden obtener segmentos con marcas de tiempo que sirvan como base para subtitulos sincronizados, con revision humana posterior.
-- Investigacion en procesamiento de audio musical: util como punto de partida para estudiar el rendimiento de Whisper en dominio musical y comparar con el modelo base sin ajustar.
-- Prototipos de busqueda por letra: transcripcion de un corpus de canciones para construir un indice de texto que permita busquedas semanticas o por fragmento.
-- Analisis linguistico de corpus musical vietnamita: extraccion de texto para estudios de frecuencia lexica, tematica o dialectal en letras de canciones.
-- Herramientas de accesibilidad para contenido musical: transcripcion de letras para personas con discapacidad auditiva, siempre con supervision y correccion humana dado el caracter ruidoso del dominio.
-- Ajuste fino posterior: al estar bajo Apache 2.0, puede servir como base para experimentos de fine-tuning en otros generos musicales o variantes dialectales del vietnamita.
+- Transcripcion de catalogo musical en vietnamita: el modelo permite generar letras sincronizadas o texto plano a partir de archivos de audio de canciones, aprovechando su ajuste especifico al dominio musical y su ventana de 30 segundos por segmento.
+- Aplicaciones web de karaoke o busqueda de letras: al estar exportado a ONNX con Transformers.js, puede integrarse en el navegador para transcribir fragmentos de audio sin enviar datos a un servidor, reduciendo costes de infraestructura y mejorando la privacidad.
+- Herramientas de escritorio y moviles sin conexion: la version GGML Q5_1 permite ejecutar whisper.cpp en Windows y Android, util para aplicaciones de transcripcion en entornos sin conectividad o con requisitos de privacidad estrictos.
+- Indexacion y busqueda de contenido audiovisual en vietnamita: transcripcion masiva de podcasts, videos o grabaciones musicales para alimentar motores de busqueda o sistemas de recomendacion basados en texto.
+- Accesibilidad para contenido en vietnamita: generacion de subtitulos para videos musicales o actuaciones en directo, con un modelo ligero que cabe en equipos de gama media.
+- Prototipado rapido de pipelines ASR: al disponer de artefactos ONNX y GGML ya cuantizados, es adecuado para validar ideas de producto o investigacion en transcripcion de letras antes de invertir en modelos mayores.
+- Analisis de repertorio musical: extraccion de texto de grabaciones para estudios de letras, deteccion de tematicas o clasificacion de canciones por contenido.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision FP16: en torno a 1 GB para los pesos del modelo (244 millones de parametros), mas el consumo adicional de activaciones y buffers de audio.
-- Cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o incluso en GPUs con 4 GB de VRAM en cuantizacion de 8 bits.
-- Es viable la inferencia en CPU con llama.cpp o transformers, aunque con mayor latencia; para uso intensivo se recomienda GPU.
-- Opciones de despliegue habituales para la familia Whisper: transformers, faster-whisper (CTranslate2), WhisperX, vLLM con soporte de audio y servidores compatibles con la API de OpenAI.
-- No se dispone de datos de latencia ni throughput medidos para este checkpoint concreto.
+- VRAM estimada para inferencia: al tratarse de un modelo de aproximadamente 244 millones de parametros en cuantizacion Q5_1 o QUInt8, el peso en memoria ronda los 150-250 MB, por lo que puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no se especifican; cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es mas que suficiente, y el modelo esta pensado para ejecucion en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en dispositivos moviles Android mediante whisper.cpp.
+- Opciones de despliegue: Transformers.js (ONNX, navegador y Node.js), whisper.cpp (GGML Q5_1, Windows y Android), y potencialmente otros runtimes compatibles con ONNX o GGML.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bvx-whisper-small-vietlyrics | ~244 M (inferido) | 30 s por inferencia | Vietnamita (inferido) | Apache 2.0 | Hugging Face |
-| openai/whisper-small | ~244 M | 30 s por inferencia | Multilingue (99 idiomas) | Apache 2.0 | Hugging Face |
-| openai/whisper-large-v3 | ~1550 M | 30 s por inferencia | Multilingue (99 idiomas) | Apache 2.0 | Hugging Face |
-| VinAI Whisper Vietnamese (variantes comunitarias) | Variable | 30 s por inferencia | Vietnamita | Variable | Hugging Face |
+| Phuc2/bvx-whisper-small-vietlyrics | aproximadamente 244 M | 30 s | ASR vietnamita, letras de canciones, ONNX y GGML | Apache 2.0 | Hugging Face (34 descargas) |
+| kelvinbksoh/whisper-small-vietnamese-lyrics-transcription | aproximadamente 244 M | 30 s | ASR vietnamita, letras de canciones (modelo base) | Apache 2.0 | Hugging Face |
+| openai/whisper-small | aproximadamente 244 M | 30 s | ASR multilingue general | MIT | Hugging Face |
+| openai/whisper-medium | aproximadamente 769 M | 30 s | ASR multilingue general, mayor precision | MIT | Hugging Face |
 
-La comparacion se basa en caracteristicas publicas de los modelos citados; no se dispone de datos de rendimiento comparativo para este checkpoint concreto.
+La ventaja diferencial de este modelo frente al Whisper Small original y al modelo base de Kelvin es la disponibilidad de artefactos cuantizados listos para inferencia en dispositivo (ONNX QUInt8 y GGML Q5_1), ademas de su especializacion en letras de canciones en vietnamita. Frente a Whisper Medium, ofrece menor huella de memoria a costa de menor capacidad general.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el entrenamiento, los datos ni la evaluacion, lo que impide verificar la calidad real del ajuste fino.
-- Riesgo de sobreajuste al dominio musical: al estar especializado en letras de canciones, su rendimiento en habla conversacional o en otros registros del vietnamita puede degradarse respecto al modelo base.
-- Riesgo de alucinacion: los modelos Whisper tienden a generar texto plausible cuando el audio es ruidoso o ininteligible, especialmente en musica con instrumentacion densa.
-- Idiomas: aunque el modelo base es multilingue, el ajuste fino probablemente reduce el rendimiento en otros idiomas; no se ha confirmado el alcance real.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento, que no se detallan.
-- Sin senales de adopcion: cero descargas y cero likes en el momento de la consulta, por lo que no existe evidencia de uso en produccion ni validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-12-12), lo que sugiere que el repositorio puede ser un artefacto de prueba o estar mal etiquetado.
+- Es una conversion de formatos, no un modelo nuevo: la calidad depende integramente del ajuste fino original de `kelvinbksoh/whisper-small-vietnamese-lyrics-transcription`, cuyos datos de entrenamiento no se detallan.
+- El modelo esta especializado en vietnamita y en el dominio de letras de canciones; su rendimiento fuera de ese ambito (habla conversacional, otros idiomas) no esta documentado y puede degradarse.
+- La cuantizacion QUInt8 y Q5_1 introduce una perdida de precision respecto a los pesos originales en PyTorch, no cuantificada en la model card.
+- Riesgo de alucinacion inherente a los modelos Whisper, especialmente en segmentos con musica, silencios o audio de baja calidad.
+- La licencia Apache 2.0 permite uso comercial, pero exige mantener la atribucion y el texto de la licencia, tal como indica la model card.
+- El repositorio tiene muy pocas descargas (34) y ningun like, por lo que no hay validacion comunitaria extensa del comportamiento en produccion.
+- No se proporcionan datos sobre sesgos, evaluaciones de robustez ni pruebas con acentos o dialectos vietnamitas especificos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Phuc2/bvx-whisper-small-vietlyrics
-- Modelo base Whisper Small (OpenAI): https://huggingface.co/openai/whisper-small
-- Paper de Whisper: https://arxiv.org/abs/2212.04356
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
+- Modelo en Hugging Face: https://huggingface.co/Phuc2/bvx-whisper-small-vietlyrics
+- Modelo base: https://huggingface.co/kelvinbksoh/whisper-small-vietnamese-lyrics-transcription
+- Repositorio Transformers.js: https://github.com/huggingface/transformers.js
+- Repositorio whisper.cpp: https://github.com/ggerganov/whisper.cpp
